@@ -1,0 +1,60 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.snobble",
+    "module": "snobble-stats",
+    "version": "1.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "snobble-stats-1.0.0.jar",
+          "url": "snobble-stats-1.0.0.jar",
+          "size": 37416,
+          "sha512": "966b9feb15639012657c0e077ea99e62a0dd63fb25bef15f3318071783be62c14058881482d5e9d834b7ec6c4c5160116b5ba71e66897c14f238a82d7fb44165",
+          "sha256": "2fbad90dd0a5a17bb33e81c9e22b0ebbc0b2c6acdd43de59ba429966a05d14d9",
+          "sha1": "e6cd5b9e860d5c39d761a9b0449d4177bbd1e3ed",
+          "md5": "e638f691616c401fc0fcc2e9bae2dac8"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "snobble-stats-1.0.0.jar",
+          "url": "snobble-stats-1.0.0.jar",
+          "size": 37416,
+          "sha512": "966b9feb15639012657c0e077ea99e62a0dd63fb25bef15f3318071783be62c14058881482d5e9d834b7ec6c4c5160116b5ba71e66897c14f238a82d7fb44165",
+          "sha256": "2fbad90dd0a5a17bb33e81c9e22b0ebbc0b2c6acdd43de59ba429966a05d14d9",
+          "sha1": "e6cd5b9e860d5c39d761a9b0449d4177bbd1e3ed",
+          "md5": "e638f691616c401fc0fcc2e9bae2dac8"
+        }
+      ]
+    }
+  ]
+}
