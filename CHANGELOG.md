@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1+fabric (2026-11-29)
+
+### Changed
+- Spooky Essence no longer drops now that Halloween is over. Essence you already have keeps working.
+
 ## 1.1.0+fabric (2026-11-27)
 
 ### New
