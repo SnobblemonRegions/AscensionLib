@@ -344,6 +344,47 @@ public final class WalletItems {
         return new Result(true, text + ".");
     }
 
+    /**
+     * Before a craft that the wallet alone cannot pay: redeems just the shortfall of each priced material from the vouchers the player carries,
+     * so raid and tower rewards still held as items count toward the price. A stack is shrunk by what was taken (a partly used stack keeps the
+     * rest of its batch). Returns what was credited; empty when the wallet already covers the price or nothing matching is carried.
+     */
+    public static Map<MaterialId, Long> depositShortfall(ServerPlayer player, Map<MaterialId, Long> price) {
+        var credited = new EnumMap<MaterialId, Long>(MaterialId.class);
+        var service = AscensionApi.service().orElse(null);
+        if (service == null) return credited;
+        var wallet = service.store().wallet(player.getUUID());
+        var inventory = player.getInventory();
+        for (var entry : price.entrySet()) {
+            var material = entry.getKey();
+            long short_ = entry.getValue() - wallet.balance(material);
+            for (int slot = 0; slot < inventory.getContainerSize() && short_ > 0; slot++) {
+                var stack = inventory.getItem(slot);
+                var parsed = parse(stack);
+                if (parsed.isEmpty() || parsed.get().batch() == null || parsed.get().material() != material) continue;
+                int take = (int) Math.min(short_, stack.getCount());
+                try {
+                    long got = service.store().redeemVoucher(UUID.randomUUID(), player.getUUID(), parsed.get().batch(), take).cost().getOrDefault(material, 0L);
+                    stack.shrink(take);
+                    if (stack.isEmpty()) inventory.setItem(slot, ItemStack.EMPTY);
+                    short_ -= got;
+                    if (got > 0) credited.merge(material, got, Long::sum);
+                } catch (StoreException | CraftException exception) {
+                    LOG.warn("Could not redeem a carried {} voucher toward a craft for {}: {}", material.id(), player.getGameProfile().getName(), exception.getMessage());
+                }
+            }
+        }
+        if (!credited.isEmpty()) LOG.info("{} paid part of a craft from carried vouchers: {}", player.getGameProfile().getName(), credited);
+        return credited;
+    }
+
+    /** Whether the wallet plus the vouchers the player carries cover every material of a price. */
+    public static boolean canAffordWithCarried(com.cobbleascend.domain.v1.MaterialWallet wallet, Map<MaterialId, Long> carried, Map<MaterialId, Long> price) {
+        for (var entry : price.entrySet())
+            if (wallet.balance(entry.getKey()) + carried.getOrDefault(entry.getKey(), 0L) < entry.getValue()) return false;
+        return true;
+    }
+
     /** Units of each voucher material the player is carrying right now (for the wallet page). */
     public static Map<MaterialId, Long> carriedVouchers(ServerPlayer player) {
         var out = new EnumMap<MaterialId, Long>(MaterialId.class);
