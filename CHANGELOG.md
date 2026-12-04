@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2+fabric (2026-12-04)
+
+### Fixed
+- Rewards no longer fill your inventory. You keep one stack of each material as items to trade; the rest goes straight into your wallet, with a chat line saying how much. With a full inventory, all of it goes to the wallet instead of dropping at your feet.
+
 ## 1.1.1+fabric (2026-11-29)
 
 ### Changed
