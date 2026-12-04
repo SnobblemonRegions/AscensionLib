@@ -6,6 +6,7 @@ import com.ascensionlib.ProfileService;
 import com.ascensionlib.Profiler;
 import com.ascensionlib.net.RateLimit;
 import com.ascensionlib.telemetry.BalanceLog;
+import com.ascensionlib.wallet.WalletItems;
 import com.ascensionlib.wallet.WalletWeb;
 import com.ascensionlib.web.WebSprites;
 import com.ascensionlib.web.WebUi;
@@ -140,6 +141,8 @@ public final class CraftNet {
     static CraftPayloads.View view(ServerPlayer player, Pokemon pokemon, ProfileService service, ProfileV1 profile, boolean open, String message) {
         var rules = service.rules();
         var wallet = service.store().wallet(player.getUUID());
+        // Raid and tower rewards arrive as voucher items; Overreach and Promote count the ones carried and deposit the shortfall on confirm.
+        var carried = WalletItems.carriedVouchers(player);
         var refineCost = rules.base().craftCost("refine");
         var reforgeCost = rules.base().craftCost("reforge");
         boolean canRefine = wallet.canAfford(MaterialId.of(refineCost));
@@ -160,7 +163,7 @@ public final class CraftNet {
                     : wallet.balance(MaterialId.RESONANCE_DUST) < perfectCost ? "Needs " + perfectCost + " Resonance Dust" : "";
             var overreachPrice = RankedProgression.overreachCost();
             String overreachBlock = slot.sealed() ? "Already attempted: sealed" : slot.rank() < 5 ? "Needs rank V" : slot.rolledValue() < band.max() ? "The value must be at the band maximum"
-                    : !wallet.canAfford(overreachPrice)
+                    : !WalletItems.canAffordWithCarried(wallet, carried, overreachPrice)
                     ? "Needs " + RankedProgression.OVERREACH_DUST + " Resonance Dust + " + RankedProgression.OVERREACH_FACETS + " Facets + "
                     + RankedProgression.OVERREACH_MARKS + " Tower Mark"
                     + (overreachPrice.containsKey(MaterialId.APEX_SHARD) ? " + " + overreachPrice.get(MaterialId.APEX_SHARD) + " Apex Shard" : "") : "";
@@ -190,7 +193,7 @@ public final class CraftNet {
             var step = rules.base().promotion(profile.rarity(), Tunables.current().threat().enabled());
             String block = profile.attunement() < step.attunement()
                     ? "Needs " + step.attunement() + " attunement (has " + profile.attunement() + ")"
-                    : !wallet.canAfford(MaterialId.of(step.cost())) ? "Needs " + describe(step.cost()) : "";
+                    : !WalletItems.canAffordWithCarried(wallet, carried, MaterialId.of(step.cost())) ? "Needs " + describe(step.cost()) : "";
             promotion = new CraftPayloads.Promotion(step.to().id(), new CraftPayloads.Price(step.cost().dust(), step.cost().facets(),
                     step.cost().cores(), step.cost().apex()), profile.attunement(), step.attunement(), block);
         }
@@ -221,7 +224,7 @@ public final class CraftNet {
                 wallet.balance(MaterialId.FACET), wallet.balance(MaterialId.ASCENSION_CORE), wallet.balance(MaterialId.SCOUTER), wallet.balance(MaterialId.TOWER_MARK),
                 new CraftPayloads.Price(refineCost.dust(), refineCost.facets(), refineCost.cores()),
                 new CraftPayloads.Price(reforgeCost.dust(), reforgeCost.facets(), reforgeCost.cores()), promotion, uniqueState, respec, slots, message, open, haunt(player, pokemon, service, wallet),
-                wallet.balance(MaterialId.APEX_SHARD), Tunables.current().threat().enabled() ? RankedProgression.OVERREACH_APEX : 0);
+                wallet.balance(MaterialId.APEX_SHARD) + carried.getOrDefault(MaterialId.APEX_SHARD, 0L), Tunables.current().threat().enabled() ? RankedProgression.OVERREACH_APEX : 0);
     }
 
     /** The Haunting row's data: what the Pokemon holds, what the next roll costs, and the ten Hauntings with their odds. */
@@ -289,6 +292,16 @@ public final class CraftNet {
             fail(player, request, "A Transcendent's power cannot be replaced.");
             return;
         }
+        long walletRevision = request.walletRevision();
+        if (request.kind().equals("overreach") || (request.kind().equals("promote") && before.get().rarity() != Rarity.MYTHICAL)) {
+            // The page counted carried vouchers toward this price; redeem just the shortfall now. Only when the wallet is still the one the
+            // player confirmed against, so a stale view still fails as stale; the craft then expects the revision this deposit produced.
+            var price = request.kind().equals("overreach") ? RankedProgression.overreachCost()
+                    : MaterialId.of(service.rules().base().promotion(before.get().rarity(), Tunables.current().threat().enabled()).cost());
+            var current = service.store().wallet(player.getUUID());
+            if (current.revision() == walletRevision && !current.canAfford(price) && !WalletItems.depositShortfall(player, price).isEmpty())
+                walletRevision = service.store().wallet(player.getUUID()).revision();
+        }
         CraftRequest craft;
         switch (request.kind()) {
             case "upgrade" -> craft = CraftRequest.upgrade(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), request.profileRevision(),
@@ -296,7 +309,7 @@ public final class CraftNet {
             case "refine" -> craft = CraftRequest.refine(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), request.profileRevision(),
                     request.walletRevision());
             case "overreach" -> craft = CraftRequest.overreach(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), request.profileRevision(),
-                    request.walletRevision());
+                    walletRevision);
             case "perfect" -> craft = CraftRequest.perfect(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), request.profileRevision(),
                     request.walletRevision());
             case "reforge" -> craft = CraftRequest.reforge(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), service.typesFor(pokemon),
@@ -308,7 +321,7 @@ public final class CraftNet {
             case "respec_unique" -> craft = CraftRequest.respecUnique(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), request.profileRevision(),
                     request.walletRevision());
             case "promote" -> craft = CraftRequest.promote(operation, player.getUUID(), pokemon.getUuid(), service.typesFor(pokemon),
-                    request.profileRevision(), request.walletRevision());
+                    request.profileRevision(), walletRevision);
             default -> { fail(player, request, "Unknown action."); return; }
         }
         try {
