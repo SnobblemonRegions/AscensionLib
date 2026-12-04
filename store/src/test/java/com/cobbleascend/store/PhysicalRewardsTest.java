@@ -71,4 +71,22 @@ class PhysicalRewardsTest {
         assertEquals(0L, s.wallet(player).balance(MaterialId.FACET));
         assertEquals(1, s.undeliveredVouchers(player).size());
     }
+
+    @Test void aBigRewardKeepsOneStackAsItemsAndTheRestGoesBackToTheWallet() {
+        // what the mod's delivery does: deposit the part past one stack, then hand over the stack, then mark the batch delivered
+        var s = open();
+        var rewards = new EncounterRewards(s);
+        rewards.physicalRewards(() -> true);
+        var player = UUID.randomUUID();
+        rewards.settle(win("tower-done", player, Map.of(MaterialId.RESONANCE_DUST, 1600L)));
+        var batch = s.undeliveredVouchers(player).get(0);
+        long rest = batch.outstanding() - com.cobbleascend.domain.v1.CurrencyItems.STACK;
+        var op = UUID.randomUUID();
+        s.redeemVoucher(op, player, batch.batchId(), rest);
+        s.redeemVoucher(op, player, batch.batchId(), rest);   // a retry of the same deposit after a crash
+        assertEquals(1536L, s.wallet(player).balance(MaterialId.RESONANCE_DUST), "past one stack, straight into the wallet, once");
+        assertEquals(64L, s.undeliveredVouchers(player).get(0).outstanding(), "the batch now backs exactly the one stack handed over");
+        s.markVoucherDelivered(batch.batchId());
+        assertTrue(s.undeliveredVouchers(player).isEmpty());
+    }
 }

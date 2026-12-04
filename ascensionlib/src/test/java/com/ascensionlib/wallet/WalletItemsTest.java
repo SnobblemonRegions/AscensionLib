@@ -91,4 +91,16 @@ class WalletItemsTest {
         assertTrue(WalletItems.parse(ItemStack.EMPTY).isEmpty());
         assertTrue(WalletItems.parse(new ItemStack(Items.AMETHYST_SHARD)).isEmpty(), "A plain amethyst shard is not a Facet");
     }
+
+    @Test void theOverflowLineSaysWhatWentIntoTheWalletAndWhere() {
+        var deposited = new java.util.EnumMap<MaterialId, Long>(MaterialId.class);
+        deposited.put(MaterialId.RESONANCE_DUST, 1536L);
+        deposited.put(MaterialId.FACET, 3L);
+        String line = WalletItems.overflowLine(deposited).getString();
+        String dust = CurrencyItems.spec(MaterialId.RESONANCE_DUST).name();
+        String facet = CurrencyItems.spec(MaterialId.FACET).name();
+        assertTrue(line.startsWith("[Wallet] +1,536 " + dust), line);
+        assertTrue(line.contains("+3 " + facet), line);
+        assertTrue(line.contains("went straight into your wallet") && line.contains("Wallet tab of your AscensionDex"), line);
+    }
 }
