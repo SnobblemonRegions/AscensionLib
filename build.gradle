@@ -5,7 +5,7 @@ plugins {
 }
 allprojects {
     group = 'com.cobbleascend'
-    version = '1.1.1+fabric'
+    version = '1.1.2+fabric'
 }
 subprojects {
     repositories { mavenCentral() }
