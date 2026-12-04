@@ -7,6 +7,8 @@ Writes (both committed):
   design/guide-generated.json   {facts, topics}: the in-game guide (wikiOnly topics left out); SnobbleGUIOverhaul's tools/sync_asc_guide.py copies it into
                                 the native Guide page (ascension_guide.json)
   docs/WIKI-HANDOFF.md                                             every topic as one Markdown document a wiki can be built from, plus the generated reference tables
+  design/index-generated.json   the AscensionDex Index tab's data (design/index.json plus the trait, theme, rarity, Unique and Transcendent data), with
+                                the suggested builds checked against the slot and family rules; SnobbleGUIOverhaul copies it into ascension_index.json
 
 Numbers: {placeholders} in guide.json are replaced from FACTS below, which reads the Java constants (so a changed rule changes the text) and the design JSON files.
 A placeholder with no fact is an error, so the guide never shows a stale or empty number. Pure Python, no libraries, deterministic.
@@ -21,6 +23,7 @@ J = ROOT / 'domain/src/main/java/com/cobbleascend/domain/v1'
 DESIGN = ROOT / 'design'
 OUT_JSON = ROOT / 'design/guide-generated.json'
 OUT_MD = ROOT / 'docs/WIKI-HANDOFF.md'
+OUT_INDEX = ROOT / 'design/index-generated.json'
 
 
 def load(path):
@@ -299,13 +302,79 @@ def render_md(guide, topics, facts):
     return '\n'.join(out)
 
 
+def resonance_themes():
+    """{affix id: theme name} from Resonance.java's static block, so the Index's themes are the ones battle uses."""
+    text = (J / 'Resonance.java').read_text(encoding='utf-8')
+    themes = {}
+    for m in re.finditer(r'theme\(Theme\.(\w+),([^;]*)\);', text):
+        for affix in re.findall(r'"(\w+)"', m.group(2)):
+            themes[affix] = m.group(1).capitalize()
+    if not themes:
+        raise SystemExit('cannot read the themes from Resonance.java')
+    return themes
+
+
+def build_index(balance):
+    """The AscensionDex Index tab (design/index.json plus the rules): every trait with its slot, theme, family, channel, rarity label and rank bands,
+    the theme multipliers and channel caps the bench adds up against, the rarity slot layouts, Uniques, Transcendent bases and the suggested builds."""
+    src = load(DESIGN / 'index.json')
+    affixes = load(DESIGN / 'affixes.json')['affixes']
+    ranked = load(DESIGN / 'ranked-catalog.json')
+    themes = resonance_themes()
+    rare, very_rare = src['labels']['rareAtOrBelow'], src['labels']['veryRareAtOrBelow']
+    traits = []
+    for a in affixes:
+        label = 'Very rare' if a['weight'] <= very_rare else 'Rare' if a['weight'] <= rare else ''
+        effect = a['condition']
+        # the catalog text already ends in " Rare." or " Very rare." for these; the label carries it instead, and the two must agree
+        suffix = re.search(r'\s(Very rare|Rare)\.$', effect)
+        if (suffix.group(1) if suffix else '') != label:
+            raise SystemExit(f"{a['id']}: weight {a['weight']} says {label or 'no label'} but its text says {suffix.group(1) if suffix else 'none'}")
+        if suffix:
+            effect = effect[:suffix.start()]
+        if a['channel'] not in src['channels']:
+            raise SystemExit(f"{a['id']}: channel {a['channel']} has no name in design/index.json")
+        traits.append({'id': a['id'], 'name': a['name'], 'slot': SLOT_NAMES[a['slot']], 'theme': themes.get(a['id'], ''), 'family': a['family'],
+                       'channel': a['channel'], 'label': label, 'effect': effect, 'ranks': ranked['ranks'][a['id']]})
+    by_id = {t['id']: t for t in traits}
+    rarities = [{'id': r['id'], 'name': rarity_name(r['id']), 'attack': r['prefixSlots'], 'guard': r['suffixSlots']} for r in balance['rarities']]
+    slots = {r['id']: r for r in rarities}
+    for b in src['builds']:
+        r = slots.get(b['rarity'])
+        if r is None:
+            raise SystemExit(f"build {b['id']}: unknown rarity {b['rarity']}")
+        missing = [t for t in b['traits'] if t not in by_id]
+        if missing:
+            raise SystemExit(f"build {b['id']}: unknown traits {missing}")
+        picked = [by_id[t] for t in b['traits']]
+        if sum(t['slot'] == 'Attack' for t in picked) != r['attack'] or sum(t['slot'] == 'Guard' for t in picked) != r['guard']:
+            raise SystemExit(f"build {b['id']}: does not fill {r['name']}'s {r['attack']} Attack and {r['guard']} Guard slots")
+        families = [t['family'] for t in picked]
+        if len(set(families)) != len(families):
+            raise SystemExit(f"build {b['id']}: two traits share a family")
+    two = java_const(J / 'Resonance.java', 'TWO_PIECES_PERCENT')
+    three = java_const(J / 'Resonance.java', 'THREE_PIECES_PERCENT')
+    t = load(DESIGN / 'transcendents.json')
+    uniques = {u['id']: u['name'] for u in ranked['uniques']}
+    return {
+        'traits': traits,
+        'themes': {'names': sorted(set(themes.values()), key=['Tempo', 'Toxin', 'Predator', 'Bulwark', 'Vitality'].index), 'twoPercent': two, 'threePercent': three},
+        'channels': [{'id': k, 'name': v, 'cap': balance['capsPercent'][k]} for k, v in src['channels'].items()],
+        'rarities': rarities,
+        'uniques': [{'name': u['name'], 'benefit': u['benefit'], 'drawback': u['drawback']} for u in ranked['uniques']],
+        'transcendents': [{'name': b.get('name', b['id'].replace('_', ' ').title()), 'from': [uniques.get(u, u) for u in b['uniques']], 'blurb': b['blurb']} for b in t['bases']],
+        'builds': [{k: b[k] for k in ('id', 'name', 'rarity', 'note', 'traits')} for b in src['builds']],
+    }
+
+
 def main():
     check = '--check' in sys.argv
     guide = load(DESIGN / 'guide.json')
     facts, towers, balance = build_facts()
     topics = resolve(guide, facts, towers, balance)
     game_topics = resolve(guide, facts, towers, balance, keep_live=True)
-    outputs = {OUT_JSON: render_json(game_topics, facts), OUT_MD: render_md(guide, topics, facts)}
+    outputs = {OUT_JSON: render_json(game_topics, facts), OUT_MD: render_md(guide, topics, facts),
+               OUT_INDEX: json.dumps(build_index(balance), indent=1, ensure_ascii=False) + '\n'}
     stale = []
     for path, text in outputs.items():
         current = path.read_text(encoding='utf-8') if path.exists() else None
