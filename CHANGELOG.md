@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3+fabric (2026-12-04)
+
+### Fixed
+- Promoting to Awakened or Radiant, and Overreach, now count the Apex Shards you carry as items. You no longer have to right-click each stack first: confirming takes just what is missing from your carried shards.
+
 ## 1.1.2+fabric (2026-12-04)
 
 ### Fixed
