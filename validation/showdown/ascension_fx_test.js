@@ -1257,6 +1257,81 @@ test('H11. hauntings: an unknown or malformed haunting is ignored and a payload 
   assert.ok(lost(b, 1) > lost(baseline, 1), 'the ninth and tenth effects are no longer cut off');
 });
 
+// ---- Yuletides (CobbleTowers P60, Snobblemas 2026): the event powers bought with Tinsel, in the Haunting's slot ----
+
+test('Y1. yuletide snowball_volley and fireside: Ice (or Fire) moves 10% stronger, other types untouched', async () => {
+  const hit = (move, fxPayload) => battle({teams: [HOLDER([move]), SNORLAX()], moves: ['move 1', 'move 1'], turns: 1, fx: fxPayload});
+  near(lost(await hit('icebeam', hauntFx('snowball_volley', 10)), 1) / lost(await hit('icebeam', undefined), 1), 1.10, 0.03, 'Ice with Snowball Volley');
+  near(lost(await hit('flamethrower', hauntFx('fireside', 10)), 1) / lost(await hit('flamethrower', undefined), 1), 1.10, 0.03, 'Fire with Fireside');
+  assert.strictEqual(lost(await hit('surf', hauntFx('snowball_volley', 10)), 1), lost(await hit('surf', undefined), 1), 'a Water move is untouched');
+});
+
+test('Y2. yuletide cocoa_warmth: Ice moves deal 10% less to it, and it cannot be frozen', async () => {
+  const hit = fxPayload => battle({teams: [HOLDER(['splash']), INFLICTOR(['icebeam'])], moves: ['move 1', 'move 1'], turns: 1, fx: fxPayload});
+  const warm = await hit(hauntFx('cocoa_warmth', 10));
+  const plain = await hit(undefined);
+  near(lost(warm, 0) / lost(plain, 0), 0.9, 0.03, 'Ice Beam is reduced by about 10%');
+  assert.strictEqual(mon(warm, 0).setStatus('frz'), false, 'a freeze is refused');
+  assert.ok(mon(plain, 0).setStatus('frz'), 'without it the freeze lands');
+});
+
+test('Y3. yuletide jingle: knocking out a foe raises Sp. Atk one stage', async () => {
+  const teams = [pack('Blastoise', U1, 'torrent', ['hydropump', 'splash'], 50), [pack('Magikarp', U2, 'swiftswim', ['splash'], 50, '1'), pack('Magikarp', U3, 'swiftswim', ['splash'], 50)].join(']')];
+  const b = await battle({teams, moves: ['move 1', 'move 1'], turns: 1, fx: hauntFx('jingle')});
+  assert.ok(count(b, '|faint|p2a') >= 1, 'the foe fainted');
+  assert.ok(count(b, '|-boost|p1a: ' + U1 + '|spa|1') >= 1, 'Sp. Atk rose');
+  assert.strictEqual(count(await battle({teams, moves: ['move 1', 'move 1'], turns: 1}), '|-boost|'), 0, 'no Yuletide, no boost');
+});
+
+test('Y4. yuletide peppermint: cures its own status once per battle, at the end of the turn', async () => {
+  const run = (turns, fxPayload) => battle({teams: [HOLDER(['splash']), INFLICTOR(['nuzzle'])], moves: ['move 1', 'move 1'], turns, fx: fxPayload});
+  const one = await run(1, hauntFx('peppermint'));
+  assert.ok(count(one, '|-curestatus|p1a: ' + U1 + '|par') >= 1, 'the paralysis was cured');
+  assert.strictEqual(mon(one, 0).status, '', 'no status after the first turn');
+  const two = await run(2, hauntFx('peppermint'));
+  assert.strictEqual(mon(two, 0).status, 'par', 'the second paralysis stays');
+  assert.strictEqual(mon(await run(1, undefined), 0).status, 'par', 'without it the paralysis stays');
+});
+
+test('Y5. yuletide mitten_guard: only the first contact hit of the battle is 15% lighter', async () => {
+  const run = (move, turns, fxPayload) => battle({teams: [HOLDER(['splash']), INFLICTOR([move])], moves: ['move 1', 'move 1'], turns, fx: fxPayload});
+  near(lost(await run('dragonclaw', 1, hauntFx('mitten_guard', 15)), 0) / lost(await run('dragonclaw', 1, undefined), 0), 0.85, 0.03, 'first contact hit');
+  const second = lost(await run('dragonclaw', 2, hauntFx('mitten_guard', 15)), 0) - lost(await run('dragonclaw', 1, hauntFx('mitten_guard', 15)), 0);
+  const secondPlain = lost(await run('dragonclaw', 2, undefined), 0) - lost(await run('dragonclaw', 1, undefined), 0);
+  near(second / secondPlain, 1.0, 0.04, 'the second contact hit is native');
+  assert.strictEqual(lost(await run('flamethrower', 1, hauntFx('mitten_guard', 15)), 0), lost(await run('flamethrower', 1, undefined), 0), 'a non-contact move is untouched');
+});
+
+test('Y6. yuletide hearthglow: below half HP it restores 1/16 of max HP at the end of the turn; above half it does not', async () => {
+  const low = await battle({teams: [HOLDER(['splash'], '40'), SNORLAX()], moves: ['move 1', 'move 1'], turns: 1, fx: hauntFx('hearthglow')});
+  assert.ok(mon(low, 0).maxhp > 80, 'the setup starts below half');
+  assert.strictEqual(mon(low, 0).hp, 40 + Math.floor(mon(low, 0).maxhp / 16));
+  const high = await battle({teams: [HOLDER(['splash'], '100'), SNORLAX()], moves: ['move 1', 'move 1'], turns: 1, fx: hauntFx('hearthglow')});
+  assert.strictEqual(mon(high, 0).hp, 100, 'above half, no heal');
+});
+
+test('Y7. yuletide sleigh_bells: +1 Speed the first time it enters the field, once', async () => {
+  const b = await battle({teams: [HOLDER(['splash']), SNORLAX()], moves: ['move 1', 'move 1'], turns: 2, fx: hauntFx('sleigh_bells')});
+  assert.strictEqual(count(b, '|-boost|p1a: ' + U1 + '|spe|1'), 1);
+  assert.strictEqual(count(await battle({teams: [HOLDER(['splash']), SNORLAX()], moves: ['move 1', 'move 1'], turns: 1}), '|-boost|'), 0);
+});
+
+test('Y8. yuletide north_star: a lethal foe move leaves 1 HP once per battle, with no boost', async () => {
+  const frail = [pack('Blastoise', U1, 'torrent', ['splash'], 50, '10'), INFLICTOR(['flamethrower', 'splash'])];
+  const first = await battle({teams: frail, moves: ['move 1', 'move 1'], turns: 1, fx: hauntFx('north_star')});
+  assert.strictEqual(mon(first, 0).hp, 1, 'survived at 1 HP');
+  assert.strictEqual(count(first, '|-boost|p1a'), 0, 'no stat rises');
+  const second = await battle({teams: frail, moves: ['move 1', 'move 1'], turns: 2, fx: hauntFx('north_star')});
+  assert.strictEqual(mon(second, 0).hp, 0, 'the second lethal hit is not stopped');
+});
+
+test('Y9. yuletide gift_of_snow: entering starts Snow, and its Ice moves are 20% stronger while it snows', async () => {
+  const hit = fxPayload => battle({teams: [HOLDER(['icebeam']), SNORLAX()], moves: ['move 1', 'move 1'], turns: 1, fx: fxPayload});
+  const snowy = await hit(hauntFx('gift_of_snow', 20));
+  assert.ok(count(snowy, '|-weather|Snow') >= 1, 'it started to snow');
+  near(lost(snowy, 1) / lost(await hit(undefined), 1), 1.20, 0.03, 'Ice Beam in its snow');
+});
+
 // ---- the affix expansion (docs/AFFIX-EXPANSION-DESIGN.md): 20 base affixes ----
 /** The exact HP values (not the spectator's /100 ones) the log shows for side `side`'s active Pokemon after each damage line. */
 const exactHits = (b, side) => {

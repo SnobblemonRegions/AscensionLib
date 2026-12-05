@@ -94,10 +94,10 @@ public final class BattleFxPlanner {
         for (var actor : actors) {
             if (actor.kind() != Kind.PLAYER) continue;
             for (var combatant : actor.pokemon()) {
-                var haunting = hauntingOf.apply(combatant.originalId()).flatMap(Hauntings::byId);
+                var haunting = hauntingOf.apply(combatant.originalId()).flatMap(EventFamily::power);   // a Haunting or a Yuletide
                 if (haunting.isEmpty()) continue;
                 var effects = new ArrayList<BattleFx.Effect>();
-                effects.add(new BattleFx.Effect(haunting.get().id(), Hauntings.effectPercent(haunting.get().id()), null));
+                effects.add(new BattleFx.Effect(haunting.get().id(), EventFamily.effectPercent(haunting.get().id()), null));
                 effects.addAll(result.getOrDefault(combatant.effectedId(), List.of()));
                 result.put(combatant.effectedId(), effects);
             }

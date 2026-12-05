@@ -70,7 +70,14 @@ public final class CraftPayloads {
      * counts the rolls it has had, {@code cost} is the Spooky Essence the next one takes and {@code block} the reason it cannot be rolled now (empty when it can).
      */
     public record HauntView(boolean show, long essence, String id, String name, boolean rare, String effect, int rolls, long cost, String block,
-                            List<HauntOption> all) {}
+                            List<HauntOption> all, String family, String familyLabel, String currency, String currencyId) {
+
+        /** The Halloween row as it was before Snobblemas (the family fields filled in for it). */
+        public HauntView(boolean show, long essence, String id, String name, boolean rare, String effect, int rolls, long cost, String block,
+                         List<HauntOption> all) {
+            this(show, essence, id, name, rare, effect, rolls, cost, block, all, "haunting", "Haunting", "Spooky Essence", "spooky_essence");
+        }
+    }
 
     /** Server to page: how a confirmed craft ended. On success the slot before and after; on failure only the reason. */
     public record Done(String operationId, boolean ok, String message, String slotId, String oldName, int oldRank, int oldValue,

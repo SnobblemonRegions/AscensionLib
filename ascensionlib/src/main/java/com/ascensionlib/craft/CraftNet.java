@@ -20,6 +20,8 @@ import com.cobbleascend.domain.v1.ProfileV1;
 import com.cobbleascend.domain.v1.RankedProgression;
 import com.cobbleascend.domain.v1.RankedRules;
 import com.ascensionlib.event.HalloweenEvent;
+import com.ascensionlib.event.SnobblemasEvent;
+import com.cobbleascend.domain.v1.EventFamily;
 import com.cobbleascend.domain.v1.Hauntings;
 import com.cobbleascend.domain.v1.Tunables;
 import com.cobbleascend.store.CraftRequest;
@@ -227,21 +229,33 @@ public final class CraftNet {
                 wallet.balance(MaterialId.APEX_SHARD) + carried.getOrDefault(MaterialId.APEX_SHARD, 0L), Tunables.current().threat().enabled() ? RankedProgression.OVERREACH_APEX : 0);
     }
 
-    /** The Haunting row's data: what the Pokemon holds, what the next roll costs, and the ten Hauntings with their odds. */
+    /**
+     * The event row's data: the family it offers (Yuletides through Snobblemas, Hauntings otherwise: {@link #familyOf}), what the Pokemon holds in
+     * its one event slot, what the next roll costs, and the family's ten powers with their odds.
+     */
     static CraftPayloads.HauntView haunt(ServerPlayer player, Pokemon pokemon, ProfileService service, com.cobbleascend.domain.v1.MaterialWallet wallet) {
-        long essence = wallet.balance(MaterialId.SPOOKY_ESSENCE);
-        var held = service.hauntingOf(pokemon.getUuid()).flatMap(Hauntings::byId);
-        int rolls = service.hauntingRolls(pokemon.getUuid());
-        long cost = Hauntings.cost(rolls);
-        boolean show = HalloweenEvent.showHaunting(essence, held.isPresent(), HalloweenEvent.isOpen());
-        String block = essence < cost ? "Needs " + cost + " Spooky Essence" : "";
+        var family = familyOf(pokemon, service, wallet);
+        long balance = wallet.balance(family.currency());
+        var held = service.hauntingOf(pokemon.getUuid()).flatMap(EventFamily::power);
+        int rolls = service.eventRolls(pokemon.getUuid(), family);
+        long cost = family.cost(rolls);
+        boolean show = family == EventFamily.YULETIDE
+                || HalloweenEvent.showHaunting(balance, held.isPresent(), HalloweenEvent.isOpen());
+        String block = balance < cost ? "Needs " + cost + " " + family.currencyName() : "";
         var all = new ArrayList<CraftPayloads.HauntOption>();
-        // Hidden rows carry no list, so the ten Hauntings do not reach a client before the event.
-        if (show) for (var h : Hauntings.all())
+        // Hidden rows carry no list, so a family's powers do not reach a client before its event.
+        if (show) for (var h : family.all())
             all.add(new CraftPayloads.HauntOption(h.id(), h.name(), h.rare(), h.effect(),
-                    h.rare() ? h.weight() / 10.0 : Math.round(h.weight() * (1000 - Hauntings.RARE_PERMILLE)) / 100.0 / 10.0));
-        return new CraftPayloads.HauntView(show, essence, held.map(Hauntings.Haunting::id).orElse(""), held.map(Hauntings.Haunting::name).orElse(""),
-                held.map(Hauntings.Haunting::rare).orElse(false), held.map(Hauntings.Haunting::effect).orElse(""), rolls, cost, block, all);
+                    h.rare() ? h.weight() / 10.0 : Math.round(h.weight() * (1000 - family.rarePermille())) / 100.0 / 10.0));
+        return new CraftPayloads.HauntView(show, balance, held.map(Hauntings.Haunting::id).orElse(""), held.map(Hauntings.Haunting::name).orElse(""),
+                held.map(Hauntings.Haunting::rare).orElse(false), held.map(Hauntings.Haunting::effect).orElse(""), rolls, cost, block, all,
+                family.id(), family.label(), family.currencyName(), family.currency().id());
+    }
+
+    /** The family the event row offers for this Pokemon now; the roll uses the same, so the page never chooses it. */
+    static EventFamily familyOf(Pokemon pokemon, ProfileService service, com.cobbleascend.domain.v1.MaterialWallet wallet) {
+        boolean holdsYuletide = service.hauntingOf(pokemon.getUuid()).flatMap(EventFamily::of).filter(f -> f == EventFamily.YULETIDE).isPresent();
+        return SnobblemasEvent.familyShown(wallet.balance(MaterialId.TINSEL), holdsYuletide, SnobblemasEvent.isOpen());
     }
 
     static String describe(Cost cost) {
@@ -391,12 +405,13 @@ public final class CraftNet {
     /** A Haunting roll: the same store transaction as {@code /ascend haunt}; the page learns the result from {@code craftDone} (newName is the Haunting). */
     private static void haunt(ServerPlayer player, ProfileService service, Pokemon pokemon, CraftPayloads.Confirm request) {
         try {
-            var haunting = service.haunt(player, pokemon);
-            LOG.info("Player {} haunted Pokemon {} with {} from the upgrade screen", player.getUUID(), pokemon.getUuid(), haunting.id());
+            var family = familyOf(pokemon, service, service.store().wallet(player.getUUID()));
+            var haunting = service.haunt(player, pokemon, family);
+            LOG.info("Player {} gave Pokemon {} the {} {} from the upgrade screen", player.getUUID(), pokemon.getUuid(), family.label(), haunting.id());
             WebUi.emit(player, "craftDone", new CraftPayloads.Done(request.operationId(), true, "", "", "", 0, 0, haunting.name(), haunting.rare() ? 1 : 0, 0, false));
             if (haunting.rare()) {
-                var announcement = Component.literal("[Haunting] " + player.getGameProfile().getName() + "'s " + pokemon.getDisplayName(false).getString()
-                        + " awakened a Rare Haunting: " + haunting.name() + "!");
+                var announcement = Component.literal("[" + family.label() + "] " + player.getGameProfile().getName() + "'s " + pokemon.getDisplayName(false).getString()
+                        + (family == EventFamily.YULETIDE ? " unwrapped a Rare Yuletide: " : " awakened a Rare Haunting: ") + haunting.name() + "!");
                 for (var online : player.getServer().getPlayerList().getPlayers()) online.sendSystemMessage(announcement);
             }
             sendView(player, pokemon, false, "");
