@@ -182,6 +182,7 @@ public final class ScoutEncounters {
         Encounter encounter = ACTIVE.get(encounterId);
         if (encounter == null || !encounter.participants.remove(player)) return;
         ARMED.remove(player, encounterId);
+        com.ascensionlib.stats.AscStats.encounterLeft(encounterId, player);
         push(player);
     }
 
@@ -288,6 +289,8 @@ public final class ScoutEncounters {
             LOG.error("Scouter use failed for {} on {}", player, subjectId, exception);
             return "The Scouter could not be used right now. You were not charged.";
         }
+        com.ascensionlib.stats.AscStats.scouterUsed(player, encounterId, subjectId, result.status().name().toLowerCase(java.util.Locale.ROOT),
+                scope == ScoutingService.Scope.SHARED, encounterId.startsWith(WILD_PREFIX));
         switch (result.status()) {
             case REVEALED -> {
                 if (scope == ScoutingService.Scope.SHARED) encounter.participants.forEach(ScoutEncounters::push);
@@ -345,6 +348,7 @@ public final class ScoutEncounters {
                 session.enemies.put(index, new Enemy(snapshot, species.getName(), species.getResourceIdentifier().toString(), Math.max(1, pokemon.getLevel()),
                         List.copyOf(types), baseStats(species), false));
                 while (session.enemies.size() > WILD_CAP) session.enemies.remove(((TreeMap<Integer, Enemy>) session.enemies).firstKey());
+                com.ascensionlib.stats.AscStats.wildLooked(player.getUUID());
             } catch (RuntimeException exception) {
                 LOG.warn("Could not rate wild {} for {}: {}", subject, player.getUUID(), exception.toString());
                 return WildDeclared.no("That Pokémon cannot be rated right now.");
