@@ -30,6 +30,10 @@ repositories {
         forRepository { maven { url = 'https://api.modrinth.com/maven' } }
         filter { includeGroup 'maven.modrinth' }
     }
+    exclusiveContent {
+        forRepository { maven { url = file('libs/maven') } }
+        filter { includeGroup 'com.snobble' }
+    }
 }
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.1'
@@ -57,6 +61,10 @@ dependencies {
     include project(':store')
     // Loom includes only the named artifact, so the pinned JDBC driver is nested explicitly.
     include 'org.xerial:sqlite-jdbc:3.53.4.0'
+    // Snobble Stats (../snobble-stats): the player stats and event log shared with CobbleRaids and CobbleTowers. Plain Java, nested
+    // in the jar; Fabric Loader keeps one copy, the newest, when several mods carry it.
+    implementation 'com.snobble:snobble-stats:1.0.0'
+    include 'com.snobble:snobble-stats:1.0.0'
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

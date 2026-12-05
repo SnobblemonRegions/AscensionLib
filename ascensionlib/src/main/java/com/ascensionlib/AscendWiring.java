@@ -306,6 +306,7 @@ final class AscendWiring {
                                 .then(Commands.argument("enemy", IntegerArgumentType.integer(1, 16))
                                         .executes(ctx -> scoutUse(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "enemy"))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
+                        .then(com.ascensionlib.stats.StatsCommand.node(com.ascensionlib.stats.AscStats::sink))
                         .then(Commands.literal("inspect")
                                 .executes(ctx -> inspect(ctx.getSource(), 1))
                                 .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
