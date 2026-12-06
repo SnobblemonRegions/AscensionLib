@@ -32,6 +32,19 @@ _Avoid_: Seventh rarity, native ability.
 
 **Unique classification**: The additional display designation of a Pokémon with an installed Unique affix, such as Rare · Unique.
 
+**Prestige rank**: How many times a Pokémon has been reset from level 100 back to level 1 by SnobblePrestige, stored on the Pokémon (`snobbleprestige_rank`). Endless. It unlocks Imprint slots and raises the Imprint tier ceiling; AscensionLib only reads it.
+_Avoid_: Ascension rarity, affix rank.
+
+**Imprint**: A build-defining trait rolled on a prestiged Pokémon, with a value inside one of five tiers. Separate from ordinary affixes and the Unique.
+_Avoid_: Affix, Unique.
+
+**Imprint slot**: One of up to four stable positions (`imprint:0` to `imprint:3`) unlocked at prestige ranks 1, 3, 6 and 10.
+
+**Imprint tier**: The strength band of an Imprint's roll, 1 to 5, capped by the Pokémon's prestige rank (`min(5, 1 + rank / 3)`).
+_Avoid_: Rank when referring to Imprint strength (an affix rank is bought with milestone credits).
+
+**Imprint reroll**: Rerolling every Imprint of a Pokémon except an optional locked one, paid for in one amount of Imprint Catalysts. A slot that keeps missing the top two tiers is forced into them after a threshold (pity).
+
 **Promotion**: Permanent advancement by one ascension rarity, retaining existing affixes and unlocking an additional slot.
 
 **Attunement**: Battle-earned progress toward the next promotion, tied to the individual Pokémon.

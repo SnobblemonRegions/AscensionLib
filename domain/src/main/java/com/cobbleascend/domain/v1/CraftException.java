@@ -7,7 +7,13 @@ public final class CraftException extends IllegalArgumentException {
         MAX_RARITY, UNKNOWN_UNIQUE, UNIQUE_PRESENT, NO_UNIQUE, SAME_UNIQUE, INVALID_LEVEL,
         INSUFFICIENT_FUNDS, WALLET_OVERFLOW, INVALID_AMOUNT, UNKNOWN_SPECIES,
         FUSION_SAME_POKEMON, FUSION_HOST_RARITY, FUSION_HOST_RANKS, FUSION_DONOR_RARITY, ALREADY_TRANSCENDENT,
-        NOT_MAX_RANK, AT_BAND_MAX, NOT_AT_BAND_MAX, SLOT_SEALED, RESPEC_SEALED, NOTHING_TO_RESPEC
+        NOT_MAX_RANK, AT_BAND_MAX, NOT_AT_BAND_MAX, SLOT_SEALED, RESPEC_SEALED, NOTHING_TO_RESPEC,
+        /** Imprints: the Pokemon has no prestige rank yet, so no Imprint slot is unlocked. */
+        NO_IMPRINT_SLOT,
+        /** Imprints: a lock was asked for but there is no other Imprint to lock. */
+        NOTHING_TO_LOCK,
+        /** Imprints: every Imprint family is already taken by the Pokemon's other Imprints. */
+        NO_ELIGIBLE_IMPRINT
     }
 
     private final Reason reason;
