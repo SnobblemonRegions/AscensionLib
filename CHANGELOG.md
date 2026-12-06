@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4+fabric (2026-12-05)
+
+### New
+- Snobblemas: Tinsel, the Tinselpeak event material (capped at 60 a day), the Gift Box, ten Yuletide affixes sharing the event slot with the Hauntings, and the Christmas Star title.
+- Developer player stats (Snobble Stats) are back in the release build, read with `/ascend admin devstats`. Players never see them.
+
 ## 1.1.3+fabric (2026-12-04)
 
 ### Fixed
