@@ -161,6 +161,20 @@
         "Earned from the World Boss; trade it",
         "freely. It works after the event ends."
       ]
+    },
+    "tinsel": {
+      "base": "minecraft:firework_star",
+      "model": 8115,
+      "name": "Tinsel",
+      "color": "#f2c765",
+      "rarity": "epic",
+      "kind": "Event",
+      "lore": [
+        "Snobblemas 2026. Spent on a Pokemon",
+        "to give it a random Yuletide affix.",
+        "Earned in Tinselpeak; trade it",
+        "freely. It works after the event ends."
+      ]
     }
   },
   "rarities": {

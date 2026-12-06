@@ -53,6 +53,9 @@ const OUTGOING = {
   executioner: (fx, user, target) => hpFraction(target) <= 0.5,
   opening_strike: (fx, user, target, move, hit, ctx) => ctx.firstMove,
   midnight_howl: (fx, user, target, move, hit, ctx) => ctx.firstMove,   // a Haunting: the holder's first attack of the battle
+  snowball_volley: (fx, user, target, move) => move.type === 'Ice',     // a Yuletide
+  fireside: (fx, user, target, move) => move.type === 'Fire',           // a Yuletide
+  gift_of_snow: (fx, user, target, move, hit, ctx) => move.type === 'Ice' && ctx.snow,   // a Yuletide: its Ice moves while it snows
   super_effective_force: (fx, user, target, move, hit) => hit.typeMod > 0,
   transcend_offense: (fx, user, target, move) => move.type === fx.t,
   // the affix expansion (docs/AFFIX-EXPANSION-DESIGN.md)
@@ -73,6 +76,8 @@ const INCOMING = {
   status_guard: (fx, holder) => !!holder.status,
   opening_guard: (fx, holder, attacker, move, hit, state) => !state.hitTaken,
   spectral_veil: (fx, holder, attacker, move) => move.type === 'Normal' || move.type === 'Fighting',   // a Haunting
+  cocoa_warmth: (fx, holder, attacker, move) => move.type === 'Ice',                                   // a Yuletide
+  mitten_guard: (fx, holder, attacker, move, hit, state) => state.contactNow && !state.contactTaken,   // a Yuletide: the first contact hit
   iron_resolve: () => true,
   resilient_hide: (fx, holder, attacker, move, hit) => hit.typeMod > 0,
   physical_bulwark: (fx, holder, attacker, move) => move.category === 'Physical',
@@ -174,8 +179,15 @@ const LANTERN_FRACTION = 8;   // Pumpkin Lantern and Trick or Treat restore 1/8 
 const CHILL_DIVISOR = 16;     // Graveyard Chill: a foe that makes contact loses 1/16 of its max HP
 const REAPER_FRACTION = 3;    // Reaper's Toll restores 1/3 of max HP after a KO
 
+// Yuletides (CobbleTowers P60, Snobblemas 2026): the event powers bought with Tinsel, in the same event slot as a Haunting. Snowball Volley,
+// Fireside and Mitten Guard are channel effects (tables above), Cocoa Warmth and Gift of Snow are partly; the rest are small mechanics handled by
+// applyYuletides. All fixed and bounded.
+const YULE_MECHANICS = new Set(['hearthglow', 'cocoa_warmth', 'jingle', 'peppermint', 'sleigh_bells', 'north_star', 'gift_of_snow']);
+const HEARTH_DIVISOR = 16;    // Hearthglow restores 1/16 of max HP at the end of a turn below half HP
+const SNOW_WEATHERS = new Set(['snow', 'snowscape', 'hail']);
+
 const HANDLED = new Set([...Object.keys(OUTGOING), ...Object.keys(INCOMING), ...Object.keys(HEALING),
-  ...Object.keys(POTENCY), RENDING, ...Object.keys(UNIQUES), ...MECHANICS, ...HAUNT_MECHANICS, AURA]);
+  ...Object.keys(POTENCY), RENDING, ...Object.keys(UNIQUES), ...MECHANICS, ...HAUNT_MECHANICS, ...YULE_MECHANICS, AURA]);
 for (const id of INTERNAL) HANDLED.delete(id);   // only a validated transcendent may create these
 
 function clamp(value, low, high, fallback) {
@@ -282,7 +294,7 @@ function apply(battle, payload) {
   if (!byUuid.size) return 0;
   const state = new Map();
   const stateOf = mon => {
-    if (!state.has(mon)) state.set(mon, {hitTaken: false, hardening: 0, hardenKeys: new Set()});
+    if (!state.has(mon)) state.set(mon, {hitTaken: false, contactNow: false, contactTaken: false, hardening: 0, hardenKeys: new Set()});
     return state.get(mon);
   };
   const of = (mon, table) => (byUuid.get(mon.uuid) || []).filter(fx => Object.prototype.hasOwnProperty.call(table, fx.i));
@@ -337,11 +349,13 @@ function apply(battle, payload) {
       try {
         if (typeof damage !== 'number' || !(damage > 0) || !pokemon || !target || !move) return damage;
         const hit = target.getMoveHitData(move);
-        const ctx = {firstMove: pokemon.activeMoveActions <= 1, contact: contactOf(move, pokemon, target)};
+        const ctx = {firstMove: pokemon.activeMoveActions <= 1, contact: contactOf(move, pokemon, target), snow: SNOW_WEATHERS.has(weatherNow())};
         const out = of(pokemon, OUTGOING).filter(fx => OUTGOING[fx.i](fx, pokemon, target, move, hit, ctx)).map(fx => fx.p);
         const holder = stateOf(target);
+        holder.contactNow = ctx.contact;
         const inc = of(target, INCOMING).filter(fx => INCOMING[fx.i](fx, target, pokemon, move, hit, holder)).map(fx => fx.p);
         if (byUuid.has(target.uuid)) holder.hitTaken = true;   // opening_guard: only the first damaging hit of the battle
+        if (byUuid.has(target.uuid) && ctx.contact) holder.contactTaken = true;   // mitten_guard: only the first contact hit
         const weather = weatherNow();
         if (has(pokemon, 'stormcaller') && WEATHER_TYPE[weather] === move.type) out.push(STORM_BONUS * bScale(pokemon, 'stormcaller'));
         // The second batch of Uniques: benefits in their channel.
@@ -498,6 +512,7 @@ function apply(battle, payload) {
   applyMechanics(battle, byUuid, of, has, momentum);
   applyExpansion(battle, byUuid, caps, of, has, stateOf, rawHeal, {marks, enteredTurn, bScale, dScale, drawback});
   applyHauntings(battle, byUuid, of, has);
+  applyYuletides(battle, byUuid, has);
   transcend = applyTranscendents({battle, byUuid, weatherNow, rawHeal, shared});
   return byUuid.size;
 }
@@ -1308,6 +1323,137 @@ function applyHauntings(battle, byUuid, of, has) {
           restore(holder, Math.floor(holder.maxhp / REAPER_FRACTION));
           const stat = holder.storedStats && holder.storedStats.spa > holder.storedStats.atk ? 'spa' : 'atk';
           battle.boost({[stat]: 1}, holder, holder, effectOf('ascensionreaper', "Reaper's Toll"), true);
+        } catch (err) { /* fail open */ }
+      }
+      return result;
+    };
+  }
+}
+
+/**
+ * The Yuletides that are mechanics rather than channel effects: Hearthglow, Peppermint, Sleigh Bells, Gift of Snow's snowfall, Cocoa Warmth's
+ * freeze guard, North Star and Jingle. Built the way applyHauntings is: each hook is installed only when some Pokemon holds the Yuletide, wraps
+ * the engine's own method, fails open to the native result, and heals through plain log lines.
+ */
+function applyYuletides(battle, byUuid, has) {
+  const holds = ids => [...byUuid.values()].some(list => list.some(fx => ids.includes(fx.i)));
+  if (!holds([...YULE_MECHANICS])) return;
+  const effectOf = (id, name) => ({id, name, fullname: name, effectType: 'Status'});
+  const holders = [];
+  for (const side of battle.sides) {
+    if (!side) continue;
+    for (const holder of side.pokemon) if (byUuid.has(holder.uuid)) holders.push(holder);
+  }
+  const isFoeMove = (source, target, effect) => !!source && source !== target && source.side !== target.side &&
+    !!effect && typeof effect === 'object' && effect.effectType === 'Move';
+  const restore = (mon, amount) => {
+    try {
+      if (mon.hp > 0 && mon.hp < mon.maxhp && mon.heal(Math.max(1, amount))) battle.add('-heal', mon, mon.getHealth);
+    } catch (err) { /* fail open */ }
+  };
+  const once = new Map();   // holder -> {peppermint, belled, starred}: the once-per-battle powers already spent
+
+  const spent = mon => {
+    if (!once.has(mon)) once.set(mon, {peppermint: false, belled: false, starred: false});
+    return once.get(mon);
+  };
+
+  // ---- hearthglow and peppermint: at the end of each turn ----
+  if (holds(['hearthglow', 'peppermint']) && typeof battle.residualEvent === 'function') {
+    const rawResidual = battle.residualEvent;
+    battle.residualEvent = function (eventid) {
+      const result = rawResidual.apply(this, arguments);
+      if (eventid !== 'Residual') return result;
+      for (const holder of holders) {
+        try {
+          if (!(holder.hp > 0) || !holder.isActive) continue;
+          if (has(holder, 'hearthglow') && holder.hp * 2 < holder.maxhp) restore(holder, Math.floor(holder.maxhp / HEARTH_DIVISOR));
+          if (has(holder, 'peppermint') && holder.status && !spent(holder).peppermint) {
+            spent(holder).peppermint = true;
+            note(battle, `${holder.name}'s Peppermint clears its head!`);
+            holder.cureStatus();
+          }
+        } catch (err) { /* fail open */ }
+      }
+      return result;
+    };
+  }
+
+  // ---- sleigh bells and gift of snow: on entering the field (the leads entered before this module installed) ----
+  if (holds(['sleigh_bells', 'gift_of_snow'])) {
+    const enter = pokemon => {
+      try {
+        if (!pokemon || !(pokemon.hp > 0)) return;
+        if (has(pokemon, 'sleigh_bells') && !spent(pokemon).belled) {
+          spent(pokemon).belled = true;
+          battle.boost({spe: 1}, pokemon, pokemon, effectOf('ascensionsleighbells', 'Sleigh Bells'), true);
+        }
+        if (has(pokemon, 'gift_of_snow') && battle.field && typeof battle.field.setWeather === 'function' && !SNOW_WEATHERS.has(String(battle.field.weather || ''))) {
+          battle.field.setWeather('snow', pokemon, effectOf('ascensiongiftofsnow', 'Gift of Snow'));
+        }
+      } catch (err) { /* fail open */ }
+    };
+    const actions = battle.actions;
+    if (actions && typeof actions.runSwitch === 'function') {
+      const rawRunSwitch = actions.runSwitch;
+      actions.runSwitch = function (pokemon) {
+        const result = rawRunSwitch.apply(this, arguments);
+        enter(pokemon);
+        return result;
+      };
+    }
+    for (const side of battle.sides) {
+      if (!side) continue;
+      for (const lead of side.active) if (lead && lead.isActive && battle.turn <= 1) enter(lead);
+    }
+  }
+
+  // ---- cocoa warmth: the holder cannot be frozen ----
+  for (const holder of holders) {
+    if (!has(holder, 'cocoa_warmth') || typeof holder.setStatus !== 'function') continue;
+    const rawSetStatus = holder.setStatus;
+    holder.setStatus = function (status) {
+      try {
+        const id = typeof status === 'string' ? status : status && status.id;
+        if (id === 'frz') return false;
+      } catch (err) { /* fail open */ }
+      return rawSetStatus.apply(this, arguments);
+    };
+  }
+
+  // ---- north star: once per battle a foe's knockout hit leaves the holder at 1 HP ----
+  for (const holder of holders) {
+    if (!has(holder, 'north_star')) continue;
+    const rawDamage = holder.damage;
+    holder.damage = function (d, source, effect) {
+      let amount = d;
+      try {
+        if (!spent(this).starred && this.hp > 1 && typeof d === 'number' && d >= this.hp && isFoeMove(source, this, effect)) {
+          spent(this).starred = true;
+          amount = this.hp - 1;
+          note(battle, `${this.name} is guided by the North Star and holds on!`);
+        }
+      } catch (err) { amount = d; }
+      return rawDamage.call(this, amount, source, effect);
+    };
+  }
+
+  // ---- jingle: a direct move of the holder fainted a foe -> +1 Sp. Atk ----
+  if (holds(['jingle']) && typeof battle.faintMessages === 'function') {
+    const rawFaint = battle.faintMessages;
+    battle.faintMessages = function () {
+      const ringers = [];
+      try {
+        for (const entry of this.faintQueue) {
+          if (entry && entry.source && entry.effect && entry.effect.effectType === 'Move' && entry.source !== entry.target &&
+              entry.source.side !== entry.target.side && has(entry.source, 'jingle')) ringers.push(entry.source);
+        }
+      } catch (err) { /* fail open */ }
+      const result = rawFaint.apply(this, arguments);
+      for (const holder of ringers) {
+        try {
+          if (!(holder.hp > 0) || holder.fainted) continue;
+          battle.boost({spa: 1}, holder, holder, effectOf('ascensionjingle', 'Jingle'), true);
         } catch (err) { /* fail open */ }
       }
       return result;

@@ -209,7 +209,18 @@ public final class ProfileService {
 
     /** What the next Haunting roll on this Pokemon costs in Spooky Essence: 1, then 3, 5 and 8. */
     public long nextHauntingCost(UUID pokemonId) {
-        return Hauntings.cost(store.haunting(pokemonId).map(com.cobbleascend.store.HauntingRecord::rolls).orElse(0));
+        return nextEventCost(pokemonId, com.cobbleascend.domain.v1.EventFamily.HAUNTING);
+    }
+
+    /** How many rolls this Pokemon has had in {@code family} (0 when its event power, if any, is of the other family). */
+    public int eventRolls(UUID pokemonId, com.cobbleascend.domain.v1.EventFamily family) {
+        return store.haunting(pokemonId)
+                .map(record -> com.cobbleascend.domain.v1.EventFamily.rollsIn(family, record.hauntingId(), record.rolls())).orElse(0);
+    }
+
+    /** What the next roll in {@code family} on this Pokemon costs, in the family's currency. */
+    public long nextEventCost(UUID pokemonId, com.cobbleascend.domain.v1.EventFamily family) {
+        return family.cost(eventRolls(pokemonId, family));
     }
 
     /**
@@ -218,6 +229,14 @@ public final class ProfileService {
      * Spooky Essence.
      */
     public Hauntings.Haunting haunt(ServerPlayer player, Pokemon pokemon) {
+        return haunt(player, pokemon, com.cobbleascend.domain.v1.EventFamily.HAUNTING);
+    }
+
+    /**
+     * Spends the family's currency to give a Pokemon of the player's a random event power of that family (a Haunting, a Yuletide) in its one event
+     * slot, replacing the one it has. Same rules and refusals as the Haunting roll.
+     */
+    public Hauntings.Haunting haunt(ServerPlayer player, Pokemon pokemon, com.cobbleascend.domain.v1.EventFamily family) {
         if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !owns(player, pokemon))
             throw new IllegalArgumentException("That Pokemon is not yours");
         if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
@@ -225,9 +244,9 @@ public final class ProfileService {
             throw new IllegalStateException("Not during a battle");
         if (reconcile(pokemon).isEmpty()) throw new IllegalStateException("That Pokemon has no ascension profile");
         UUID id = pokemon.getUuid();
-        long price = nextHauntingCost(id);
+        long price = nextEventCost(id, family);
         try {
-            var outcome = store.haunt(UUID.randomUUID(), player.getUUID(), id, store.wallet(player.getUUID()).revision());
+            var outcome = store.haunt(UUID.randomUUID(), player.getUUID(), id, store.wallet(player.getUUID()).revision(), family);
             try {
                 project(pokemon, outcome.profile());
             } catch (RuntimeException exception) {
@@ -235,11 +254,11 @@ public final class ProfileService {
             }
         } catch (CraftException exception) {
             if (exception.reason() == CraftException.Reason.INSUFFICIENT_FUNDS)
-                throw new IllegalStateException("You need " + price + " Spooky Essence for this roll");
+                throw new IllegalStateException("You need " + price + " " + family.currencyName() + " for this roll");
             throw exception;
         }
-        return store.haunting(id).flatMap(record -> Hauntings.byId(record.hauntingId()))
-                .orElseThrow(() -> new IllegalStateException("The Haunting was recorded but could not be read"));
+        return store.haunting(id).flatMap(record -> com.cobbleascend.domain.v1.EventFamily.power(record.hauntingId()))
+                .orElseThrow(() -> new IllegalStateException("The " + family.label() + " was recorded but could not be read"));
     }
 
     private interface ProfileFactory { ProfileV1 create(UUID pokemonId, int level, List<String> types); }
