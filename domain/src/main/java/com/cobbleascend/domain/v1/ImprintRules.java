@@ -28,7 +28,7 @@ public final class ImprintRules {
     private final int lockCostMultiplier;
     private final int pityThreshold;
 
-    /** The result of a reroll: every slot as it stands now, what it costs in Imprint Catalysts, and the slots that used pity. */
+    /** The result of a reroll: every slot as it stands now, what it costs in Imprint Shards, and the slots that used pity. */
     public record Reroll(List<ImprintSlot> slots, long cost, List<String> pitySlots) {
         public Reroll {
             slots = List.copyOf(slots);
@@ -134,7 +134,7 @@ public final class ImprintRules {
         return Math.min(ImprintDefinition.TIERS, 1 + prestigeRank / ranksPerTier);
     }
 
-    /** The cost of one reroll in Imprint Catalysts: a fixed amount per tier of the ceiling, multiplied when one Imprint is locked. */
+    /** The cost of one reroll in Imprint Shards: a fixed amount per tier of the ceiling, multiplied when one Imprint is locked. */
     public long rerollCost(int prestigeRank, boolean lockingOne) {
         long base = (long) rerollCostPerTier * tierCeiling(prestigeRank);
         return lockingOne ? base * lockCostMultiplier : base;
@@ -187,6 +187,28 @@ public final class ImprintRules {
             result.add(rolled.slot());
         }
         return new Reroll(result, rerollCost(prestigeRank, lockedSlotId != null), pity);
+    }
+
+    /**
+     * The unlock ranks whose free Imprint a Pokemon of {@code prestigeRank} should hold but does not, in ascending order. A prestige can happen
+     * (or a Pokemon can arrive by trade) between two syncs, so the caller grants each one in turn rather than trusting that it saw every rank.
+     * Each is the rank to pass to {@link #grantOnPrestige}: it rolls at the ceiling that rank had.
+     */
+    public List<Integer> dueGrantRanks(int prestigeRank, List<ImprintSlot> held) {
+        var have = new HashSet<String>();
+        for (var slot : held) have.add(slot.slotId());
+        var due = new ArrayList<Integer>();
+        for (int i = 0; i < slotUnlockRanks.size(); i++) {
+            int unlock = slotUnlockRanks.get(i);
+            if (prestigeRank >= unlock && !have.contains(ImprintSlot.slotId(i))) due.add(unlock);
+        }
+        return due;
+    }
+
+    /** A line for a player: the Imprint's name, tier and rolled value, then its effect with the value filled in. */
+    public String describe(ImprintSlot slot) {
+        var definition = imprint(slot.imprintId());
+        return definition.name() + " (tier " + slot.tier() + "): " + definition.effect().replace("value", Integer.toString(slot.rolledValue()));
     }
 
     /** Throws {@link IllegalArgumentException} when a Pokemon's Imprints break any rule at its prestige rank. */

@@ -174,6 +174,37 @@ class ImprintRulesTest {
         assertTrue(rules.grantOnPrestige(0, List.of(), random).isEmpty());
     }
 
+    // ---- catching up and describing --------------------------------------------------------------------------------
+
+    @Test
+    void dueGrantsAreTheUnlockRanksReachedWhoseSlotIsStillEmpty() {
+        assertEquals(List.of(), rules.dueGrantRanks(0, List.of()));
+        assertEquals(List.of(1), rules.dueGrantRanks(1, List.of()));
+        assertEquals(List.of(1), rules.dueGrantRanks(2, List.of()));
+        assertEquals(List.of(1, 3), rules.dueGrantRanks(4, List.of()));
+        assertEquals(List.of(1, 3, 6, 10), rules.dueGrantRanks(500, List.of()));
+        // a Pokemon that already holds the first two slots is only owed the rest
+        var held = List.of(slot(0, "tidebound", 1, 0), slot(1, "last_stand", 1, 0));
+        assertEquals(List.of(6, 10), rules.dueGrantRanks(12, held));
+        assertEquals(List.of(), rules.dueGrantRanks(5, held));
+    }
+
+    @Test
+    void grantingEveryDueRankInOrderFillsExactlyTheUnlockedSlots() {
+        var random = new Random(40);
+        var held = new ArrayList<ImprintSlot>();
+        for (int unlock : rules.dueGrantRanks(12, held)) held.add(rules.grantOnPrestige(unlock, held, random).orElseThrow());
+        assertEquals(4, held.size());
+        rules.validate(12, held);
+        assertTrue(rules.dueGrantRanks(12, held).isEmpty());
+    }
+
+    @Test
+    void describeFillsInTheValue() {
+        var line = rules.describe(new ImprintSlot("imprint:0", "tidebound", 2, 7, rules.catalogVersion(), 0));
+        assertEquals("Tidebound (tier 2): In rain, your Water moves deal +7% damage.", line);
+    }
+
     // ---- locking and refusals --------------------------------------------------------------------------------------
 
     @Test

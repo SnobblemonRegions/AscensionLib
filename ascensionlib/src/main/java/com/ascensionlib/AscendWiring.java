@@ -1,6 +1,8 @@
 package com.ascensionlib;
 
 import com.cobbleascend.domain.v1.Hauntings;
+import com.cobbleascend.domain.v1.ImprintRules;
+import com.cobbleascend.domain.v1.ImprintSlot;
 import com.cobbleascend.domain.v1.MaterialId;
 import com.cobbleascend.domain.v1.Origin;
 import com.cobbleascend.domain.v1.ProfileV1;
@@ -289,6 +291,17 @@ final class AscendWiring {
                         .executes(ctx -> hauntInfo(ctx.getSource()))
                         .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
                                 .executes(ctx -> haunt(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot")))))
+                // /ascend imprint [reroll <slot> [lock <n>]]: a prestiged Pokemon's Imprints (docs/IMPRINTS-DESIGN.md). Spend Imprint Shards to reroll them all,
+                // keeping Imprint <n> as it is if you lock it (which doubles the price).
+                .then(Commands.literal("imprint")
+                        .executes(ctx -> imprintInfo(ctx.getSource()))
+                        .then(Commands.literal("reroll")
+                                .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
+                                        .executes(ctx -> imprintReroll(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot"), 0))
+                                        .then(Commands.literal("lock")
+                                                .then(Commands.argument("imprint", IntegerArgumentType.integer(1, ImprintRules.MAX_SLOTS))
+                                                        .executes(ctx -> imprintReroll(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot"),
+                                                                IntegerArgumentType.getInteger(ctx, "imprint"))))))))
                 .then(Commands.literal("dex").executes(ctx -> dex(ctx.getSource())))
                 // /ascend calm [on|off]: no animation, flash or flare on the pages, for players who are sensitive to them. Also a button in every page's header.
                 .then(Commands.literal("calm")
@@ -499,6 +512,73 @@ final class AscendWiring {
         } catch (RuntimeException exception) {
             LOG.error("Haunting failed for {}", pokemon.getUuid(), exception);
             source.sendFailure(Component.literal("The Haunting could not be rolled right now. You were not charged."));
+            return 0;
+        }
+    }
+
+    private int imprintInfo(CommandSourceStack source) throws CommandSyntaxException {
+        if (!ready(source)) return 0;
+        var service = service();
+        var player = source.getPlayerOrException();
+        long shards = service.store().wallet(player.getUUID()).balance(MaterialId.IMPRINT_SHARD);
+        source.sendSuccess(() -> Component.literal("[Imprint] You have " + shards + " Imprint Shards. /ascend imprint reroll <slot> [lock <n>] rerolls a"
+                + " prestiged Pokemon's Imprints; locking one keeps it and doubles the price."), false);
+        var rules = service.imprintRules();
+        var party = Cobblemon.INSTANCE.getStorage().getParty(player);
+        boolean any = false;
+        for (int slot = 1; slot <= 6; slot++) {
+            var pokemon = party.get(slot - 1);
+            if (pokemon == null) continue;
+            int rank = PrestigeRank.of(pokemon);
+            if (rank < 1) continue;
+            any = true;
+            try {
+                service.reconcile(pokemon); // catches up any Imprint a recent prestige left owing
+            } catch (RuntimeException exception) {
+                LOG.warn("Reconcile failed for {} while listing Imprints", pokemon.getUuid(), exception);
+            }
+            var held = service.imprintsOf(pokemon.getUuid());
+            String header = "  " + slot + ". " + pokemon.getDisplayName(false).getString() + ": prestige rank " + rank + ", tier ceiling "
+                    + rules.tierCeiling(rank) + ", " + held.size() + " of " + rules.slotsUnlocked(rank) + " Imprint slot(s) - reroll "
+                    + rules.rerollCost(rank, false) + " shards (" + rules.rerollCost(rank, true) + " with a lock)";
+            source.sendSuccess(() -> Component.literal(header), false);
+            int number = 1;
+            for (var imprint : held) {
+                String line = "      " + number++ + ". " + rules.describe(imprint);
+                source.sendSuccess(() -> Component.literal(line), false);
+            }
+        }
+        if (!any) source.sendSuccess(() -> Component.literal("[Imprint] None of your party has prestiged yet. A Pokemon that prestiges earns its first Imprint."), false);
+        return 1;
+    }
+
+    private int imprintReroll(CommandSourceStack source, int slot, int lockImprint) throws CommandSyntaxException {
+        if (!ready(source)) return 0;
+        var service = service();
+        var player = source.getPlayerOrException();
+        var pokemon = Cobblemon.INSTANCE.getStorage().getParty(player).get(slot - 1);
+        if (pokemon == null) {
+            source.sendFailure(Component.literal("That party slot is empty."));
+            return 0;
+        }
+        try {
+            var held = service.rerollImprints(player, pokemon, lockImprint == 0 ? null : ImprintSlot.slotId(lockImprint - 1));
+            String name = pokemon.getDisplayName(false).getString();
+            LOG.info("Player {} rerolled the Imprints of Pokemon {}{}", player.getUUID(), pokemon.getUuid(), lockImprint == 0 ? "" : " (locked " + lockImprint + ")");
+            source.sendSuccess(() -> Component.literal("[Imprint] " + name + "'s Imprints were rerolled:"), false);
+            var rules = service.imprintRules();
+            int number = 1;
+            for (var imprint : held) {
+                String line = "  " + number++ + ". " + rules.describe(imprint);
+                source.sendSuccess(() -> Component.literal(line), false);
+            }
+            return 1;
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            source.sendFailure(Component.literal("Not rerolled: " + exception.getMessage()));
+            return 0;
+        } catch (RuntimeException exception) {
+            LOG.error("Imprint reroll failed for {}", pokemon.getUuid(), exception);
+            source.sendFailure(Component.literal("The Imprints could not be rerolled right now. You were not charged."));
             return 0;
         }
     }

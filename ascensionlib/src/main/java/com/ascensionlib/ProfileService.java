@@ -31,6 +31,7 @@ public final class ProfileService {
     private final ProgressionStore store;
     private final RankedRules rules;
     private final RankedProgression progression;
+    private final ImprintRules imprintRules = ImprintRules.defaults();
     private final ProfileV1Codec codec;
     private final RandomGenerator random;
     private final Set<UUID> quarantined = new HashSet<>();
@@ -261,6 +262,84 @@ public final class ProfileService {
                 .orElseThrow(() -> new IllegalStateException("The " + family.label() + " was recorded but could not be read"));
     }
 
+    // ---- imprints: what a prestige unlocks (docs/IMPRINTS-DESIGN.md) ------------------------------------------------------
+
+    public ImprintRules imprintRules() { return imprintRules; }
+
+    /** The Imprints this Pokemon holds, by slot. */
+    public List<ImprintSlot> imprintsOf(UUID pokemonId) { return store.imprints(pokemonId); }
+
+    /** What a reroll of this Pokemon's Imprints costs in Imprint Shards now; 0 when it has never prestiged (nothing to reroll). */
+    public long nextImprintCost(Pokemon pokemon, boolean lockingOne) {
+        return imprintRules.rerollCost(PrestigeRank.of(pokemon), lockingOne);
+    }
+
+    /**
+     * Grants the free Imprint for every prestige rank this Pokemon has reached whose slot is still empty, then returns the profile as it now stands.
+     * The rank comes from the Pokemon ({@link PrestigeRank}); nothing tells this library that a prestige happened, so this runs wherever a Pokemon is
+     * reconciled (login, the craft screens, the commands) and finds whatever a prestige, a trade or a crash left owing. Each grant has an operation ID of its
+     * own rank, so a repeat is harmless. A failure is logged and leaves the Pokemon as it was; the next reconcile tries again.
+     */
+    private ProfileV1 grantDueImprints(Pokemon pokemon, ProfileV1 profile) {
+        int rank = PrestigeRank.of(pokemon);
+        if (rank < 1) return profile;
+        UUID id = pokemon.getUuid();
+        boolean granted = false;
+        try {
+            for (int unlock : imprintRules.dueGrantRanks(rank, store.imprints(id))) {
+                try {
+                    store.grantImprint(operationId("imprint-grant", id + ":" + unlock), id, unlock);
+                    granted = true;
+                    LOG.info("Pokemon {} (prestige rank {}) was granted its rank-{} Imprint", id, rank, unlock);
+                } catch (CraftException exception) {
+                    if (exception.reason() != CraftException.Reason.NOTHING_TO_GRANT) throw exception;
+                }
+            }
+            if (!granted) return profile;
+            var latest = store.profile(id).orElse(profile);
+            project(pokemon, latest);
+            return latest;
+        } catch (RuntimeException exception) {
+            LOG.error("Could not grant the due Imprints of Pokemon {}; the next reconcile tries again", id, exception);
+            return store.profile(id).orElse(profile);
+        }
+    }
+
+    /**
+     * Spends Imprint Shards to reroll every Imprint of a Pokemon of the player's, keeping {@code lockedSlotId} (or none) exactly as it is. The price, the
+     * draw and the profile revision are one store transaction, so a refusal costs nothing. Refused: not the player's own, on loan, in a battle, no profile,
+     * never prestiged, nothing to lock, an unknown slot, or too few shards. Returns the Imprints as they now stand.
+     */
+    public List<ImprintSlot> rerollImprints(ServerPlayer player, Pokemon pokemon, String lockedSlotId) {
+        if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !owns(player, pokemon))
+            throw new IllegalArgumentException("That Pokemon is not yours");
+        if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
+        if (com.cobblemon.mod.common.battles.BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null)
+            throw new IllegalStateException("Not during a battle");
+        if (reconcile(pokemon).isEmpty()) throw new IllegalStateException("That Pokemon has no ascension profile");
+        int rank = PrestigeRank.of(pokemon);
+        if (rank < 1) throw new IllegalStateException("That Pokemon has never prestiged, so it has no Imprints");
+        UUID id = pokemon.getUuid();
+        long price = imprintRules.rerollCost(rank, lockedSlotId != null);
+        try {
+            var outcome = store.rerollImprints(UUID.randomUUID(), player.getUUID(), id, rank, lockedSlotId, store.wallet(player.getUUID()).revision());
+            try {
+                project(pokemon, outcome.profile());
+            } catch (RuntimeException exception) {
+                LOG.error("Imprint reroll committed but {} could not be projected now; the next reconcile does it", id, exception);
+            }
+        } catch (CraftException exception) {
+            switch (exception.reason()) {
+                case INSUFFICIENT_FUNDS -> throw new IllegalStateException("You need " + price + " Imprint Shards for this reroll");
+                case NOTHING_TO_LOCK -> throw new IllegalStateException("A single Imprint cannot be locked");
+                case UNKNOWN_SLOT -> throw new IllegalArgumentException("That Pokemon has no such Imprint to lock");
+                case NO_IMPRINT_SLOT -> throw new IllegalStateException("That Pokemon has no Imprint to reroll yet");
+                default -> throw exception;
+            }
+        }
+        return store.imprints(id);
+    }
+
     private interface ProfileFactory { ProfileV1 create(UUID pokemonId, int level, List<String> types); }
 
     private ProfileV1 register(Pokemon pokemon, ProfileFactory factory) {
@@ -309,7 +388,7 @@ public final class ProfileService {
         }
         var profile = canonical.get();
         if (!codec.encode(profile).equals(raw)) project(pokemon, profile);
-        return Optional.of(observeLevel(pokemon, profile));
+        return Optional.of(grantDueImprints(pokemon, observeLevel(pokemon, profile)));
     }
 
     private Optional<ProfileV1> importPrototype(Pokemon pokemon, String raw) {

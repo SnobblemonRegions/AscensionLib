@@ -43,7 +43,10 @@ _Avoid_: Affix, Unique.
 **Imprint tier**: The strength band of an Imprint's roll, 1 to 5, capped by the Pokémon's prestige rank (`min(5, 1 + rank / 3)`).
 _Avoid_: Rank when referring to Imprint strength (an affix rank is bought with milestone credits).
 
-**Imprint reroll**: Rerolling every Imprint of a Pokémon except an optional locked one, paid for in one amount of Imprint Catalysts. A slot that keeps missing the top two tiers is forced into them after a threshold (pity).
+**Imprint Shard**: The wallet material that pays for an Imprint reroll: two per tier of the Pokémon's tier ceiling, doubled to lock one Imprint.
+_Avoid_: Catalyst (the Unique Catalyst is a different material).
+
+**Imprint reroll**: Rerolling every Imprint of a Pokémon except an optional locked one, paid for in Imprint Shards. A slot that keeps missing the top two tiers is forced into them after a threshold (pity).
 
 **Promotion**: Permanent advancement by one ascension rarity, retaining existing affixes and unlocking an additional slot.
 
