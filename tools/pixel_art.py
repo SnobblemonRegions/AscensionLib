@@ -603,6 +603,35 @@ def render_voucher(name):
     return voucher(name).rows()
 
 
+IMPRINT_TEAL = ramp('0f3a42', '1f6f78', '3fb0ad', '7fd6d0', 'e6fffb')
+
+
+def imprint_shard():
+    c = Canvas()
+    # Imprint Shard: a long teal crystal sliver, lit from the top left, with three gold dots pressed into its face like a tiny constellation
+    # (the mark a prestige leaves). Facets: a bright top, a light left face, a darker right face and a shaded foot, split along the ridge.
+    top, ul, ll, foot, lr, ur = (16, 2), (9, 10), (9, 22), (16, 30), (23, 22), (23, 10)
+    c.poly([top, ul, (16, 12), ur], IMPRINT_TEAL[4])                                    # the lit top facet
+    c.poly([ul, (16, 12), (16, 30), ll], IMPRINT_TEAL[3])                               # left face
+    c.poly([(16, 12), ur, lr, (16, 30)], IMPRINT_TEAL[1])                               # right face, in shade
+    c.poly([(16, 22), lr, foot], IMPRINT_TEAL[0])                                       # the shaded foot
+    for y in range(13, 26):                                                             # a thin rim light down the left edge
+        c.set(10, y, IMPRINT_TEAL[4])
+    for y in range(13, 22):                                                             # the ridge catches a little light
+        c.set(16, y, IMPRINT_TEAL[2])
+    for i in range(5):                                                                  # a soft diagonal glint across the left face
+        c.set(12 + i // 2, 15 + i, IMPRINT_TEAL[4])
+    # the constellation: three gold dots joined by a faint line
+    for (x, y) in ((12, 20), (15, 16), (19, 21)):                                      # each dot is a lit 2x2 gold bead
+        c.set(x, y, GOLD[4]); c.set(x + 1, y, GOLD[3]); c.set(x, y + 1, GOLD[3]); c.set(x + 1, y + 1, GOLD[2])
+    c.set(14, 19, IMPRINT_TEAL[4]); c.set(14, 18, IMPRINT_TEAL[2])                      # the faint lines joining them
+    c.set(17, 18, IMPRINT_TEAL[4]); c.set(18, 19, IMPRINT_TEAL[2]); c.set(18, 20, IMPRINT_TEAL[2])
+    # two small bright chips floating off the crystal, as single dots (no plus-shaped sparkle)
+    c.set(26, 6, IMPRINT_TEAL[4]); c.set(27, 7, IMPRINT_TEAL[3]); c.set(5, 24, IMPRINT_TEAL[3])
+    c.outline()
+    return c
+
+
 ICONS = {
     'resonance_dust': resonance_dust,
     'facet': facet,
@@ -618,6 +647,7 @@ ICONS = {
     'spooky_essence': spooky_essence,
     'apex_shard': apex_shard,
     'tinsel': tinsel,
+    'imprint_shard': imprint_shard,
 }
 
 

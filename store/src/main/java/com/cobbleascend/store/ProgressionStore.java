@@ -80,6 +80,7 @@ public final class ProgressionStore implements AutoCloseable {
     private final ProfileV1Codec codec;
     private final Connection db;
     private byte[] wildSecret;
+    private final ImprintRules imprintRules = ImprintRules.defaults();
 
     private ProgressionStore(Path file, RankedRules rules, UUID authorityId, Options options, Connection db) {
         this.file = file;
@@ -247,6 +248,8 @@ public final class ProgressionStore implements AutoCloseable {
             createThreatTable();
             // Fuser bonds: likewise an extra table with no version bump. An older build ignores it and sees a bond as an ordinary fusion.
             createBondsTable();
+            // Imprints: likewise an extra table with no version bump; an older build never reads it.
+            createImprintsTable();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -323,6 +326,23 @@ public final class ProgressionStore implements AutoCloseable {
                         fuse_operation_id TEXT NOT NULL,
                         price TEXT NOT NULL,
                         bonded_at INTEGER NOT NULL) STRICT""");
+        }
+    }
+
+    private void createImprintsTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS imprints(
+                        pokemon_id TEXT NOT NULL,
+                        slot_id TEXT NOT NULL,
+                        imprint_id TEXT NOT NULL,
+                        tier INTEGER NOT NULL CHECK(tier BETWEEN 1 AND 5),
+                        rolled_value INTEGER NOT NULL CHECK(rolled_value BETWEEN 0 AND 100),
+                        definition_version INTEGER NOT NULL CHECK(definition_version >= 1),
+                        pity_misses INTEGER NOT NULL CHECK(pity_misses >= 0),
+                        operation_id TEXT NOT NULL,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY(pokemon_id, slot_id)) STRICT""");
         }
     }
 
@@ -793,6 +813,135 @@ public final class ProgressionStore implements AutoCloseable {
             updateProfile(next, profile.revision());
             saveWallet(playerId, before, after);
             return new Fresh(Kind.HAUNT, playerId, pokemonId, next, after, cost, 0).moved(cost, Map.of(), drawn.id());
+        });
+    }
+
+    // ---- imprints: prestige traits, several per Pokemon (docs/IMPRINTS-DESIGN.md) ---------------------------------------
+
+    /** Mixed into the seed so an Imprint roll never shares a draw with a Haunting or any other roll made under the same operation ID. */
+    private static final long IMPRINT_SEED_SALT = 0x1F3D5B79A2C4E680L;
+
+    /** The Imprints this Pokemon holds, by slot. Empty before its first prestige. */
+    public synchronized List<ImprintSlot> imprints(UUID pokemonId) {
+        return read(() -> loadImprints(pokemonId));
+    }
+
+    /** Every Pokemon that holds Imprints, for the battle payload and the guide: one small query. */
+    public synchronized Map<UUID, List<ImprintSlot>> imprintedPokemon() {
+        return read(() -> {
+            var out = new LinkedHashMap<UUID, List<ImprintSlot>>();
+            try (var statement = db.createStatement(); var rows = statement.executeQuery(
+                    "SELECT pokemon_id, slot_id, imprint_id, tier, rolled_value, definition_version, pity_misses FROM imprints ORDER BY pokemon_id, slot_id")) {
+                while (rows.next()) {
+                    out.computeIfAbsent(UUID.fromString(rows.getString(1)), id -> new ArrayList<>()).add(imprintOf(rows, 2));
+                }
+            }
+            return out;
+        });
+    }
+
+    private static ImprintSlot imprintOf(ResultSet rows, int first) throws SQLException {
+        return new ImprintSlot(rows.getString(first), rows.getString(first + 1), rows.getInt(first + 2), rows.getInt(first + 3),
+                rows.getInt(first + 4), rows.getInt(first + 5));
+    }
+
+    private List<ImprintSlot> loadImprints(UUID pokemonId) throws SQLException {
+        var out = new ArrayList<ImprintSlot>();
+        try (var statement = db.prepareStatement("SELECT pokemon_id, slot_id, imprint_id, tier, rolled_value, definition_version, pity_misses"
+                + " FROM imprints WHERE pokemon_id = ? ORDER BY slot_id")) {
+            statement.setString(1, pokemonId.toString());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) out.add(imprintOf(rows, 2));
+            }
+        }
+        return out;
+    }
+
+    /** Replaces every Imprint row of a Pokemon with {@code slots}, inside the caller's transaction. */
+    private void saveImprints(UUID pokemonId, List<ImprintSlot> slots, UUID operationId) throws SQLException {
+        try (var delete = db.prepareStatement("DELETE FROM imprints WHERE pokemon_id = ?")) {
+            delete.setString(1, pokemonId.toString());
+            delete.executeUpdate();
+        }
+        try (var insert = db.prepareStatement("INSERT INTO imprints(pokemon_id, slot_id, imprint_id, tier, rolled_value, definition_version,"
+                + " pity_misses, operation_id, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            for (var slot : slots) {
+                insert.setString(1, pokemonId.toString());
+                insert.setString(2, slot.slotId());
+                insert.setString(3, slot.imprintId());
+                insert.setInt(4, slot.tier());
+                insert.setInt(5, slot.rolledValue());
+                insert.setInt(6, slot.definitionVersion());
+                insert.setInt(7, slot.pityMisses());
+                insert.setString(8, operationId.toString());
+                insert.setLong(9, options.clock().millis());
+                insert.executeUpdate();
+            }
+        }
+    }
+
+    private static RandomGenerator imprintRandom(UUID operationId, UUID pokemonId) {
+        return new SplittableRandom(Hauntings.seed(operationId, pokemonId) ^ IMPRINT_SEED_SALT);
+    }
+
+    /**
+     * The free Imprint a prestige grants when it unlocks a new slot (ranks 1, 3, 6 and 10), rolled at that rank's tier ceiling. Server-driven: no
+     * player or wallet. In one transaction: the Pokemon must have a profile, the Imprint is drawn from a seed made of the operation ID and the
+     * Pokemon (so a retry lands on the same one) and recorded, and the profile revision advances so every cache of it refreshes. A rank that unlocks
+     * nothing, or whose slot is already filled (a second operation for the same prestige), is refused with {@code NOTHING_TO_GRANT} and changes nothing.
+     * The caller passes the prestige rank it just read from the Pokemon; the operation does not know where it comes from.
+     */
+    public synchronized Outcome grantImprint(UUID operationId, UUID pokemonId, int newPrestigeRank) {
+        Objects.requireNonNull(pokemonId);
+        return run(operationId, "IMPRINT_GRANT|" + pokemonId + "|" + newPrestigeRank, () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var held = loadImprints(pokemonId);
+            var granted = imprintRules.grantOnPrestige(newPrestigeRank, held, imprintRandom(operationId, pokemonId)).orElseThrow(
+                    () -> new CraftException(CraftException.Reason.NOTHING_TO_GRANT, "Prestige rank " + newPrestigeRank + " grants no new Imprint"));
+            var next = new ArrayList<>(held);
+            next.add(granted);
+            next.sort(Comparator.comparingInt(ImprintSlot::index));
+            imprintRules.validate(newPrestigeRank, next);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveImprints(pokemonId, next, operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            return new Fresh(Kind.GRANT_IMPRINT, null, pokemonId, bumped, null, Map.of(), 0).moved(Map.of(), Map.of(),
+                    granted.imprintId() + " tier " + granted.tier());
+        });
+    }
+
+    /**
+     * Rerolls every Imprint of a Pokemon except an optionally locked one, for Imprint Shards: two per tier of its ceiling, doubled to lock one. In one
+     * transaction: the Pokemon must have a profile and Imprints, the wallet revision the caller saw must still hold, the shards are debited, the new
+     * Imprints are drawn from a seed made of the operation ID and the Pokemon (a retry lands on the same set) and recorded, and the profile revision
+     * advances. A refusal (no Imprint, nothing to lock, too few shards) changes nothing and costs nothing. Craft locks and ownership are checked by the
+     * caller; read the result with {@link #imprints}.
+     *
+     * @param lockedSlotId the one slot to keep as it is, or null
+     */
+    public synchronized Outcome rerollImprints(UUID operationId, UUID playerId, UUID pokemonId, int prestigeRank, String lockedSlotId,
+                                               long expectedWalletRevision) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(pokemonId);
+        String fingerprint = "IMPRINT_REROLL|" + playerId + "|" + pokemonId + "|" + prestigeRank + "|" + (lockedSlotId == null ? "" : lockedSlotId)
+                + "|" + expectedWalletRevision;
+        return run(operationId, fingerprint, () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var before = loadWallet(playerId);
+            if (expectedWalletRevision != CraftRequest.ANY_REVISION && before.revision() != expectedWalletRevision)
+                throw new StoreException(Code.STALE_WALLET, "Wallet changed since it was shown");
+            var rolled = imprintRules.reroll(prestigeRank, loadImprints(pokemonId), lockedSlotId, imprintRandom(operationId, pokemonId));
+            imprintRules.validate(prestigeRank, rolled.slots());
+            var cost = Map.of(MaterialId.IMPRINT_SHARD, rolled.cost());
+            var after = before.debit(cost);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveImprints(pokemonId, rolled.slots(), operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            saveWallet(playerId, before, after);
+            return new Fresh(Kind.REROLL_IMPRINTS, playerId, pokemonId, bumped, after, cost, 0).moved(cost, Map.of(),
+                    rolled.pitySlots().isEmpty() ? "" : "pity " + String.join(",", rolled.pitySlots()));
         });
     }
 

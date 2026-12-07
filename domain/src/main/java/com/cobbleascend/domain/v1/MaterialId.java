@@ -35,7 +35,12 @@ public enum MaterialId {
      * Snobblemas 2026 event material, earned in CobbleTowers' Tinselpeak (18 Dec to 3 Jan). Spent to give a Pokemon a random Yuletide affix, which
      * shares the event slot with a Haunting (docs/SNOBBLEMAS-EVENT-DESIGN.md). Stays usable and tradable after the event, as Spooky Essence does.
      */
-    TINSEL("tinsel");
+    TINSEL("tinsel"),
+    /**
+     * Rerolls a prestiged Pokemon's Imprints (docs/IMPRINTS-DESIGN.md): two per tier of the Pokemon's tier ceiling, doubled to lock one Imprint. Earned
+     * from CobbleTowers Charters once those exist; until then granted by an operator. Tradable like the other loot currencies.
+     */
+    IMPRINT_SHARD("imprint_shard");
 
     private final String id;
     MaterialId(String id) { this.id = id; }

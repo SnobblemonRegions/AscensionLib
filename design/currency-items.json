@@ -175,6 +175,19 @@
         "Earned in Tinselpeak; trade it",
         "freely. It works after the event ends."
       ]
+    },
+    "imprint_shard": {
+      "base": "minecraft:quartz",
+      "model": 8116,
+      "name": "Imprint Shard",
+      "color": "#7fd6d0",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "A sliver of prestige, spent to reroll",
+        "a Pokemon's Imprints. Two per tier of",
+        "its ceiling; locking one doubles it."
+      ]
     }
   },
   "rarities": {

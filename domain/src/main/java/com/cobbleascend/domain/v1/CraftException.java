@@ -13,7 +13,9 @@ public final class CraftException extends IllegalArgumentException {
         /** Imprints: a lock was asked for but there is no other Imprint to lock. */
         NOTHING_TO_LOCK,
         /** Imprints: every Imprint family is already taken by the Pokemon's other Imprints. */
-        NO_ELIGIBLE_IMPRINT
+        NO_ELIGIBLE_IMPRINT,
+        /** Imprints: the prestige rank unlocks no new slot, or the slot it unlocks is already filled. */
+        NOTHING_TO_GRANT
     }
 
     private final Reason reason;

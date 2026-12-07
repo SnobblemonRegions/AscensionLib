@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:generic",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:quartz",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_data": {
+                  "ascensionlib": {
+                    "material": "imprint_shard"
+                  }
+                },
+                "minecraft:custom_model_data": 8116,
+                "minecraft:custom_name": "{\"text\":\"Imprint Shard\",\"color\":\"#7fd6d0\",\"italic\":false}",
+                "minecraft:lore": [
+                  "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Currency\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
+                  "{\"text\":\"A sliver of prestige, spent to reroll\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"a Pokemon's Imprints. Two per tier of\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"its ceiling; locking one doubles it.\",\"color\":\"gray\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
