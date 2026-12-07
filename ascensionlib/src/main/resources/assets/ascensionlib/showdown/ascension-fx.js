@@ -25,7 +25,7 @@
 //   * Every hook is wrapped in try/catch and falls back to the native value.
 
 const MAX_MONS = 32;
-const MAX_EFFECTS = 11;   // 6 slots, a Unique and a Haunting, with room for a Transcendent's rider, and the rarity aura
+const MAX_EFFECTS = 15;   // 6 slots, a Unique and a Haunting, with room for a Transcendent's rider, the rarity aura and four Imprints
 const HP_HIGH = 0.8;
 const HP_LOW = 0.35;
 const DEFAULT_CAPS = {out: 100, inc: 50, heal: 50, res: 100};
@@ -36,6 +36,13 @@ const hpFraction = mon => (mon.maxhp > 0 ? mon.hp / mon.maxhp : 1);
  * faint replacement is already at 1 on its first turn to act (a Pokemon switched in by choice cannot act on the turn it arrives).
  */
 const turnsIn = mon => Math.max(0, (mon.activeTurns || 0) - 1);
+/** The weather in force on this Pokemon's battle (Cloud Nine and Air Lock suppress it), or ''. */
+const weatherOf = mon => {
+  try {
+    const field = mon.battle.field;
+    return String(field.effectiveWeather ? field.effectiveWeather() : field.weather || '');
+  } catch (err) { return ''; }
+};
 /** At least one of the Pokemon's stat stages is below zero. */
 const lowered = mon => Object.values((mon && mon.boosts) || {}).some(stage => stage < 0);
 
@@ -56,6 +63,11 @@ const OUTGOING = {
   snowball_volley: (fx, user, target, move) => move.type === 'Ice',     // a Yuletide
   fireside: (fx, user, target, move) => move.type === 'Fire',           // a Yuletide
   gift_of_snow: (fx, user, target, move, hit, ctx) => move.type === 'Ice' && ctx.snow,   // a Yuletide: its Ice moves while it snows
+  // Imprints (docs/IMPRINTS-DESIGN.md): the ids carry an imprint_ prefix so they never collide with an affix of the same name
+  imprint_tidebound: (fx, user, target, move, hit, ctx) => move.type === 'Water' && WEATHER_TYPE[ctx.weather] === 'Water',
+  imprint_emberbound: (fx, user, target, move, hit, ctx) => move.type === 'Fire' && WEATHER_TYPE[ctx.weather] === 'Fire',
+  imprint_opening_gambit: (fx, user) => turnsIn(user) === 0,   // the holder's first turn to act after entering the field
+  imprint_last_stand: (fx, user) => hpFraction(user) <= IMPRINT_LOW,
   super_effective_force: (fx, user, target, move, hit) => hit.typeMod > 0,
   transcend_offense: (fx, user, target, move) => move.type === fx.t,
   // the affix expansion (docs/AFFIX-EXPANSION-DESIGN.md)
@@ -78,6 +90,9 @@ const INCOMING = {
   spectral_veil: (fx, holder, attacker, move) => move.type === 'Normal' || move.type === 'Fighting',   // a Haunting
   cocoa_warmth: (fx, holder, attacker, move) => move.type === 'Ice',                                   // a Yuletide
   mitten_guard: (fx, holder, attacker, move, hit, state) => state.contactNow && !state.contactTaken,   // a Yuletide: the first contact hit
+  imprint_duneveil: (fx, holder) => weatherOf(holder) === 'sandstorm',
+  imprint_rimeveil: (fx, holder) => SNOW_WEATHERS.has(weatherOf(holder)),
+  imprint_pivot_guard: (fx, holder) => turnsIn(holder) === 0,   // the holder's first turn on the field
   iron_resolve: () => true,
   resilient_hide: (fx, holder, attacker, move, hit) => hit.typeMod > 0,
   physical_bulwark: (fx, holder, attacker, move) => move.category === 'Physical',
@@ -186,8 +201,13 @@ const YULE_MECHANICS = new Set(['hearthglow', 'cocoa_warmth', 'jingle', 'pepperm
 const HEARTH_DIVISOR = 16;    // Hearthglow restores 1/16 of max HP at the end of a turn below half HP
 const SNOW_WEATHERS = new Set(['snow', 'snowscape', 'hail']);
 
+// Imprints (docs/IMPRINTS-DESIGN.md). The damage ones are rows of OUTGOING and INCOMING above; the one that heals has its own hook below.
+const IMPRINT_LOW = 1 / 3;                    // Last Stand: at or below one third of max HP
+const SECOND_WIND = 'imprint_second_wind';    // once per battle, at or below half HP, recover the rolled percent of max HP at the end of a turn
+const IMPRINT_MECHANICS = new Set([SECOND_WIND]);
+
 const HANDLED = new Set([...Object.keys(OUTGOING), ...Object.keys(INCOMING), ...Object.keys(HEALING),
-  ...Object.keys(POTENCY), RENDING, ...Object.keys(UNIQUES), ...MECHANICS, ...HAUNT_MECHANICS, ...YULE_MECHANICS, AURA]);
+  ...Object.keys(POTENCY), RENDING, ...Object.keys(UNIQUES), ...MECHANICS, ...HAUNT_MECHANICS, ...YULE_MECHANICS, ...IMPRINT_MECHANICS, AURA]);
 for (const id of INTERNAL) HANDLED.delete(id);   // only a validated transcendent may create these
 
 function clamp(value, low, high, fallback) {
@@ -349,7 +369,7 @@ function apply(battle, payload) {
       try {
         if (typeof damage !== 'number' || !(damage > 0) || !pokemon || !target || !move) return damage;
         const hit = target.getMoveHitData(move);
-        const ctx = {firstMove: pokemon.activeMoveActions <= 1, contact: contactOf(move, pokemon, target), snow: SNOW_WEATHERS.has(weatherNow())};
+        const ctx = {firstMove: pokemon.activeMoveActions <= 1, contact: contactOf(move, pokemon, target), snow: SNOW_WEATHERS.has(weatherNow()), weather: weatherNow()};
         const out = of(pokemon, OUTGOING).filter(fx => OUTGOING[fx.i](fx, pokemon, target, move, hit, ctx)).map(fx => fx.p);
         const holder = stateOf(target);
         holder.contactNow = ctx.contact;
@@ -513,6 +533,7 @@ function apply(battle, payload) {
   applyExpansion(battle, byUuid, caps, of, has, stateOf, rawHeal, {marks, enteredTurn, bScale, dScale, drawback});
   applyHauntings(battle, byUuid, of, has);
   applyYuletides(battle, byUuid, has);
+  applyImprints(battle, byUuid, caps, has);
   transcend = applyTranscendents({battle, byUuid, weatherNow, rawHeal, shared});
   return byUuid.size;
 }
@@ -1459,6 +1480,42 @@ function applyYuletides(battle, byUuid, has) {
       return result;
     };
   }
+}
+
+// ===================================================================================================================
+// Imprints (docs/IMPRINTS-DESIGN.md): the traits a prestiged Pokemon rolls. Tidebound, Emberbound, Duneveil, Rimeveil, Opening Gambit, Last Stand
+// and Pivot Guard are rows of the OUTGOING and INCOMING tables, so they share those channels and their caps with every other effect. Second Wind
+// is the one that needs a hook of its own.
+// ===================================================================================================================
+
+function applyImprints(battle, byUuid, caps, has) {
+  const holders = [];
+  for (const side of battle.sides) {
+    if (!side) continue;
+    for (const holder of side.pokemon) if (has(holder, SECOND_WIND)) holders.push(holder);
+  }
+  if (!holders.length || typeof battle.residualEvent !== 'function') return;
+  const percentOf = holder => {
+    const fx = (byUuid.get(holder.uuid) || []).find(e => e.i === SECOND_WIND);
+    return fx ? fx.p : 0;
+  };
+  const spent = new Set();   // holders whose one Second Wind of this battle is gone
+  const rawResidual = battle.residualEvent;
+  battle.residualEvent = function (eventid) {
+    const result = rawResidual.apply(this, arguments);
+    if (eventid !== 'Residual') return result;
+    for (const holder of holders) {
+      try {
+        if (spent.has(holder) || !(holder.hp > 0) || !holder.isActive || holder.hp * 2 > holder.maxhp) continue;
+        spent.add(holder);
+        const percent = Math.min(caps.heal, percentOf(holder));
+        if (percent <= 0) continue;
+        note(battle, `${holder.name}'s Second Wind!`);
+        if (holder.heal(Math.max(1, Math.floor(holder.maxhp * percent / 100)))) battle.add('-heal', holder, holder.getHealth);
+      } catch (err) { /* fail open */ }
+    }
+    return result;
+  };
 }
 
 // ===================================================================================================================

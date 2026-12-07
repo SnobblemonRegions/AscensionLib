@@ -122,4 +122,67 @@ class BattleFxPlannerTest {
         var plan = BattleFxPlanner.plan(actors, false, true, true, List.of(), id -> Optional.of(snapshot("p")), BattleFxPlannerTest::none);
         assertEquals(java.util.Set.of("clone-uuid"), plan.keySet());
     }
+
+    // ---- Imprints --------------------------------------------------------------------------------------------------
+
+    private static final ImprintRules IMPRINTS = ImprintRules.defaults();
+
+    private static List<BattleFx.Effect> imprintEffects() {
+        return List.of(new BattleFx.Effect("imprint_tidebound", 7, null), new BattleFx.Effect("imprint_last_stand", 4, null));
+    }
+
+    @Test void imprintsGoFirstInAPlayersPokemonsListAndLeaveTheRestAlone() {
+        var actors = List.of(new Actor(Kind.PLAYER, List.of(mine)));
+        var plan = BattleFxPlanner.plan(actors, false, false, true, null, id -> Optional.of(snapshot("p")), BattleFxPlannerTest::none);
+        int before = plan.get("mine").size();
+        var withImprints = BattleFxPlanner.withImprints(plan, actors, id -> imprintEffects());
+        var list = withImprints.get("mine");
+        assertEquals(before + 2, list.size());
+        assertEquals("imprint_tidebound", list.get(0).affixId());
+        assertEquals("imprint_last_stand", list.get(1).affixId());
+        assertEquals(plan.get("mine"), list.subList(2, list.size()), "the profile's effects follow, unchanged and in order");
+        assertEquals(before, plan.get("mine").size(), "the plan passed in is not touched");
+    }
+
+    @Test void aPokemonWhoseOnlyEffectsAreImprintsStillActs() {
+        var actors = List.of(new Actor(Kind.PLAYER, List.of(mine)));
+        var withImprints = BattleFxPlanner.withImprints(java.util.Map.of(), actors, id -> imprintEffects());
+        assertEquals(imprintEffects(), withImprints.get("mine"));
+    }
+
+    @Test void onlyAPlayersPokemonHoldsImprints() {
+        var actors = List.of(new Actor(Kind.PLAYER, List.of(mine)), new Actor(Kind.WILD, List.of(wildOne)), new Actor(Kind.NPC, List.of(boss)));
+        var withImprints = BattleFxPlanner.withImprints(java.util.Map.of(), actors, id -> imprintEffects());
+        assertEquals(java.util.Set.of("mine"), withImprints.keySet());
+    }
+
+    @Test void aPokemonWithNoImprintsIsUntouched() {
+        var actors = List.of(new Actor(Kind.PLAYER, List.of(mine)));
+        var plan = BattleFxPlanner.plan(actors, false, false, true, null, id -> Optional.of(snapshot("p")), BattleFxPlannerTest::none);
+        assertEquals(plan, BattleFxPlanner.withImprints(plan, actors, id -> List.of()));
+    }
+
+    @Test void imprintEffectsReachThePayloadAndAFullTeamStillFitsOneField() {
+        var team = new java.util.ArrayList<Combatant>();
+        for (int i = 0; i < 6; i++) team.add(mon("mine" + i));
+        var actors = List.of(new Actor(Kind.PLAYER, team), new Actor(Kind.WILD, List.of(wildOne)));
+        var plan = BattleFxPlanner.plan(actors, false, false, true, null, id -> Optional.of(snapshot("p")), id -> Optional.of(snapshot("w")));
+        var four = List.of(new BattleFx.Effect("imprint_tidebound", 20, null), new BattleFx.Effect("imprint_last_stand", 20, null),
+                new BattleFx.Effect("imprint_second_wind", 30, null), new BattleFx.Effect("imprint_pivot_guard", 30, null));
+        var payload = BattleFx.payload(BattleFxPlanner.withImprints(plan, actors, id -> four), rules.base());
+        assertNotNull(payload);
+        assertTrue(payload.contains("\"i\":\"imprint_tidebound\",\"p\":20"), payload);
+        assertTrue(payload.length() <= BattleFx.MAX_PAYLOAD_CHARS, "six Pokemon with four Imprints each: " + payload.length() + " chars");
+    }
+
+    @Test void imprintBattleEffectsCarryAPrefixedIdAndTheRolledValue() {
+        var slot = new ImprintSlot("imprint:0", "tidebound", 2, 7, IMPRINTS.catalogVersion(), 0);
+        assertEquals(new BattleFx.Effect("imprint_tidebound", 7, null), IMPRINTS.battleEffect(slot).orElseThrow());
+        assertTrue(IMPRINTS.battleEffect(new ImprintSlot("imprint:0", "from_a_newer_world", 1, 3, 1, 0)).isEmpty(), "an unknown Imprint is skipped");
+        for (var imprint : IMPRINTS.imprints()) {
+            var effect = IMPRINTS.battleEffect(new ImprintSlot("imprint:0", imprint.id(), 1, imprint.band(1).min(), 1, 0)).orElseThrow();
+            assertTrue(effect.affixId().startsWith(ImprintRules.BATTLE_PREFIX), imprint.id());
+            assertFalse(rules.affixes().stream().anyMatch(a -> a.id().equals(effect.affixId())), "no ordinary affix is called " + effect.affixId());
+        }
+    }
 }

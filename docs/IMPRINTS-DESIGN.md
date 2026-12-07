@@ -1,6 +1,6 @@
 # Imprints: prestige traits with tiers (domain, currency and store built)
 
-Status: **the domain rules, a first-pass catalog, the Imprint Shard currency, the store operations, the prestige link and the `/ascend imprint` command are built, unit-tested and run live on a rig copy (2026-12-06). Battle hooks and the craft-page screens are not built.**
+Status: **the domain rules, a first-pass catalog, the Imprint Shard currency, the store operations, the prestige link and the `/ascend imprint` command are built, unit-tested and run live on a rig copy, and the in-battle effects are built and tested against the real Showdown simulator (2026-12-06). The effects have not been seen in a live Cobblemon battle, and the craft-page screens are not built.**
 Owner decisions (2026-12-05 and 2026-12-06): Imprints are a **new tiered category** next to ordinary affixes and Uniques (not extra
 Unique slots, not higher ordinary ranks); prestige ranks are **endless** and prestiged Pokemon are **tradeable**; Imprints are
 **rerolled**, not chosen. Source design: the Snobblemon Season Design Bible (Claude Doc), sections Prestige and Economy starting values.
@@ -38,6 +38,28 @@ second power curve" rule while ranks stay endless.
 The reroll rolls slots in index order and each rolled family blocks the later slots, so the result is always valid. It takes the random
 source from the caller: the store seeds it per operation, so a repeated operation ID replays the same result.
 
+## What each Imprint does in battle
+
+Every Imprint in the catalog acts in battle (`ascension-fx.js`). They travel in the battle payload as `imprint_<id>` with the rolled value, ahead of the
+Pokemon's profile effects, only for a player's Pokemon and only when ranked effects act at all (never PvP; a raid, an armed encounter or a profile zone).
+The damage ones are rows of the existing outgoing and incoming tables, so they share those channels and caps (100 and 50 percent by default) with every
+affix and Unique.
+
+| Imprint | Family | Effect | Carried by |
+|---|---|---|---|
+| Tidebound | weather | Water moves deal +value% in rain | outgoing table |
+| Emberbound | weather | Fire moves deal +value% in harsh sunlight | outgoing table |
+| Duneveil | weather | take value% less damage in a sandstorm | incoming table |
+| Rimeveil | weather | take value% less damage in snow or hail | incoming table |
+| Opening Gambit | tempo | moves deal +value% on the first turn to act after entering | outgoing table |
+| Last Stand | tempo | moves deal +value% at or below one third HP | outgoing table |
+| Second Wind | recovery | once per battle, at or below half HP, recover value% of max HP at the end of a turn | its own end-of-turn hook |
+| Pivot Guard | pivot | take value% less damage on the first turn on the field | incoming table |
+
+The ids are prefixed on purpose: the ordinary affix `last_stand` already exists, and the Imprint of the same name stacks with it as a separate multiplier.
+Field Medic (heal after a battle) and Keen Eye (catch chance) were removed from the catalog: they act outside battle, no Cobblemon hook exists for them,
+and an Imprint that rolls but does nothing would be a bug. They can return when their hooks do.
+
 ## Interactions with what exists
 
 - **Level reset.** A prestige drops the Pokemon to level 1. The milestone ledger already refuses to re-award credits after a level
@@ -71,26 +93,31 @@ source from the caller: the store seeds it per operation, so a repeated operatio
 4. ~~Command~~ **Built and run live (as an operator, over RCON).** `/ascend imprint` lists the party's prestiged Pokemon with rank, tier ceiling, slots, each Imprint and
    the reroll price; `/ascend imprint reroll <slot> [lock <n>]` rerolls, refusing a Pokemon that is not the player's, on loan, in a battle, never
    prestiged or without a profile, and refusing without charge when there is nothing to lock or too few shards.
-5. **Battle hooks.** Nothing applies an Imprint yet. The effects need hooks in the battle simulator (`ascension-fx.js`) for weather,
-   first turn on the field, low HP, once per battle and switch-in. `field_medic` and `keen_eye` act outside battle and need Cobblemon
-   hooks instead; consider dropping them from the first catalog.
+5. ~~Battle hooks~~ **Built and tested against the real simulator**, not seen in a live Cobblemon battle. `BattleFxPlanner.withImprints` adds the
+   effects, `AscensionBattles` calls it next to `withHauntings`, `ascension-fx.js` applies them (`MAX_EFFECTS` is 15 so four Imprints fit beside the
+   rest). 11 new tests (I1 to I11) drive the real Showdown simulator and measure what it did.
 6. **Screens.** An Imprint tab on the craft page (preview, lock choice, confirm), a reveal when a prestige grants one, tooltip text. Until
    then the command is the only way to see and reroll Imprints.
 
 ## Open questions
 
 1. Do Imprints survive a Fusion, and whose?
-2. Are the two out-of-battle Imprints worth their extra hooks in the first catalog?
-3. The catalog is first-pass wording and numbers: weather +16-20% at tier 5 against 10-12% mitigation, and so on. It needs the same balance
+2. The catalog is first-pass wording and numbers: weather +16-20% at tier 5 against 10-12% mitigation, and so on. It needs the same balance
    pass the Uniques are waiting for, and the existing channel caps (`docs/MILESTONE-UPGRADES.md`) must be revisited so an Imprint is not
    clipped away by a cap.
 
 ## Verified
 
-21 unit tests in `ImprintRulesTest` (catalog validation, slot and ceiling tables, cost, tier odds, determinism, family exclusion, free
-grants, locking, pity, validation) and 13 in `ImprintStoreTest` (free grant, replay, refusals that cost nothing, lock cost, seeded
-draw, stale wallet, crash before commit and a retry, restart). The whole domain (329), store (135) and mod (164) suites pass. Nothing has run in a
-battle, on a client or on the rig, and the Imprint Shard item has not been seen in game.
+- **Unit tests:** 24 in `ImprintRulesTest` (catalog validation, slot and ceiling tables, cost, tier odds, determinism, family exclusion, free grants, catching
+  up due grants, describing, locking, pity, validation), 13 in `ImprintStoreTest` (free grant, replay, refusals that cost nothing, lock cost, seeded draw,
+  stale wallet, crash before commit and a retry, restart) and 6 new in `BattleFxPlannerTest` (Imprints go first, only a player's Pokemon, a full team still
+  fits one payload field). The whole domain (338), store (135) and mod (164) suites pass.
+- **Real Showdown simulator:** `validation/showdown/ascension_fx_test.js` passes all 150 tests, the 139 that existed (they also passed before this change) and 11
+  new ones (I1 to I11). Each measures what the simulator did: a damage ratio in rain, sun, a sandstorm and snow, the first turn on the field against the
+  second, the low-HP threshold, a heal that lands once, the shared outgoing cap, a hostile payload, and that every catalog Imprint has a handler. Run it with
+  `node validation/showdown/ascension_fx_test.js --showdown-dir <an unbundled Showdown dir> --tower-fx <CobbleTowers tower-fx.js> [--only I]`; the full suite
+  takes about ten minutes and `--only I` about twenty seconds. It only reads the simulator directory.
+- **Not seen in a live Cobblemon battle.** Everything in the next section was run through commands, not through a fight.
 
 ## Verified live (2026-12-06, a separate copy of rig 2 on its own ports)
 

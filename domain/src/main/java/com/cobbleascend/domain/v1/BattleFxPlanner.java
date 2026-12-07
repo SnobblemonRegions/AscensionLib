@@ -105,6 +105,30 @@ public final class BattleFxPlanner {
         return result;
     }
 
+    /**
+     * A plan with each player's Pokemon's Imprints added (docs/IMPRINTS-DESIGN.md). Call it only when profiles act in this battle, as for
+     * {@link #withHauntings}. Imprints go first in the Pokemon's list so the payload's effect limit can never cut them off, and a Pokemon whose
+     * only effects are Imprints still appears. Only a player's Pokemon holds them; a wild or trainer Pokemon never does.
+     *
+     * @param effectsOf a player's Pokemon's Imprint effects by its original uuid, empty when it has none
+     */
+    public static Map<String, List<BattleFx.Effect>> withImprints(Map<String, List<BattleFx.Effect>> plan, List<Actor> actors,
+                                                                 Function<UUID, List<BattleFx.Effect>> effectsOf) {
+        var result = new LinkedHashMap<String, List<BattleFx.Effect>>();
+        plan.forEach((id, effects) -> result.put(id, List.copyOf(effects)));
+        for (var actor : actors) {
+            if (actor.kind() != Kind.PLAYER) continue;
+            for (var combatant : actor.pokemon()) {
+                var imprints = effectsOf.apply(combatant.originalId());
+                if (imprints.isEmpty()) continue;
+                var effects = new ArrayList<BattleFx.Effect>(imprints);
+                effects.addAll(result.getOrDefault(combatant.effectedId(), List.of()));
+                result.put(combatant.effectedId(), effects);
+            }
+        }
+        return result;
+    }
+
     private static void put(Map<String, List<BattleFx.Effect>> result, Combatant combatant, CombatSnapshot snapshot) {
         var effects = new java.util.ArrayList<BattleFx.Effect>();
         // The rarity aura goes first so the module's per-Pokemon effect limit can never cut it off (only sent with Threat on).

@@ -88,6 +88,10 @@ public final class AscensionBattles {
             // A Haunting acts wherever the ranked effects act: never in PvP, and only in a raid, an armed encounter or a profile zone.
             if (!battle.isPvP() && (raid || profileZone || armed != null)) {
                 plan = BattleFxPlanner.withHauntings(plan, actors, pokemonId -> service.get().hauntingOf(pokemonId));
+                // Imprints follow the same rule. A player's Pokemon only; the store is read once per Pokemon, and an id this build does not know is skipped.
+                var imprintRules = service.get().imprintRules();
+                plan = BattleFxPlanner.withImprints(plan, actors, pokemonId -> service.get().imprintsOf(pokemonId).stream()
+                        .map(slot -> imprintRules.battleEffect(slot)).flatMap(java.util.Optional::stream).toList());
             }
             String payload = BattleFx.payload(plan, rules.base());
             if (payload == null) return Map.of();

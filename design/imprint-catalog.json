@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": 1,
-  "status": "provisional: first-pass numbers and effect wording, tuned on the rig later. The battle hooks that apply an Imprint's effect are not built yet; this catalog only defines what can be rolled.",
+  "status": "provisional: first-pass numbers and effect wording, tuned on the rig later. Every Imprint here acts in battle (ascension-fx.js, ids prefixed imprint_). Field Medic and Keen Eye (heal after a battle, catch chance) were left out until Cobblemon hooks exist for them: an Imprint that rolls but does nothing would be a bug.",
   "rules": {
     "slotUnlockRanks": [1, 3, 6, 10],
     "ranksPerTier": 3,
@@ -32,14 +32,8 @@
     { "id": "second_wind", "name": "Second Wind", "family": "recovery", "weight": 8,
       "effect": "Once per battle, at or below half HP, you recover value% of your max HP.",
       "bands": [[5, 8], [9, 12], [13, 17], [18, 23], [24, 30]] },
-    { "id": "field_medic", "name": "Field Medic", "family": "recovery", "weight": 10,
-      "effect": "After a battle you recover value% of your max HP.",
-      "bands": [[2, 4], [5, 7], [8, 10], [11, 14], [15, 20]] },
     { "id": "pivot_guard", "name": "Pivot Guard", "family": "pivot", "weight": 10,
       "effect": "The turn you enter the field, you take value% less damage.",
-      "bands": [[5, 8], [9, 12], [13, 17], [18, 23], [24, 30]] },
-    { "id": "keen_eye", "name": "Keen Eye", "family": "utility", "weight": 8,
-      "effect": "Your capture attempts have +value% catch chance.",
-      "bands": [[2, 3], [4, 5], [6, 8], [9, 12], [13, 17]] }
+      "bands": [[5, 8], [9, 12], [13, 17], [18, 23], [24, 30]] }
   ]
 }

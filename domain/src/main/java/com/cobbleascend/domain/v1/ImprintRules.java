@@ -205,6 +205,15 @@ public final class ImprintRules {
         return due;
     }
 
+    /** The id prefix an Imprint travels under in the battle payload, so it never collides with an affix of the same name (`last_stand`). */
+    public static final String BATTLE_PREFIX = "imprint_";
+
+    /** The effect an Imprint adds to a battle: its prefixed id and rolled value. Empty for an Imprint this catalog does not know (a newer world). */
+    public Optional<BattleFx.Effect> battleEffect(ImprintSlot slot) {
+        if (!imprints.containsKey(slot.imprintId()) || slot.rolledValue() <= 0) return Optional.empty();
+        return Optional.of(new BattleFx.Effect(BATTLE_PREFIX + slot.imprintId(), slot.rolledValue(), null));
+    }
+
     /** A line for a player: the Imprint's name, tier and rolled value, then its effect with the value filled in. */
     public String describe(ImprintSlot slot) {
         var definition = imprint(slot.imprintId());

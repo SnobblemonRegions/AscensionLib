@@ -1725,6 +1725,140 @@ test('C9. composed status on being struck (toxic_thorns): contact attackers may 
   assert.ok(poisoned >= 4, `poisoned in ${poisoned} of ${SEEDS.length}`);
 });
 
+
+// ================================ Imprints (docs/IMPRINTS-DESIGN.md) =================================================
+
+const IMPRINT_CATALOG = path.resolve(__dirname, '../../design/imprint-catalog.json');
+/** One Imprint on a Pokemon, in the wire form the planner sends: the id carries the imprint_ prefix. */
+const IMP = (id, pct, uuid = U1, extra = {}) => Object.assign({v: 1, mons: {[uuid]: [{id: 'imprint_' + id, pct}]}}, extra);
+/** The HP the holder (p1a) was left at after each hit, in order. Showdown logs each hit twice, exact and as a percentage (/100): only the exact line counts. */
+const hpAfterHits = b => b.lines.filter(l => /^\|-damage\|p1a/.test(l) && !l.endsWith('/100')).map(l => Number(l.split('|')[3].split('/')[0]));
+const closeTo = (actual, expected, tolerance, what) => assert.ok(Math.abs(actual - expected) <= tolerance, `${what}: expected about ${expected}, got ${actual}`);
+
+test('I1. every Imprint in the catalog has a handler (so a new Imprint cannot silently do nothing)', async () => {
+  const catalog = JSON.parse(fs.readFileSync(IMPRINT_CATALOG, 'utf8'));
+  const missing = catalog.imprints.map(i => 'imprint_' + i.id).filter(id => !fx.HANDLED.has(id));
+  assert.deepStrictEqual(missing, []);
+  assert.ok(fx.MAX_EFFECTS >= 15, 'room for a full set of four Imprints next to the six slots, a Unique, a Haunting and the aura');
+});
+
+test('I2. tidebound: Water moves hit harder in rain, and only in rain', async () => {
+  const teams = [pack('Blastoise', U1, 'torrent', ['raindance', 'hydropump', 'splash'], 50), pack('Charizard', U2, 'blaze', ['splash'], 100)];
+  const sequence = turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 2', 'move 1']);
+  const plain = await battle({teams, moves: sequence, turns: 2});
+  const boosted = await battle({teams, moves: sequence, turns: 2, fx: IMP('tidebound', 20)});
+  closeTo(lost(boosted, 1) / lost(plain, 1), 1.2, 0.05, 'rain');
+  const dryPlain = await battle({teams, moves: ['move 2', 'move 1'], turns: 1});
+  const dry = await battle({teams, moves: ['move 2', 'move 1'], turns: 1, fx: IMP('tidebound', 20)});
+  assert.strictEqual(lost(dry, 1), lost(dryPlain, 1), 'no weather, no boost');
+});
+
+test('I3. emberbound: Fire moves hit harder in harsh sunlight, and only in sun', async () => {
+  const teams = [pack('Charizard', U1, 'blaze', ['sunnyday', 'flamethrower', 'splash'], 50), pack('Blastoise', U2, 'torrent', ['splash'], 100)];
+  const sequence = turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 2', 'move 1']);
+  const plain = await battle({teams, moves: sequence, turns: 2});
+  const boosted = await battle({teams, moves: sequence, turns: 2, fx: IMP('emberbound', 20)});
+  closeTo(lost(boosted, 1) / lost(plain, 1), 1.2, 0.05, 'sun');
+  const dryPlain = await battle({teams, moves: ['move 2', 'move 1'], turns: 1});
+  const dry = await battle({teams, moves: ['move 2', 'move 1'], turns: 1, fx: IMP('emberbound', 20)});
+  assert.strictEqual(lost(dry, 1), lost(dryPlain, 1), 'no weather, no boost');
+});
+
+test('I4. duneveil: the holder takes less damage in a sandstorm, and not otherwise', async () => {
+  // Tyranitar is a Rock type, so the sandstorm never chips it and the only HP lost is the hit itself.
+  const holder = pack('Tyranitar', U1, 'unnerve', ['splash'], 50);
+  const storm = [holder, pack('Charizard', U2, 'blaze', ['sandstorm', 'dragonclaw'], 50)];
+  const sequence = turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 1', 'move 2']);
+  const plain = await battle({teams: storm, moves: sequence, turns: 2});
+  const veiled = await battle({teams: storm, moves: sequence, turns: 2, fx: IMP('duneveil', 20)});
+  closeTo(lost(veiled, 0) / lost(plain, 0), 0.8, 0.05, 'sandstorm');
+  const clear = [holder, pack('Charizard', U2, 'blaze', ['dragonclaw'], 50)];
+  const dryPlain = await battle({teams: clear, moves: ['move 1', 'move 1'], turns: 1});
+  const dry = await battle({teams: clear, moves: ['move 1', 'move 1'], turns: 1, fx: IMP('duneveil', 20)});
+  assert.strictEqual(lost(dry, 0), lost(dryPlain, 0), 'no sandstorm, no reduction');
+});
+
+test('I5. rimeveil: the holder takes less damage in snow, and not otherwise', async () => {
+  const snow = [pack('Blastoise', U1, 'torrent', ['splash'], 50), pack('Charizard', U2, 'blaze', ['snowscape', 'dragonclaw'], 50)];
+  const sequence = turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 1', 'move 2']);
+  const plain = await battle({teams: snow, moves: sequence, turns: 2});
+  const veiled = await battle({teams: snow, moves: sequence, turns: 2, fx: IMP('rimeveil', 20)});
+  closeTo(lost(veiled, 0) / lost(plain, 0), 0.8, 0.05, 'snow');
+  const clear = [pack('Blastoise', U1, 'torrent', ['splash'], 50), pack('Charizard', U2, 'blaze', ['dragonclaw'], 50)];
+  const dryPlain = await battle({teams: clear, moves: ['move 1', 'move 1'], turns: 1});
+  const dry = await battle({teams: clear, moves: ['move 1', 'move 1'], turns: 1, fx: IMP('rimeveil', 20)});
+  assert.strictEqual(lost(dry, 0), lost(dryPlain, 0), 'no snow, no reduction');
+});
+
+test('I6. opening_gambit: the first turn after entering hits harder, the second is native', async () => {
+  const dealt = b => b.lines.filter(l => /^\|-damage\|p2a/.test(l) && !l.endsWith('/100')).map(l => Number(l.split('|')[3].split('/')[0]));
+  const big = [BLASTOISE(), pack('Charizard', U2, 'blaze', ['splash'], 100)];
+  const withFx = await battle({teams: big, moves: ['move 3', 'move 1'], fx: IMP('opening_gambit', 20), turns: 2});
+  const plain = await battle({teams: big, moves: ['move 3', 'move 1'], turns: 2});
+  const a = dealt(withFx), p = dealt(plain);
+  assert.ok(a.length >= 2 && p.length >= 2, JSON.stringify({a, p}));
+  assert.ok(a[0] < p[0], 'first hit harder: ' + JSON.stringify({a, p}));
+  assert.strictEqual(a[0] - a[1], p[0] - p[1], 'second hit native: ' + JSON.stringify({a, p}));
+});
+
+test('I7. last_stand (the Imprint): +damage at or below one third HP only, and it does not read the affix of the same name', async () => {
+  const foe = pack('Charizard', U2, 'blaze', ['splash'], 100);
+  const lowTeams = [BLASTOISE('40'), foe];            // 40 of about 150 HP: under a third
+  const lowPlain = await battle({teams: lowTeams, moves: ['move 3', 'move 1']});
+  const low = await battle({teams: lowTeams, moves: ['move 3', 'move 1'], fx: IMP('last_stand', 20)});
+  closeTo(lost(low, 1) / lost(lowPlain, 1), 1.2, 0.05, 'under a third');
+  const fullTeams = [BLASTOISE(), foe];
+  const fullPlain = await battle({teams: fullTeams, moves: ['move 3', 'move 1']});
+  const full = await battle({teams: fullTeams, moves: ['move 3', 'move 1'], fx: IMP('last_stand', 20)});
+  assert.strictEqual(lost(full, 1), lost(fullPlain, 1), 'full HP: no boost');
+  // the affix and the Imprint stack in the one outgoing channel: 1.2 x 1.2
+  const both = await battle({teams: lowTeams, moves: ['move 3', 'move 1'], fx: {v: 1, mons: {[U1]: [{id: 'imprint_last_stand', pct: 20}, {id: 'last_stand', pct: 20}]}}});
+  closeTo(lost(both, 1) / lost(lowPlain, 1), 1.44, 0.07, 'both together');
+});
+
+test('I8. pivot_guard: the first turn on the field takes less damage, the second is native', async () => {
+  const teams = [pack('Blastoise', U1, 'torrent', ['splash'], 50), pack('Charizard', U2, 'blaze', ['dragonclaw'], 50)];
+  const withFx = await battle({teams, moves: ['move 1', 'move 1'], fx: IMP('pivot_guard', 20), turns: 2});
+  const plain = await battle({teams, moves: ['move 1', 'move 1'], turns: 2});
+  const a = hpAfterHits(withFx), p = hpAfterHits(plain), max = mon(plain, 0).maxhp;
+  assert.ok(a.length >= 2 && p.length >= 2, JSON.stringify({a, p}));
+  closeTo((max - a[0]) / (max - p[0]), 0.8, 0.07, 'first hit');
+  assert.strictEqual(a[0] - a[1], p[0] - p[1], 'second hit native: ' + JSON.stringify({a, p}));
+});
+
+test('I9. second_wind: once per battle, at or below half HP, heals the rolled percent at the end of a turn', async () => {
+  const foe = pack('Charizard', U2, 'blaze', ['splash'], 50);
+  const idle = hp => [pack('Blastoise', U1, 'torrent', ['splash'], 50, hp), foe];
+  const plain = await battle({teams: idle('60'), moves: ['move 1', 'move 1'], turns: 3});
+  const winded = await battle({teams: idle('60'), moves: ['move 1', 'move 1'], turns: 3, fx: IMP('second_wind', 30)});
+  const max = mon(winded, 0).maxhp;
+  assert.strictEqual(mon(plain, 0).hp, 60, 'the control stays hurt');
+  assert.strictEqual(mon(winded, 0).hp, 60 + Math.floor(max * 0.3), 'one heal of 30% of max HP, and only one in three turns');
+  assert.ok(winded.lines.some(l => /Second Wind/.test(l)), 'the log says so');
+  const healthy = await battle({teams: idle('120'), moves: ['move 1', 'move 1'], turns: 2, fx: IMP('second_wind', 30)});
+  assert.strictEqual(mon(healthy, 0).hp, 120, 'above half HP it does nothing');
+});
+
+test('I10. imprint damage shares the outgoing cap with everything else', async () => {
+  const teams = [pack('Blastoise', U1, 'torrent', ['raindance', 'hydropump', 'splash'], 50), pack('Charizard', U2, 'blaze', ['splash'], 100)];
+  const sequence = turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 2', 'move 1']);
+  const plain = await battle({teams, moves: sequence, turns: 2});
+  const capped = await battle({teams, moves: sequence, turns: 2, fx: IMP('tidebound', 20, U1, {caps: {out: 10}})});
+  closeTo(lost(capped, 1) / lost(plain, 1), 1.1, 0.04, 'a 10% cap holds a 20% Imprint to 10%');
+});
+
+test('I11. a hostile Imprint payload never stops a battle, and a Pokemon with four Imprints keeps all of them', async () => {
+  for (const bad of [{v: 1, mons: {[U1]: [{id: 'imprint_tidebound', pct: 'lots'}, {id: 'imprint_nonsense', pct: 5}, null]}},
+                     {v: 1, mons: {[U1]: [{id: 'imprint_tidebound', pct: -5}]}}]) {
+    const b = await battle({teams: TEAMS(), moves: ['move 3', 'move 1'], fx: bad});
+    assert.ok(b.lines.some(l => l.startsWith('|switch|')), 'the battle started for ' + JSON.stringify(bad));
+    assert.strictEqual(lost(b, 1), lost(baseline, 1));
+  }
+  const four = ['imprint_tidebound', 'imprint_last_stand', 'imprint_second_wind', 'imprint_pivot_guard'].map(i => ({i, p: 10}));   // the wire form parse() reads
+  const parsed = fx.parse({dex: {types: {get: name => ({exists: true, name})}}}, {v: 1, mons: {[U1]: [...four, ...Array.from({length: 10}, () => ({i: 'overwhelming_force', p: 5}))]}});
+  assert.strictEqual(parsed.byUuid.get(U1).filter(e => e.i.startsWith('imprint_')).length, 4, 'Imprints go first, so the limit never cuts them');
+});
+
 (async () => {
   baseline = await battle({teams: TEAMS(), moves: ['move 3', 'move 1']});          // before the module is installed
   fx.install({Battle});
