@@ -4,6 +4,7 @@ import com.ascensionlib.AscensionApi;
 import com.cobbleascend.domain.v1.BenchStudies;
 import com.cobbleascend.domain.v1.FieldResearch;
 import com.cobbleascend.domain.v1.ResearchException;
+import com.cobbleascend.domain.v1.Serums;
 import com.cobbleascend.domain.v1.ResearchFamilies;
 import com.cobbleascend.domain.v1.ResearchLedger;
 import com.cobblemon.mod.common.Cobblemon;
@@ -57,8 +58,28 @@ public final class ResearchCommands {
                 .then(Commands.literal("family").then(Commands.argument("species", ResourceLocationArgument.id()).suggests(SPECIES)
                         .executes(ctx -> family(ctx.getSource(), species(ctx)))))
                 .then(Commands.literal("drive").then(Commands.argument("species", ResourceLocationArgument.id()).suggests(SPECIES)
-                        .executes(ctx -> drive(ctx.getSource(), species(ctx)))));
+                        .executes(ctx -> drive(ctx.getSource(), species(ctx)))))
+                .then(Commands.literal("serums").executes(ctx -> serums(ctx.getSource())))
+                .then(Commands.literal("craft").then(Commands.argument("serum", StringArgumentType.word()).suggests(SERUM)
+                        .executes(ctx -> craft(ctx.getSource(), StringArgumentType.getString(ctx, "serum"), 1))
+                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 5))
+                                .executes(ctx -> craft(ctx.getSource(), StringArgumentType.getString(ctx, "serum"), IntegerArgumentType.getInteger(ctx, "count"))))))
+                .then(Commands.literal("arm").then(Commands.argument("serum", StringArgumentType.word()).suggests(SERUM)
+                        .then(Commands.argument("species", ResourceLocationArgument.id()).suggests(SPECIES)
+                                .then(Commands.argument("stat", StringArgumentType.word()).suggests(STAT)
+                                        .executes(ctx -> arm(ctx.getSource(), StringArgumentType.getString(ctx, "serum"), species(ctx),
+                                                StringArgumentType.getString(ctx, "stat"), null))
+                                        .then(Commands.argument("stat2", StringArgumentType.word()).suggests(STAT)
+                                                .executes(ctx -> arm(ctx.getSource(), StringArgumentType.getString(ctx, "serum"), species(ctx),
+                                                        StringArgumentType.getString(ctx, "stat"), StringArgumentType.getString(ctx, "stat2"))))))))
+                .then(Commands.literal("disarm").then(Commands.argument("species", ResourceLocationArgument.id()).suggests(SPECIES)
+                        .executes(ctx -> disarm(ctx.getSource(), species(ctx)))));
     }
+
+    private static final com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> SERUM =
+            (ctx, builder) -> SharedSuggestionProvider.suggest(new String[] {"floor", "focus", "prime"}, builder);
+    private static final com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> STAT =
+            (ctx, builder) -> SharedSuggestionProvider.suggest(new String[] {"hp", "attack", "defense", "special_attack", "special_defense", "speed"}, builder);
 
     /** {@code admin research grant|item|study|collect|recall}. */
     public static LiteralArgumentBuilder<CommandSourceStack> admin() {
@@ -175,6 +196,66 @@ public final class ResearchCommands {
                 default -> refused.getMessage();
             });
         }
+    }
+
+    // ---- serums -----------------------------------------------------------------------------------------------------------------------------
+
+    private static int serums(CommandSourceStack source) throws CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var store = AscensionApi.store();
+        if (store.isEmpty()) return fail(source, "Ascension progression is not running.");
+        var id = player.getUUID();
+        var catalog = ResearchCatalog.get();
+        int highest = store.get().researchLedger(id).highestLevel(catalog);
+        var wallet = store.get().wallet(id);
+        long now = System.currentTimeMillis();
+        var text = Component.literal("Serums").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
+        for (var kind : Serums.Kind.values()) {
+            int made = store.get().researchCounter(id, kind.id, kind.periodOf(now));
+            String state = highest < kind.level ? "needs family level " + kind.level
+                    : (kind.limit - made) + "/" + kind.limit + " crafts left this " + (kind.period == Serums.Period.DAY ? "day" : "week");
+            text.append(Component.literal("\n" + ResearchSerums.name(kind) + ": " + wallet.balance(kind.material()) + " held · " + state
+                    + " · costs " + ResearchSerums.cost(kind, 1)).withStyle(ChatFormatting.WHITE));
+        }
+        var armed = store.get().armedSerums(id);
+        if (armed.isEmpty()) text.append(Component.literal("\nNothing armed. /ascend research arm <serum> <species> <stat> [stat]").withStyle(ChatFormatting.GRAY));
+        armed.forEach((family, a) -> text.append(Component.literal("\nArmed: " + ResearchSerums.name(a.kind()) + " on the " + FieldResearchRuntime.display(family)
+                + " line (" + ResearchSerums.statNames(a.chosen()) + ")").withStyle(ChatFormatting.GREEN)));
+        source.sendSuccess(() -> text, false);
+        return 1;
+    }
+
+    private static int craft(CommandSourceStack source, String serum, int count) throws CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var kind = ResearchSerums.kindOf(serum);
+        if (kind.isEmpty()) return fail(source, "Serums are floor, focus and prime.");
+        return report(source, ResearchSerums.craft(player, kind.get(), count));
+    }
+
+    private static int arm(CommandSourceStack source, String serum, String species, String stat, String stat2) throws CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var kind = ResearchSerums.kindOf(serum);
+        if (kind.isEmpty()) return fail(source, "Serums are floor, focus and prime.");
+        var stats = new ArrayList<Serums.Stat>();
+        for (var text : new String[] {stat, stat2}) {
+            if (text == null) continue;
+            try {
+                stats.add(Serums.Stat.fromId(text));
+            } catch (IllegalArgumentException bad) {
+                return fail(source, "Stats are hp, attack, defense, special_attack, special_defense and speed.");
+            }
+        }
+        return report(source, ResearchSerums.arm(player, kind.get(), known(species), stats));
+    }
+
+    private static int disarm(CommandSourceStack source, String species) throws CommandSyntaxException {
+        return report(source, ResearchSerums.disarm(source.getPlayerOrException(), known(species)));
+    }
+
+    private static int report(CommandSourceStack source, ResearchSerums.Result result) {
+        if (!result.ok()) return fail(source, result.message());
+        source.sendSuccess(() -> Component.literal(result.message()).withStyle(ChatFormatting.AQUA), false);
+        return 1;
     }
 
     // ---- admin ------------------------------------------------------------------------------------------------------------------------------

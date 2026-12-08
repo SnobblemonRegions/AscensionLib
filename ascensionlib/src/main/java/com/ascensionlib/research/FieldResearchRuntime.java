@@ -48,6 +48,7 @@ public final class FieldResearchRuntime {
         ResearchLocks.register();
         ResearchJournal.install();
         ResearchWeb.register();
+        ResearchSerums.register();
     }
 
     private static Optional<ProgressionStore> store() { return AscensionApi.store(); }
