@@ -709,8 +709,8 @@ def research_journal():
     return c
 
 
-STEEL = ramp('2b3440', '4a5868', '74879b', 'a9bccc', 'e3eef5')
-GLASS = ramp('5aa9c9', '8fd3ec', 'c4ecf8', 'e6f9ff', 'ffffff')
+BENCH_STEEL = ramp('2b3440', '4a5868', '74879b', 'a9bccc', 'e3eef5')
+BENCH_GLASS = ramp('5aa9c9', '8fd3ec', 'c4ecf8', 'e6f9ff', 'ffffff')
 
 
 def research_bench():
@@ -718,10 +718,10 @@ def research_bench():
     a small mint read-out on the front and a green READY lamp: the Bench the journal's incubator is drawn after."""
     c = Canvas()
     # the base: a steel block, lit from the top left, with a darker plinth and two feet
-    c.poly([(5, 19), (26, 19), (27, 20), (27, 27), (26, 28), (5, 28), (4, 27), (4, 20)], STEEL[2])
-    for x in range(5, 27): c.set(x, 20, STEEL[3]); c.set(x, 27, STEEL[1])
-    for y in range(21, 27): c.set(26, y, STEEL[1]); c.set(5, y, STEEL[3])
-    for x in (6, 7, 24, 25): c.set(x, 29, STEEL[0])
+    c.poly([(5, 19), (26, 19), (27, 20), (27, 27), (26, 28), (5, 28), (4, 27), (4, 20)], BENCH_STEEL[2])
+    for x in range(5, 27): c.set(x, 20, BENCH_STEEL[3]); c.set(x, 27, BENCH_STEEL[1])
+    for y in range(21, 27): c.set(26, y, BENCH_STEEL[1]); c.set(5, y, BENCH_STEEL[3])
+    for x in (6, 7, 24, 25): c.set(x, 29, BENCH_STEEL[0])
     # the read-out: a dark screen with a mint bar half full, and the READY lamp beside it
     c.poly([(8, 22), (19, 22), (19, 26), (8, 26)], rgb('16202b'))
     for x in range(9, 15): c.set(x, 24, MINT[3])
@@ -729,22 +729,22 @@ def research_bench():
     c.set(9, 23, MINT[4])
     c.disc(22.5, 24, 1.6, MINT[2]); c.set(22, 23, MINT[4])
     # the collar the capsule sits in
-    c.poly([(6, 17), (25, 17), (25, 19), (6, 19)], STEEL[1])
-    for x in range(6, 26): c.set(x, 17, STEEL[3])
+    c.poly([(6, 17), (25, 17), (25, 19), (6, 19)], BENCH_STEEL[1])
+    for x in range(6, 26): c.set(x, 17, BENCH_STEEL[3])
     # the capsule: rounded glass, a mint glow at its foot, and the critter asleep inside
-    c.poly([(8, 9), (23, 9), (24, 10), (24, 17), (7, 17), (7, 10)], GLASS[2])
-    c.disc(15.5, 9.5, 8.5, GLASS[2], ry=4.5)
+    c.poly([(8, 9), (23, 9), (24, 10), (24, 17), (7, 17), (7, 10)], BENCH_GLASS[2])
+    c.disc(15.5, 9.5, 8.5, BENCH_GLASS[2], ry=4.5)
     for x in range(8, 24): c.set(x, 16, MINT[3])
     c.disc(15.5, 13.6, 3.6, MINT[2], ry=2.8)                          # the critter: a round sleeping blob
     c.disc(14.6, 12.6, 1.6, MINT[3], ry=1.1)
     c.set(14, 13, OUTLINE); c.set(17, 13, OUTLINE)                     # closed eyes
     c.set(13, 14, rgb('ff9aa8')); c.set(18, 14, rgb('ff9aa8'))         # blush
-    c.set(19, 10, GLASS[4]); c.set(20, 11, GLASS[4]); c.set(20, 12, GLASS[3])   # a glint on the glass
-    for y in range(8, 17): c.set(9, y, GLASS[3])
+    c.set(19, 10, BENCH_GLASS[4]); c.set(20, 11, BENCH_GLASS[4]); c.set(20, 12, BENCH_GLASS[3])   # a glint on the glass
+    for y in range(8, 17): c.set(9, y, BENCH_GLASS[3])
     # the pink cap on top of the dome with a little vent
     c.poly([(12, 3), (19, 3), (20, 4), (20, 6), (11, 6), (11, 4)], rgb('ff5d73'))
     for x in range(12, 20): c.set(x, 3, rgb('ff9aa8')); c.set(x, 6, rgb('d6334a'))
-    c.set(15, 2, STEEL[3]); c.set(16, 2, STEEL[3])
+    c.set(15, 2, BENCH_STEEL[3]); c.set(16, 2, BENCH_STEEL[3])
     # a sparkle: research in progress
     c.sparkle(27, 6, rgb('fff3b0'), arm=2, core=rgb('ffffff'))
     c.outline()
