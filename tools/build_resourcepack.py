@@ -101,7 +101,8 @@ def main():
         write(LOOT / f'{material}.json', json.dumps(table, indent=2) + '\n')
     # the tools: the AscensionDex and the Research Journal. Not currencies, so no icon list entry, but the same pack; each has a loot table
     # an operator can give (DexItem, ResearchJournal: the tag key is the item's identity, never rename it)
-    for key, art, tag in (('dex', 'ascension_dex', 'dex'), ('journal', 'research_journal', 'research_journal')):
+    for key, art, tag in (('dex', 'ascension_dex', 'dex'), ('journal', 'research_journal', 'research_journal'),
+                          ('bench', 'research_bench', 'research_bench')):
         tool = DESIGN[key]
         image = icon_png(art)
         write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
@@ -117,6 +118,13 @@ def main():
         }
         write(LOOT.parent / f'{art}.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
             {'type': 'minecraft:item', 'name': tool['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}, indent=2) + '\n')
+        if key == 'bench':
+            # the Research Bench is crafted: a glass capsule over a tumblestone core set in copper, on an iron base (ResearchBench reads the tag)
+            recipe = {'type': 'minecraft:crafting_shaped', 'category': 'misc', 'pattern': ['GGG', 'CTC', 'III'],
+                      'key': {'G': {'item': 'minecraft:glass'}, 'C': {'item': 'minecraft:copper_ingot'}, 'T': {'item': 'cobblemon:tumblestone'},
+                              'I': {'item': 'minecraft:iron_ingot'}},
+                      'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
+            write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
     # the World Boss dome's glass panels (CobbleRaids places them as display entities; the numbers are frozen, see WorldBossDome there)
     for variant in range(dome_art.VARIANTS):
         name = f'world_event_dome_{variant}'

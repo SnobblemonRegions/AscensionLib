@@ -39,6 +39,7 @@ public final class CurrencyItems {
     private static final Map<MaterialId, Spec> SPECS = load();
     private static final DexSpec DEX = loadTool("dex");
     private static final DexSpec JOURNAL = loadTool("journal");
+    private static final DexSpec BENCH = loadTool("bench");
     private static final Map<String, Rarity> RARITIES = loadRarities();
 
     private CurrencyItems() {}
@@ -65,6 +66,11 @@ public final class CurrencyItems {
     /** The Research Journal: a tool like the Dex (same shape), opening the Field Research page. */
     public static DexSpec journal() {
         return JOURNAL;
+    }
+
+    /** The Research Bench: a tool item that places the Bench (the block and its displays live in the library). */
+    public static DexSpec bench() {
+        return BENCH;
     }
 
     public static Map<MaterialId, Spec> all() {

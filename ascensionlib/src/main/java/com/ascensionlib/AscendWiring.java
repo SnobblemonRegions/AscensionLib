@@ -139,6 +139,8 @@ final class AscendWiring {
             if (raidResearchTest != null) dispatcher.register(raidResearchTest);
             var serumCatchTest = com.ascensionlib.research.SerumCaptureTestCommand.node();
             if (serumCatchTest != null) dispatcher.register(serumCatchTest);
+            var benchTest = com.ascensionlib.research.BenchTestCommand.node();
+            if (benchTest != null) dispatcher.register(benchTest);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }

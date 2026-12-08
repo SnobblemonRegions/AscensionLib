@@ -26,6 +26,19 @@
     "rarity": "rare",
     "kind": "Tool"
   },
+  "bench": {
+    "base": "minecraft:knowledge_book",
+    "model": 8120,
+    "name": "Research Bench",
+    "color": "#3ccf91",
+    "lore": [
+      "Place it on a block, then right-click it",
+      "to study Pokemon and craft serums.",
+      "Sneak and right-click with an empty hand to pick it up."
+    ],
+    "rarity": "epic",
+    "kind": "Tool"
+  },
   "items": {
     "resonance_dust": {
       "base": "minecraft:glowstone_dust",
