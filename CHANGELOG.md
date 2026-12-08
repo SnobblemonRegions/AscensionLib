@@ -6,6 +6,7 @@
 - Field Research: research Pokémon families by winning raids, searching Abandoned Laboratories and studying Pokémon. Each family fills a 200-point meter with four levels.
 - The Research Journal shows your specimen shelf: a jar per family, your study, your serums and your Boss Samples. You get one with your first research, or with `/ascend research journal`.
 - Serums: craft Floor, Focus and Prime Serums once a family is researched, arm one for a family, and your next wild catch of that family gets better IVs (Floor: one stat at least 20; Focus: two stats at least 25; Prime: one chosen stat and one random stat at 31). `/ascend research serums`, `craft`, `arm` and `disarm`. Serums never work on legendaries, mythicals, Ultra Beasts, Ditto, raid catches, gifts or eggs.
+- The Research Bench: craft one (three glass, copper / tumblestone / copper, three iron) and place it anywhere. Right-click it to put a Pokémon from your party in its capsule for a Quick (20 min), Standard (8 h) or Boss Analysis study, collect the research when the lamp turns green, and craft and arm serums at its serum bench. The studied Pokémon turns slowly inside the glass for everyone to see. Sneak and right-click with an empty hand to pick your Bench up again (up to 4 placed per player). Your study is yours, not the Bench's: it carries on if the Bench is moved.
 
 ## 1.1.4+fabric (2026-12-05)
 

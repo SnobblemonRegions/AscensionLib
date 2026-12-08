@@ -49,6 +49,8 @@ public final class FieldResearchRuntime {
         ResearchJournal.install();
         ResearchWeb.register();
         ResearchSerums.register();
+        ResearchBench.register();
+        BenchWeb.register();
     }
 
     private static Optional<ProgressionStore> store() { return AscensionApi.store(); }
@@ -175,6 +177,7 @@ public final class FieldResearchRuntime {
         if (!ownsUuid(player, study.pokemon())) {
             store.recallResearchStudy(UUID.randomUUID(), player.getUUID());
             ResearchLocks.unlock(study.pokemon());
+            ResearchBench.vacate(player.server, player.getUUID());
             return new Collected(study, false, "The studied Pokemon is no longer yours, so the study ended with nothing learned.");
         }
         var catalog = ResearchCatalog.get();
@@ -183,6 +186,7 @@ public final class FieldResearchRuntime {
         boolean first = untouched(store, player.getUUID());
         store.collectResearchStudy(player.getUUID(), catalog);
         ResearchLocks.unlock(study.pokemon());
+        ResearchBench.vacate(player.server, player.getUUID());
         if (first && !untouched(store, player.getUUID())) welcome(player.getUUID());
         var ledger = store.researchLedger(player.getUUID());
         String message = study.kind() == BenchStudies.Kind.ANALYSIS
@@ -198,6 +202,7 @@ public final class FieldResearchRuntime {
         var study = store.researchStudy(player.getUUID()).orElseThrow(() -> new ResearchException(ResearchException.Reason.NOTHING_TO_COLLECT, ""));
         store.recallResearchStudy(UUID.randomUUID(), player.getUUID());
         ResearchLocks.unlock(study.pokemon());
+        ResearchBench.vacate(player.server, player.getUUID());
         return study;
     }
 

@@ -15,6 +15,12 @@
         "custom_model_data": 8119
       },
       "model": "ascensionlib:item/research_journal"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8120
+      },
+      "model": "ascensionlib:item/research_bench"
     }
   ]
 }

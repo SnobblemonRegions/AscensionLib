@@ -41,6 +41,8 @@ public final class ItemModelOverrides {
         byBase.computeIfAbsent(baseName(dex.baseItem()), k -> new JsonArray()).add(entry(dex.model(), "ascension_dex"));
         var journal = CurrencyItems.journal();
         byBase.computeIfAbsent(baseName(journal.baseItem()), k -> new JsonArray()).add(entry(journal.model(), "research_journal"));
+        var bench = CurrencyItems.bench();
+        byBase.computeIfAbsent(baseName(bench.baseItem()), k -> new JsonArray()).add(entry(bench.model(), "research_bench"));
         var dome = byBase.computeIfAbsent(DOME_BASE, k -> new JsonArray());
         for (int variant = 0; variant < DOME_VARIANTS; variant++) dome.add(entry(DOME_FIRST_MODEL + variant, "world_event_dome_" + variant));
         return byBase;

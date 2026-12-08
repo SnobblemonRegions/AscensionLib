@@ -81,7 +81,7 @@ public final class ResearchCommands {
     private static final com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> STAT =
             (ctx, builder) -> SharedSuggestionProvider.suggest(new String[] {"hp", "attack", "defense", "special_attack", "special_defense", "speed"}, builder);
 
-    /** {@code admin research grant|item|study|collect|recall}. */
+    /** {@code admin research grant|item (sample, drive, bench)|study|collect|recall}. */
     public static LiteralArgumentBuilder<CommandSourceStack> admin() {
         return Commands.literal("research")
                 .then(Commands.literal("grant").then(Commands.argument("player", EntityArgument.player())
@@ -96,7 +96,13 @@ public final class ResearchCommands {
                                                 species(ctx), IntegerArgumentType.getInteger(ctx, "count"))))))
                         .then(Commands.literal("drive").then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
                                 .executes(ctx -> item(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), FieldResearch.Item.DATA_DRIVE, "",
-                                        IntegerArgumentType.getInteger(ctx, "count")))))))
+                                        IntegerArgumentType.getInteger(ctx, "count")))))
+                        .then(Commands.literal("bench").executes(ctx -> {
+                            var target = EntityArgument.getPlayer(ctx, "player");
+                            ResearchBench.give(target);
+                            ctx.getSource().sendSuccess(() -> Component.literal("Gave a Research Bench to " + target.getGameProfile().getName() + "."), true);
+                            return 1;
+                        }))))
                 .then(Commands.literal("study").then(Commands.argument("kind", StringArgumentType.word())
                         .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(new String[] {"quick", "standard", "analysis"}, builder))
                         .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))

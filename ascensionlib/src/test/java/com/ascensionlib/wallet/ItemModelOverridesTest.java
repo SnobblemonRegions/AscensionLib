@@ -41,11 +41,12 @@ class ItemModelOverridesTest {
         var numbers = new HashSet<Integer>();
         required.values().forEach(list -> list.forEach(e -> assertTrue(numbers.add(e.getAsJsonObject().getAsJsonObject("predicate").get("custom_model_data").getAsInt()),
                 "a custom model number is used twice")));
-        // the Dex and the Research Journal, the dome panels, and every material with its voucher
-        int expected = 2 + ItemModelOverrides.DOME_VARIANTS + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
+        // the Dex, the Research Journal and the Research Bench, the dome panels, and every material with its voucher
+        int expected = 3 + ItemModelOverrides.DOME_VARIANTS + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
         assertEquals(expected, numbers.size());
         assertTrue(numbers.contains(CurrencyItems.dex().model()));
         assertTrue(numbers.contains(CurrencyItems.journal().model()));
+        assertTrue(numbers.contains(CurrencyItems.bench().model()));
         assertTrue(required.containsKey("glowstone_dust"), "Resonance Dust draws on glowstone dust");
     }
 
