@@ -99,22 +99,24 @@ def main():
         table = {'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
             {'type': 'minecraft:item', 'name': spec['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}
         write(LOOT / f'{material}.json', json.dumps(table, indent=2) + '\n')
-    # the AscensionDex: not a currency, so no icon list or loot table entry, but the same pack
-    dex = DESIGN['dex']
-    image = icon_png('ascension_dex')
-    write(PACK / f'assets/{NS}/textures/item/ascension_dex.png', image)
-    write(ICONS / 'ascension_dex.png', image)
-    write(PACK / f'assets/{NS}/models/item/ascension_dex.json',
-          json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/ascension_dex'}}, indent=2) + '\n')
-    overrides.setdefault(dex['base'].split(':', 1)[1], []).append({'predicate': {'custom_model_data': dex['model']}, 'model': f'{NS}:item/ascension_dex'})
-    dex_components = {
-        'minecraft:custom_data': {NS: {'dex': True}},
-        'minecraft:custom_model_data': dex['model'],
-        'minecraft:custom_name': component_text(dex['name'], dex['color']),
-        'minecraft:lore': [rarity_lore(dex['rarity'], dex['kind'])] + [component_text(line, 'gray') for line in dex['lore']],
-    }
-    write(LOOT.parent / 'ascension_dex.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
-        {'type': 'minecraft:item', 'name': dex['base'], 'functions': [{'function': 'minecraft:set_components', 'components': dex_components}]}]}]}, indent=2) + '\n')
+    # the tools: the AscensionDex and the Research Journal. Not currencies, so no icon list entry, but the same pack; each has a loot table
+    # an operator can give (DexItem, ResearchJournal: the tag key is the item's identity, never rename it)
+    for key, art, tag in (('dex', 'ascension_dex', 'dex'), ('journal', 'research_journal', 'research_journal')):
+        tool = DESIGN[key]
+        image = icon_png(art)
+        write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
+        write(ICONS / f'{art}.png', image)
+        write(PACK / f'assets/{NS}/models/item/{art}.json',
+              json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{art}'}}, indent=2) + '\n')
+        overrides.setdefault(tool['base'].split(':', 1)[1], []).append({'predicate': {'custom_model_data': tool['model']}, 'model': f'{NS}:item/{art}'})
+        components = {
+            'minecraft:custom_data': {NS: {tag: True}},
+            'minecraft:custom_model_data': tool['model'],
+            'minecraft:custom_name': component_text(tool['name'], tool['color']),
+            'minecraft:lore': [rarity_lore(tool['rarity'], tool['kind'])] + [component_text(line, 'gray') for line in tool['lore']],
+        }
+        write(LOOT.parent / f'{art}.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
+            {'type': 'minecraft:item', 'name': tool['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}, indent=2) + '\n')
     # the World Boss dome's glass panels (CobbleRaids places them as display entities; the numbers are frozen, see WorldBossDome there)
     for variant in range(dome_art.VARIANTS):
         name = f'world_event_dome_{variant}'
