@@ -130,6 +130,7 @@ public final class BalanceLog {
     // --- store operations -----------------------------------------------------------------------------
 
     private static void ledger(Committed c) {
+        com.ascensionlib.stats.AscStats.ledger(c);
         Profiler.record("store." + c.kind().name().toLowerCase(java.util.Locale.ROOT), c.nanos());
         Telemetry.log("ledger", e -> {
             e.addProperty("kind", c.kind().name());
@@ -150,9 +151,8 @@ public final class BalanceLog {
 
     /** A craft that committed: the slot it touched before and after, so a success rate or a value gain is a column, not a calculation. */
     public static void craft(ServerPlayer player, CraftRequest request, ProfileV1 before, Outcome outcome) {
-        Telemetry.log("craft", e -> {
+        java.util.function.Consumer<JsonObject> body = e -> {
             e.addProperty("kind", request.kind().name());
-            e.addProperty("player", Telemetry.playerKey(player.getUUID()));
             e.addProperty("pokemon", request.pokemonId().toString());
             e.addProperty("rarity", before.rarity().id());
             e.addProperty("replayed", outcome.replayed());
@@ -171,11 +171,17 @@ public final class BalanceLog {
             if (after != null && after.rarity() != before.rarity()) e.addProperty("rarityAfter", after.rarity().id());
             if (!outcome.cost().isEmpty()) e.add("spent", Telemetry.materials(outcome.cost()));
             if (outcome.creditsSpent() > 0) e.addProperty("credits", outcome.creditsSpent());
+        };
+        Telemetry.log("craft", e -> {
+            e.addProperty("player", Telemetry.playerKey(player.getUUID()));
+            body.accept(e);
         });
+        com.ascensionlib.stats.AscStats.craft(player.getUUID(), request.kind().name(), outcome.replayed(), before.rarity().id(), body);
     }
 
     /** A craft the player asked for and did not get, with the message they were shown. */
     public static void craftRefused(ServerPlayer player, String kind, String slotId, String reason) {
+        com.ascensionlib.stats.AscStats.craftRefused(player.getUUID(), kind, slotId, reason);
         Telemetry.log("craft_refused", e -> {
             e.addProperty("kind", kind);
             e.addProperty("player", Telemetry.playerKey(player.getUUID()));
@@ -188,6 +194,12 @@ public final class BalanceLog {
 
     /** A profile was created for a Pokemon: how it was obtained, where, and what it rolled. */
     public static void acquired(UUID owner, String dimension, int tier, Pokemon pokemon, ProfileV1 profile) {
+        try {
+            com.ascensionlib.stats.AscStats.acquired(owner, profile.origin().kind(), profile.rarity().id(), profile.rarity().ordinal(),
+                    pokemon.getShiny(), ProfileService.speciesIdOf(pokemon), pokemon.getLevel(), tier, dimension);
+        } catch (RuntimeException exception) {
+            LOG.debug("Acquire stat skipped: {}", exception.toString());
+        }
         Telemetry.log("acquire", e -> {
             e.addProperty("player", Telemetry.playerKey(owner));
             e.addProperty("origin", profile.origin().kind());
@@ -220,6 +232,7 @@ public final class BalanceLog {
     /** As above, for encounters whose ID is not a UUID (a raid's is its boss Pokemon's). */
     public static void encounter(String rewardKind, String encounterId, Map<String, Object> parameters, java.util.Collection<UUID> players) {
         double[] rarity = teamRarity(players);
+        com.ascensionlib.stats.AscStats.encounter(rewardKind, encounterId, parameters, players, rarity == null ? -1 : rarity[0]);
         Telemetry.log("encounter", e -> {
             e.addProperty("kind", rewardKind);
             e.addProperty("id", encounterId);
@@ -278,6 +291,7 @@ public final class BalanceLog {
 
     /** How a reward settlement ended for each participant. A defeat is logged too: the share of victories is the point. */
     public static void settlement(String rewardKind, UUID encounterId, String outcome, Map<UUID, String> statuses) {
+        com.ascensionlib.stats.AscStats.settlement(rewardKind, encounterId, outcome, statuses);
         Telemetry.log("settlement", e -> {
             e.addProperty("kind", rewardKind);
             e.addProperty("id", encounterId.toString());
@@ -291,6 +305,7 @@ public final class BalanceLog {
     // --- sessions --------------------------------------------------------------------------------------
 
     public static void joined(ServerPlayer player) {
+        com.ascensionlib.stats.AscStats.joined(player);
         JOINED.put(player.getUUID(), System.currentTimeMillis());
         Telemetry.log("join", e -> {
             e.addProperty("player", Telemetry.playerKey(player.getUUID()));
@@ -299,6 +314,7 @@ public final class BalanceLog {
     }
 
     public static void left(ServerPlayer player) {
+        com.ascensionlib.stats.AscStats.left(player);
         Long since = JOINED.remove(player.getUUID());
         Telemetry.log("leave", e -> {
             e.addProperty("player", Telemetry.playerKey(player.getUUID()));

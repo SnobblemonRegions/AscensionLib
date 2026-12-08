@@ -757,18 +757,30 @@ public final class ProgressionStore implements AutoCloseable {
      * refreshes. The operation ID makes a retry a replay; read the result with {@link #haunting}.
      */
     public synchronized Outcome haunt(UUID operationId, UUID playerId, UUID pokemonId, long expectedWalletRevision) {
+        return haunt(operationId, playerId, pokemonId, expectedWalletRevision, EventFamily.HAUNTING);
+    }
+
+    /**
+     * Gives a Pokemon a random event power of {@code family} (a Haunting for Spooky Essence, a Yuletide for Tinsel) in its one event slot, replacing
+     * whatever event power it had, as {@link #haunt(UUID, UUID, UUID, long)} does for Hauntings. The price is the family's ladder, counted from the
+     * rolls the Pokemon has had in that family ({@link EventFamily#rollsIn}): a first Yuletide on a haunted Pokemon costs the first step.
+     */
+    public synchronized Outcome haunt(UUID operationId, UUID playerId, UUID pokemonId, long expectedWalletRevision, EventFamily family) {
         Objects.requireNonNull(playerId);
         Objects.requireNonNull(pokemonId);
-        return run(operationId, "HAUNT|" + playerId + "|" + pokemonId + "|" + expectedWalletRevision, () -> {
+        Objects.requireNonNull(family);
+        String fingerprint = (family == EventFamily.HAUNTING ? "HAUNT|" : "EVENT_POWER|" + family.id() + "|") + playerId + "|" + pokemonId + "|" + expectedWalletRevision;
+        return run(operationId, fingerprint, () -> {
             var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
             var before = loadWallet(playerId);
             if (expectedWalletRevision != CraftRequest.ANY_REVISION && before.revision() != expectedWalletRevision)
                 throw new StoreException(Code.STALE_WALLET, "Wallet changed since it was shown");
-            int rolls = loadHaunting(pokemonId).map(HauntingRecord::rolls).orElse(0);
-            var cost = Map.of(MaterialId.SPOOKY_ESSENCE, Hauntings.cost(rolls));
+            var held = loadHaunting(pokemonId);
+            int rolls = held.map(record -> EventFamily.rollsIn(family, record.hauntingId(), record.rolls())).orElse(0);
+            var cost = Map.of(family.currency(), family.cost(rolls));
             var after = before.debit(cost);
             options.faults().at(Faults.Point.AFTER_VALIDATION);
-            var drawn = Hauntings.roll(Hauntings.seed(operationId, pokemonId));
+            var drawn = family.roll(Hauntings.seed(operationId, pokemonId));
             try (var statement = db.prepareStatement("INSERT INTO hauntings(pokemon_id, haunting_id, rolls, operation_id, updated_at) VALUES(?, ?, ?, ?, ?)"
                     + " ON CONFLICT(pokemon_id) DO UPDATE SET haunting_id = excluded.haunting_id, rolls = excluded.rolls,"
                     + " operation_id = excluded.operation_id, updated_at = excluded.updated_at")) {

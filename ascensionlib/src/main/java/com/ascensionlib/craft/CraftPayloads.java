@@ -19,7 +19,10 @@ public final class CraftPayloads {
     public record SlotView(String slotId, String category, String name, String condition, int rank, int value, int bandMin, int bandMax,
                            int nextMin, int nextMax, String upgradeBlock, String refineBlock, String reforgeBlock, int reforgePool,
                            String perfectBlock, int perfectCost, int floor, String overreachBlock, boolean sealed, int overreachDust,
-                           int overreachFacets, int overreachChance, int overreachMin, int overreachMax) {}
+                           int overreachFacets, int overreachChance, int overreachMin, int overreachMax, List<Odds> reforgeOdds) {}
+
+    /** One trait a Reforge can roll into this slot and its chance in tenths of a percent (weighted, as the draw is); {@code current} marks the trait it holds now. */
+    public record Odds(String name, int permille, boolean current) {}
 
     /** A material cost: dust, facets, cores, and Apex Shards (only priced while the Threat system is on). */
     public record Price(int dust, int facets, int cores, int apex) {
@@ -67,7 +70,14 @@ public final class CraftPayloads {
      * counts the rolls it has had, {@code cost} is the Spooky Essence the next one takes and {@code block} the reason it cannot be rolled now (empty when it can).
      */
     public record HauntView(boolean show, long essence, String id, String name, boolean rare, String effect, int rolls, long cost, String block,
-                            List<HauntOption> all) {}
+                            List<HauntOption> all, String family, String familyLabel, String currency, String currencyId) {
+
+        /** The Halloween row as it was before Snobblemas (the family fields filled in for it). */
+        public HauntView(boolean show, long essence, String id, String name, boolean rare, String effect, int rolls, long cost, String block,
+                         List<HauntOption> all) {
+            this(show, essence, id, name, rare, effect, rolls, cost, block, all, "haunting", "Haunting", "Spooky Essence", "spooky_essence");
+        }
+    }
 
     /** Server to page: how a confirmed craft ended. On success the slot before and after; on failure only the reason. */
     public record Done(String operationId, boolean ok, String message, String slotId, String oldName, int oldRank, int oldValue,

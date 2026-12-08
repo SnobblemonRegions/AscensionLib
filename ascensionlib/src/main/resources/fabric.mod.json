@@ -35,7 +35,7 @@
   },
   "suggests": {
     "cobbleraids": "*",
-    "webgui": ">=2.0.0",
+    "snobblemon_server": "*",
     "polymer-resource-pack": "*"
   }
 }

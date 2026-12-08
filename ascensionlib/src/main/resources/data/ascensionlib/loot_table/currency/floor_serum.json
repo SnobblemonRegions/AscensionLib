@@ -16,7 +16,7 @@
                     "material": "floor_serum"
                   }
                 },
-                "minecraft:custom_model_data": 8115,
+                "minecraft:custom_model_data": 8116,
                 "minecraft:custom_name": "{\"text\":\"Floor Serum\",\"color\":\"#6fd3a0\",\"italic\":false}",
                 "minecraft:lore": [
                   "[\"\",{\"text\":\"UNCOMMON\",\"color\":\"#1bd7e8\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Serum\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",

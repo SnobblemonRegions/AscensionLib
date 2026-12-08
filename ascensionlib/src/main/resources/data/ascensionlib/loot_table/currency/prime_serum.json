@@ -16,7 +16,7 @@
                     "material": "prime_serum"
                   }
                 },
-                "minecraft:custom_model_data": 8117,
+                "minecraft:custom_model_data": 8118,
                 "minecraft:custom_name": "{\"text\":\"Prime Serum\",\"color\":\"#ff7ad9\",\"italic\":false}",
                 "minecraft:lore": [
                   "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Serum\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",

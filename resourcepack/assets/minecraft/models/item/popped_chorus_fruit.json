@@ -6,13 +6,13 @@
   "overrides": [
     {
       "predicate": {
-        "custom_model_data": 8115
+        "custom_model_data": 8116
       },
       "model": "ascensionlib:item/floor_serum"
     },
     {
       "predicate": {
-        "custom_model_data": 9115
+        "custom_model_data": 9116
       },
       "model": "ascensionlib:item/floor_serum_voucher"
     }

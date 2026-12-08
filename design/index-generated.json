@@ -1,0 +1,2780 @@
+{
+ "traits": [
+  {
+   "id": "type_focus",
+   "name": "Type Focus",
+   "slot": "Attack",
+   "theme": "",
+   "family": "type_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your moves of the chosen type deal more damage.",
+   "ranks": [
+    [
+     4,
+     8
+    ],
+    [
+     9,
+     12
+    ],
+    [
+     13,
+     16
+    ],
+    [
+     17,
+     20
+    ],
+    [
+     21,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "physical_force",
+   "name": "Physical Force",
+   "slot": "Attack",
+   "theme": "",
+   "family": "category_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your physical moves deal more damage.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "special_force",
+   "name": "Special Force",
+   "slot": "Attack",
+   "theme": "",
+   "family": "category_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your special moves deal more damage.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "healthy_force",
+   "name": "Healthy Force",
+   "slot": "Attack",
+   "theme": "Vitality",
+   "family": "healthy_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your moves deal more damage while you are at 80% HP or more.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "last_stand",
+   "name": "Last Stand",
+   "slot": "Attack",
+   "theme": "Predator",
+   "family": "injured_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your moves deal more damage while you are at 35% HP or less.",
+   "ranks": [
+    [
+     5,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     21,
+     25
+    ],
+    [
+     26,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "defiant_force",
+   "name": "Defiant Force",
+   "slot": "Attack",
+   "theme": "Toxin",
+   "family": "status_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your moves deal more damage while you have a status condition.",
+   "ranks": [
+    [
+     4,
+     8
+    ],
+    [
+     9,
+     12
+    ],
+    [
+     13,
+     16
+    ],
+    [
+     17,
+     20
+    ],
+    [
+     21,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "type_ward",
+   "name": "Type Ward",
+   "slot": "Guard",
+   "theme": "",
+   "family": "type_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage from moves of the chosen type.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "healthy_guard",
+   "name": "Healthy Guard",
+   "slot": "Guard",
+   "theme": "Vitality",
+   "family": "healthy_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage while you are at 80% HP or more.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "steadfast_guard",
+   "name": "Steadfast Guard",
+   "slot": "Guard",
+   "theme": "Vitality",
+   "family": "injured_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage while you are at 35% HP or less.",
+   "ranks": [
+    [
+     4,
+     8
+    ],
+    [
+     9,
+     12
+    ],
+    [
+     13,
+     16
+    ],
+    [
+     17,
+     20
+    ],
+    [
+     21,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "status_guard",
+   "name": "Status Guard",
+   "slot": "Guard",
+   "theme": "Toxin",
+   "family": "status_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage while you have a status condition.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "opening_guard",
+   "name": "Opening Guard",
+   "slot": "Guard",
+   "theme": "Tempo",
+   "family": "opening_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage from the first attack that hits you each battle.",
+   "ranks": [
+    [
+     5,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     21,
+     25
+    ],
+    [
+     26,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "restorative",
+   "name": "Restorative",
+   "slot": "Guard",
+   "theme": "Vitality",
+   "family": "move_recovery",
+   "channel": "healing",
+   "label": "",
+   "effect": "Healing and draining moves you use restore more HP.",
+   "ranks": [
+    [
+     5,
+     15
+    ],
+    [
+     16,
+     23
+    ],
+    [
+     24,
+     31
+    ],
+    [
+     32,
+     39
+    ],
+    [
+     40,
+     47
+    ]
+   ]
+  },
+  {
+   "id": "type_mastery",
+   "name": "Type Mastery",
+   "slot": "Attack",
+   "theme": "",
+   "family": "type_offense",
+   "channel": "outgoingDamage",
+   "label": "Rare",
+   "effect": "Your moves of the chosen type deal much more damage.",
+   "ranks": [
+    [
+     12,
+     20
+    ],
+    [
+     21,
+     30
+    ],
+    [
+     31,
+     40
+    ],
+    [
+     41,
+     50
+    ],
+    [
+     51,
+     60
+    ]
+   ]
+  },
+  {
+   "id": "overwhelming_force",
+   "name": "Overwhelming Force",
+   "slot": "Attack",
+   "theme": "",
+   "family": "universal_offense",
+   "channel": "outgoingDamage",
+   "label": "Very rare",
+   "effect": "All your damaging moves deal more damage.",
+   "ranks": [
+    [
+     8,
+     12
+    ],
+    [
+     13,
+     18
+    ],
+    [
+     19,
+     24
+    ],
+    [
+     25,
+     30
+    ],
+    [
+     31,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "kindred_force",
+   "name": "Kindred Force",
+   "slot": "Attack",
+   "theme": "",
+   "family": "affinity_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Moves that match one of your own types deal more damage.",
+   "ranks": [
+    [
+     6,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     21,
+     25
+    ],
+    [
+     26,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "executioner",
+   "name": "Executioner",
+   "slot": "Attack",
+   "theme": "Predator",
+   "family": "finisher_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your moves deal more damage to targets at 50% HP or less.",
+   "ranks": [
+    [
+     6,
+     12
+    ],
+    [
+     13,
+     18
+    ],
+    [
+     19,
+     24
+    ],
+    [
+     25,
+     30
+    ],
+    [
+     31,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "opening_strike",
+   "name": "Opening Strike",
+   "slot": "Attack",
+   "theme": "Tempo",
+   "family": "opening_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your first damaging move after entering battle hits harder.",
+   "ranks": [
+    [
+     8,
+     14
+    ],
+    [
+     15,
+     21
+    ],
+    [
+     22,
+     28
+    ],
+    [
+     29,
+     35
+    ],
+    [
+     36,
+     42
+    ]
+   ]
+  },
+  {
+   "id": "super_effective_force",
+   "name": "Super Effective Force",
+   "slot": "Attack",
+   "theme": "Predator",
+   "family": "effectiveness_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your super-effective moves deal more damage.",
+   "ranks": [
+    [
+     6,
+     12
+    ],
+    [
+     13,
+     18
+    ],
+    [
+     19,
+     24
+    ],
+    [
+     25,
+     30
+    ],
+    [
+     31,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "iron_resolve",
+   "name": "Iron Resolve",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "universal_defense",
+   "channel": "incomingReduction",
+   "label": "Very rare",
+   "effect": "You take less damage from every move.",
+   "ranks": [
+    [
+     5,
+     9
+    ],
+    [
+     10,
+     14
+    ],
+    [
+     15,
+     19
+    ],
+    [
+     20,
+     24
+    ],
+    [
+     25,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "type_bulwark",
+   "name": "Type Bulwark",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "type_defense",
+   "channel": "incomingReduction",
+   "label": "Rare",
+   "effect": "You take much less damage from moves of the chosen type.",
+   "ranks": [
+    [
+     8,
+     14
+    ],
+    [
+     15,
+     21
+    ],
+    [
+     22,
+     28
+    ],
+    [
+     29,
+     35
+    ],
+    [
+     36,
+     42
+    ]
+   ]
+  },
+  {
+   "id": "resilient_hide",
+   "name": "Resilient Hide",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "effectiveness_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage from super-effective moves.",
+   "ranks": [
+    [
+     5,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     21,
+     25
+    ],
+    [
+     26,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "triumphant",
+   "name": "Triumphant",
+   "slot": "Guard",
+   "theme": "Vitality",
+   "family": "kill_recovery",
+   "channel": "healing",
+   "label": "",
+   "effect": "When your move knocks out a target, you heal a share of your max HP.",
+   "ranks": [
+    [
+     5,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     21,
+     25
+    ],
+    [
+     26,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "physical_bulwark",
+   "name": "Physical Bulwark",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "category_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage from physical moves.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "special_bulwark",
+   "name": "Special Bulwark",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "category_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage from special moves.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "smoldering",
+   "name": "Smoldering",
+   "slot": "Attack",
+   "theme": "Toxin",
+   "family": "burn_potency",
+   "channel": "residual",
+   "label": "",
+   "effect": "Burn damage on enemies you burned is stronger.",
+   "ranks": [
+    [
+     10,
+     20
+    ],
+    [
+     21,
+     30
+    ],
+    [
+     31,
+     40
+    ],
+    [
+     41,
+     50
+    ],
+    [
+     51,
+     60
+    ]
+   ]
+  },
+  {
+   "id": "venomous",
+   "name": "Venomous",
+   "slot": "Attack",
+   "theme": "Toxin",
+   "family": "poison_potency",
+   "channel": "residual",
+   "label": "",
+   "effect": "Regular poison damage on enemies you poisoned is stronger. Not Toxic.",
+   "ranks": [
+    [
+     10,
+     20
+    ],
+    [
+     21,
+     30
+    ],
+    [
+     31,
+     40
+    ],
+    [
+     41,
+     50
+    ],
+    [
+     51,
+     60
+    ]
+   ]
+  },
+  {
+   "id": "rending",
+   "name": "Rending",
+   "slot": "Attack",
+   "theme": "Toxin",
+   "family": "bleed_potency",
+   "channel": "residual",
+   "label": "",
+   "effect": "30% chance per hit to cause bleeding: 1/12 max HP a turn, stacks to 3, lasts 3 turns. This boosts it.",
+   "ranks": [
+    [
+     10,
+     20
+    ],
+    [
+     21,
+     30
+    ],
+    [
+     31,
+     40
+    ],
+    [
+     41,
+     50
+    ],
+    [
+     51,
+     60
+    ]
+   ]
+  },
+  {
+   "id": "keen_edge",
+   "name": "Keen Edge",
+   "slot": "Attack",
+   "theme": "Predator",
+   "family": "crit_offense",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "Each damaging move you use has this chance to be a critical hit, on top of the normal chance. Armor that blocks crits still does.",
+   "ranks": [
+    [
+     4,
+     8
+    ],
+    [
+     9,
+     12
+    ],
+    [
+     13,
+     16
+    ],
+    [
+     17,
+     20
+    ],
+    [
+     21,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "ensnaring",
+   "name": "Ensnaring",
+   "slot": "Attack",
+   "theme": "Tempo",
+   "family": "slow_offense",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "Each damaging move that hits has this chance to lower the target's Speed by one stage.",
+   "ranks": [
+    [
+     5,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     21,
+     25
+    ],
+    [
+     26,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "momentum",
+   "name": "Momentum",
+   "slot": "Attack",
+   "theme": "Predator",
+   "family": "momentum_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Each KO you score adds this much to your damage for the rest of the battle, up to three times. Switching out ends it.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "swift_strike",
+   "name": "Swift Strike",
+   "slot": "Attack",
+   "theme": "Tempo",
+   "family": "speed_offense",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "Your Speed is raised by this percent.",
+   "ranks": [
+    [
+     4,
+     8
+    ],
+    [
+     9,
+     12
+    ],
+    [
+     13,
+     16
+    ],
+    [
+     17,
+     20
+    ],
+    [
+     21,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "bracing_entry",
+   "name": "Bracing Entry",
+   "slot": "Guard",
+   "theme": "Tempo",
+   "family": "entry_defense",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "When you enter the field, this chance to raise Defense and Sp. Def by one stage.",
+   "ranks": [
+    [
+     8,
+     16
+    ],
+    [
+     17,
+     24
+    ],
+    [
+     25,
+     32
+    ],
+    [
+     33,
+     40
+    ],
+    [
+     41,
+     48
+    ]
+   ]
+  },
+  {
+   "id": "wardstone",
+   "name": "Wardstone",
+   "slot": "Guard",
+   "theme": "Vitality",
+   "family": "status_ward",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "Each time an enemy would inflict a status condition on you, this chance it fails.",
+   "ranks": [
+    [
+     5,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     21,
+     25
+    ],
+    [
+     26,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "stubborn",
+   "name": "Stubborn",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "endure_defense",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "Once per battle, a hit that would faint you has this chance to leave you at 1 HP.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "ambush",
+   "name": "Ambush",
+   "slot": "Attack",
+   "theme": "Tempo",
+   "family": "entry_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your moves deal more damage to a target that entered the field this turn or last turn.",
+   "ranks": [
+    [
+     6,
+     12
+    ],
+    [
+     13,
+     18
+    ],
+    [
+     19,
+     24
+    ],
+    [
+     25,
+     30
+    ],
+    [
+     31,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "brawler",
+   "name": "Brawler",
+   "slot": "Attack",
+   "theme": "",
+   "family": "contact_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your contact moves deal more damage.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "sharpshooter",
+   "name": "Sharpshooter",
+   "slot": "Attack",
+   "theme": "",
+   "family": "contact_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your moves that do not make contact deal more damage.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "giant_slayer",
+   "name": "Giant Slayer",
+   "slot": "Attack",
+   "theme": "Predator",
+   "family": "underdog_offense",
+   "channel": "outgoingDamage",
+   "label": "Rare",
+   "effect": "Your moves deal more damage to a target whose max HP is higher than yours.",
+   "ranks": [
+    [
+     10,
+     16
+    ],
+    [
+     17,
+     24
+    ],
+    [
+     25,
+     32
+    ],
+    [
+     33,
+     40
+    ],
+    [
+     41,
+     48
+    ]
+   ]
+  },
+  {
+   "id": "relentless",
+   "name": "Relentless",
+   "slot": "Attack",
+   "theme": "Predator",
+   "family": "chain_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Using the same damaging move on consecutive turns adds this much damage per repeat, up to three times. Switching or changing moves resets it.",
+   "ranks": [
+    [
+     2,
+     4
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     11,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "exploit_weakness",
+   "name": "Exploit Weakness",
+   "slot": "Attack",
+   "theme": "Predator",
+   "family": "debuff_offense",
+   "channel": "outgoingDamage",
+   "label": "",
+   "effect": "Your moves deal more damage to a target with at least one lowered stat.",
+   "ranks": [
+    [
+     5,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     21,
+     25
+    ],
+    [
+     26,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "armorbreak",
+   "name": "Armorbreak",
+   "slot": "Attack",
+   "theme": "Predator",
+   "family": "shred_offense",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "Each damaging move that hits has this chance to lower the target's Defense by one stage.",
+   "ranks": [
+    [
+     5,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     21,
+     25
+    ],
+    [
+     26,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "pressure_point",
+   "name": "Pressure Point",
+   "slot": "Attack",
+   "theme": "Predator",
+   "family": "crit_damage",
+   "channel": "outgoingDamage",
+   "label": "Rare",
+   "effect": "Your critical hits deal more damage.",
+   "ranks": [
+    [
+     15,
+     25
+    ],
+    [
+     26,
+     38
+    ],
+    [
+     39,
+     51
+    ],
+    [
+     52,
+     64
+    ],
+    [
+     65,
+     77
+    ]
+   ]
+  },
+  {
+   "id": "searing_touch",
+   "name": "Searing Touch",
+   "slot": "Attack",
+   "theme": "Toxin",
+   "family": "status_touch",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "Each damaging contact move that hits has this chance to burn the target.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "venom_touch",
+   "name": "Venom Touch",
+   "slot": "Attack",
+   "theme": "Toxin",
+   "family": "status_touch",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "Each damaging contact move that hits has this chance to poison the target. Regular poison, not Toxic.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "siphon",
+   "name": "Siphon",
+   "slot": "Guard",
+   "theme": "Vitality",
+   "family": "lifesteal",
+   "channel": "healing",
+   "label": "",
+   "effect": "Your damaging moves heal you this share of the damage they deal.",
+   "ranks": [
+    [
+     3,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     13,
+     15
+    ],
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "thorns",
+   "name": "Thorns",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "contact_retaliation",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "An enemy that hits you with a contact move loses this percent of its max HP.",
+   "ranks": [
+    [
+     2,
+     4
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     11,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "purging",
+   "name": "Purging",
+   "slot": "Guard",
+   "theme": "Toxin",
+   "family": "status_cure",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "At the end of each turn, this chance to cure your own status condition.",
+   "ranks": [
+    [
+     8,
+     15
+    ],
+    [
+     16,
+     23
+    ],
+    [
+     24,
+     31
+    ],
+    [
+     32,
+     39
+    ],
+    [
+     40,
+     47
+    ]
+   ]
+  },
+  {
+   "id": "fresh_legs",
+   "name": "Fresh Legs",
+   "slot": "Guard",
+   "theme": "Tempo",
+   "family": "switch_recovery",
+   "channel": "healing",
+   "label": "",
+   "effect": "When you switch out, you heal this percent of your max HP.",
+   "ranks": [
+    [
+     5,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     21,
+     25
+    ],
+    [
+     26,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "stalwart",
+   "name": "Stalwart",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "crit_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage from critical hits.",
+   "ranks": [
+    [
+     8,
+     15
+    ],
+    [
+     16,
+     23
+    ],
+    [
+     24,
+     31
+    ],
+    [
+     32,
+     39
+    ],
+    [
+     40,
+     47
+    ]
+   ]
+  },
+  {
+   "id": "unyielding",
+   "name": "Unyielding",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "stat_ward",
+   "channel": "mechanic",
+   "label": "",
+   "effect": "Each time an enemy would lower your stats, this chance it fails. Drops from your own moves still apply.",
+   "ranks": [
+    [
+     8,
+     15
+    ],
+    [
+     16,
+     23
+    ],
+    [
+     24,
+     31
+    ],
+    [
+     32,
+     39
+    ],
+    [
+     40,
+     47
+    ]
+   ]
+  },
+  {
+   "id": "watchful",
+   "name": "Watchful",
+   "slot": "Guard",
+   "theme": "Tempo",
+   "family": "priority_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage from moves with raised priority.",
+   "ranks": [
+    [
+     8,
+     15
+    ],
+    [
+     16,
+     23
+    ],
+    [
+     24,
+     31
+    ],
+    [
+     32,
+     39
+    ],
+    [
+     40,
+     47
+    ]
+   ]
+  },
+  {
+   "id": "resolute",
+   "name": "Resolute",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "debuffed_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage while at least one of your stats is lowered.",
+   "ranks": [
+    [
+     4,
+     8
+    ],
+    [
+     9,
+     12
+    ],
+    [
+     13,
+     16
+    ],
+    [
+     17,
+     20
+    ],
+    [
+     21,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "insulated",
+   "name": "Insulated",
+   "slot": "Guard",
+   "theme": "Toxin",
+   "family": "residual_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "You take less damage from burn, poison, bleeding, weather and entry hazards.",
+   "ranks": [
+    [
+     8,
+     15
+    ],
+    [
+     16,
+     23
+    ],
+    [
+     24,
+     31
+    ],
+    [
+     32,
+     39
+    ],
+    [
+     40,
+     47
+    ]
+   ]
+  },
+  {
+   "id": "hardening",
+   "name": "Hardening",
+   "slot": "Guard",
+   "theme": "Bulwark",
+   "family": "stacking_defense",
+   "channel": "incomingReduction",
+   "label": "",
+   "effect": "Each enemy move that hits you makes later hits deal this much less, up to three times. Switching out ends it.",
+   "ranks": [
+    [
+     2,
+     4
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     11,
+     12
+    ]
+   ]
+  }
+ ],
+ "themes": {
+  "names": [
+   "Tempo",
+   "Toxin",
+   "Predator",
+   "Bulwark",
+   "Vitality"
+  ],
+  "twoPercent": 115,
+  "threePercent": 130
+ },
+ "channels": [
+  {
+   "id": "outgoingDamage",
+   "name": "Damage dealt",
+   "cap": 100
+  },
+  {
+   "id": "incomingReduction",
+   "name": "Damage taken",
+   "cap": 50
+  },
+  {
+   "id": "healing",
+   "name": "Healing",
+   "cap": 50
+  },
+  {
+   "id": "residual",
+   "name": "Damage over time",
+   "cap": 100
+  },
+  {
+   "id": "mechanic",
+   "name": "Mechanics",
+   "cap": 50
+  }
+ ],
+ "rarities": [
+  {
+   "id": "common",
+   "name": "Common",
+   "attack": 1,
+   "guard": 0
+  },
+  {
+   "id": "uncommon",
+   "name": "Uncommon",
+   "attack": 1,
+   "guard": 1
+  },
+  {
+   "id": "rare",
+   "name": "Rare",
+   "attack": 2,
+   "guard": 1
+  },
+  {
+   "id": "epic",
+   "name": "Epic",
+   "attack": 2,
+   "guard": 2
+  },
+  {
+   "id": "legendary",
+   "name": "Awakened",
+   "attack": 3,
+   "guard": 2
+  },
+  {
+   "id": "mythical",
+   "name": "Radiant",
+   "attack": 3,
+   "guard": 3
+  }
+ ],
+ "uniques": [
+  {
+   "name": "Ashen Heart",
+   "benefit": "Burns you inflict deal 50% more damage.",
+   "drawback": "Your moves deal 15% less damage."
+  },
+  {
+   "name": "Last Breath",
+   "benefit": "Once per battle, survive a lethal hit with 1 HP.",
+   "drawback": "You receive half as much healing."
+  },
+  {
+   "name": "Creeping Venom",
+   "benefit": "Poison you inflict grows 20% stronger each turn, up to +80%.",
+   "drawback": "You take 20% more damage from Psychic moves."
+  },
+  {
+   "name": "Stormcaller",
+   "benefit": "While weather is active, your moves of its matching type deal 30% more damage (Fire in sun, Water in rain).",
+   "drawback": "With no weather active, your moves deal 15% less damage."
+  },
+  {
+   "name": "Rupture",
+   "benefit": "Your physical moves always cause bleeding.",
+   "drawback": "Bleed you cause is weaker per stack: 100%, 80%, 60%."
+  },
+  {
+   "name": "Titan's Heart",
+   "benefit": "Your super-effective moves deal bonus damage equal to 10% of your max HP.",
+   "drawback": "You cannot be healed in battle."
+  },
+  {
+   "name": "777",
+   "benefit": "Item rewards you earn are 20% larger while it is in your party.",
+   "drawback": "You take 25% more damage from moves."
+  },
+  {
+   "name": "Crescendo",
+   "benefit": "Your moves deal 8% more for each full turn you have stayed in battle, up to 40%. Switching out resets it.",
+   "drawback": "For your first two turns after entering, your moves deal 20% less."
+  },
+  {
+   "name": "Nightfang",
+   "benefit": "Your damaging moves heal you 25% of the damage they deal.",
+   "drawback": "You take 30% more damage from Fire and Fairy moves."
+  },
+  {
+   "name": "Iron Maiden",
+   "benefit": "An enemy that hits you with a contact move loses 1/8 of its max HP.",
+   "drawback": "Your own contact moves deal 20% less damage."
+  },
+  {
+   "name": "Tailwind Heart",
+   "benefit": "Your Speed is 50% higher.",
+   "drawback": "Your Defense and Sp. Def are 15% lower."
+  },
+  {
+   "name": "Huntmark",
+   "benefit": "Your first hit marks a foe; your later moves against it deal 25% more until it leaves the field.",
+   "drawback": "You cannot land critical hits."
+  },
+  {
+   "name": "Martyr's Gift",
+   "benefit": "When you faint, the next ally to enter heals 50% of its max HP and gains +1 Attack and +1 Sp. Atk.",
+   "drawback": "You take 15% more damage from moves."
+  },
+  {
+   "name": "Aegis Oath",
+   "benefit": "You take 30% less damage from moves.",
+   "drawback": "Your moves deal 30% less damage."
+  },
+  {
+   "name": "Fickle Fortune",
+   "benefit": "Each turn a coin is flipped: heads, your moves deal 40% more that turn.",
+   "drawback": "Tails: your moves deal 20% less that turn."
+  }
+ ],
+ "transcendents": [
+  {
+   "name": "Phoenix Cinder",
+   "from": [
+    "Ashen Heart",
+    "Last Breath"
+   ],
+   "blurb": "Embers that refuse to go out: burns hit harder and one fatal blow is survived."
+  },
+  {
+   "name": "Plague Pyre",
+   "from": [
+    "Ashen Heart",
+    "Creeping Venom"
+   ],
+   "blurb": "Fire and poison feed each other, each turn of a status hurts more."
+  },
+  {
+   "name": "Wildfire Crown",
+   "from": [
+    "Ashen Heart",
+    "Stormcaller"
+   ],
+   "blurb": "Sunlit fire and weather-borne force burn as one."
+  },
+  {
+   "name": "Brand of Ruin",
+   "from": [
+    "Ashen Heart",
+    "Rupture"
+   ],
+   "blurb": "Burns and bleeds together, weaker but wider."
+  },
+  {
+   "name": "Titan's Forge",
+   "from": [
+    "Ashen Heart",
+    "Titan's Heart"
+   ],
+   "blurb": "A burning giant whose super-effective hits shake the ground."
+  },
+  {
+   "name": "Gilded Ember",
+   "from": [
+    "Ashen Heart",
+    "777"
+   ],
+   "blurb": "Fortune and flame: richer rewards and stronger burns."
+  },
+  {
+   "name": "Dying Bloom",
+   "from": [
+    "Last Breath",
+    "Creeping Venom"
+   ],
+   "blurb": "Hang on at 1 HP while poison builds stronger."
+  },
+  {
+   "name": "Eye of the Storm",
+   "from": [
+    "Last Breath",
+    "Stormcaller"
+   ],
+   "blurb": "Survive the lethal strike, then ride the weather."
+  },
+  {
+   "name": "Martyr's Edge",
+   "from": [
+    "Last Breath",
+    "Rupture"
+   ],
+   "blurb": "Survive once and bleed them as they fall."
+  },
+  {
+   "name": "Colossus Vow",
+   "from": [
+    "Last Breath",
+    "Titan's Heart"
+   ],
+   "blurb": "A colossus that refuses to fall and strikes with its full weight."
+  },
+  {
+   "name": "Last Gamble",
+   "from": [
+    "Last Breath",
+    "777"
+   ],
+   "blurb": "Stake everything on one more turn for richer winnings."
+  },
+  {
+   "name": "Miasma Front",
+   "from": [
+    "Creeping Venom",
+    "Stormcaller"
+   ],
+   "blurb": "Poison carried on the weather front."
+  },
+  {
+   "name": "Festering Gash",
+   "from": [
+    "Creeping Venom",
+    "Rupture"
+   ],
+   "blurb": "Wounds that bleed and rot at once."
+  },
+  {
+   "name": "Blighted Giant",
+   "from": [
+    "Creeping Venom",
+    "Titan's Heart"
+   ],
+   "blurb": "A poisoned giant: hits land hard and poison ramps."
+  },
+  {
+   "name": "Fortune's Rot",
+   "from": [
+    "Creeping Venom",
+    "777"
+   ],
+   "blurb": "Prosperity that spoils its owner and its victims alike."
+  },
+  {
+   "name": "Lightning Rend",
+   "from": [
+    "Stormcaller",
+    "Rupture"
+   ],
+   "blurb": "Weather-fed strikes that open bleeding wounds."
+  },
+  {
+   "name": "Tempest Colossus",
+   "from": [
+    "Stormcaller",
+    "Titan's Heart"
+   ],
+   "blurb": "A giant under its own storm."
+  },
+  {
+   "name": "Skyfall Fortune",
+   "from": [
+    "Stormcaller",
+    "777"
+   ],
+   "blurb": "Weather and luck falling from the same sky."
+  },
+  {
+   "name": "Breaker's Might",
+   "from": [
+    "Rupture",
+    "Titan's Heart"
+   ],
+   "blurb": "Physical strikes that bleed and super-effective strikes that hammer."
+  },
+  {
+   "name": "Wager of Blood",
+   "from": [
+    "Rupture",
+    "777"
+   ],
+   "blurb": "A bleeding bet: richer prizes for riskier fights."
+  },
+  {
+   "name": "Jackpot Titan",
+   "from": [
+    "Titan's Heart",
+    "777"
+   ],
+   "blurb": "A giant paid in gold, hurt by its own weight."
+  },
+  {
+   "name": "Rising Pyre",
+   "from": [
+    "Ashen Heart",
+    "Crescendo"
+   ],
+   "blurb": "A fire that builds the longer it is left to burn."
+  },
+  {
+   "name": "Cinder Fang",
+   "from": [
+    "Ashen Heart",
+    "Nightfang"
+   ],
+   "blurb": "A bite that burns and feeds."
+  },
+  {
+   "name": "Brazen Bull",
+   "from": [
+    "Ashen Heart",
+    "Iron Maiden"
+   ],
+   "blurb": "A burning bronze hide that scalds whatever strikes it."
+  },
+  {
+   "name": "Wildfire Gale",
+   "from": [
+    "Ashen Heart",
+    "Tailwind Heart"
+   ],
+   "blurb": "Flame carried on a racing wind."
+  },
+  {
+   "name": "Hunter's Pyre",
+   "from": [
+    "Ashen Heart",
+    "Huntmark"
+   ],
+   "blurb": "Mark the prey, then let it burn."
+  },
+  {
+   "name": "Funeral Pyre",
+   "from": [
+    "Ashen Heart",
+    "Martyr's Gift"
+   ],
+   "blurb": "Its ashes kindle the next to fight."
+  },
+  {
+   "name": "Hearthguard",
+   "from": [
+    "Ashen Heart",
+    "Aegis Oath"
+   ],
+   "blurb": "A hearth that warms its keeper and burns the hand that strikes it."
+  },
+  {
+   "name": "Gambler's Flame",
+   "from": [
+    "Ashen Heart",
+    "Fickle Fortune"
+   ],
+   "blurb": "Every turn a coin, every heads a blaze."
+  },
+  {
+   "name": "Endless Encore",
+   "from": [
+    "Last Breath",
+    "Crescendo"
+   ],
+   "blurb": "The song that will not end until it is finished."
+  },
+  {
+   "name": "Undying Thirst",
+   "from": [
+    "Last Breath",
+    "Nightfang"
+   ],
+   "blurb": "It will not die while there is still blood to drink."
+  },
+  {
+   "name": "Iron Coffin",
+   "from": [
+    "Last Breath",
+    "Iron Maiden"
+   ],
+   "blurb": "Sealed in iron, it outlasts the blow that should have ended it."
+  },
+  {
+   "name": "Phantom Step",
+   "from": [
+    "Last Breath",
+    "Tailwind Heart"
+   ],
+   "blurb": "Too quick to catch, too stubborn to fall."
+  },
+  {
+   "name": "The Last Hunt",
+   "from": [
+    "Last Breath",
+    "Huntmark"
+   ],
+   "blurb": "Wounded, it marks one last prey."
+  },
+  {
+   "name": "Final Vigil",
+   "from": [
+    "Last Breath",
+    "Martyr's Gift"
+   ],
+   "blurb": "It stands watch to the last, and leaves its strength behind."
+  },
+  {
+   "name": "Unbroken Oath",
+   "from": [
+    "Last Breath",
+    "Aegis Oath"
+   ],
+   "blurb": "A vow kept past the breaking point."
+  },
+  {
+   "name": "Dead Man's Hand",
+   "from": [
+    "Last Breath",
+    "Fickle Fortune"
+   ],
+   "blurb": "Aces and eights, and one more hand to play."
+  },
+  {
+   "name": "Slow Rot",
+   "from": [
+    "Creeping Venom",
+    "Crescendo"
+   ],
+   "blurb": "Poison that grows patient and then grows strong."
+  },
+  {
+   "name": "Venom Kiss",
+   "from": [
+    "Creeping Venom",
+    "Nightfang"
+   ],
+   "blurb": "A kiss that poisons and feeds."
+  },
+  {
+   "name": "Toxic Thorns",
+   "from": [
+    "Creeping Venom",
+    "Iron Maiden"
+   ],
+   "blurb": "Barbs dipped in venom."
+  },
+  {
+   "name": "Plague Wind",
+   "from": [
+    "Creeping Venom",
+    "Tailwind Heart"
+   ],
+   "blurb": "A fast, foul wind that wears down the sick."
+  },
+  {
+   "name": "Stalking Venom",
+   "from": [
+    "Creeping Venom",
+    "Huntmark"
+   ],
+   "blurb": "It marks its prey and lets the poison work."
+  },
+  {
+   "name": "Bitter Legacy",
+   "from": [
+    "Creeping Venom",
+    "Martyr's Gift"
+   ],
+   "blurb": "Even its death is poison to its foes."
+  },
+  {
+   "name": "Miasma Shell",
+   "from": [
+    "Creeping Venom",
+    "Aegis Oath"
+   ],
+   "blurb": "A shell wrapped in toxic fog."
+  },
+  {
+   "name": "Poisoned Dice",
+   "from": [
+    "Creeping Venom",
+    "Fickle Fortune"
+   ],
+   "blurb": "Loaded dice, laced with venom."
+  },
+  {
+   "name": "Gathering Storm",
+   "from": [
+    "Stormcaller",
+    "Crescendo"
+   ],
+   "blurb": "Clouds that build turn by turn."
+  },
+  {
+   "name": "Blood Moon",
+   "from": [
+    "Stormcaller",
+    "Nightfang"
+   ],
+   "blurb": "Under a red sky, it feeds."
+  },
+  {
+   "name": "Lightning Rod",
+   "from": [
+    "Stormcaller",
+    "Iron Maiden"
+   ],
+   "blurb": "Strike it and the storm strikes back."
+  },
+  {
+   "name": "Jet Stream",
+   "from": [
+    "Stormcaller",
+    "Tailwind Heart"
+   ],
+   "blurb": "Riding the high winds of its own weather."
+  },
+  {
+   "name": "Storm Hunt",
+   "from": [
+    "Stormcaller",
+    "Huntmark"
+   ],
+   "blurb": "The storm finds the prey it has marked."
+  },
+  {
+   "name": "Rain of Remembrance",
+   "from": [
+    "Stormcaller",
+    "Martyr's Gift"
+   ],
+   "blurb": "A rain that falls for the fallen."
+  },
+  {
+   "name": "Storm Bulwark",
+   "from": [
+    "Stormcaller",
+    "Aegis Oath"
+   ],
+   "blurb": "A wall of wind and rain."
+  },
+  {
+   "name": "Thunder Lottery",
+   "from": [
+    "Stormcaller",
+    "Fickle Fortune"
+   ],
+   "blurb": "Lightning never strikes the same place twice. Usually."
+  },
+  {
+   "name": "Bloodletting",
+   "from": [
+    "Rupture",
+    "Crescendo"
+   ],
+   "blurb": "Each turn the wounds run deeper."
+  },
+  {
+   "name": "Vampire Bite",
+   "from": [
+    "Rupture",
+    "Nightfang"
+   ],
+   "blurb": "Fangs that open a wound and drink from it."
+  },
+  {
+   "name": "Barbed Hide",
+   "from": [
+    "Rupture",
+    "Iron Maiden"
+   ],
+   "blurb": "Every barb leaves the attacker bleeding."
+  },
+  {
+   "name": "Razor Wind",
+   "from": [
+    "Rupture",
+    "Tailwind Heart"
+   ],
+   "blurb": "A cutting gale."
+  },
+  {
+   "name": "Blood Trail",
+   "from": [
+    "Rupture",
+    "Huntmark"
+   ],
+   "blurb": "It follows the blood to its prey."
+  },
+  {
+   "name": "Blood Oath",
+   "from": [
+    "Rupture",
+    "Martyr's Gift"
+   ],
+   "blurb": "Sworn in blood, kept in death."
+  },
+  {
+   "name": "Scarred Veteran",
+   "from": [
+    "Rupture",
+    "Aegis Oath"
+   ],
+   "blurb": "Every scar a lesson, every lesson a wound returned."
+  },
+  {
+   "name": "Knife Toss",
+   "from": [
+    "Rupture",
+    "Fickle Fortune"
+   ],
+   "blurb": "Throw the knife, flip the coin."
+  },
+  {
+   "name": "Rising Colossus",
+   "from": [
+    "Titan's Heart",
+    "Crescendo"
+   ],
+   "blurb": "A giant that wakes slowly and hits harder each turn."
+  },
+  {
+   "name": "Giant's Hunger",
+   "from": [
+    "Titan's Heart",
+    "Nightfang"
+   ],
+   "blurb": "A giant that feeds on what it crushes."
+  },
+  {
+   "name": "Iron Colossus",
+   "from": [
+    "Titan's Heart",
+    "Iron Maiden"
+   ],
+   "blurb": "Strike its weak point and pay for it."
+  },
+  {
+   "name": "Falling Star",
+   "from": [
+    "Titan's Heart",
+    "Tailwind Heart"
+   ],
+   "blurb": "Fast, heavy, and gone."
+  },
+  {
+   "name": "Giant Hunter",
+   "from": [
+    "Titan's Heart",
+    "Huntmark"
+   ],
+   "blurb": "It picks the biggest prey and brings it down."
+  },
+  {
+   "name": "Titan's Legacy",
+   "from": [
+    "Titan's Heart",
+    "Martyr's Gift"
+   ],
+   "blurb": "When the giant falls, its strength passes on."
+  },
+  {
+   "name": "Living Fortress",
+   "from": [
+    "Titan's Heart",
+    "Aegis Oath"
+   ],
+   "blurb": "A wall with no weak point."
+  },
+  {
+   "name": "Titan's Wager",
+   "from": [
+    "Titan's Heart",
+    "Fickle Fortune"
+   ],
+   "blurb": "A giant betting on one great blow."
+  },
+  {
+   "name": "Compound Interest",
+   "from": [
+    "777",
+    "Crescendo"
+   ],
+   "blurb": "Every turn it stays, the returns grow."
+  },
+  {
+   "name": "Blood Money",
+   "from": [
+    "777",
+    "Nightfang"
+   ],
+   "blurb": "Paid in full, in blood."
+  },
+  {
+   "name": "Golden Cage",
+   "from": [
+    "777",
+    "Iron Maiden"
+   ],
+   "blurb": "Gilded bars that bite back."
+  },
+  {
+   "name": "Gold Rush",
+   "from": [
+    "777",
+    "Tailwind Heart"
+   ],
+   "blurb": "First to the gold."
+  },
+  {
+   "name": "Bounty Hunter",
+   "from": [
+    "777",
+    "Huntmark"
+   ],
+   "blurb": "Mark the bounty, collect the prize."
+  },
+  {
+   "name": "Inheritance",
+   "from": [
+    "777",
+    "Martyr's Gift"
+   ],
+   "blurb": "Its fortune passes to the next in line."
+  },
+  {
+   "name": "Vault Keeper",
+   "from": [
+    "777",
+    "Aegis Oath"
+   ],
+   "blurb": "Guarding the treasure, at a cost."
+  },
+  {
+   "name": "All In",
+   "from": [
+    "777",
+    "Fickle Fortune"
+   ],
+   "blurb": "Everything on one flip."
+  },
+  {
+   "name": "Night Symphony",
+   "from": [
+    "Crescendo",
+    "Nightfang"
+   ],
+   "blurb": "A slow song that feeds as it swells."
+  },
+  {
+   "name": "Tempered Steel",
+   "from": [
+    "Crescendo",
+    "Iron Maiden"
+   ],
+   "blurb": "Every blow it takes hardens it further."
+  },
+  {
+   "name": "Accelerando",
+   "from": [
+    "Crescendo",
+    "Tailwind Heart"
+   ],
+   "blurb": "Faster and stronger with every bar."
+  },
+  {
+   "name": "Stalker's Rhythm",
+   "from": [
+    "Crescendo",
+    "Huntmark"
+   ],
+   "blurb": "It learns its prey, beat by beat."
+  },
+  {
+   "name": "Requiem",
+   "from": [
+    "Crescendo",
+    "Martyr's Gift"
+   ],
+   "blurb": "A last song that carries on after the singer."
+  },
+  {
+   "name": "Rising Bastion",
+   "from": [
+    "Crescendo",
+    "Aegis Oath"
+   ],
+   "blurb": "Walls that rise higher every turn it holds."
+  },
+  {
+   "name": "Double or Nothing",
+   "from": [
+    "Crescendo",
+    "Fickle Fortune"
+   ],
+   "blurb": "Let it ride."
+  },
+  {
+   "name": "Blood Maiden",
+   "from": [
+    "Nightfang",
+    "Iron Maiden"
+   ],
+   "blurb": "Spikes that drink."
+  },
+  {
+   "name": "Night Flight",
+   "from": [
+    "Nightfang",
+    "Tailwind Heart"
+   ],
+   "blurb": "Wings in the dark, fangs at the end."
+  },
+  {
+   "name": "Blood Scent",
+   "from": [
+    "Nightfang",
+    "Huntmark"
+   ],
+   "blurb": "Once it tastes you, it will not stop."
+  },
+  {
+   "name": "Eternal Night",
+   "from": [
+    "Nightfang",
+    "Martyr's Gift"
+   ],
+   "blurb": "The night does not end when it falls."
+  },
+  {
+   "name": "Crimson Aegis",
+   "from": [
+    "Nightfang",
+    "Aegis Oath"
+   ],
+   "blurb": "A shield that feeds its bearer."
+  },
+  {
+   "name": "Vampire's Gamble",
+   "from": [
+    "Nightfang",
+    "Fickle Fortune"
+   ],
+   "blurb": "Feast or famine."
+  },
+  {
+   "name": "Spiked Wheel",
+   "from": [
+    "Iron Maiden",
+    "Tailwind Heart"
+   ],
+   "blurb": "Rolling fast, and sharp all over."
+  },
+  {
+   "name": "Iron Trap",
+   "from": [
+    "Iron Maiden",
+    "Huntmark"
+   ],
+   "blurb": "Bait, mark and snap."
+  },
+  {
+   "name": "Iron Martyr",
+   "from": [
+    "Iron Maiden",
+    "Martyr's Gift"
+   ],
+   "blurb": "It falls on its own spikes for its allies."
+  },
+  {
+   "name": "Iron Aegis",
+   "from": [
+    "Iron Maiden",
+    "Aegis Oath"
+   ],
+   "blurb": "Touch it and regret it."
+  },
+  {
+   "name": "Spiked Roulette",
+   "from": [
+    "Iron Maiden",
+    "Fickle Fortune"
+   ],
+   "blurb": "Spin the wheel, mind the spikes."
+  },
+  {
+   "name": "Swift Hunt",
+   "from": [
+    "Tailwind Heart",
+    "Huntmark"
+   ],
+   "blurb": "Fast enough to mark the prey first."
+  },
+  {
+   "name": "Last Flight",
+   "from": [
+    "Tailwind Heart",
+    "Martyr's Gift"
+   ],
+   "blurb": "It flies until it falls, then lifts the next."
+  },
+  {
+   "name": "Gale Bulwark",
+   "from": [
+    "Tailwind Heart",
+    "Aegis Oath"
+   ],
+   "blurb": "A wall of wind."
+  },
+  {
+   "name": "Fortune's Wind",
+   "from": [
+    "Tailwind Heart",
+    "Fickle Fortune"
+   ],
+   "blurb": "Which way will the wind blow?"
+  },
+  {
+   "name": "Pack Hunt",
+   "from": [
+    "Huntmark",
+    "Martyr's Gift"
+   ],
+   "blurb": "One marks the prey, the pack finishes it."
+  },
+  {
+   "name": "Sentinel's Watch",
+   "from": [
+    "Huntmark",
+    "Aegis Oath"
+   ],
+   "blurb": "It guards and watches for the one to strike."
+  },
+  {
+   "name": "Lucky Shot",
+   "from": [
+    "Huntmark",
+    "Fickle Fortune"
+   ],
+   "blurb": "Mark the target, trust your luck."
+  },
+  {
+   "name": "Oathkeeper",
+   "from": [
+    "Martyr's Gift",
+    "Aegis Oath"
+   ],
+   "blurb": "It holds the line and hands its strength on."
+  },
+  {
+   "name": "Final Wager",
+   "from": [
+    "Martyr's Gift",
+    "Fickle Fortune"
+   ],
+   "blurb": "Bet it all, and leave the winnings behind."
+  },
+  {
+   "name": "Loaded Shield",
+   "from": [
+    "Aegis Oath",
+    "Fickle Fortune"
+   ],
+   "blurb": "A shield with a gambler behind it."
+  }
+ ],
+ "builds": [
+  {
+   "id": "predator_striker",
+   "name": "Predator Striker",
+   "rarity": "mythical",
+   "note": "Finish weakened targets and crit hard; Bulwark guards keep it standing.",
+   "traits": [
+    "executioner",
+    "keen_edge",
+    "pressure_point",
+    "stubborn",
+    "stalwart",
+    "resolute"
+   ]
+  },
+  {
+   "id": "toxin_spreader",
+   "name": "Toxin Spreader",
+   "rarity": "epic",
+   "note": "Burn on contact, make the burn hurt more, and shrug off status yourself.",
+   "traits": [
+    "searing_touch",
+    "smoldering",
+    "insulated",
+    "purging"
+   ]
+  },
+  {
+   "id": "tempo_opener",
+   "name": "Tempo Opener",
+   "rarity": "legendary",
+   "note": "Hit hardest the turn you arrive, then switch out and heal.",
+   "traits": [
+    "opening_strike",
+    "ambush",
+    "swift_strike",
+    "bracing_entry",
+    "fresh_legs"
+   ]
+  },
+  {
+   "id": "vitality_sustain",
+   "name": "Vitality Sustain",
+   "rarity": "epic",
+   "note": "Stay above 80% HP: deal more, take less, and heal from your own hits.",
+   "traits": [
+    "healthy_force",
+    "physical_force",
+    "healthy_guard",
+    "siphon"
+   ]
+  }
+ ]
+}

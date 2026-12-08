@@ -196,6 +196,7 @@ public final class ScoutEncounters {
         Encounter encounter = ACTIVE.get(encounterId);
         if (encounter == null || !encounter.participants.remove(player)) return;
         ARMED.remove(player, encounterId);
+        com.ascensionlib.stats.AscStats.encounterLeft(encounterId, player);
         push(player);
     }
 
@@ -252,8 +253,16 @@ public final class ScoutEncounters {
             Optional<ScoutPayloads.Detail> detail = Optional.empty();
             if (scouting.get().isRevealed(player, encounter.id, enemy.snapshot().subjectId())) {
                 var view = ScoutView.of(enemy.snapshot(), rules.get());
+                // An enemy row says what the modifier does (the catalog's own text, nothing secret) and, for a type-bound one, which type: the
+                // name and the condition alone ("Type Focus", "the chosen type") told the player nothing.
                 var slots = view.slots().stream()
-                        .map(line -> new ScoutPayloads.Slot(line.category(), line.name(), line.rank(), line.rolledValue(), -1, -1, "", line.theme()))
+                        .map(line -> {
+                            var affix = rules.get().affixes().stream()
+                                    .filter(a -> line.affixId().isEmpty() ? a.base().name().equals(line.name()) : a.id().equals(line.affixId())).findFirst();
+                            String condition = affix.map(a -> ScoutView.condition(a.base().condition(), line.type())).orElse("");
+                            return new ScoutPayloads.Slot(line.category(), ScoutView.displayName(line.name(), line.type()), line.rank(), line.rolledValue(),
+                                    -1, -1, condition, line.theme(), false, affix.map(a -> ScoutPayloads.Slot.unitOf(a.id(), a.base().channel())).orElse(""));
+                        })
                         .toList();
                 detail = Optional.of(new ScoutPayloads.Detail(enemy.level(), enemy.types(), enemy.baseStats(),
                         view.rarityId(), view.uniqueName(), slots));
@@ -294,6 +303,8 @@ public final class ScoutEncounters {
             LOG.error("Scouter use failed for {} on {}", player, subjectId, exception);
             return "The Scouter could not be used right now. You were not charged.";
         }
+        com.ascensionlib.stats.AscStats.scouterUsed(player, encounterId, subjectId, result.status().name().toLowerCase(java.util.Locale.ROOT),
+                scope == ScoutingService.Scope.SHARED, encounterId.startsWith(WILD_PREFIX));
         switch (result.status()) {
             case REVEALED -> {
                 if (scope == ScoutingService.Scope.SHARED) encounter.participants.forEach(ScoutEncounters::push);
@@ -351,6 +362,7 @@ public final class ScoutEncounters {
                 session.enemies.put(index, new Enemy(snapshot, species.getName(), species.getResourceIdentifier().toString(), Math.max(1, pokemon.getLevel()),
                         List.copyOf(types), baseStats(species), false));
                 while (session.enemies.size() > WILD_CAP) session.enemies.remove(((TreeMap<Integer, Enemy>) session.enemies).firstKey());
+                com.ascensionlib.stats.AscStats.wildLooked(player.getUUID());
             } catch (RuntimeException exception) {
                 LOG.warn("Could not rate wild {} for {}: {}", subject, player.getUUID(), exception.toString());
                 return WildDeclared.no("That Pokémon cannot be rated right now.");

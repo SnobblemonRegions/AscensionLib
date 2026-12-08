@@ -486,6 +486,45 @@ def spooky_essence():
     return c
 
 
+BERRY = ramp('5e1018', '8f1f2a', 'c0303b', 'e24a52', 'ffb3b6')
+PINE = ramp('16301c', '24502c', '2f6b3f', '4f9a5a', '9fd8a3')
+
+
+def tinsel():
+    c = Canvas()
+    # Tinsel: a loop of gold garland swagged across the icon, its strands fluffed out above and below, a red bauble hanging from the dip
+    # and a pine sprig where the swag is tied. Event material of Snobblemas 2026.
+    def swag(x):
+        return 11 + 7 * math.sin((x - 3) / 25 * math.pi)            # one long dip, lowest in the middle
+    for x in range(2, 30):
+        y = swag(x)
+        for dy in (-1, 0, 1):
+            c.set(x, int(round(y + dy)), GOLD[2 + dy])
+        # the fluff: strands sticking out, alternating bright and shaded so the band shimmers
+        up, down = int(round(y - 2)), int(round(y + 2))
+        c.set(x, up, GOLD[4] if x % 3 == 0 else GOLD[3] if x % 3 == 1 else None)
+        c.set(x, down, GOLD[1] if x % 2 == 0 else GOLD[0])
+        if x % 4 == 1: c.set(x, up - 1, GOLD[4])
+        if x % 5 == 2: c.set(x, down + 1, GOLD[1])
+    c.px = [[p for p in row] for row in c.px]
+    for x, y in ((6, 12), (12, 17), (19, 17), (25, 12)):         # glints on the band
+        c.set(x, y, GOLD[4])
+    # the bauble: a cap and loop at the swag's lowest point, the ball below
+    c.set(16, 20, GOLD[1]); c.set(15, 20, GOLD[3])
+    c.set(15, 21, GOLD[2]); c.set(16, 21, GOLD[2]); c.set(17, 21, GOLD[1])
+    c.sphere(16, 25.5, 4.6, BERRY)
+    c.set(14, 23, BERRY[4]); c.set(13, 24, BERRY[3])
+    # the pine sprig tying the left end
+    for (x, y, t) in [(2, 5, 2), (3, 4, 3), (4, 5, 2), (3, 6, 1), (5, 4, 3), (5, 6, 1), (6, 5, 2), (4, 3, 4), (1, 6, 1)]:
+        c.set(x, y, PINE[t])
+    c.set(4, 6, BERRY[3]); c.set(5, 7, BERRY[2])               # two holly berries
+    # glints as single dots: a four-armed sparkle is a plus, which the owner bans on the event's art
+    c.set(26, 4, GOLD[4]); c.set(27, 5, GOLD[3]); c.set(24, 7, GOLD[3])
+    c.set(29, 20, GOLD[4]); c.set(8, 24, GOLD[3])
+    c.outline()
+    return c
+
+
 # Crowned Crest (balance phase 1): three teal crystals in a gold crown with a red gem. Drawn as a palette and a pixel map rather than
 # primitives because it is the owner-approved concept art pixel for pixel; 'O' is the shared outline.
 APEX_PALETTE = {'a': '9ff0e0', 'b': '0f4a50', 'c': 'f0fffb', 'd': '3cc2b2', 'e': '208a86', 'f': 'fff0b0', 'g': 'f2c765', 'h': 'b07a1e', 'i': 'ff6a7a', 'j': 'd6334a', 'k': 'ffd0d6', 'l': '7a1424', 'm': 'd9a441', 'n': '7a4f12'}
@@ -684,6 +723,7 @@ ICONS = {
     'unique_respec': unique_respec,
     'spooky_essence': spooky_essence,
     'apex_shard': apex_shard,
+    'tinsel': tinsel,
     'floor_serum': floor_serum,
     'focus_serum': focus_serum,
     'prime_serum': prime_serum,

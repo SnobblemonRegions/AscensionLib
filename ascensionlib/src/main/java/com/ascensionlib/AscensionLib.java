@@ -44,6 +44,8 @@ public final class AscensionLib implements ModInitializer {
         // Closed only once the server has stopped: players are disconnected and other mods end their raids and runs after STOPPING,
         // and those endings (leave, raid_end server_stop, interrupted tower floors) must still reach the log.
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> Telemetry.close());
+        // After the stop has disconnected everyone, so each player's leave (and online time) is recorded before the stats close.
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.ascensionlib.stats.AscStats.close());
         // A player who leaves keeps neither their request throttles nor an "armed" battle: the encounter owner re-arms at the next battle.
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             var id = handler.getPlayer().getUUID();
@@ -74,6 +76,7 @@ public final class AscensionLib implements ModInitializer {
         AscensionApi.attach(runtime, runtime.enabled() ? new ProfileService(runtime, rules) : null, server);
         com.ascensionlib.scout.ScoutEncounters.attach(server);
         Telemetry.open(server.getWorldPath(LevelResource.ROOT).resolve(AscensionRuntime.DATA_DIRECTORY).resolve("telemetry"));
+        com.ascensionlib.stats.AscStats.open(server);   // developer stats (real players), beside the hashed balance telemetry
         if (runtime.enabled()) BalanceLog.attach(runtime.store());
         BalanceLog.serverStarted(server, changed);
     }

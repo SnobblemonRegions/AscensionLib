@@ -11,6 +11,7 @@ class CurrencyItemsTest {
     /** Items that are safe to repurpose: they stack to 64, do nothing when used, and have a plain generated model a pack can override. */
     private static final Set<String> INERT_STACKABLE = Set.of("minecraft:glowstone_dust", "minecraft:amethyst_shard", "minecraft:heart_of_the_sea",
             "minecraft:echo_shard", "minecraft:nether_star", "minecraft:prismarine_crystals", "minecraft:nautilus_shell", "minecraft:disc_fragment_5", "minecraft:ghast_tear", "minecraft:prismarine_shard", "minecraft:phantom_membrane", "minecraft:shulker_shell",
+            "minecraft:firework_star",
             // The serums (Field Research): only ever crafting ingredients; no right-click use, not furnace fuel, not a brewing ingredient (dragon's
             // breath was ruled out: Cobblemon brews it into an Ability Capsule, so a serum voucher could have been turned into one).
             "minecraft:popped_chorus_fruit", "minecraft:rabbit_hide", "minecraft:turtle_scute");
@@ -23,7 +24,7 @@ class CurrencyItemsTest {
             assertFalse(spec.kind().isBlank());
         }
         assertEquals("EPIC", CurrencyItems.rarity("epic").label());
-        assertEquals("ASCENDED", CurrencyItems.rarity("mythical").label(), "the top tier reads Ascended, as on the pages");
+        assertEquals("RADIANT", CurrencyItems.rarity("mythical").label(), "the top tier reads Radiant, as on the pages");
         assertEquals("common", CurrencyItems.rarity("no-such-tier").id(), "an unknown tier falls back to common");
         assertEquals("common", CurrencyItems.all().get(MaterialId.RESONANCE_DUST).rarity(), "the everyday currency is common");
         assertEquals("legendary", CurrencyItems.all().get(MaterialId.UNIQUE_CATALYST).rarity(), "the rarest is legendary");

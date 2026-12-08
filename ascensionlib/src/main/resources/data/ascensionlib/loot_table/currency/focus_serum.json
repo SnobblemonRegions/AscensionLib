@@ -16,7 +16,7 @@
                     "material": "focus_serum"
                   }
                 },
-                "minecraft:custom_model_data": 8116,
+                "minecraft:custom_model_data": 8117,
                 "minecraft:custom_name": "{\"text\":\"Focus Serum\",\"color\":\"#5aa9ff\",\"italic\":false}",
                 "minecraft:lore": [
                   "[\"\",{\"text\":\"RARE\",\"color\":\"#38ccef\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Serum\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",

@@ -193,7 +193,8 @@ The tables in "Research" and "Step 1" above show the first numbers; the code now
 
 **Serum items.** Materials `floor_serum`, `focus_serum`, `prime_serum` (`MaterialId`, never rename), tradable as vouchers like every other
 material. Bases are only crafting ingredients, with no right-click use, not furnace fuel and not brewing ingredients: popped chorus fruit
-(Floor, model 8115), rabbit hide (Focus, 8116), turtle scute (Prime, 8117); vouchers 9115-9117. Dragon's breath was ruled out because
+(Floor, model 8116), rabbit hide (Focus, 8117), turtle scute (Prime, 8118); vouchers 9116-9118 (moved up one on 2026-12-08: main's
+Tinsel shipped on 8115 first). Dragon's breath was ruled out because
 Cobblemon brews it into an Ability Capsule. Art: `tools/pixel_art.py` `serum()`, a corked vial told apart by colour, one/two/three measuring
 bands and Prime's sparkle (first pass; concepts welcome). Generated with `tools/build_resourcepack.py`; only the new files were kept.
 
@@ -295,3 +296,19 @@ Tests: `ResearchFamiliesTest` (parent-side links, conflicts, missing species, na
 - Found: a species argument in a command must be lower case (Minecraft's resource-location rule, as for `/give`).
 - **Still not live:** a real raid battle in a client (the seam stands in for CobbleRaids' calls, whose order was read in its source), and the
   battle, trade and release locks (bots cannot battle or trade).
+
+## Research Journal (2026-12-08)
+
+- **Item.** `journal` in `design/currency-items.json`: a knowledge_book tool, model 8119, art `tools/pixel_art.py` `research_journal()`
+  (`art/icons/research_journal.png`). Right-click opens the page; a spent book is restored as for the Dex (`ResearchJournal`).
+- **Hand-out.** The first time any research pays a player (raid, Laboratory, Bench collect, admin grant/item) they get one, unless they carry
+  one; "first" means no points, boss research, Boss Samples or Data Drives before that payment (`FieldResearchRuntime.untouched`), so no new
+  saved data. `/ascend research journal` gives another.
+- **Page.** `ResearchWeb` opens `research.html`, the Snobblemon GUI page **`ascensionlib_research`**, and answers its
+  `ascension_research_ready` message with one `researchView` event (`ResearchView`, under the 30k event limit for 400 families) and up to 60
+  species sprites. The page itself must be built in SnobbleGUIOverhaul and listed in its `tools/required_pages.txt` (docs/RELEASING.md);
+  until then right-clicking the journal opens nothing and the server logs "Snobblemon GUI has no page ascensionlib_research".
+- **Design reference.** `design/research-page/` holds the approved "Specimen Shelf" page as it was built and checked on WebGUI before main
+  removed WebGUI: layout, palette, Pixelify Sans (OFL, with its licence), the pour and ambient animations, calm and reduced-motion rules, and
+  the exact handling of the `researchView` fields. It is not shipped; it is the spec for the native page.
+- The Boss Dossier and the Research Beacon stay out of the page's "Next" text until they are built (owner, 2026-12-08).

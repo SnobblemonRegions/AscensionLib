@@ -6,6 +6,7 @@ import com.ascensionlib.ProfileService;
 import com.ascensionlib.Profiler;
 import com.ascensionlib.net.RateLimit;
 import com.ascensionlib.telemetry.BalanceLog;
+import com.ascensionlib.wallet.WalletItems;
 import com.ascensionlib.wallet.WalletWeb;
 import com.ascensionlib.web.WebSprites;
 import com.ascensionlib.web.WebUi;
@@ -19,6 +20,8 @@ import com.cobbleascend.domain.v1.ProfileV1;
 import com.cobbleascend.domain.v1.RankedProgression;
 import com.cobbleascend.domain.v1.RankedRules;
 import com.ascensionlib.event.HalloweenEvent;
+import com.ascensionlib.event.SnobblemasEvent;
+import com.cobbleascend.domain.v1.EventFamily;
 import com.cobbleascend.domain.v1.Hauntings;
 import com.cobbleascend.domain.v1.Tunables;
 import com.cobbleascend.store.CraftRequest;
@@ -97,8 +100,10 @@ public final class CraftNet {
             player.sendSystemMessage(Component.literal("That Pokémon has no ascension profile."));
             return false;
         }
-        PENDING.put(player.getUUID(), pokemon.getUuid().toString());
-        return WebUi.open(player, "craft.html");
+        String id = pokemon.getUuid().toString();
+        PENDING.put(player.getUUID(), id);
+        // Back reopens it by id, so a Pokemon released or traded since is refused by the same checks
+        return WebUi.open(player, "craft.html", "craft:" + id, p -> findOwned(p, id).map(again -> openFor(p, again)).orElse(false));
     }
 
     /** The player's own Pokemon in party or PC with this id, never a battle clone. */
@@ -138,6 +143,8 @@ public final class CraftNet {
     static CraftPayloads.View view(ServerPlayer player, Pokemon pokemon, ProfileService service, ProfileV1 profile, boolean open, String message) {
         var rules = service.rules();
         var wallet = service.store().wallet(player.getUUID());
+        // Raid and tower rewards arrive as voucher items; Overreach and Promote count the ones carried and deposit the shortfall on confirm.
+        var carried = WalletItems.carriedVouchers(player);
         var refineCost = rules.base().craftCost("refine");
         var reforgeCost = rules.base().craftCost("reforge");
         boolean canRefine = wallet.canAfford(MaterialId.of(refineCost));
@@ -158,31 +165,37 @@ public final class CraftNet {
                     : wallet.balance(MaterialId.RESONANCE_DUST) < perfectCost ? "Needs " + perfectCost + " Resonance Dust" : "";
             var overreachPrice = RankedProgression.overreachCost();
             String overreachBlock = slot.sealed() ? "Already attempted: sealed" : slot.rank() < 5 ? "Needs rank V" : slot.rolledValue() < band.max() ? "The value must be at the band maximum"
-                    : !wallet.canAfford(overreachPrice)
+                    : !WalletItems.canAffordWithCarried(wallet, carried, overreachPrice)
                     ? "Needs " + RankedProgression.OVERREACH_DUST + " Resonance Dust + " + RankedProgression.OVERREACH_FACETS + " Facets + "
                     + RankedProgression.OVERREACH_MARKS + " Tower Mark"
                     + (overreachPrice.containsKey(MaterialId.APEX_SHARD) ? " + " + overreachPrice.get(MaterialId.APEX_SHARD) + " Apex Shard" : "") : "";
             // The affixes this slot could become: its category, minus the families the other slots already hold (the same filter a reforge draws from).
             var others = profile.ordinarySlots().stream().filter(s -> !s.slotId().equals(slot.slotId())).map(s -> rules.affix(s.affixId()).family()).toList();
-            int pool = (int) rules.affixes().stream().filter(a -> a.category() == slot.category() && !others.contains(a.family())).count();
+            var eligible = rules.affixes().stream().filter(a -> a.category() == slot.category() && !others.contains(a.family())).toList();
+            int pool = eligible.size();
+            // the odds a Reforge draws each trait with: by weight, exactly as RankedProgression.draw does, the current trait included
+            int totalWeight = Math.max(1, eligible.stream().mapToInt(a -> a.weight()).sum());
+            var odds = eligible.stream()
+                    .map(a -> new CraftPayloads.Odds(a.base().name(), (int) Math.round(1000.0 * a.weight() / totalWeight), a.id().equals(slot.affixId())))
+                    .sorted(java.util.Comparator.comparingInt(CraftPayloads.Odds::permille).reversed()).toList();
             String reforgeBlock = pool == 0 ? "No other trait can take this slot" : !canReforge ? "Needs " + describe(reforgeCost) : "";
             slots.add(new CraftPayloads.SlotView(slot.slotId(), slot.category().id(), slotName(service, slot),
-                    affix.base().condition() == null ? "" : affix.base().condition(), slot.rank(), slot.rolledValue(), band.min(), band.max(),
+                    com.cobbleascend.domain.v1.ScoutView.condition(affix.base().condition(), slot.type()), slot.rank(), slot.rolledValue(), band.min(), band.max(),
                     next == null ? -1 : next.min(), next == null ? -1 : next.max(), upgradeBlock, refineBlock, reforgeBlock, pool,
                     perfectBlock, perfectCost, effectiveFloor, overreachBlock, slot.sealed(), RankedProgression.OVERREACH_DUST,
                     RankedProgression.OVERREACH_FACETS, RankedProgression.OVERREACH_CHANCE_PERCENT,
                     band.max() + Math.max(1, Math.round(band.max() * RankedProgression.OVERREACH_MIN_PERCENT / 100f)),
                     Math.min(RankedRules.overreachCeiling(band.max()),
-                            band.max() + Math.max(1, Math.round(band.max() * RankedProgression.OVERREACH_MAX_PERCENT / 100f)))));
+                            band.max() + Math.max(1, Math.round(band.max() * RankedProgression.OVERREACH_MAX_PERCENT / 100f))), odds));
         }
         CraftPayloads.Promotion promotion;
         if (profile.rarity() == Rarity.MYTHICAL) {
-            promotion = new CraftPayloads.Promotion("", new CraftPayloads.Price(0, 0, 0), profile.attunement(), 0, "Already Ascended");
+            promotion = new CraftPayloads.Promotion("", new CraftPayloads.Price(0, 0, 0), profile.attunement(), 0, "Already Radiant");
         } else {
             var step = rules.base().promotion(profile.rarity(), Tunables.current().threat().enabled());
             String block = profile.attunement() < step.attunement()
                     ? "Needs " + step.attunement() + " attunement (has " + profile.attunement() + ")"
-                    : !wallet.canAfford(MaterialId.of(step.cost())) ? "Needs " + describe(step.cost()) : "";
+                    : !WalletItems.canAffordWithCarried(wallet, carried, MaterialId.of(step.cost())) ? "Needs " + describe(step.cost()) : "";
             promotion = new CraftPayloads.Promotion(step.to().id(), new CraftPayloads.Price(step.cost().dust(), step.cost().facets(),
                     step.cost().cores(), step.cost().apex()), profile.attunement(), step.attunement(), block);
         }
@@ -205,8 +218,7 @@ public final class CraftNet {
         for (var slot : profile.ordinarySlots()) resets.add(new CraftPayloads.ResetLine(slotName(service, slot), slot.rank(), slot.floor()));
         var respec = new CraftPayloads.Respec(hourglasses, prisms, wallet.balance(MaterialId.TOWER_MARK), Tunables.current().respecMarksPrice(),
                 profile.spentUpgradeCredits(), hourglassBlock, prismBlock, resets);
-        int nextMilestone = 0;
-        for (int m = 10; m <= 100; m += 10) if (m > profile.highestLevelObserved()) { nextMilestone = m; break; }
+        int nextMilestone = com.ascensionlib.ProgressFacts.nextMilestone(profile);
         return new CraftPayloads.View(pokemon.getUuid().toString(), pokemon.getDisplayName(false).getString(),
                 pokemon.getSpecies().getResourceIdentifier().toString(), new ArrayList<>(pokemon.getAspects()), pokemon.getLevel(),
                 profile.rarity().id(), service.uniqueLabel(profile),
@@ -214,24 +226,36 @@ public final class CraftNet {
                 wallet.balance(MaterialId.FACET), wallet.balance(MaterialId.ASCENSION_CORE), wallet.balance(MaterialId.SCOUTER), wallet.balance(MaterialId.TOWER_MARK),
                 new CraftPayloads.Price(refineCost.dust(), refineCost.facets(), refineCost.cores()),
                 new CraftPayloads.Price(reforgeCost.dust(), reforgeCost.facets(), reforgeCost.cores()), promotion, uniqueState, respec, slots, message, open, haunt(player, pokemon, service, wallet),
-                wallet.balance(MaterialId.APEX_SHARD), Tunables.current().threat().enabled() ? RankedProgression.OVERREACH_APEX : 0);
+                wallet.balance(MaterialId.APEX_SHARD) + carried.getOrDefault(MaterialId.APEX_SHARD, 0L), Tunables.current().threat().enabled() ? RankedProgression.OVERREACH_APEX : 0);
     }
 
-    /** The Haunting row's data: what the Pokemon holds, what the next roll costs, and the ten Hauntings with their odds. */
+    /**
+     * The event row's data: the family it offers (Yuletides through Snobblemas, Hauntings otherwise: {@link #familyOf}), what the Pokemon holds in
+     * its one event slot, what the next roll costs, and the family's ten powers with their odds.
+     */
     static CraftPayloads.HauntView haunt(ServerPlayer player, Pokemon pokemon, ProfileService service, com.cobbleascend.domain.v1.MaterialWallet wallet) {
-        long essence = wallet.balance(MaterialId.SPOOKY_ESSENCE);
-        var held = service.hauntingOf(pokemon.getUuid()).flatMap(Hauntings::byId);
-        int rolls = service.hauntingRolls(pokemon.getUuid());
-        long cost = Hauntings.cost(rolls);
-        boolean show = HalloweenEvent.showHaunting(essence, held.isPresent(), HalloweenEvent.isOpen());
-        String block = essence < cost ? "Needs " + cost + " Spooky Essence" : "";
+        var family = familyOf(pokemon, service, wallet);
+        long balance = wallet.balance(family.currency());
+        var held = service.hauntingOf(pokemon.getUuid()).flatMap(EventFamily::power);
+        int rolls = service.eventRolls(pokemon.getUuid(), family);
+        long cost = family.cost(rolls);
+        boolean show = family == EventFamily.YULETIDE
+                || HalloweenEvent.showHaunting(balance, held.isPresent(), HalloweenEvent.isOpen());
+        String block = balance < cost ? "Needs " + cost + " " + family.currencyName() : "";
         var all = new ArrayList<CraftPayloads.HauntOption>();
-        // Hidden rows carry no list, so the ten Hauntings do not reach a client before the event.
-        if (show) for (var h : Hauntings.all())
+        // Hidden rows carry no list, so a family's powers do not reach a client before its event.
+        if (show) for (var h : family.all())
             all.add(new CraftPayloads.HauntOption(h.id(), h.name(), h.rare(), h.effect(),
-                    h.rare() ? h.weight() / 10.0 : Math.round(h.weight() * (1000 - Hauntings.RARE_PERMILLE)) / 100.0 / 10.0));
-        return new CraftPayloads.HauntView(show, essence, held.map(Hauntings.Haunting::id).orElse(""), held.map(Hauntings.Haunting::name).orElse(""),
-                held.map(Hauntings.Haunting::rare).orElse(false), held.map(Hauntings.Haunting::effect).orElse(""), rolls, cost, block, all);
+                    h.rare() ? h.weight() / 10.0 : Math.round(h.weight() * (1000 - family.rarePermille())) / 100.0 / 10.0));
+        return new CraftPayloads.HauntView(show, balance, held.map(Hauntings.Haunting::id).orElse(""), held.map(Hauntings.Haunting::name).orElse(""),
+                held.map(Hauntings.Haunting::rare).orElse(false), held.map(Hauntings.Haunting::effect).orElse(""), rolls, cost, block, all,
+                family.id(), family.label(), family.currencyName(), family.currency().id());
+    }
+
+    /** The family the event row offers for this Pokemon now; the roll uses the same, so the page never chooses it. */
+    static EventFamily familyOf(Pokemon pokemon, ProfileService service, com.cobbleascend.domain.v1.MaterialWallet wallet) {
+        boolean holdsYuletide = service.hauntingOf(pokemon.getUuid()).flatMap(EventFamily::of).filter(f -> f == EventFamily.YULETIDE).isPresent();
+        return SnobblemasEvent.familyShown(wallet.balance(MaterialId.TINSEL), holdsYuletide, SnobblemasEvent.isOpen());
     }
 
     static String describe(Cost cost) {
@@ -282,6 +306,16 @@ public final class CraftNet {
             fail(player, request, "A Transcendent's power cannot be replaced.");
             return;
         }
+        long walletRevision = request.walletRevision();
+        if (request.kind().equals("overreach") || (request.kind().equals("promote") && before.get().rarity() != Rarity.MYTHICAL)) {
+            // The page counted carried vouchers toward this price; redeem just the shortfall now. Only when the wallet is still the one the
+            // player confirmed against, so a stale view still fails as stale; the craft then expects the revision this deposit produced.
+            var price = request.kind().equals("overreach") ? RankedProgression.overreachCost()
+                    : MaterialId.of(service.rules().base().promotion(before.get().rarity(), Tunables.current().threat().enabled()).cost());
+            var current = service.store().wallet(player.getUUID());
+            if (current.revision() == walletRevision && !current.canAfford(price) && !WalletItems.depositShortfall(player, price).isEmpty())
+                walletRevision = service.store().wallet(player.getUUID()).revision();
+        }
         CraftRequest craft;
         switch (request.kind()) {
             case "upgrade" -> craft = CraftRequest.upgrade(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), request.profileRevision(),
@@ -289,7 +323,7 @@ public final class CraftNet {
             case "refine" -> craft = CraftRequest.refine(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), request.profileRevision(),
                     request.walletRevision());
             case "overreach" -> craft = CraftRequest.overreach(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), request.profileRevision(),
-                    request.walletRevision());
+                    walletRevision);
             case "perfect" -> craft = CraftRequest.perfect(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), request.profileRevision(),
                     request.walletRevision());
             case "reforge" -> craft = CraftRequest.reforge(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), service.typesFor(pokemon),
@@ -301,7 +335,7 @@ public final class CraftNet {
             case "respec_unique" -> craft = CraftRequest.respecUnique(operation, player.getUUID(), pokemon.getUuid(), request.slotId(), request.profileRevision(),
                     request.walletRevision());
             case "promote" -> craft = CraftRequest.promote(operation, player.getUUID(), pokemon.getUuid(), service.typesFor(pokemon),
-                    request.profileRevision(), request.walletRevision());
+                    request.profileRevision(), walletRevision);
             default -> { fail(player, request, "Unknown action."); return; }
         }
         try {
@@ -371,12 +405,13 @@ public final class CraftNet {
     /** A Haunting roll: the same store transaction as {@code /ascend haunt}; the page learns the result from {@code craftDone} (newName is the Haunting). */
     private static void haunt(ServerPlayer player, ProfileService service, Pokemon pokemon, CraftPayloads.Confirm request) {
         try {
-            var haunting = service.haunt(player, pokemon);
-            LOG.info("Player {} haunted Pokemon {} with {} from the upgrade screen", player.getUUID(), pokemon.getUuid(), haunting.id());
+            var family = familyOf(pokemon, service, service.store().wallet(player.getUUID()));
+            var haunting = service.haunt(player, pokemon, family);
+            LOG.info("Player {} gave Pokemon {} the {} {} from the upgrade screen", player.getUUID(), pokemon.getUuid(), family.label(), haunting.id());
             WebUi.emit(player, "craftDone", new CraftPayloads.Done(request.operationId(), true, "", "", "", 0, 0, haunting.name(), haunting.rare() ? 1 : 0, 0, false));
             if (haunting.rare()) {
-                var announcement = Component.literal("[Haunting] " + player.getGameProfile().getName() + "'s " + pokemon.getDisplayName(false).getString()
-                        + " awakened a Rare Haunting: " + haunting.name() + "!");
+                var announcement = Component.literal("[" + family.label() + "] " + player.getGameProfile().getName() + "'s " + pokemon.getDisplayName(false).getString()
+                        + (family == EventFamily.YULETIDE ? " unwrapped a Rare Yuletide: " : " awakened a Rare Haunting: ") + haunting.name() + "!");
                 for (var online : player.getServer().getPlayerList().getPlayers()) online.sendSystemMessage(announcement);
             }
             sendView(player, pokemon, false, "");

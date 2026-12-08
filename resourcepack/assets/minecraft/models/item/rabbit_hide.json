@@ -6,13 +6,13 @@
   "overrides": [
     {
       "predicate": {
-        "custom_model_data": 8116
+        "custom_model_data": 8117
       },
       "model": "ascensionlib:item/focus_serum"
     },
     {
       "predicate": {
-        "custom_model_data": 9116
+        "custom_model_data": 9117
       },
       "model": "ascensionlib:item/focus_serum_voucher"
     }
