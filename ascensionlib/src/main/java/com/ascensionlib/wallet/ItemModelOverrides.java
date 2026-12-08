@@ -29,7 +29,7 @@ public final class ItemModelOverrides {
 
     private ItemModelOverrides() {}
 
-    /** The overrides AscensionLib needs, by base item name (without the namespace): every material, its voucher form when tradable, and the Dex. */
+    /** The overrides AscensionLib needs, by base item name (without the namespace): every material, its voucher form when tradable, the Dex and the Research Journal. */
     public static Map<String, JsonArray> required() {
         var byBase = new LinkedHashMap<String, JsonArray>();
         for (var spec : CurrencyItems.all().values()) {
@@ -39,6 +39,8 @@ public final class ItemModelOverrides {
         }
         var dex = CurrencyItems.dex();
         byBase.computeIfAbsent(baseName(dex.baseItem()), k -> new JsonArray()).add(entry(dex.model(), "ascension_dex"));
+        var journal = CurrencyItems.journal();
+        byBase.computeIfAbsent(baseName(journal.baseItem()), k -> new JsonArray()).add(entry(journal.model(), "research_journal"));
         var dome = byBase.computeIfAbsent(DOME_BASE, k -> new JsonArray());
         for (int variant = 0; variant < DOME_VARIANTS; variant++) dome.add(entry(DOME_FIRST_MODEL + variant, "world_event_dome_" + variant));
         return byBase;

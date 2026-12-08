@@ -46,6 +46,8 @@ public final class FieldResearchRuntime {
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((reloaded, resources, success) -> { if (success) ResearchCatalog.rebuild(); });
         ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> { server = null; ResearchLocks.clear(); });
         ResearchLocks.register();
+        ResearchJournal.install();
+        ResearchWeb.register();
     }
 
     private static Optional<ProgressionStore> store() { return AscensionApi.store(); }
@@ -80,9 +82,11 @@ public final class FieldResearchRuntime {
             var tier = tierOf(species, boss.get().level());
             for (var player : players) {
                 try {
+                    boolean first = untouched(store.get(), player);
                     int before = store.get().researchLedger(player).pointsOf(catalog, species);
                     var outcome = store.get().settleResearchRaid(FieldResearch.operation("raid", encounterId, player), player, catalog, species, tier);
                     if (outcome.replayed()) continue;
+                    if (first) welcome(player);
                     int gained = store.get().researchLedger(player).pointsOf(catalog, species) - before;
                     tell(player, Component.literal("[Research] ").withStyle(ChatFormatting.AQUA)
                             .append(Component.literal(display(species) + ": " + (gained > 0 ? "+" + gained + " research" : "research full")
@@ -109,6 +113,7 @@ public final class FieldResearchRuntime {
             if (store.isEmpty()) return;
             var catalog = ResearchCatalog.get();
             String key = Laboratories.containerKey(level, pos);
+            boolean first = untouched(store.get(), player.getUUID());
             switch (container) {
                 case TERMINAL -> {
                     var outcome = store.get().grantResearchItem(FieldResearch.operation("lab-drive", key, player.getUUID()), player.getUUID(), catalog,
@@ -128,6 +133,7 @@ public final class FieldResearchRuntime {
                 });
                 case SUPPLY -> { }
             }
+            if (first && !untouched(store.get(), player.getUUID())) welcome(player.getUUID());
         } catch (RuntimeException failure) {
             LOG.error("Laboratory research for {} failed", player.getGameProfile().getName(), failure);
         }
@@ -173,8 +179,10 @@ public final class FieldResearchRuntime {
         var catalog = ResearchCatalog.get();
         int before = study.kind() == BenchStudies.Kind.ANALYSIS ? store.researchLedger(player.getUUID()).bossPercentOf(study.species())
                 : store.researchLedger(player.getUUID()).pointsOf(catalog, study.species());
+        boolean first = untouched(store, player.getUUID());
         store.collectResearchStudy(player.getUUID(), catalog);
         ResearchLocks.unlock(study.pokemon());
+        if (first && !untouched(store, player.getUUID())) welcome(player.getUUID());
         var ledger = store.researchLedger(player.getUUID());
         String message = study.kind() == BenchStudies.Kind.ANALYSIS
                 ? display(study.species()) + " boss research: " + before + "% -> " + ledger.bossPercentOf(study.species()) + "%."
@@ -190,6 +198,36 @@ public final class FieldResearchRuntime {
         store.recallResearchStudy(UUID.randomUUID(), player.getUUID());
         ResearchLocks.unlock(study.pokemon());
         return study;
+    }
+
+    // ---- the Research Journal for a new researcher ----------------------------------------------------------------------------------------
+
+    /**
+     * Whether the player has no research of any kind: no points, no boss research, no Boss Sample and no Data Drive. Checked before a payment, so
+     * the payment that changes it is the player's first research, which needs no stored flag and happens once.
+     */
+    static boolean untouched(ProgressionStore store, UUID player) {
+        var ledger = store.researchLedger(player);
+        return ledger.speciesPoints().isEmpty() && ledger.bossPercent().isEmpty()
+                && store.researchItems(player, FieldResearch.Item.BOSS_SAMPLE).values().stream().allMatch(n -> n <= 0)
+                && store.researchItems(player, FieldResearch.Item.DATA_DRIVE).values().stream().allMatch(n -> n <= 0);
+    }
+
+    /**
+     * A player's first research hands them a Research Journal (owner, 2026-12-08), on the server thread, if they are online and do not already
+     * carry one. A player offline at that moment, or who loses it, gets one with {@code /ascend research journal}.
+     */
+    public static void welcome(UUID player) {
+        var s = server;
+        if (s == null) return;
+        s.execute(() -> {
+            var online = s.getPlayerList().getPlayer(player);
+            if (online == null || ResearchJournal.carries(online)) return;
+            ResearchJournal.give(online);
+            online.sendSystemMessage(Component.literal("[Research] ").withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal("Your first research! Here is a Research Journal: right-click it to see your specimen shelf.")
+                            .withStyle(ChatFormatting.WHITE)));
+        });
     }
 
     // ---- helpers --------------------------------------------------------------------------------------------------------------------------

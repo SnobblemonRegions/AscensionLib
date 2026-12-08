@@ -613,6 +613,63 @@ def render_voucher(name):
     return voucher(name).rows()
 
 
+COVER = ramp('7a2e14', 'c95a35', 'ff8a5c', 'ffab80', 'ffd9c2')
+PAGE = ramp('b89a6a', 'd9c49a', 'f2e6c6', 'fff7e6', 'ffffff')
+MINT = ramp('1d6b52', '2f9c78', '3ccf91', '8fe8c0', 'e6fff4')
+
+
+def research_journal():
+    """The Research Journal: a chunky orange field notebook, cream pages showing at the edge, a yellow elastic strap and a pink ribbon, with a
+    specimen jar on a cream label: the same jar the journal's page is built around."""
+    c = Canvas()
+    # the page block behind the cover, peeking out on the right and at the bottom, with ruled edges
+    c.poly([(7, 5), (27, 5), (28, 6), (28, 27), (27, 28), (7, 28)], PAGE[2])
+    for y in range(7, 27, 2): c.set(27, y, PAGE[1]); c.set(26, y, PAGE[1])
+    for x in range(9, 27, 2): c.set(x, 27, PAGE[1])
+    for y in range(6, 27): c.set(25, y, PAGE[3])
+    # the cover, rounded at the corners, lit from the top left; the spine is a darker band on the left
+    c.poly([(5, 3), (24, 3), (25, 4), (25, 25), (24, 26), (5, 26), (4, 25), (4, 4)], COVER[2])
+    for x in range(5, 25): c.set(x, 4, COVER[3])
+    for y in range(5, 26): c.set(24, y, COVER[1])
+    for x in range(5, 25): c.set(x, 25, COVER[1])
+    for y in range(4, 26):
+        c.set(4, y, COVER[1]); c.set(5, y, COVER[0] if y % 4 == 1 else COVER[1]); c.set(6, y, COVER[3])
+    c.set(5, 3, COVER[3])
+    # the label: a cream card with a specimen jar on it
+    c.poly([(9, 7), (20, 7), (21, 8), (21, 21), (20, 22), (9, 22), (8, 21), (8, 8)], PAGE[3])
+    for x in range(9, 21): c.set(x, 21, PAGE[1])
+    for y in range(8, 22): c.set(20, y, PAGE[2])
+    # the jar: a pink lid wider than the glass, rounded glass, mint liquid with a tiny sleeping critter floating in it, and a glint
+    c.poly([(11, 12), (18, 12), (18, 19), (17, 20), (12, 20), (11, 19)], rgb('d6f6ff'))
+    c.poly([(11, 14), (18, 14), (18, 19), (17, 20), (12, 20), (11, 19)], MINT[2])
+    for x in range(11, 18): c.set(x, 14, MINT[3])
+    for y in range(15, 20): c.set(17, y, MINT[1])
+    c.disc(14.5, 17.2, 2.6, MINT[4], ry=2.1)                          # the critter: a round little blob
+    c.set(13, 17, OUTLINE); c.set(16, 17, OUTLINE)                     # two dot eyes
+    c.set(12, 18, rgb('ff9aa8')); c.set(17, 18, rgb('ff9aa8'))         # blush
+    c.set(14, 18, MINT[1]); c.set(15, 18, MINT[1])                     # a small smile
+    for y in range(12, 16): c.set(12, y, PAGE[4])
+    for y in range(12, 20): c.set(10, y, OUTLINE); c.set(19, y, OUTLINE)
+    c.set(11, 20, OUTLINE); c.set(18, 20, OUTLINE)
+    for x in range(12, 18): c.set(x, 21, OUTLINE)
+    c.poly([(10, 9), (20, 9), (20, 12), (10, 12)], rgb('ff5d73'))
+    for x in range(10, 20): c.set(x, 9, rgb('ff9aa8')); c.set(x, 11, rgb('d6334a'))
+    for x in range(10, 20): c.set(x, 8, OUTLINE)
+    c.set(9, 9, OUTLINE); c.set(9, 10, OUTLINE); c.set(9, 11, OUTLINE); c.set(20, 9, OUTLINE); c.set(20, 10, OUTLINE); c.set(20, 11, OUTLINE)
+    # the elastic strap across the right edge of the cover
+    for y in range(3, 27):
+        c.set(22, y, rgb('ffd166')); c.set(23, y, rgb('d9a441'))
+    c.set(22, 3, rgb('fff3b0'))
+    # the ribbon bookmark hanging out of the bottom, notched at its end
+    for y in range(26, 31):
+        c.set(12, y, rgb('ff5d73')); c.set(13, y, rgb('d6334a'))
+    c.set(13, 30, None)
+    # a little sparkle: the journal is new and full of promise
+    c.sparkle(28, 3, rgb('fff3b0'), arm=2, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
 ICONS = {
     'resonance_dust': resonance_dust,
     'facet': facet,
@@ -630,6 +687,7 @@ ICONS = {
     'floor_serum': floor_serum,
     'focus_serum': focus_serum,
     'prime_serum': prime_serum,
+    'research_journal': research_journal,
 }
 
 

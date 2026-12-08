@@ -14,6 +14,18 @@
     "rarity": "rare",
     "kind": "Tool"
   },
+  "journal": {
+    "base": "minecraft:knowledge_book",
+    "model": 8118,
+    "name": "Research Journal",
+    "color": "#ff8a5c",
+    "lore": [
+      "Right-click to open your Field Research:",
+      "families, the Bench and your serums."
+    ],
+    "rarity": "rare",
+    "kind": "Tool"
+  },
   "items": {
     "resonance_dust": {
       "base": "minecraft:glowstone_dust",

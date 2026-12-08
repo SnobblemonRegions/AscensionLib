@@ -37,7 +37,8 @@ public final class CurrencyItems {
     public record Rarity(String id, String label, int color) {}
 
     private static final Map<MaterialId, Spec> SPECS = load();
-    private static final DexSpec DEX = loadDex();
+    private static final DexSpec DEX = loadTool("dex");
+    private static final DexSpec JOURNAL = loadTool("journal");
     private static final Map<String, Rarity> RARITIES = loadRarities();
 
     private CurrencyItems() {}
@@ -59,6 +60,11 @@ public final class CurrencyItems {
 
     public static DexSpec dex() {
         return DEX;
+    }
+
+    /** The Research Journal: a tool like the Dex (same shape), opening the Field Research page. */
+    public static DexSpec journal() {
+        return JOURNAL;
     }
 
     public static Map<MaterialId, Spec> all() {
@@ -87,11 +93,12 @@ public final class CurrencyItems {
         return java.util.Collections.unmodifiableMap(out);
     }
 
-    private static DexSpec loadDex() {
+    /** A tool item (not a currency) from the top-level object {@code key} of currency-items.json: the Dex, the Research Journal. */
+    private static DexSpec loadTool(String key) {
         var stream = CurrencyItems.class.getResourceAsStream("/cobbleascend/currency-items.json");
         if (stream == null) throw new IllegalStateException("currency-items.json is missing from the jar");
-        var dex = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("dex");
-        if (dex == null) throw new IllegalStateException("No dex item in currency-items.json");
+        var dex = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject(key);
+        if (dex == null) throw new IllegalStateException("No " + key + " item in currency-items.json");
         var lore = new java.util.ArrayList<String>();
         dex.getAsJsonArray("lore").forEach(line -> lore.add(line.getAsString()));
         return new DexSpec(dex.get("base").getAsString(), dex.get("model").getAsInt(), dex.get("name").getAsString(),

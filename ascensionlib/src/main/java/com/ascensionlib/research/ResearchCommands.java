@@ -49,10 +49,11 @@ public final class ResearchCommands {
         return ResearchCatalog.resolve(raw).orElse(ResearchCatalog.speciesId(raw));
     }
 
-    /** {@code research}, {@code research family <species>}, {@code research drive <species>}. */
+    /** {@code research}, {@code research journal}, {@code research family <species>}, {@code research drive <species>}. */
     public static LiteralArgumentBuilder<CommandSourceStack> player() {
         return Commands.literal("research")
                 .executes(ctx -> summary(ctx.getSource()))
+                .then(Commands.literal("journal").executes(ctx -> journal(ctx.getSource())))
                 .then(Commands.literal("family").then(Commands.argument("species", ResourceLocationArgument.id()).suggests(SPECIES)
                         .executes(ctx -> family(ctx.getSource(), species(ctx)))))
                 .then(Commands.literal("drive").then(Commands.argument("species", ResourceLocationArgument.id()).suggests(SPECIES)
@@ -114,7 +115,23 @@ public final class ResearchCommands {
         store.get().researchStudy(player.getUUID()).ifPresent(study -> text.append(Component.literal("\nOn the Bench: " + FieldResearchRuntime.display(study.species())
                 + " (" + study.kind().name().toLowerCase(Locale.ROOT) + "), " + (study.finished(System.currentTimeMillis()) ? "ready to collect"
                 : minutes(study.remainingMillis(System.currentTimeMillis())) + " left")).withStyle(ChatFormatting.GRAY)));
+        if (!ResearchJournal.carries(player)) text.append(Component.literal("\nGet a Research Journal with /ascend research journal.")
+                .withStyle(ChatFormatting.GRAY));
         source.sendSuccess(() -> text, false);
+        return 1;
+    }
+
+    /** Hands out a Research Journal, once: a player who already carries one is told to use it. */
+    private static int journal(CommandSourceStack source) throws CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        if (ResearchJournal.carries(player)) {
+            source.sendSuccess(() -> Component.literal("You already carry a Research Journal. Right-click it to open your Field Research.")
+                    .withStyle(ChatFormatting.AQUA), false);
+            return 1;
+        }
+        ResearchJournal.give(player);
+        source.sendSuccess(() -> Component.literal("Here is your Research Journal. Right-click it to open your Field Research.")
+                .withStyle(ChatFormatting.AQUA), false);
         return 1;
     }
 
@@ -166,8 +183,10 @@ public final class ResearchCommands {
         var store = AscensionApi.store();
         if (store.isEmpty()) return fail(source, "Ascension progression is not running.");
         try {
+            boolean first = FieldResearchRuntime.untouched(store.get(), target.getUUID());
             store.get().grantResearch(UUID.randomUUID(), target.getUUID(), ResearchCatalog.get(), known(species), amount,
                     "operator grant by " + source.getTextName());
+            if (first && !FieldResearchRuntime.untouched(store.get(), target.getUUID())) FieldResearchRuntime.welcome(target.getUUID());
             source.sendSuccess(() -> Component.literal("Granted " + amount + " research on " + species + " to " + target.getGameProfile().getName()
                     + " (capped at the species' share)."), true);
             return 1;
@@ -180,7 +199,9 @@ public final class ResearchCommands {
         var store = AscensionApi.store();
         if (store.isEmpty()) return fail(source, "Ascension progression is not running.");
         try {
+            boolean first = FieldResearchRuntime.untouched(store.get(), target.getUUID());
             store.get().grantResearchItem(UUID.randomUUID(), target.getUUID(), ResearchCatalog.get(), item, item.perSpecies ? known(species) : "", count);
+            if (first) FieldResearchRuntime.welcome(target.getUUID());
             source.sendSuccess(() -> Component.literal("Gave " + count + " " + item.id + (item.perSpecies ? " (" + species + ")" : "") + " to "
                     + target.getGameProfile().getName() + "."), true);
             return 1;

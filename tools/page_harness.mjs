@@ -25,7 +25,7 @@ function findShell() {
   throw new Error('no headless shell in ' + base);
 }
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff': 'font/woff', '.woff2': 'font/woff2' };
 const server = http.createServer((req, res) => {
   const file = path.join(pagesDir, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, ''));
   if (!file.startsWith(pagesDir) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
@@ -1006,10 +1006,50 @@ await check('craft: the Haunting row (Halloween 2026): hidden when the server hi
   noErrors(p);
 });
 
+// ---------------------------------------------------------------- research journal
+await check('research: asks for its data, hides unidentified lines, picks a jar, counts the Bench down, stays calm', async () => {
+  const p = await open(null, 'research.html');
+  eq((await sent(p)).map(m => m.channel), ['ascension_research_ready'], 'first message');
+  const now = Date.now();
+  const st = (species, name, points, cap, type) => ({ species, name, points, cap, type, boss: 0 });
+  const view = {
+    now, top: 2, identified: 1, more: 0, drives: 1, samples: 2,
+    families: [
+      { id: 'gible', name: 'Gible family', points: 80, level: 2, known: true, toNext: 20, next: 'Level 3 at 100: the Focus Serum recipe',
+        stages: [[st('gible', 'Gible', 50, 50, 'dragon')], [st('gabite', 'Gabite', 30, 60, 'dragon')], [st('garchomp', 'Garchomp', 0, 90, 'dragon')]] },
+      { id: 'u1', name: 'Unidentified family', points: 6, level: 0, known: false, toNext: 4, next: '4 more points identify this family and reveal its line',
+        stages: [[st('', '', 0, 50, '')], [st('charmeleon', 'Charmeleon', 6, 60, 'fire')], [st('', '', 0, 90, '')]] },
+    ],
+    study: { species: 'gabite', name: 'Gabite', kind: 'quick', started: now - 60000, ends: now + 125000 },
+    serums: [{ id: 'floor_serum', name: 'Floor', level: 2, used: 3, limit: 5, period: 'day', resets: now + 3600000, held: 1, open: true },
+             { id: 'focus_serum', name: 'Focus', level: 3, used: 0, limit: 2, period: 'day', resets: now + 3600000, held: 0, open: false },
+             { id: 'prime_serum', name: 'Prime', level: 4, used: 0, limit: 3, period: 'week', resets: now + 86400000, held: 0, open: false }],
+    armed: [], boss: [{ species: 'garchomp', name: 'Garchomp', percent: 60, multiplier: '1.60', samples: 2 }],
+  };
+  await emit(p, 'uiScale', { percent: 100, min: 60, max: 160, calm: true });
+  await emit(p, 'sprites', { gabite: PNG });
+  await emit(p, 'researchView', view, true);
+  await p.waitForTimeout(400);
+  eq(await p.textContent('#famName'), 'Gible family', 'opens on the most researched family');
+  eq(await p.locator('#liquid .layer').count(), 2, 'one layer per researched species');
+  eq(await p.locator('.tick.lit').count(), 2, 'levels 1 and 2 are lit at 80 points');
+  eq(await p.locator('.vial.used').count(), 3 + 2 + 3, 'used crafts and locked serums show empty vials');
+  yes(/^2:0\d$/.test(await p.textContent('.window .time')), 'the Bench counts down from the server clock');
+  await p.click('[aria-label^="Show the Unidentified"]');
+  eq(await p.textContent('#famName'), 'Unidentified family', 'picking a jar reads it');
+  eq(await p.locator('#famRows .nm.hid').count(), 2, 'the unresearched stages stay unnamed');
+  yes((await p.textContent('#famRows')).includes('Charmeleon'), 'the researched species is named');
+  yes(await p.evaluate(() => document.documentElement.classList.contains('calm')), 'calm holds');
+  await shot(p, 'research');
+  await emit(p, 'researchView', Object.assign({}, view, { families: [], study: null, boss: [] }), true);
+  eq(await p.textContent('#famName'), 'An empty shelf', 'an empty shelf explains how research comes in');
+  noErrors(p);
+});
+
 await check('pages degrade without WebGUI (no window.webgui): no crash', async () => {
   const ctx = await browser.newContext(); const p = await ctx.newPage(); const errors = [];
   p.on('pageerror', e => errors.push(e.message));
-  for (const f of ['craft.html', 'fusion.html', 'inspect.html', 'hud.html', 'capture.html', 'wallet.html', 'party.html', 'completion.html', 'guide.html']) await p.goto(base + f);
+  for (const f of ['craft.html', 'fusion.html', 'inspect.html', 'hud.html', 'capture.html', 'wallet.html', 'party.html', 'completion.html', 'guide.html', 'research.html']) await p.goto(base + f);
   eq(errors, [], 'errors');
 });
 
