@@ -137,6 +137,8 @@ final class AscendWiring {
             // Test seam for Field Research's raid hook, only under -Dascensionlib.testResearch=true.
             var raidResearchTest = com.ascensionlib.research.RaidResearchTestCommand.node();
             if (raidResearchTest != null) dispatcher.register(raidResearchTest);
+            var serumCatchTest = com.ascensionlib.research.SerumCaptureTestCommand.node();
+            if (serumCatchTest != null) dispatcher.register(serumCatchTest);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }

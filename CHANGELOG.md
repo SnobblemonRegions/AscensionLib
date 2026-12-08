@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### New
+- Field Research: research Pokémon families by winning raids, searching Abandoned Laboratories and studying Pokémon. Each family fills a 200-point meter with four levels.
+- The Research Journal shows your specimen shelf: a jar per family, your study, your serums and your Boss Samples. You get one with your first research, or with `/ascend research journal`.
+- Serums: craft Floor, Focus and Prime Serums once a family is researched, arm one for a family, and your next wild catch of that family gets better IVs (Floor: one stat at least 20; Focus: two stats at least 25; Prime: one chosen stat and one random stat at 31). `/ascend research serums`, `craft`, `arm` and `disarm`. Serums never work on legendaries, mythicals, Ultra Beasts, Ditto, raid catches, gifts or eggs.
+
 ## 1.1.4+fabric (2026-12-05)
 
 ### New

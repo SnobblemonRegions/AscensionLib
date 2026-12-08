@@ -312,3 +312,26 @@ Tests: `ResearchFamiliesTest` (parent-side links, conflicts, missing species, na
   removed WebGUI: layout, palette, Pixelify Sans (OFL, with its licence), the pour and ambient animations, calm and reduced-motion rules, and
   the exact handling of the `researchView` fields. It is not shipped; it is the spec for the native page.
 - The Boss Dossier and the Research Beacon stay out of the page's "Next" text until they are built (owner, 2026-12-08).
+
+## Step 4 as built (2026-12-08): serums at capture
+
+`ResearchSerums` (runtime) wires the store calls from step 2 into the game:
+
+- **Capture.** A `POKEMON_CAPTURED` subscriber at `Priority.LOWEST` (after bait and every other capture subscriber) runs on the next server
+  task, when the Pokemon is already in the party or PC. With nothing armed it costs one read. Otherwise it builds `Serums.CaptureFacts`
+  (species labels from `ResearchCatalog`; a CobbleRaids boss entity, tag `cobbleraids_raid_boss`, counts as a raid catch and is refused) and
+  calls `useArmedSerum`, which decides and records the IVs keyed by the Pokemon. The runtime then writes them with `Pokemon.setIV` (only
+  raising), marks the catch `ascensionlib_serum` = the serum id, records the write (`markSerumUseProjected`) and tells the player what rose.
+  Raid catches never reach this event: CobbleRaids delivers them straight into the party/PC.
+- **Crash repair.** A record whose write never happened (the server stopped between the two) is written when its owner next joins; a
+  Pokemon that left them meanwhile is skipped.
+- **Commands** (the Bench page will offer the same): `/ascend research serums` (held, crafts left, cost, what is armed),
+  `/ascend research craft <floor|focus|prime> [count]`, `/ascend research arm <serum> <species> <stat> [stat]` (any species of the line),
+  `/ascend research disarm <species>`. Carried serum and material vouchers pay a shortfall, as for every craft.
+- **Test seam** `/ascendtestserumcatch <player> <species> <iv>` (only with `-Dascensionlib.testResearch=true`): makes a Pokemon with every IV
+  at `iv`, adds it and posts Cobblemon's own capture event, then logs the IVs and the mark.
+
+**Live check (integration server, bot `SerumBot`, `trade-bots/serum-test.mjs`): 21/21.** Crafting, the Floor daily limit, Prime taking a
+Boss Sample, arming, one serum per line, disarm by any species of the line, Focus needing two different stats, Ditto refused; an unarmed
+line untouched; Focus on an Ivysaur raised HP and Speed 5 -> 25 and marked it; the next catch of the line untouched (used up); Prime on a
+Charmeleon set Attack and exactly one other stat to 31; the mark is in the saved party file.
