@@ -201,6 +201,16 @@ public final class BenchWeb {
     }
 
     /** A refused study, in the player's words. */
+    /** Where a player's study shows: "your Bench at 10, 128, 8" or "Alex's Bench at ...", naming any dimension but the overworld. */
+    static String where(net.minecraft.server.MinecraftServer server, UUID player) {
+        var site = BenchSites.of(server).occupiedBy(player);
+        if (site == null) return "";
+        String owner = site.owner().equals(player) || site.ownerName().isBlank() ? "your Bench" : site.ownerName() + "'s Bench";
+        String dimension = site.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) ? ""
+                : " in the " + site.dimension().location().getPath().replace('_', ' ');
+        return owner + " at " + site.pos().getX() + ", " + site.pos().getY() + ", " + site.pos().getZ() + dimension;
+    }
+
     static String startRefusal(String check) {
         return switch (check) {
             case "PLAYER_BUSY" -> "You already have a study running. Collect or recall it first.";
@@ -229,7 +239,8 @@ public final class BenchWeb {
 
     public record Family(String id, String name, int level, String armed) {}
 
-    public record Study(String species, String name, String kind, long started, long ends, boolean here) {}
+    /** {@code where} names the Bench whose capsule shows the study, "" when none does (a study started by command). */
+    public record Study(String species, String name, String kind, long started, long ends, boolean here, String where) {}
 
     public record Page(long now, String owner, boolean mine, Study study, List<Member> party, List<Kind> kinds, List<SerumCard> serums,
                        List<Family> families, int top, int samples, Note note) {}
@@ -247,7 +258,8 @@ public final class BenchWeb {
         var site = BenchSites.of(server).byKey(OPEN.get(id));
 
         Study study = running.map(s -> new Study(s.species(), FieldResearchRuntime.display(s.species()), s.kind().name().toLowerCase(Locale.ROOT),
-                s.startedMillis(), s.endsMillis(), site != null && id.equals(site.occupant()) && s.pokemon().equals(site.occupantPokemon()))).orElse(null);
+                s.startedMillis(), s.endsMillis(), site != null && id.equals(site.occupant()) && s.pokemon().equals(site.occupantPokemon()),
+                where(server, id))).orElse(null);
 
         var party = new ArrayList<Member>();
         var sprites = new ArrayList<String>();
