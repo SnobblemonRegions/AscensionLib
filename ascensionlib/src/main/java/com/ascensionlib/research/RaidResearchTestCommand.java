@@ -17,7 +17,8 @@ import net.minecraft.server.level.ServerPlayer;
  * Test seam: {@code /ascendtestraidresearch <player> <species> <level>} plays the part of CobbleRaids for one won raid, without a battle, so a
  * headless test can check that a raid win pays Field Research once. It makes the same calls CobbleRaids' {@code AscensionLibArming} makes, in its
  * order: {@code declareEnemy("raid:" + boss UUID, players, 0, "boss", true, null, species, level)}, then {@code settleRaidAttunement} with
- * {@code VICTORY} (twice here, as a retried callback would), then {@code end}. Exists only when the JVM is started with
+ * {@code VICTORY} (twice here, as a retried callback would), then {@code end}. An optional fourth argument names a live Pokemon to stand in
+ * for the boss entity (its UUID becomes the encounter's), so the Boss Dossier records its build. Exists only when the JVM is started with
  * {@code -Dascensionlib.testResearch=true}; otherwise {@link #node()} is null and nothing is registered.
  */
 public final class RaidResearchTestCommand {
@@ -33,7 +34,12 @@ public final class RaidResearchTestCommand {
                                 .then(Commands.argument("level", IntegerArgumentType.integer(1, 200))
                                         .executes(ctx -> run(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"),
                                                 bossId(ResourceLocationArgument.getId(ctx, "species")),
-                                                IntegerArgumentType.getInteger(ctx, "level"))))));
+                                                IntegerArgumentType.getInteger(ctx, "level"), UUID.randomUUID()))
+                                        // a live Pokemon standing in for the boss, so the Boss Dossier can read its build
+                                        .then(Commands.argument("boss", EntityArgument.entity())
+                                                .executes(ctx -> run(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"),
+                                                        bossId(ResourceLocationArgument.getId(ctx, "species")),
+                                                        IntegerArgumentType.getInteger(ctx, "level"), EntityArgument.getEntity(ctx, "boss").getUUID()))))));
     }
 
     /** The species as CobbleRaids passes it: its full resource identifier ({@code cobblemon:garchomp}); a bare name means Cobblemon's. */
@@ -41,8 +47,8 @@ public final class RaidResearchTestCommand {
         return id.getNamespace().equals("minecraft") ? "cobblemon:" + id.getPath() : id.toString();
     }
 
-    private static int run(CommandSourceStack source, ServerPlayer player, String species, int level) {
-        String encounter = "raid:" + UUID.randomUUID();
+    private static int run(CommandSourceStack source, ServerPlayer player, String species, int level, UUID boss) {
+        String encounter = "raid:" + boss;
         var players = List.of(player.getUUID());
         String declared = AscensionEncounters.declareEnemy(encounter, players, 0, "boss", true, null, species, level);
         int first = AscensionRewards.settleRaidAttunement(encounter, "VICTORY", players);

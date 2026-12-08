@@ -311,7 +311,8 @@ Tests: `ResearchFamiliesTest` (parent-side links, conflicts, missing species, na
 - **Design reference.** `design/research-page/` holds the approved "Specimen Shelf" page as it was built and checked on WebGUI before main
   removed WebGUI: layout, palette, Pixelify Sans (OFL, with its licence), the pour and ambient animations, calm and reduced-motion rules, and
   the exact handling of the `researchView` fields. It is not shipped; it is the spec for the native page.
-- The Boss Dossier and the Research Beacon stay out of the page's "Next" text until they are built (owner, 2026-12-08).
+- The Boss Dossier and the Research Beacon stay out of the page's "Next" text until they are built (owner, 2026-12-08). The Dossier is built
+  (step 6), so level 1's "Next" now names it.
 
 ## Step 4 as built (2026-12-08): serums at capture
 
@@ -365,3 +366,26 @@ Charmeleon set Attack and exactly one other stat to 31; the mark is in the saved
   barrier removes the parts and drops the item, and the study survives) and `bench-persist.mjs` 5/5 across a restart (barrier, 8 parts, no
   duplicates, label and capsule still show the study). **Not seen in a client yet:** the displays' look and the native page.
 
+## Step 6 as built (2026-12-08, branch `feature/boss-dossier`)
+
+- **Where the build comes from.** Not the raid definitions: `BossIntel` (SavedData `ascensionlib_boss_intel`) records the live boss when a raid
+  is won. `raidWon` gets CobbleRaids' encounter id `raid:<boss UUID>`, and the boss entity is still in the world because the settlement runs
+  before the encounter ends. It records the moves (with their types, up to 8), ability, nature, held item and level, and adds one win. So it
+  matches whatever CobbleRaids or a datapack really fields, with no CobbleRaids change. An encounter counts once (a replayed settlement is
+  ignored). A win where the boss is already gone keeps the build seen before and still counts.
+- **Names on a dedicated server.** `CobblemonNames` reads Cobblemon's own `assets/cobblemon/lang/en_us.json` from its jar (a server has no
+  client language), then Minecraft's server language for vanilla items, and falls back to the id in title case. Checked live: "Sand Veil",
+  "Careful", "Dragon Claw".
+- **Type chart.** `TypeChart` (domain): the generation 6+ chart, and a defender's non-neutral matchups in this order: 4x, 2x, 1/2, 1/4, 0.
+  Unknown types are neutral.
+- **The page.** `ResearchView.Boss` gains `dossier` (types, matchups, the seen build) and `opens`. The Dossier is null below family level 2
+  (`opens` says what opens it), and past the first `MAX_DOSSIERS` (10) bosses by boss research, so the page stays one WebGUI event (tested
+  with 40 bosses). SnobbleGUIOverhaul's `ascensionlib_research` page: filed boss rows in the Sample cooler open a case-file overlay (page
+  state `dos`, no server trip). Close it with its x button or by clicking the dimmed wall.
+- **The CobbleRaids catch hook.** `AscensionResearch.raidCatchChance(UUID, String, double)` (java.* only, safe to reach by reflection)
+  applies decision 19 and never lowers a chance; every fallback returns the base. The request, with the exact call site in CobbleRaids
+  0.8.189 (`rollAndAttachPokemon`, raising the tier's `baseChance` before `RaidCaptureMath.finalChance`), is
+  `docs/COBBLERAIDS-CATCH-HOOK-REQUEST.md`.
+- **Test seam.** `/ascendtestraidresearch <player> <species> <level> [boss entity]`: the optional entity stands in for the boss.
+  `trade-bots/dossier-test.mjs` passed 8 of 8 (the build recorded with real names, a replayed settlement counted once, a gone boss keeping
+  the build).

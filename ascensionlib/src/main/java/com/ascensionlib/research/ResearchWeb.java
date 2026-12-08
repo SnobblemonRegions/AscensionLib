@@ -57,7 +57,8 @@ public final class ResearchWeb {
         }
         var page = ResearchView.build(new ResearchView.Inputs(ResearchCatalog.get(), store.researchLedger(id),
                 store.researchItems(id, FieldResearch.Item.BOSS_SAMPLE), store.researchItems(id, FieldResearch.Item.DATA_DRIVE).getOrDefault("", 0),
-                store.researchStudy(id), store.armedSerums(id), crafts, held, now, ResearchWeb::typeOf));
+                store.researchStudy(id), store.armedSerums(id), crafts, held, now, ResearchWeb::typeOf,
+                s -> new ResearchView.BossSource(typesOf(s), BossIntel.of(player.server).get(s))));
         // pictures first, so the jars' critters can arrive with the data: every visible species, the studied one and the bosses
         var species = new ArrayList<String>();
         if (page.study() != null) species.add(spriteId(page.study().species()));
@@ -68,6 +69,20 @@ public final class ResearchWeb {
 
     /** The id {@link WebSprites#feed} expects: Cobblemon's species are bare in the catalog. */
     static String spriteId(String species) { return species.indexOf(':') >= 0 ? species : ResearchCatalog.COBBLEMON + ":" + species; }
+
+    /** A species' types ({@code [fire, flying]}), empty when Cobblemon does not know it. */
+    static java.util.List<String> typesOf(String species) {
+        try {
+            var found = PokemonSpecies.INSTANCE.getByIdentifier(ResourceLocation.parse(spriteId(species)));
+            if (found == null) return java.util.List.of();
+            var out = new java.util.ArrayList<String>();
+            out.add(found.getPrimaryType().getName().toLowerCase(Locale.ROOT));
+            if (found.getSecondaryType() != null) out.add(found.getSecondaryType().getName().toLowerCase(Locale.ROOT));
+            return out;
+        } catch (RuntimeException | LinkageError unknown) {
+            return java.util.List.of();
+        }
+    }
 
     /** A species' primary type id ({@code fire}), or "" when Cobblemon does not know it. Cached: types do not change while the server runs. */
     static String typeOf(String species) {
