@@ -111,4 +111,31 @@ class WagerAltarTest {
                 assertTrue(outcome.prizes().stream().anyMatch(p -> p.kind() == Kind.CAPTURE_TICKET), "a jackpot carries a ticket");
         }
     }
+
+    @Test void withoutCobbleDollarsNoPlayPaysThemAndTheClassOddsHold() {
+        var player = UUID.fromString("00000000-0000-0000-0000-00000000c0de");
+        for (var tier : WagerAltar.Tier.values()) {
+            var counts = new java.util.EnumMap<WagerAltar.PrizeClass, Integer>(WagerAltar.PrizeClass.class);
+            for (int i = 0; i < 20_000; i++) {
+                String id = "play-" + i;
+                var with = WagerAltar.roll(id, player, tier, true);
+                var without = WagerAltar.roll(id, player, tier, false);
+                assertEquals(with.prizeClass(), without.prizeClass(), "the class never depends on CobbleDollars");
+                assertTrue(without.prizes().stream().noneMatch(p -> p.kind() == WagerAltar.Kind.COBBLEDOLLARS));
+                if (without.prizeClass() != WagerAltar.PrizeClass.NOTHING) assertFalse(without.prizes().isEmpty(), "a winning class always pays something");
+                counts.merge(without.prizeClass(), 1, Integer::sum);
+            }
+            assertEquals(0.658, counts.get(WagerAltar.PrizeClass.NOTHING) / 20_000.0, 0.015);
+        }
+    }
+
+    @Test void thePreviewNamesEveryAlternativeInWords() {
+        assertEquals(java.util.List.of("3 Scouters", "100-400 CobbleDollars"), WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.SMALL, true));
+        assertEquals(java.util.List.of("3 Scouters"), WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.SMALL, false));
+        assertEquals(java.util.List.of("an Epic Capture Ticket and 750-1,500 CobbleDollars"),
+                WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.JACKPOT, true));
+        assertEquals(java.util.List.of("an Epic Capture Ticket"), WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.JACKPOT, false));
+        assertTrue(WagerAltar.preview(WagerAltar.Tier.GOLD, WagerAltar.PrizeClass.BIG, true).contains("a Legendary Capture Ticket"));
+        assertTrue(WagerAltar.preview(WagerAltar.Tier.SILVER, WagerAltar.PrizeClass.NOTHING, true).isEmpty());
+    }
 }

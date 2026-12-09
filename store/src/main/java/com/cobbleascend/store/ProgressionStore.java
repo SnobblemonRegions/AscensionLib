@@ -249,6 +249,8 @@ public final class ProgressionStore implements AutoCloseable {
             createBondsTable();
             // Field Research: extra tables with no version bump, like the two above; an older build never reads them.
             createResearchTables();
+            // The Wager Altar's undelivered prizes: an extra table with no version bump, like the ones above.
+            createAltarTable();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -300,6 +302,23 @@ public final class ProgressionStore implements AutoCloseable {
                         day INTEGER NOT NULL,
                         used INTEGER NOT NULL CHECK(used >= 0),
                         PRIMARY KEY(player_id, day)) STRICT""");
+        }
+    }
+
+    private void createAltarTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS altar_plays(
+                        play_id TEXT NOT NULL,
+                        idx INTEGER NOT NULL,
+                        player_id TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        floor TEXT,
+                        amount INTEGER NOT NULL CHECK(amount >= 0),
+                        delivered INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL,
+                        PRIMARY KEY(play_id, idx)) STRICT""");
+            statement.execute("CREATE INDEX IF NOT EXISTS altar_undelivered ON altar_plays(player_id, delivered)");
         }
     }
 
@@ -1457,6 +1476,149 @@ public final class ProgressionStore implements AutoCloseable {
             bumpCounter(playerId, kind.id, period, quantity);
             return new Fresh(Kind.SERUM, playerId, null, null, after, cost, 0).moved(cost, Map.of(kind.material(), (long) quantity), "craft:" + kind.id);
         });
+    }
+
+    // ---- the Reclaimer and the Wager Altar (docs/RECLAIMER-AND-ALTAR.md) ------------------------------------------------------------------
+
+    /** The {@code threat_daily} counter of Pokemon reclaimed, per player and UTC day. */
+    public static final String RECLAIM_COUNTER = "reclaim";
+
+    /**
+     * The one operation that may pay for reclaiming this Pokemon, whoever holds it: a retry, or a crash between paying and removing the Pokemon, replays
+     * the first payment and never pays again.
+     */
+    public static UUID reclaimOperation(UUID pokemonId) {
+        return UUID.nameUUIDFromBytes(("reclaim|" + pokemonId).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** What reclaiming this Pokemon would pay this player now: its rarity (Common when it has no profile) and the dust. Reads only. */
+    public synchronized ReclaimQuote reclaimQuote(UUID playerId, UUID pokemonId) {
+        return read(() -> {
+            var rarity = loadProfile(pokemonId).map(ProfileV1::rarity).orElse(com.cobbleascend.domain.Rarity.COMMON);
+            int used = threatCount(playerId, RECLAIM_COUNTER);
+            return new ReclaimQuote(rarity, Reclaimer.payout(rarity, used), used);
+        });
+    }
+
+    /** {@code reclaimedToday} counts the player's earlier reclaims this UTC day (the day's first {@link Reclaimer#FULL_PER_DAY} pay in full). */
+    public record ReclaimQuote(com.cobbleascend.domain.Rarity rarity, long dust, int reclaimedToday) {}
+
+    /**
+     * Pays the player for reclaiming a Pokemon: dust by its profile's rarity alone ({@link Reclaimer}), never by what was invested in it, and one more on
+     * today's reclaim count, in one transaction keyed by {@link #reclaimOperation}. The caller removes the Pokemon afterwards; the profile stays, as a
+     * released Pokemon's does. A second call for the same Pokemon replays the first payment, and from another player it is refused (OPERATION_REUSED).
+     */
+    public synchronized Outcome reclaim(UUID playerId, UUID pokemonId) {
+        return run(reclaimOperation(pokemonId), "RECLAIM|" + playerId + "|" + pokemonId, () -> {
+            var rarity = loadProfile(pokemonId).map(ProfileV1::rarity).orElse(com.cobbleascend.domain.Rarity.COMMON);
+            long dust = Reclaimer.payout(rarity, threatCount(playerId, RECLAIM_COUNTER));
+            var paid = Map.of(MaterialId.RESONANCE_DUST, dust);
+            var before = loadWallet(playerId);
+            var after = before.credit(paid);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveWallet(playerId, before, after);
+            bumpThreatCount(playerId, RECLAIM_COUNTER);
+            return new Fresh(Kind.RECLAIM, playerId, pokemonId, null, after, paid, 0).moved(Map.of(), paid, "reclaim:" + rarity.name().toLowerCase(Locale.ROOT));
+        });
+    }
+
+    /** The prize of an altar play that is not a wallet material: a capture ticket of a floor, or CobbleDollars. */
+    public record AltarPrize(UUID playId, int index, WagerAltar.Kind kind, com.cobbleascend.domain.Rarity floor, int amount) {}
+
+    /**
+     * One play of the Wager Altar: the stake is taken, {@link WagerAltar#roll} decides the prizes from the operation id, wallet prizes (Scouters, Respec
+     * items) are credited and the others written to {@code altar_plays} undelivered, all in one transaction, so a crash can never take the stake without the
+     * prize. The caller learns the outcome by rolling again with the same arguments ({@link #altarOutcome}), then delivers the undelivered prizes and
+     * marks them ({@link #markAltarPrizeDelivered}). {@code cobbleDollars} says whether this server can pay CobbleDollars; it is part of the request.
+     */
+    public synchronized Outcome playAltar(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars, long expectedWalletRevision) {
+        Objects.requireNonNull(tier);
+        return run(operationId, "ALTAR|" + playerId + "|" + tier + "|" + cobbleDollars + "|" + expectedWalletRevision, () -> {
+            var before = loadWallet(playerId);
+            if (expectedWalletRevision != CraftRequest.ANY_REVISION && before.revision() != expectedWalletRevision)
+                throw new StoreException(Code.STALE_WALLET, "Wallet changed since it was shown");
+            var outcome = altarOutcome(operationId, playerId, tier, cobbleDollars);
+            var won = new EnumMap<MaterialId, Long>(MaterialId.class);
+            for (var prize : outcome.prizes()) if (prize.kind() == WagerAltar.Kind.MATERIAL) won.merge(prize.material(), prize.amount(), Long::sum);
+            var after = before.debit(tier.stake());
+            if (!won.isEmpty()) after = after.credit(won);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveWallet(playerId, before, after);
+            int index = 0;
+            for (var prize : outcome.prizes()) {
+                if (prize.kind() == WagerAltar.Kind.MATERIAL) continue;
+                try (var statement = db.prepareStatement(
+                        "INSERT INTO altar_plays(play_id, idx, player_id, kind, floor, amount, delivered, created_at) VALUES(?, ?, ?, ?, ?, ?, 0, ?)")) {
+                    statement.setString(1, operationId.toString());
+                    statement.setInt(2, index++);
+                    statement.setString(3, playerId.toString());
+                    statement.setString(4, prize.kind().name());
+                    statement.setString(5, prize.floor() == null ? null : prize.floor().name());
+                    statement.setLong(6, prize.kind() == WagerAltar.Kind.COBBLEDOLLARS ? prize.cobbleDollars() : prize.amount());
+                    statement.setLong(7, options.clock().millis());
+                    statement.executeUpdate();
+                }
+            }
+            return new Fresh(Kind.ALTAR, playerId, null, null, after, tier.stake(), 0)
+                    .moved(tier.stake(), Map.copyOf(won), "altar:" + tier.name().toLowerCase(Locale.ROOT) + ":" + outcome.prizeClass().name().toLowerCase(Locale.ROOT));
+        });
+    }
+
+    /** The outcome of the altar play with this operation id: the same seeded roll {@link #playAltar} made. */
+    public static WagerAltar.Outcome altarOutcome(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars) {
+        return WagerAltar.roll(operationId.toString(), playerId, tier, cobbleDollars);
+    }
+
+    /** The player's altar prizes never confirmed delivered (a crash, or CobbleDollars missing at the time), oldest first. */
+    public synchronized List<AltarPrize> undeliveredAltarPrizes(UUID playerId) {
+        return read(() -> {
+            var out = new ArrayList<AltarPrize>();
+            try (var statement = db.prepareStatement(
+                    "SELECT play_id, idx, kind, floor, amount FROM altar_plays WHERE player_id = ? AND delivered = 0 ORDER BY created_at, play_id, idx")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) {
+                        String floor = rows.getString(4);
+                        out.add(new AltarPrize(UUID.fromString(rows.getString(1)), rows.getInt(2), WagerAltar.Kind.valueOf(rows.getString(3)),
+                                floor == null ? null : com.cobbleascend.domain.Rarity.valueOf(floor), (int) rows.getLong(5)));
+                    }
+                }
+            }
+            return out;
+        });
+    }
+
+    /** Records that one altar prize reached the player. Safe to repeat. */
+    public synchronized void markAltarPrizeDelivered(UUID playId, int index) {
+        transaction(() -> {
+            try (var statement = db.prepareStatement("UPDATE altar_plays SET delivered = 1 WHERE play_id = ? AND idx = ?")) {
+                statement.setString(1, playId.toString());
+                statement.setInt(2, index);
+                statement.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    private int threatCount(UUID playerId, String counter) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT used FROM threat_daily WHERE player_id = ? AND day = ? AND counter = ?")) {
+            statement.setString(1, playerId.toString());
+            statement.setLong(2, budgetDay());
+            statement.setString(3, counter);
+            try (var rows = statement.executeQuery()) { return rows.next() ? rows.getInt(1) : 0; }
+        }
+    }
+
+    private void bumpThreatCount(UUID playerId, String counter) throws SQLException {
+        long day = budgetDay();
+        try (var statement = db.prepareStatement("""
+                INSERT INTO threat_daily(player_id, day, counter, used) VALUES(?, ?, ?, 1)
+                ON CONFLICT(player_id, day, counter) DO UPDATE SET used = used + 1""")) {
+            statement.setString(1, playerId.toString());
+            statement.setLong(2, day);
+            statement.setString(3, counter);
+            statement.executeUpdate();
+        }
     }
 
     /** The {@code research_days} counter of Beacons used, per player and UTC day. */

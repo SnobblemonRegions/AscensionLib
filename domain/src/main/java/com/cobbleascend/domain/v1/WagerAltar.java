@@ -62,8 +62,8 @@ public final class WagerAltar {
     /** Smallest and largest CobbleDollars a single prize may pay (the owner's 0-2,500 range). */
     public static final int MAX_COBBLEDOLLARS = 2_500;
 
-    /** One way a class can pay: a weight among its alternatives and a recipe that draws the prizes. */
-    private record Option(int weight, Function<Random, List<Prize>> prizes) {}
+    /** One way a class can pay: a weight among its alternatives, a recipe that draws the prizes, and whether it pays CobbleDollars and nothing else. */
+    private record Option(int weight, Function<Random, List<Prize>> prizes, boolean onlyCobbleDollars, String label, String labelWithoutCobbleDollars) {}
 
     private static final Map<Tier, Map<PrizeClass, List<Option>>> TABLE = new EnumMap<>(Tier.class);
 
@@ -88,20 +88,29 @@ public final class WagerAltar {
      * Rolls one play. The class comes first, then which alternative of that class, then any CobbleDollars amount, all from one seeded stream, so the same
      * (play, player, tier) always gives the same outcome.
      */
-    public static Outcome roll(String playId, UUID player, Tier tier) {
+    public static Outcome roll(String playId, UUID player, Tier tier) { return roll(playId, player, tier, true); }
+
+    /**
+     * {@link #roll(String, UUID, Tier)} on a server with or without CobbleDollars. Without it, a CobbleDollars-only alternative is off the table (the
+     * class's other alternatives share its weight) and a ticket that comes with CobbleDollars comes alone; the odds of each class do not change.
+     */
+    public static Outcome roll(String playId, UUID player, Tier tier, boolean cobbleDollars) {
         var random = new Random(RewardSeed.of("wager-altar", playId, player, tier));
         int draw = random.nextInt(1000);
         PrizeClass prizeClass = draw < JACKPOT_PERMILLE ? PrizeClass.JACKPOT
                 : draw < JACKPOT_PERMILLE + BIG_PERMILLE ? PrizeClass.BIG
                 : draw < JACKPOT_PERMILLE + BIG_PERMILLE + SMALL_PERMILLE ? PrizeClass.SMALL : PrizeClass.NOTHING;
         if (prizeClass == PrizeClass.NOTHING) return new Outcome(tier, prizeClass, List.of());
-        var options = TABLE.get(tier).get(prizeClass);
+        var options = TABLE.get(tier).get(prizeClass).stream().filter(o -> cobbleDollars || !o.onlyCobbleDollars()).toList();
         int total = 0;
         for (var option : options) total += option.weight();
         int pick = random.nextInt(total);
         for (var option : options) {
             pick -= option.weight();
-            if (pick < 0) return new Outcome(tier, prizeClass, option.prizes().apply(random));
+            if (pick < 0) {
+                var prizes = option.prizes().apply(random);
+                return new Outcome(tier, prizeClass, cobbleDollars ? prizes : prizes.stream().filter(p -> p.kind() != Kind.COBBLEDOLLARS).toList());
+            }
         }
         throw new IllegalStateException("unreachable");
     }
@@ -129,13 +138,42 @@ public final class WagerAltar {
 
     private static Option scouters(int count) { return material(MaterialId.SCOUTER, count); }
 
-    private static Option material(MaterialId id, long amount) { return new Option(1, random -> List.of(Prize.material(id, amount))); }
+    private static Option material(MaterialId id, long amount) {
+        String name = amount + " " + CurrencyItems.spec(id).name() + (amount == 1 || CurrencyItems.spec(id).name().endsWith("s") ? "" : "s");
+        String label = amount == 1 ? "a " + CurrencyItems.spec(id).name() : name;
+        return new Option(1, random -> List.of(Prize.material(id, amount)), false, label, label);
+    }
 
-    private static Option ticket(Rarity floor) { return new Option(1, random -> List.of(Prize.ticket(floor))); }
+    private static Option ticket(Rarity floor) {
+        String label = ticketName(floor);
+        return new Option(1, random -> List.of(Prize.ticket(floor)), false, label, label);
+    }
 
-    private static Option cd(int min, int max) { return new Option(1, random -> List.of(Prize.cobbleDollars(cobbleDollarsIn(random, min, max)))); }
+    private static Option cd(int min, int max) {
+        return new Option(1, random -> List.of(Prize.cobbleDollars(cobbleDollarsIn(random, min, max))), true, cdRange(min, max), "");
+    }
 
     private static Option ticketAndCd(Rarity floor, int min, int max) {
-        return new Option(1, random -> List.of(Prize.ticket(floor), Prize.cobbleDollars(cobbleDollarsIn(random, min, max))));
+        return new Option(1, random -> List.of(Prize.ticket(floor), Prize.cobbleDollars(cobbleDollarsIn(random, min, max))), false,
+                ticketName(floor) + " and " + cdRange(min, max), ticketName(floor));
+    }
+
+    /** What a capture-floor ticket is called on the page and the item. */
+    public static String ticketName(Rarity floor) {
+        String r = floor.name().charAt(0) + floor.name().substring(1).toLowerCase(java.util.Locale.ROOT);
+        return ("AEIOU".indexOf(r.charAt(0)) >= 0 ? "an " : "a ") + r + " Capture Ticket";
+    }
+
+    private static String cdRange(int min, int max) { return String.format(java.util.Locale.ROOT, "%,d-%,d CobbleDollars", min, max); }
+
+    /** What each alternative of a tier's class pays, in the order {@link #roll} weighs them (equal weights), for the page that lists the odds. */
+    public static List<String> preview(Tier tier, PrizeClass prizeClass, boolean cobbleDollars) {
+        if (prizeClass == PrizeClass.NOTHING) return List.of();
+        var out = new java.util.ArrayList<String>();
+        for (var option : TABLE.get(tier).get(prizeClass)) {
+            if (cobbleDollars) out.add(option.label());
+            else if (!option.onlyCobbleDollars()) out.add(option.labelWithoutCobbleDollars());
+        }
+        return out;
     }
 }
