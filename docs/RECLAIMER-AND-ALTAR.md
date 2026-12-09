@@ -1,0 +1,107 @@
+# The Reclaimer and the Wager Altar
+
+Two placeable blocks that give finished players somewhere to spend what they have piled up, and a use for the Pokemon they do not want. The sizing comes
+from the balance sim (`docs/BALANCE-SIM.md`, `-PsimSinks=true`): with 40% of players using the altar the late-game sink ratio is about 0.4 on dust, facets,
+Cores and Apex Shards, and nobody's pacing changes. Status: **design, not built.** Branch `feature/reclaimer-and-altar`.
+
+## Owner decisions (2026-11-01)
+
+- Both are **real placeable blocks with crafting recipes**, added with Polymer textured blocks (`polymer-core`, `polymer-blocks`).
+- Altar prizes: **capture-floor tickets (a new item), Respec items and Scouters, and CobbleDollars (0-2,500)**. No Unique Fragments, Catalysts or Sigils.
+- Stakes: three tiers on separate materials (below). Odds are shown on the altar's page.
+- Without Polymer the blocks do not exist; the rest of the mod runs unchanged (`suggests`, like WebGUI).
+
+## Dependencies
+
+| Need | How | Why |
+| --- | --- | --- |
+| `polymer-core`, `polymer-blocks` 0.9.19+1.21.1 | compile only (`libs/`, fetched by CI), loaded when installed | the blocks and their block-state pool |
+| CobbleDollars 2.0.0 Beta-6.1 | **reflection**, no compile dependency | "All rights reserved"; not on a public Maven. Pays through `PlayerExtensionKt.earnCobbleDollars(Player, BigInteger, boolean applyMultiplier)` with `applyMultiplier` false, so a prize pays exactly its amount |
+| CobbleDollarsBridge | nothing | it only exposes the same balance to Impactor |
+
+Every Polymer class sits behind an `isModLoaded("polymer-blocks")` check, as `PolymerPack` does. CobbleDollars is looked up once at startup; when it is
+missing, CobbleDollars prizes are simply not on the table.
+
+## The Reclaimer
+
+A block you right-click to open `reclaimer.html` (a WebGUI page, like every screen). You pick Pokemon from your party or PC, see the dust each pays, and
+confirm. It pays by **rarity alone, never by materials invested**, so promote, trade and recycle can never loop into a profit (`docs/ECONOMY.md`).
+
+| Rarity | Dust |
+| --- | --- |
+| Common | 3 |
+| Uncommon | 10 |
+| Rare | 35 |
+| Epic | 110 |
+| Legendary | 400 |
+| Mythical | 1,500 |
+
+Values are data (`design/balance.json`, `reclaimer`), not code. A player's first 20 a UTC day pay in full, the rest a quarter (the daily chest budget's rule).
+The sim shows about 50 dust per player per day, 6% of a finished player's income: a convenience, not a faucet.
+
+**Refused:** the active party member in battle; a Pokemon listed on an auction (`AuctionGuard`); anything holding a Unique, or with spent upgrade credits or a
+Fusion, unless the page shows an extra warning and the player confirms again. The first confirm is always explicit and names the Pokemon.
+
+**Order of operations (this is the first code in the mod that deletes a Pokemon, so it is irreversible).** (1) Pay the dust in one store transaction keyed by
+`reclaim:<pokemon uuid>`. (2) Remove the Pokemon from its storage. (3) Leave its profile, exactly as a released Pokemon does today. A crash between 1 and 2
+leaves the player with the dust and the Pokemon; recycling it again returns `ALREADY_GRANTED` (no second payment) and finishes the removal. Nothing in this
+order can be farmed. The Pokemon must still be in the same slot with the same revision when step 2 runs, or nothing is removed and the payment stands.
+Same shape as `docs/AUCTION-CRASH-WINDOW-NOTE.md`.
+
+## The Wager Altar
+
+A block that opens `altar.html`. Three stake tiers, each a bundle on its own materials so one cannot starve another (the sim's first version put dust in
+every tier and Gold was never reached):
+
+| Tier | Stake |
+| --- | --- |
+| Bronze | 2,000 dust |
+| Silver | 3,000 dust and 150 facets |
+| Gold | 30 Cores and 60 Apex Shards |
+
+A play spends the stake, rolls once and pays one prize class: nothing (65.8%), small (30%), big (4%) or jackpot (0.2%); about 61-65% of the stake's value
+comes back on average. The page lists every prize and its odds before the player stakes anything. Draft prize table (numbers to tune, in
+`design/altar.json`):
+
+| Class | Bronze | Silver | Gold |
+| --- | --- | --- | --- |
+| Small | 3 Scouters, or CobbleDollars 100-400 | 5 Scouters, or CobbleDollars 300-800 | Respec Hourglass, or CobbleDollars 600-1,200 |
+| Big | Rare-floor capture ticket | Epic-floor ticket | Respec Prism, or Legendary-floor ticket |
+| Jackpot | Epic-floor ticket and CobbleDollars up to 1,500 | Legendary-floor ticket and CobbleDollars up to 2,000 | Legendary-floor ticket and CobbleDollars up to 2,500 |
+
+Respec items are the owner's deliberate cost (`docs/RESPEC-DESIGN.md`); they stay out of Bronze and are one prize in two classes at most.
+
+**One transaction.** The stake, the roll and every prize that is a wallet material (Scouters, Respec items) are one store transaction keyed by a play id, so
+a crash cannot take the stake without the prize. The prizes that are not wallet materials (a ticket item, CobbleDollars) are written to a new
+`altar_plays` table in the same transaction, marked undelivered, and then delivered; `altar_plays` rows still undelivered at login are delivered then
+(the voucher re-delivery pattern, `vouchers_undelivered`). Created with `CREATE TABLE IF NOT EXISTS` and no schema bump, like `threat_daily`, so an older
+AscensionLib still opens the world. The roll is seeded from the play id and the player, so a retry recomputes the same outcome.
+
+## Capture-floor tickets
+
+A new inert item (a vanilla base item and a custom model number, like the Wallet items). Right-click **arms** it (its tag gets `armed`, it glows); on the
+player's next wild capture (`POKEMON_CAPTURED`) the mod finds the best armed ticket in their inventory, consumes one and acquires the Pokemon through
+`ProfileService.acquireWithRarityFloor`, so the profile is at least that rarity. No database row is needed. An armed ticket is a bearer item and can be
+traded or dropped. Floors: Rare, Epic, Legendary; no Mythical ticket.
+
+## Blocks and recipes
+
+Polymer textured blocks (`PolymerTexturedBlock`, `PolymerBlockResourceUtils`), each with a block item. The art is 32px and procedural
+(`tools/pixel_art.py`), merged into the Polymer pack by `PolymerPack` like the item art. Draft shaped recipes (vanilla ingredients only, because a server
+recipe cannot match custom items): Reclaimer: iron ingots around a hopper, composter and redstone; Altar: obsidian around an enchanting table and gold
+blocks. Both are `data/ascensionlib/recipe/*.json` and are meant to be tuned.
+
+## Open points
+
+- The recipes and the prize numbers are drafts; both are data so they can change without code.
+- Right-click on a Polymer block versus the WebGUI page opening: untested in a client.
+- Removing a Pokemon from the PC and party through Cobblemon's storage API has not been exercised live in this mod.
+- The altar is gambling-adjacent. The odds are on the page, there is no real-money path, and `applyMultiplier` stays false so no other mod inflates a prize.
+
+## Build order
+
+1. Domain: prize and reclaim tables, tier stakes, the seeded roll, with tests (pure, `domain`).
+2. Store: `altar_plays`, play and reclaim transactions with tests (`store`).
+3. Item and block registration behind the Polymer guards; ticket item and the capture hook.
+4. `reclaimer.html`, `altar.html`, their channels, rate limits and telemetry events.
+5. Art, recipes, resource pack, live-test checklist entries, and a sim run that reads the shipped tables.
