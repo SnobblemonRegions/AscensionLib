@@ -42,11 +42,11 @@
   "reclaimer": {
     "base": "minecraft:knowledge_book",
     "model": 8121,
-    "name": "Reclaimer",
+    "name": "Professor's Request Desk",
     "color": "#7fd3c4",
     "lore": [
-      "Place it on a block, then right-click it",
-      "to turn unwanted Pokemon into Resonance Dust.",
+      "Place it on a block, then right-click it to read",
+      "the Professor's requests and hand in Pokemon for rewards.",
       "Sneak and right-click with an empty hand to pick it up."
     ],
     "rarity": "rare",

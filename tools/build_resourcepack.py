@@ -39,6 +39,9 @@ _spec_affix.loader.exec_module(affix_art)
 _spec_dome = importlib.util.spec_from_file_location('dome_art', pathlib.Path(__file__).resolve().parent / 'dome_art.py')
 dome_art = importlib.util.module_from_spec(_spec_dome)
 _spec_dome.loader.exec_module(dome_art)
+_spec_desk = importlib.util.spec_from_file_location('desk_art', pathlib.Path(__file__).resolve().parent / 'desk_art.py')
+desk_art = importlib.util.module_from_spec(_spec_desk)
+_spec_desk.loader.exec_module(desk_art)
 _spec_bar = importlib.util.spec_from_file_location('bossbar_art', pathlib.Path(__file__).resolve().parent / 'bossbar_art.py')
 bossbar_art = importlib.util.module_from_spec(_spec_bar)
 _spec_bar.loader.exec_module(bossbar_art)
@@ -68,10 +71,12 @@ def component_text(text, color):
     return json.dumps({'text': text, 'color': color, 'italic': False}, separators=(',', ':'))
 
 
-# The stations' recipes: (pattern, key). The Reclaimer is iron around a hopper, a composter and redstone; the Altar is obsidian under an enchanting
+# The stations' recipes: (pattern, key). The Request Desk is paper, a book and a lantern on a desk; the Altar is obsidian under an enchanting
 # table between two gold blocks. Drafts: tune them here and rebuild.
 STATION_RECIPES = {
-    'reclaimer': (['IHI', 'ICI', 'IRI'], {'I': 'minecraft:iron_ingot', 'H': 'minecraft:hopper', 'C': 'minecraft:composter', 'R': 'minecraft:redstone'}),
+    # the Professor's Request Desk: paper, a book and a lantern on a spruce top over dark oak legs
+    'reclaimer': (['PBL', 'SSS', 'D D'], {'P': 'minecraft:paper', 'B': 'minecraft:book', 'L': 'minecraft:lantern', 'S': 'minecraft:spruce_slab',
+                                          'D': 'minecraft:dark_oak_log'}),
     'altar': (['GEG', 'OOO', 'OOO'], {'G': 'minecraft:gold_block', 'E': 'minecraft:enchanting_table', 'O': 'minecraft:obsidian'}),
 }
 
@@ -114,10 +119,18 @@ def main():
                           ('altar', 'wager_altar', 'wager_altar')):
         tool = DESIGN[key]
         image = icon_png(art)
-        write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
         write(ICONS / f'{art}.png', image)
-        write(PACK / f'assets/{NS}/models/item/{art}.json',
-              json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{art}'}}, indent=2) + '\n')
+        if key == 'reclaimer':
+            # the Professor's Request Desk is a 3D model (tools/desk_art.py): the item shows it, and the placed station draws it with one display
+            # of the item (station/StationDisplays). Its own textures sit with the block textures; the wood is vanilla's.
+            (PACK / f'assets/{NS}/textures/item/{art}.png').unlink(missing_ok=True)
+            for name, grid in desk_art.textures().items():
+                write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
+            write(PACK / f'assets/{NS}/models/item/{art}.json', json.dumps(desk_art.model(NS), indent=1) + '\n')
+        else:
+            write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
+            write(PACK / f'assets/{NS}/models/item/{art}.json',
+                  json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{art}'}}, indent=2) + '\n')
         overrides.setdefault(tool['base'].split(':', 1)[1], []).append({'predicate': {'custom_model_data': tool['model']}, 'model': f'{NS}:item/{art}'})
         components = {
             'minecraft:custom_data': {NS: {tag: True}},

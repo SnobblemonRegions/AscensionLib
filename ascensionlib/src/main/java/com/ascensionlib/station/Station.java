@@ -6,18 +6,36 @@ import java.util.function.Supplier;
 
 /**
  * The kinds of placeable station (docs/RECLAIMER-AND-ALTAR.md): each has its item, the tag key that marks that item (never rename), what it looks
- * like ({@link StationDisplays.Part}s of vanilla blocks, so every client draws it without a resource pack) and the page it opens.
+ * like ({@link StationDisplays.Part}s of vanilla blocks, so every client draws it without a resource pack, or one modelled display when the server
+ * sends the pack) and the page it opens. The Reclaimer's id and tag stay "reclaimer"; players know it as the Professor's Request Desk.
  */
 public enum Station {
-    RECLAIMER("reclaimer", "Reclaimer", CurrencyItems::reclaimer, "ascensionlib_reclaimer", 0x7fd3c4,
-            "Right-click it to turn unwanted Pokemon into Resonance Dust.", List.of(
-            new StationDisplays.Part("base", "minecraft:polished_deepslate", -0.46f, 0f, -0.46f, 0.92f, 0.16f, 0.92f, false),
-            new StationDisplays.Part("body", "minecraft:oxidized_copper", -0.40f, 0.16f, -0.40f, 0.80f, 0.46f, 0.80f, false),
-            new StationDisplays.Part("band", "minecraft:iron_block", -0.42f, 0.36f, -0.42f, 0.84f, 0.06f, 0.84f, false),
-            new StationDisplays.Part("hopper", "minecraft:hopper", -0.36f, 0.62f, -0.36f, 0.72f, 0.40f, 0.72f, false),
-            new StationDisplays.Part("lamp", "minecraft:verdant_froglight", -0.20f, 0.22f, 0.405f, 0.12f, 0.10f, 0.02f, true),
-            new StationDisplays.Part("chute", "minecraft:iron_block", 0.06f, 0.18f, 0.40f, 0.18f, 0.08f, 0.14f, false),
-            new StationDisplays.Part("dust", "minecraft:glowstone", 0.08f, 0.0f, 0.50f, 0.16f, 0.06f, 0.12f, true)), null),
+    RECLAIMER("reclaimer", "Professor's Request Desk", CurrencyItems::reclaimer, "ascensionlib_reclaimer", 0x7fd3c4,
+            "Right-click it to read the Professor's requests and hand in Pokemon for rewards.", List.of(
+            // without the resource pack: the same desk in vanilla blocks (a spruce top on a dark oak pedestal, a corkboard with two request
+            // cards, a banker's lamp and a Poke Ball)
+            new StationDisplays.Part("pedestal", "minecraft:dark_oak_planks", -0.44f, 0f, -0.30f, 0.32f, 0.68f, 0.74f, false),
+            new StationDisplays.Part("leg_front", "minecraft:stripped_dark_oak_log", 0.34f, 0f, 0.30f, 0.10f, 0.68f, 0.10f, false),
+            new StationDisplays.Part("leg_back", "minecraft:stripped_dark_oak_log", 0.34f, 0f, -0.28f, 0.10f, 0.68f, 0.10f, false),
+            new StationDisplays.Part("top", "minecraft:spruce_planks", -0.50f, 0.68f, -0.38f, 1.00f, 0.10f, 0.88f, false),
+            new StationDisplays.Part("blotter", "minecraft:green_terracotta", -0.40f, 0.78f, -0.15f, 0.80f, 0.01f, 0.58f, false),
+            new StationDisplays.Part("board", "minecraft:stripped_dark_oak_log", -0.47f, 0.78f, -0.38f, 0.94f, 0.92f, 0.08f, false),
+            new StationDisplays.Part("cork", "minecraft:packed_mud", -0.40f, 0.85f, -0.31f, 0.80f, 0.76f, 0.02f, false),
+            new StationDisplays.Part("card_a", "minecraft:white_concrete", -0.32f, 1.25f, -0.295f, 0.24f, 0.22f, 0.01f, false),
+            new StationDisplays.Part("card_b", "minecraft:white_concrete", 0.04f, 1.30f, -0.295f, 0.26f, 0.22f, 0.01f, false),
+            new StationDisplays.Part("card_c", "minecraft:white_concrete", -0.30f, 0.94f, -0.295f, 0.24f, 0.20f, 0.01f, false),
+            new StationDisplays.Part("ink_a", "minecraft:green_concrete", -0.32f, 1.44f, -0.29f, 0.24f, 0.03f, 0.01f, false),
+            new StationDisplays.Part("ink_b", "minecraft:purple_concrete", 0.04f, 1.49f, -0.29f, 0.26f, 0.03f, 0.01f, false),
+            new StationDisplays.Part("ink_c", "minecraft:blue_concrete", -0.30f, 1.11f, -0.29f, 0.24f, 0.03f, 0.01f, false),
+            new StationDisplays.Part("form", "minecraft:white_concrete", -0.26f, 0.785f, 0.02f, 0.26f, 0.01f, 0.34f, false),
+            new StationDisplays.Part("lamp_stem", "minecraft:gold_block", 0.24f, 0.78f, -0.18f, 0.04f, 0.26f, 0.04f, false),
+            new StationDisplays.Part("lamp_shade", "minecraft:green_concrete", 0.08f, 1.04f, -0.24f, 0.36f, 0.09f, 0.18f, false),
+            new StationDisplays.Part("lamp_glow", "minecraft:ochre_froglight", 0.10f, 1.03f, -0.22f, 0.32f, 0.01f, 0.14f, true),
+            new StationDisplays.Part("ball_low", "minecraft:white_concrete", 0.18f, 0.78f, 0.12f, 0.18f, 0.09f, 0.18f, false),
+            new StationDisplays.Part("ball_high", "minecraft:red_concrete", 0.18f, 0.87f, 0.12f, 0.18f, 0.09f, 0.18f, false),
+            new StationDisplays.Part("ball_band", "minecraft:black_concrete", 0.175f, 0.86f, 0.115f, 0.19f, 0.02f, 0.19f, false)), null,
+            // with the resource pack: the modelled desk (tools/desk_art.py), drawn by one display of the station's own item
+            true, 1.85f),
     ALTAR("wager_altar", "Wager Altar", CurrencyItems::altar, "ascensionlib_altar", 0xf2c14e,
             "Right-click it to stake surplus materials on a prize.", List.of(
             new StationDisplays.Part("base", "minecraft:obsidian", -0.46f, 0f, -0.46f, 0.92f, 0.16f, 0.92f, false),
@@ -27,7 +45,7 @@ public enum Station {
             new StationDisplays.Part("gem", "minecraft:redstone_block", -0.05f, 0.41f, 0.375f, 0.10f, 0.05f, 0.02f, true),
             new StationDisplays.Part("candle_l", "minecraft:white_candle", -0.40f, 0.66f, -0.40f, 0.22f, 0.30f, 0.22f, false),
             new StationDisplays.Part("candle_r", "minecraft:white_candle", 0.18f, 0.66f, 0.18f, 0.22f, 0.30f, 0.22f, false)),
-            new StationDisplays.Spin("orb", "minecraft:gold_block", 0.98f, 0.26f));
+            new StationDisplays.Spin("orb", "minecraft:gold_block", 0.98f, 0.26f), false, 1.35f);
 
     /** The tag key on the station's item and its saved id. */
     public final String id;
@@ -40,9 +58,13 @@ public enum Station {
     final List<StationDisplays.Part> parts;
     /** A part that turns slowly, or null. */
     final StationDisplays.Spin spin;
+    /** Whether the resource pack has a model of the whole station (its item's model, see {@link StationDisplays#modelled}). */
+    final boolean modelled;
+    /** How high the name floats above the block. */
+    final float labelY;
 
     Station(String id, String title, Supplier<CurrencyItems.DexSpec> item, String page, int color, String hint, List<StationDisplays.Part> parts,
-            StationDisplays.Spin spin) {
+            StationDisplays.Spin spin, boolean modelled, float labelY) {
         this.id = id;
         this.title = title;
         this.item = item;
@@ -51,6 +73,8 @@ public enum Station {
         this.hint = hint;
         this.parts = parts;
         this.spin = spin;
+        this.modelled = modelled;
+        this.labelY = labelY;
     }
 
     public CurrencyItems.DexSpec spec() { return item.get(); }

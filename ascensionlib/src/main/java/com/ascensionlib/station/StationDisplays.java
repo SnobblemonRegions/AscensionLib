@@ -33,6 +33,15 @@ final class StationDisplays {
 
     private StationDisplays() {}
 
+    /**
+     * Whether stations with a model are drawn with it: when Polymer's resource pack is installed, the pack carries AscensionLib's models
+     * (wallet/PolymerPack), so the server's clients have them. Without Polymer the vanilla-block parts draw the station for everyone.
+     * Switching either way heals on the next {@link #sync}: parts the current look does not use are removed.
+     */
+    static boolean modelled(Station kind) {
+        return kind.modelled && net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("polymer-resource-pack");
+    }
+
     static String siteTag(BlockPos pos) { return SITE_PREFIX + pos.getX() + "." + pos.getY() + "." + pos.getZ(); }
 
     private static List<Display> parts(ServerLevel level, BlockPos pos) {
@@ -59,9 +68,14 @@ final class StationDisplays {
             else byPart.put(part, e);
         }
         var known = new java.util.HashSet<String>();
-        for (var part : kind.parts) {
-            known.add(part.name());
-            if (!byPart.containsKey(part.name())) spawnBlock(level, pos, yaw, part);
+        if (modelled(kind)) {
+            known.add(MODEL);
+            if (!byPart.containsKey(MODEL)) spawnModel(level, pos, yaw, kind);
+        } else {
+            for (var part : kind.parts) {
+                known.add(part.name());
+                if (!byPart.containsKey(part.name())) spawnBlock(level, pos, yaw, part);
+            }
         }
         if (kind.spin != null) {
             known.add(kind.spin.name());
@@ -73,8 +87,11 @@ final class StationDisplays {
         known.add("label");
         var text = byPart.get("label");
         String json = Component.Serializer.toJson(label, level.registryAccess());
-        if (text == null) spawnLabel(level, pos, json);
-        else if (!saved(text).getString("text").equals(json)) setText(text, json);
+        if (text == null) spawnLabel(level, pos, json, kind.labelY);
+        else {
+            if (!saved(text).getString("text").equals(json)) setText(text, json);
+            if (Math.abs(text.getY() - (pos.getY() + kind.labelY)) > 1e-3) text.setPos(pos.getX() + 0.5, pos.getY() + kind.labelY, pos.getZ() + 0.5);
+        }
         // a part this kind no longer has (an older build's): remove it
         byPart.forEach((name, e) -> { if (!known.contains(name)) e.discard(); });
     }
@@ -134,6 +151,29 @@ final class StationDisplays {
         add(level, EntityType.BLOCK_DISPLAY, tag);
     }
 
+    /** The name of the single part that draws a modelled station. */
+    static final String MODEL = "model";
+
+    /**
+     * The station's own item, shown with no display transform: the model's 16 texels fill the block from its floor. Item displays draw their
+     * item turned half a turn (DisplayRenderer.ItemDisplayRenderer), so the transformation turns it back, and the model's front (south) faces
+     * the way the station does, like the block parts.
+     */
+    private static void spawnModel(ServerLevel level, BlockPos pos, float yaw, Station kind) {
+        var spec = kind.spec();
+        var tag = base(pos, yaw, 0, MODEL);
+        var item = new CompoundTag();
+        item.putString("id", spec.baseItem());
+        item.putInt("count", 1);
+        var components = new CompoundTag();
+        components.putInt("minecraft:custom_model_data", spec.model());
+        item.put("components", components);
+        tag.put("item", item);
+        tag.putString("item_display", "none");
+        tag.put("transformation", transformation(0f, 0.5f, 0f, 1f, 1f, 1f, (float) Math.PI));
+        add(level, EntityType.ITEM_DISPLAY, tag);
+    }
+
     private static CompoundTag spinTransform(Spin spin, float angle) {
         return transformation(0f, spin.y(), 0f, spin.scale(), spin.scale(), spin.scale(), angle);
     }
@@ -151,8 +191,8 @@ final class StationDisplays {
         add(level, EntityType.ITEM_DISPLAY, tag);
     }
 
-    private static void spawnLabel(ServerLevel level, BlockPos pos, String json) {
-        var tag = base(pos, 0f, 1.35, "label");
+    private static void spawnLabel(ServerLevel level, BlockPos pos, String json, float y) {
+        var tag = base(pos, 0f, y, "label");
         tag.putString("text", json);
         tag.putString("billboard", "center");
         tag.putInt("background", 0x55000000);

@@ -146,7 +146,7 @@ public final class ReclaimerWeb {
         }
         OPEN.put(player.getUUID(), new Open(site.key(), 0));
         if (!WebUi.open(player, "reclaimer.html"))
-            player.displayClientMessage(Component.literal("The Reclaimer page needs the Snobblemon client.").withStyle(ChatFormatting.RED), true);
+            player.displayClientMessage(Component.literal("The Request Desk page needs the Snobblemon client.").withStyle(ChatFormatting.RED), true);
     }
 
     /** Test seam: as if the player had opened this station's page. */
@@ -242,7 +242,7 @@ public final class ReclaimerWeb {
         var store = AscensionApi.store().orElse(null);
         if (store == null) return new Note(false, "Ascension progression is not running.");
         var open = OPEN.get(player.getUUID());
-        if (open == null || Stations.near(player, open.site(), Station.RECLAIMER) == null) return new Note(false, "Stand by the Reclaimer to use it.");
+        if (open == null || Stations.near(player, open.site(), Station.RECLAIMER) == null) return new Note(false, "Stand by the Request Desk to use it.");
         if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) return new Note(false, "Not during a battle.");
         var key = Key.parse(requestKey);
         if (key == null) return new Note(false, "Choose a request first.");
@@ -326,7 +326,7 @@ public final class ReclaimerWeb {
         var store = AscensionApi.store().orElse(null);
         if (store == null) return new Note(false, "Ascension progression is not running.");
         var open = OPEN.get(player.getUUID());
-        if (open == null || Stations.near(player, open.site(), Station.RECLAIMER) == null) return new Note(false, "Stand by the Reclaimer to use it.");
+        if (open == null || Stations.near(player, open.site(), Station.RECLAIMER) == null) return new Note(false, "Stand by the Request Desk to use it.");
         var key = Key.parse(requestKey);
         if (key == null) return new Note(false, "Choose a request first.");
         long cost = ProfessorRequests.rerollCost(key.period(), store.professorRerolls(player.getUUID(), key.period()));
