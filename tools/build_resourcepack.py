@@ -68,6 +68,14 @@ def component_text(text, color):
     return json.dumps({'text': text, 'color': color, 'italic': False}, separators=(',', ':'))
 
 
+# The stations' recipes: (pattern, key). The Reclaimer is iron around a hopper, a composter and redstone; the Altar is obsidian under an enchanting
+# table between two gold blocks. Drafts: tune them here and rebuild.
+STATION_RECIPES = {
+    'reclaimer': (['IHI', 'ICI', 'IRI'], {'I': 'minecraft:iron_ingot', 'H': 'minecraft:hopper', 'C': 'minecraft:composter', 'R': 'minecraft:redstone'}),
+    'altar': (['GEG', 'OOO', 'OOO'], {'G': 'minecraft:gold_block', 'E': 'minecraft:enchanting_table', 'O': 'minecraft:obsidian'}),
+}
+
+
 def main():
     items = DESIGN['items']
     # pack metadata
@@ -102,7 +110,8 @@ def main():
     # the tools: the AscensionDex and the Research Journal. Not currencies, so no icon list entry, but the same pack; each has a loot table
     # an operator can give (DexItem, ResearchJournal: the tag key is the item's identity, never rename it)
     for key, art, tag in (('dex', 'ascension_dex', 'dex'), ('journal', 'research_journal', 'research_journal'),
-                          ('bench', 'research_bench', 'research_bench')):
+                          ('bench', 'research_bench', 'research_bench'), ('reclaimer', 'reclaimer', 'reclaimer'),
+                          ('altar', 'wager_altar', 'wager_altar')):
         tool = DESIGN[key]
         image = icon_png(art)
         write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
@@ -125,6 +134,35 @@ def main():
                               'I': {'item': 'minecraft:iron_ingot'}},
                       'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
             write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
+        if key in STATION_RECIPES:
+            # the Reclaimer and the Wager Altar (docs/RECLAIMER-AND-ALTAR.md): vanilla ingredients only, since a recipe cannot match a custom item
+            pattern, ingredients = STATION_RECIPES[key]
+            recipe = {'type': 'minecraft:crafting_shaped', 'category': 'misc', 'pattern': pattern,
+                      'key': {k: {'item': v} for k, v in ingredients.items()},
+                      'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
+            write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
+    # the capture tickets (Wager Altar prizes): one model and one loot table per floor, the lore shared with {floor} filled in (CaptureTickets
+    # reads the tag; never rename it)
+    tickets = DESIGN['capture_tickets']
+    for floor in ('rare', 'epic', 'legendary'):
+        ticket = tickets[floor]
+        art = f'capture_ticket_{floor}'
+        image = icon_png(art)
+        write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
+        write(ICONS / f'{art}.png', image)
+        write(PACK / f'assets/{NS}/models/item/{art}.json',
+              json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{art}'}}, indent=2) + '\n')
+        overrides.setdefault(ticket['base'].split(':', 1)[1], []).append({'predicate': {'custom_model_data': ticket['model']}, 'model': f'{NS}:item/{art}'})
+        word = floor.capitalize()
+        components = {
+            'minecraft:custom_data': {NS: {'capture_ticket': floor}},
+            'minecraft:custom_model_data': ticket['model'],
+            'minecraft:custom_name': component_text(ticket['name'], ticket['color']),
+            'minecraft:lore': [rarity_lore(ticket['rarity'], ticket['kind'])] + [component_text(line.replace('{floor}', word), 'gray') for line in tickets['lore']],
+            'minecraft:max_stack_size': 16,
+        }
+        write(LOOT.parent / f'{art}.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
+            {'type': 'minecraft:item', 'name': ticket['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}, indent=2) + '\n')
     # the World Boss dome's glass panels (CobbleRaids places them as display entities; the numbers are frozen, see WorldBossDome there)
     for variant in range(dome_art.VARIANTS):
         name = f'world_event_dome_{variant}'

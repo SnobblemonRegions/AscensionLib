@@ -160,6 +160,14 @@ public final class ProfileService {
         });
     }
 
+    /**
+     * The rarity a capture of this Pokemon would get in a zone of this tier, by the same fixed rating {@link #acquire} uses for a wild capture, so a
+     * capture ticket can tell whether its floor would raise it. Read only: nothing is created.
+     */
+    public Rarity naturalRarity(Pokemon pokemon, int tier) {
+        return progression.rateWild(store.wildSecret(), pokemon.getUuid(), typesOf(pokemon), Math.max(1, pokemon.getLevel()), Math.max(1, tier)).rarity();
+    }
+
     /** The higher of two rarities. Package-visible for the tests. */
     static Rarity atLeast(Rarity rolled, Rarity floor) {
         return rolled.ordinal() >= floor.ordinal() ? rolled : floor;

@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:generic",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:paper",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_data": {
+                  "ascensionlib": {
+                    "capture_ticket": "legendary"
+                  }
+                },
+                "minecraft:custom_model_data": 8125,
+                "minecraft:custom_name": "{\"text\":\"Legendary Capture Ticket\",\"color\":\"#ffb02e\",\"italic\":false}",
+                "minecraft:lore": [
+                  "[\"\",{\"text\":\"AWAKENED\",\"color\":\"#ffd437\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Ticket\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
+                  "{\"text\":\"Right-click to arm it. While it is armed, your next\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"wild catch rated below Legendary is raised to Legendary.\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"A catch already Legendary or better keeps the ticket.\",\"color\":\"gray\",\"italic\":false}"
+                ],
+                "minecraft:max_stack_size": 16
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
