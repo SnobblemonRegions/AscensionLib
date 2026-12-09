@@ -166,4 +166,14 @@ class ResearchViewTest {
         assertTrue(page.boss().get(ResearchView.MAX_DOSSIERS).opens().startsWith("Dossier open"));
         assertTrue(new Gson().toJson(page).length() < 30_000, "the page must fit one WebGUI event: " + new Gson().toJson(page).length());
     }
+
+    @org.junit.jupiter.api.Test
+    void nextLevelNamesTheBeaconAndRespectsLinesSerumsSkip() {
+        assertTrue(ResearchView.next(3, 50, true).contains("Prime Serum") && ResearchView.next(3, 50, true).contains("Research Beacon"));
+        assertEquals("Level 4 at 200: the Research Beacon", ResearchView.next(3, 50, false));
+        assertFalse(ResearchView.next(1, 10, false).contains("Floor Serum"));
+        assertFalse(ResearchView.next(4, 0, false).contains("every serum"));
+        assertTrue(ResearchView.next(4, 0, true).contains("light a Beacon"));
+        assertEquals("1 more point identifies this family and reveals its line", ResearchView.next(0, 1, true));
+    }
 }

@@ -177,17 +177,22 @@ public final class ResearchView {
         }
         int toNext = level >= FieldResearch.MAX_LEVEL ? 0 : FieldResearch.LEVEL_THRESHOLDS[level] - points;
         return new Family(id, known ? FieldResearchRuntime.display(family.id()) + " family" : "Unidentified family", points, level, known, toNext,
-                next(level, toNext), stages);
+                next(level, toNext, !ResearchSerums.excluded(family)), stages);
     }
 
-    /** What the family's next level opens, in the player's words (docs/FIELD-RESEARCH-DESIGN.md, the level table). */
-    static String next(int level, int toNext) {
+    /**
+     * What the family's next level opens, in the player's words (docs/FIELD-RESEARCH-DESIGN.md, the level table). {@code serums} is false for a
+     * line serums never work on (legendary, mythical, Ditto's): its levels open the Dossier and the Beacon only.
+     */
+    static String next(int level, int toNext, boolean serums) {
         return switch (level) {
             case 0 -> toNext + (toNext == 1 ? " more point identifies" : " more points identify") + " this family and reveals its line";
-            case 1 -> "Level 2 at 40: the Floor Serum recipe, and the Boss Dossier for its raid bosses";
-            case 2 -> "Level 3 at 100: the Focus Serum recipe";
-            case 3 -> "Level 4 at 200: the Prime Serum recipe";
-            default -> "Fully researched: every serum works on this family";
+            case 1 -> serums ? "Level 2 at 40: the Floor Serum recipe, and the Boss Dossier for its raid bosses"
+                    : "Level 2 at 40: the Boss Dossier for its raid bosses (serums never work on this line)";
+            case 2 -> serums ? "Level 3 at 100: the Focus Serum recipe" : "Level 3 at 100 (serums never work on this line)";
+            case 3 -> serums ? "Level 4 at 200: the Prime Serum recipe and the Research Beacon" : "Level 4 at 200: the Research Beacon";
+            default -> (serums ? "Fully researched: every serum works on this line. " : "Fully researched. ")
+                    + "Take a raid boss's research to 100% to light a Beacon for it";
         };
     }
 
