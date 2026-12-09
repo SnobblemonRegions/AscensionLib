@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8"><title>lab view</title>
+<!-- Draws a scene from tools/laboratory_scene.py orthographically (vanilla face shading, no lighting). Query: scene, yaw, pitch (degrees),
+     scale (pixels per block), w, h, focus=x,y,z (defaults to the scene's centre), label. -->
+<style>body{margin:0;background:#1b2230;font:12px monospace;color:#e8e2d0}canvas{display:block;image-rendering:pixelated}#cap{position:absolute;left:8px;top:6px}</style>
+<canvas id="c"></canvas><div id="cap"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 1400, H = +q.get('h') || 860, yaw = (+q.get('yaw') || 35) * Math.PI / 180, pitch = (+q.get('pitch') || 40) * Math.PI / 180, S = +q.get('scale') || 16;
+const SHADE = { up: 1, down: .5, north: .8, south: .8, east: .6, west: .6 };
+const imgs = {};
+const load = (t) => imgs[t] || (imgs[t] = new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'tex/' + t + '.png'; }));
+function corners(f, a, b) {
+  const [x1, y1, z1] = a, [x2, y2, z2] = b;
+  return { north: [[x2, y2, z1], [x1, y2, z1], [x2, y1, z1]], south: [[x1, y2, z2], [x2, y2, z2], [x1, y1, z2]], east: [[x2, y2, z2], [x2, y2, z1], [x2, y1, z2]],
+    west: [[x1, y2, z1], [x1, y2, z2], [x1, y1, z1]], up: [[x1, y2, z1], [x2, y2, z1], [x1, y2, z2]], down: [[x1, y1, z2], [x2, y1, z2], [x1, y1, z1]] }[f];
+}
+(async () => {
+  const scene = await (await fetch(q.get('scene'))).json();
+  const c = scene.centre, f = q.get('focus') ? q.get('focus').split(',').map(Number) : c;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const cam = (p) => { const x = p[0] - f[0], y = p[1] - f[1], z = p[2] - f[2]; const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+    return [x1, -(y * cp - z1 * sp), y * sp + z1 * cp]; };
+  const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+  const list = [];
+  for (const fc of scene.faces) {
+    let pts;
+    if (fc.two) { const [ax, ay, az] = fc.a, [bx, by, bz] = fc.c;
+      pts = ax === bx ? [[ax, by, az], [ax, by, bz], [ax, ay, az]] : [[ax, by, az], [bx, by, az], [ax, ay, az]]; }
+    else pts = corners(fc.f, fc.lo, fc.hi);
+    const [p0, p1, p2] = pts.map(cam);
+    const ux = [p1[0] - p0[0], p1[1] - p0[1]], vx = [p2[0] - p0[0], p2[1] - p0[1]];
+    const cross = ux[0] * vx[1] - ux[1] * vx[0];
+    if (!fc.two && cross <= 1e-9) continue;
+    list.push({ fc, p0, ux, vx, depth: (p1[2] + p2[2]) / 2 });
+  }
+  list.sort((a, b) => a.depth - b.depth);
+  for (const d of list) {
+    const img = await load(d.fc.t); if (!img) continue;
+    const k = img.width / 16, pad = 0.02;
+    ctx.setTransform(d.ux[0] * S, d.ux[1] * S, d.vx[0] * S, d.vx[1] * S, W / 2 + d.p0[0] * S, H / 2 + d.p0[1] * S);
+    ctx.drawImage(img, 0, 0, 16 * k, 16 * k, -pad, -pad, 1 + 2 * pad, 1 + 2 * pad);
+    if (!d.fc.two) { ctx.fillStyle = `rgba(0,0,0,${1 - SHADE[d.fc.f]})`; ctx.fillRect(-pad, -pad, 1 + 2 * pad, 1 + 2 * pad); }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  document.getElementById('cap').textContent = (q.get('label') || '') ;
+  document.title = 'ready';
+})();
+</script>

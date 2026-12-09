@@ -35,6 +35,7 @@ class Tag:
         self.kind, self.value = kind, value
 
 
+def b8(v): return Tag(1, v)
 def i32(v): return Tag(3, v)
 def i64(v): return Tag(4, v)
 def s(v): return Tag(8, v)
@@ -50,7 +51,8 @@ def _name(out, text):
 
 def _payload(out, tag):
     k, v = tag.kind, tag.value
-    if k == 3: out.write(struct.pack(">i", v))
+    if k == 1: out.write(struct.pack(">b", v))
+    elif k == 3: out.write(struct.pack(">i", v))
     elif k == 4: out.write(struct.pack(">q", v))
     elif k == 8: _name(out, v)
     elif k == 9:
@@ -147,40 +149,111 @@ class Piece:
                      "palette": lst(10, palette), "blocks": lst(10, blocks), "entities": lst(10, [])})
 
 
-# ---------------------------------------------------------------- palette helpers
-def lab_wall(p):
-    return lambda: p.pick("minecraft:white_concrete", "minecraft:white_concrete", "minecraft:white_concrete", "minecraft:light_gray_concrete",
-                          "minecraft:smooth_quartz")
-
-
-def lab_floor(p):
-    return lambda: p.pick("minecraft:polished_andesite", "minecraft:polished_andesite", "minecraft:light_gray_concrete", "minecraft:smooth_stone")
-
+# ---------------------------------------------------------------- the look (2026-12-09 overhaul)
+# The Meridian Research Annex: a Resonance study lab, abandoned after a power surge drew every electric Pokemon for miles. Every room is built
+# the same way so the facility reads as one place: a dark skirting, a coloured wayfinding stripe (each wing its own colour), white panels with
+# grey pilasters, a grey cornice, a two-tone tiled floor. Light comes from copper bulbs in every stage of oxidation (dimmer as they age) and
+# from screens lit from behind; some fixtures are dead. Cave-ins leave the ceiling open to the rock above (cells left unset keep the terrain).
 
 CEILING = "minecraft:smooth_stone"
-LAMP = "minecraft:sea_lantern"
+SKIRT = "minecraft:gray_concrete"
+CORNICE = "minecraft:light_gray_concrete"
+PILASTER = "minecraft:light_gray_concrete"
 DEAD_LAMP = "minecraft:redstone_lamp[lit=false]"
 BARREL = "minecraft:barrel[facing=up,open=false]"
+BULBS = ("minecraft:waxed_copper_bulb[lit=true,powered=false]", "minecraft:waxed_exposed_copper_bulb[lit=true,powered=false]",
+         "minecraft:waxed_weathered_copper_bulb[lit=true,powered=false]")
+RUBBLE = ("minecraft:cobbled_deepslate", "minecraft:gravel", "minecraft:tuff", "minecraft:cobblestone", "minecraft:andesite")
 
 
 def chest(facing): return "minecraft:chest[facing=" + facing + ",type=single,waterlogged=false]"
+def concrete(colour): return "minecraft:" + colour + "_concrete"
+def slab(kind, half="top"): return "minecraft:" + kind + "_slab[type=" + half + ",waterlogged=false]"
+def pipe(facing): return "minecraft:lightning_rod[facing=" + facing + ",powered=false,waterlogged=false]"
+def lantern(hanging): return "minecraft:lantern[hanging=" + ("true" if hanging else "false") + ",waterlogged=false]"
+def pot(): return "minecraft:decorated_pot[cracked=false,facing=north,waterlogged=false]"
 
 
-def ceiling_lights(p, y, spots):
+def facility(p, x0, y0, z0, x1, y1, z1, accent, seed_dark=0.0):
+    """Repaints a box() room in the facility's courses. Run before doors are cut (a doorway takes its course with it)."""
+    top = y1 - 1
+    for y in range(y0 + 1, y1):
+        for x in range(x0, x1 + 1):
+            for z in range(z0, z1 + 1):
+                if x not in (x0, x1) and z not in (z0, z1): continue
+                along = (x - x0) if z in (z0, z1) else (z - z0)
+                if y == y0 + 1: state = SKIRT
+                elif y == y0 + 2 and accent: state = concrete(accent)
+                elif y == top: state = CORNICE
+                elif along % 4 == 0: state = PILASTER
+                else: state = "minecraft:white_concrete" if p.chance(0.85) else "minecraft:smooth_quartz"
+                p.set(x, y, z, state)
+    for x in range(x0, x1 + 1):                 # floor: two-tone 2x2 tiles
+        for z in range(z0, z1 + 1):
+            light = ((x // 2) + (z // 2)) % 2 == 0
+            p.set(x, y0, z, "minecraft:smooth_stone" if light else "minecraft:polished_andesite")
+
+
+def bulbs(p, y, spots, dead=0.25):
     for x, z in spots:
-        p.set(x, y, z, LAMP if p.chance(0.6) else DEAD_LAMP)
+        p.set(x, y, z, DEAD_LAMP if p.chance(dead) else p.pick(*BULBS))
 
 
 def cobwebs(p, count, x0, y0, z0, x1, y1, z1):
     for _ in range(count):
-        p.set(p.rng.randint(x0, x1), p.rng.randint(y0, y1), p.rng.randint(z0, z1), "minecraft:cobweb")
+        pos = (p.rng.randint(x0, x1), p.rng.randint(y0, y1), p.rng.randint(z0, z1))
+        if p.cells.get(pos, ("minecraft:air",))[0] == "minecraft:air": p.set(*pos, "minecraft:cobweb")
 
 
-def west_door(p, length_z, center_z, height=3, half=1):
-    """Opens a doorway in the west wall (x=0) and puts the entrance jigsaw at floor+1 in its centre."""
-    for y in range(1, 1 + height):
-        for z in range(center_z - half, center_z + half + 1):
-            p.set(0, y, z, "minecraft:air")
+def cave_in(p, ceiling_y, x0, z0, x1, z1, floor_y=0):
+    """The ceiling gives way: those cells are left unset (the rock above shows), with a rubble pile on the floor below."""
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            p.cells.pop((x, ceiling_y, z), None)
+            p.set(x, floor_y + 1, z, p.pick(*RUBBLE))
+            if p.chance(0.4): p.set(x, floor_y + 2, z, p.pick(*RUBBLE))
+    for x in range(x0 - 1, x1 + 2):            # scattered stones round the edge
+        for z in range(z0 - 1, z1 + 2):
+            if (x in (x0 - 1, x1 + 1) or z in (z0 - 1, z1 + 1)) and p.chance(0.35) and p.cells.get((x, floor_y + 1, z), ("",))[0] == "minecraft:air":
+                p.set(x, floor_y + 1, z, "minecraft:stone_button[face=floor,facing=north,powered=false]")
+
+
+def sign(p, x, y, z, facing, lines, wood="spruce"):
+    """A waxed wall sign (players cannot edit it) on the block behind it; four lines of the facility's story."""
+    lines = (list(lines) + ["", "", "", ""])[:4]
+    text = lambda: comp({"messages": lst(8, [s(json.dumps(line)) for line in lines]), "color": s("black"), "has_glowing_text": b8(0)})
+    p.set(x, y, z, "minecraft:" + wood + "_wall_sign[facing=" + facing + ",waterlogged=false]",
+          {"id": s("minecraft:sign"), "front_text": text(), "back_text": comp({"messages": lst(8, [s('""')] * 4), "color": s("black"),
+                                                                                "has_glowing_text": b8(0)}), "is_waxed": b8(1)})
+
+
+def hazard(p, y, cells):
+    """Yellow-and-black floor stripes (laid over the tiles)."""
+    for i, (x, z) in enumerate(cells):
+        p.set(x, y, z, "minecraft:yellow_concrete" if (x + z) % 2 == 0 else "minecraft:black_concrete")
+
+
+def pokeball_emblem(p, cx, cz, r, y=0):
+    """The facility's floor emblem: a Poke Ball in concrete (red top, white bottom, black band and button ring)."""
+    for x in range(int(cx - r - 1), int(cx + r + 2)):
+        for z in range(int(cz - r - 1), int(cz + r + 2)):
+            d = ((x + 0.5 - cx) ** 2 + (z + 0.5 - cz) ** 2) ** 0.5
+            if d > r: continue
+            if d <= 0.9: state = "minecraft:white_concrete"
+            elif d <= 1.9: state = "minecraft:black_concrete"
+            elif d > r - 0.8: state = "minecraft:black_concrete"
+            elif abs(z + 0.5 - cz) < 0.6: state = "minecraft:black_concrete"
+            elif z + 0.5 < cz: state = "minecraft:red_concrete"
+            else: state = "minecraft:white_concrete"
+            p.set(x, y, z, state)
+
+
+def west_door(p, length_z, center_z, height=3, half=1, frame="minecraft:polished_deepslate"):
+    """Opens a doorway in the west wall (x=0), framed, and puts the entrance jigsaw at floor+1 in its centre."""
+    for y in range(1, 1 + height + 1):
+        for z in range(center_z - half - 1, center_z + half + 2):
+            inside = y <= height and center_z - half <= z <= center_z + half
+            p.set(0, y, z, "minecraft:air" if inside else frame)
     p.jigsaw(0, 1, center_z, "west_up", DOOR)
 
 
@@ -191,12 +264,14 @@ def hut():
     stoneish = lambda: p.pick("minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:cobblestone", "minecraft:mossy_cobblestone")
     # Plinth just under the floor, so a hut on a slope stands on stone rather than floating.
     p.fill(0, d - 3, 0, 10, d - 1, 10, stoneish)
-    # Shaft: walls x3..7 z3..7, interior x4..6 z4..6, from the bottom up to the floor.
+    # Shaft: walls x3..7 z3..7, interior x4..6 z4..6, from the bottom up to the floor; a copper bulb every few metres, most long dead.
     for y in range(0, d):
         for x in range(3, 8):
             for z in range(3, 8):
                 inner = 4 <= x <= 6 and 4 <= z <= 6
                 p.set(x, y, z, "minecraft:air" if inner else "minecraft:stone_bricks" if p.chance(0.8) else "minecraft:cracked_stone_bricks")
+    for y in (2, 7, 12):
+        p.set(7, y, 5, "minecraft:waxed_oxidized_copper_bulb[lit=true,powered=false]" if y == 2 else DEAD_LAMP)
     for y in range(0, d + 1):
         p.set(5, y, 4, "minecraft:ladder[facing=south,waterlogged=false]")
     p.jigsaw(5, 0, 5, "down_south", NS + ":lab_hut_bottom", NS + ":laboratory/hub", HUB_TOP, joint="aligned")
@@ -222,7 +297,7 @@ def hut():
     for x in range(1, 10):
         for z in range(1, 10):
             if p.chance(0.45): p.set(x, d + 5, z, "minecraft:stone_brick_slab[type=bottom,waterlogged=false]")
-    # Iron railing round the hatch, a dead console, the antenna.
+    # Iron railing round the hatch, a dead console, the antenna with a weathered copper dish.
     for x, z in ((3, 3), (3, 7), (7, 3), (7, 7)):
         p.set(x, d + 1, z, "minecraft:iron_bars")
     p.set(8, d + 1, 2, "minecraft:lectern[facing=west,has_book=false,powered=false]")
@@ -230,151 +305,251 @@ def hut():
     for y in range(d + 1, d + 9):
         p.set(2, y, 8, "minecraft:iron_bars")
     p.set(2, d + 9, 8, "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]")
+    for x, z in ((1, 8), (3, 8), (2, 7), (2, 9)):
+        p.set(x, d + 8, z, "minecraft:waxed_weathered_cut_copper_slab[type=bottom,waterlogged=false]")
+    # The facility's sign beside the door, outside.
+    p.set(3, d + 2, 9, "minecraft:stone_bricks")
+    sign(p, 3, d + 2, 10, "south", ["MERIDIAN", "RESEARCH ANNEX", "Closed by order", "of the Director"], wood="dark_oak")
     cobwebs(p, 3, 2, d + 2, 2, 8, d + 4, 8)
     return p
 
 
 def hub():
     p = Piece("hub", 17, 7, 17, 202)
-    p.box(0, 0, 0, 16, 6, 16, lab_wall(p), lab_floor(p), CEILING)
+    p.box(0, 0, 0, 16, 6, 16, "minecraft:white_concrete", "minecraft:smooth_stone", CEILING)
+    facility(p, 0, 0, 0, 16, 6, 16, "red")
+    pokeball_emblem(p, 8.5, 8.5, 5.5)
     for x in range(7, 10):                    # ceiling hatch under the shaft
         for z in range(7, 10):
             p.set(x, 6, z, "minecraft:air")
     p.jigsaw(8, 6, 8, "up_south", HUB_TOP, joint="aligned")
-    for y in range(1, 6): p.set(8, y, 6, "minecraft:iron_block")
+    for y in range(1, 6): p.set(8, y, 6, "minecraft:polished_deepslate")
     for y in range(1, 7): p.set(8, y, 7, "minecraft:ladder[facing=south,waterlogged=false]")
     for y in range(1, 6):                     # pillars
-        for x, z in ((1, 1), (1, 15), (15, 1), (15, 15)): p.set(x, y, z, "minecraft:polished_andesite")
-    ceiling_lights(p, 6, ((4, 4), (12, 4), (4, 12), (12, 12)))
-    # Doors east and west (to the halls) and south (to the core lab).
-    for y in range(1, 4):
-        for k in range(7, 10):
-            p.set(16, y, k, "minecraft:air"); p.set(0, y, k, "minecraft:air"); p.set(k, y, 16, "minecraft:air")
+        for x, z in ((1, 1), (1, 15), (15, 1), (15, 15)): p.set(x, y, z, "minecraft:polished_deepslate")
+    bulbs(p, 6, ((4, 4), (12, 4), (4, 12), (12, 12), (8, 3), (3, 8), (13, 8)))
+    # Doors east and west (to the halls) and south (to the core lab), framed in deepslate.
+    for y in range(1, 5):
+        for k in range(6, 11):
+            inside = y <= 3 and 7 <= k <= 9
+            for x, z in ((16, k), (0, k), (k, 16)):
+                p.set(x, y, z, "minecraft:air" if inside else "minecraft:polished_deepslate")
     p.jigsaw(16, 1, 8, "east_up", DOOR, NS + ":laboratory/halls", DOOR)
     p.jigsaw(0, 1, 8, "west_up", DOOR, NS + ":laboratory/halls", DOOR)
     p.jigsaw(8, 1, 16, "south_up", DOOR, NS + ":laboratory/core", DOOR)
-    # Benches along the north wall, a broken divider, clutter.
-    for x in range(3, 14):
+    # Reception: a counter facing the ladder, a dead monitor, the sign-in lectern, a pot plant long dead.
+    for x in range(4, 13):
         if x in (7, 8, 9): continue
-        p.set(x, 1, 1, "minecraft:smooth_stone_slab[type=top,waterlogged=false]" if p.chance(0.8) else "minecraft:air")
-    p.set(4, 2, 1, "minecraft:brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]")
-    p.set(11, 2, 1, "minecraft:cauldron")
-    p.set(12, 2, 1, "minecraft:flower_pot")
-    for z in range(3, 6): p.set(3, 1, z, "minecraft:iron_bars" if p.chance(0.7) else "minecraft:air")
-    p.set(13, 1, 13, "minecraft:anvil[facing=north]")
-    cobwebs(p, 5, 1, 3, 1, 15, 5, 15)
+        p.set(x, 1, 3, "minecraft:light_gray_concrete")
+        p.set(x, 2, 3, slab("smooth_quartz", "bottom"))
+    p.set(5, 2, 2, "minecraft:tinted_glass"); p.set(11, 2, 2, "minecraft:tinted_glass")
+    p.set(6, 2, 2, "minecraft:lectern[facing=south,has_book=false,powered=false]")
+    p.set(10, 2, 2, "minecraft:potted_dead_bush")
+    for x in range(4, 13):
+        if x not in (5, 6, 10, 11) and x not in (7, 8, 9): p.set(x, 1, 2, "minecraft:gray_concrete")
+    # The plaque over reception and the evacuation notice by the core door.
+    sign(p, 7, 4, 1, "south", ["MERIDIAN", "RESEARCH ANNEX", "Resonance Study", "Level B1"], wood="dark_oak")
+    sign(p, 9, 4, 1, "south", ["Visitors sign in.", "Do not feed the", "Magnemite.", ""], wood="dark_oak")
+    sign(p, 11, 3, 15, "north", ["NOTICE", "Power is lost.", "All staff leave by", "the shaft. -Dir."])
+    sign(p, 5, 3, 15, "north", ["CORE LAB", "Authorised staff", "only", "->"])
+    # A work bench in the north-west corner, a fallen one in the south-east under a cave-in.
+    for z in range(4, 7):
+        p.set(2, 1, z, "minecraft:gray_concrete")
+    p.set(2, 2, 4, "minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=false,has_bottle_2=false]")
+    p.set(2, 2, 6, lantern(False))
+    p.set(2, 1, 11, "minecraft:cauldron"); p.set(3, 1, 12, pot())
+    cave_in(p, 6, 12, 12, 14, 14)
+    for x in range(2, 15):
+        if 7 <= x <= 9: continue
+        p.set(x, 5, 1, pipe("east"))
+    cobwebs(p, 6, 1, 3, 1, 15, 5, 15)
     return p
 
 
 def hall(name, seed, flooded=False):
     p = Piece(name, 9, 5, 5, seed)
-    p.box(0, 0, 0, 8, 4, 4, lab_wall(p), lab_floor(p), CEILING)
+    p.box(0, 0, 0, 8, 4, 4, "minecraft:white_concrete", "minecraft:smooth_stone", CEILING)
+    facility(p, 0, 0, 0, 8, 4, 4, "light_gray")
+    for x in range(1, 8): p.set(x, 0, 2, "minecraft:white_concrete")      # a guide line down the middle
     for y in range(1, 4):
         for z in range(1, 4):
             p.set(0, y, z, "minecraft:air"); p.set(8, y, z, "minecraft:air")
     p.jigsaw(0, 1, 2, "west_up", DOOR)
     p.jigsaw(8, 1, 2, "east_up", DOOR, NS + ":laboratory/rooms", DOOR)
-    p.set(4, 4, 2, LAMP if p.chance(0.5) else DEAD_LAMP)
-    for x in (2, 6):
-        p.set(x, 3, 1, "minecraft:chain[axis=y,waterlogged=false]")
+    for x in range(1, 8): p.set(x, 3, 1, pipe("east"))                   # a pipe run along the north wall
+    p.set(4, 4, 2, DEAD_LAMP if flooded else p.pick(*BULBS))
     if flooded:
-        for x in range(1, 8): p.set(x, 1, 2 if x % 2 else 3, "minecraft:cobweb")
+        # the cave-in hall: half the ceiling down, rubble to wade past, webs everywhere
+        cave_in(p, 4, 3, 1, 5, 1)
+        p.set(4, 1, 3, p.pick(*RUBBLE)); p.set(6, 1, 3, "minecraft:cobblestone_slab[type=bottom,waterlogged=false]")
+        for x in range(1, 8): p.set(x, 2, 2 if x % 2 else 3, "minecraft:cobweb")
     else:
         cobwebs(p, 2, 1, 2, 1, 7, 3, 3)
-    p.set(3, 2, 3, "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=false,waterlogged=false]")
+        p.set(2, 2, 3, "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=false,waterlogged=false]")
     return p
 
 
-def room_shell(name, seed):
+def room_shell(name, seed, accent, lights=((3, 3), (7, 7), (3, 7), (7, 3))):
     p = Piece(name, 11, 6, 11, seed)
-    p.box(0, 0, 0, 10, 5, 10, lab_wall(p), lab_floor(p), CEILING)
+    p.box(0, 0, 0, 10, 5, 10, "minecraft:white_concrete", "minecraft:smooth_stone", CEILING)
+    facility(p, 0, 0, 0, 10, 5, 10, accent)
     west_door(p, 11, 5)
-    ceiling_lights(p, 5, ((3, 3), (7, 7)))
+    bulbs(p, 5, lights)
     return p
 
 
 def storage():
-    p = room_shell("storage", 301)
-    for x in range(2, 9):                     # shelving rows
-        for z in (2, 8):
-            p.set(x, 1, z, "minecraft:smooth_stone_slab[type=top,waterlogged=false]")
-            if p.chance(0.5): p.set(x, 2, z, p.pick("minecraft:iron_block", "minecraft:cauldron", "minecraft:chain[axis=y,waterlogged=false]"))
+    p = room_shell("storage", 301, "yellow")
+    # Spruce racks along the north and south walls: posts, two shelves, stock on them.
+    for z in (1, 9):
+        for x in range(2, 9):
+            post = x in (2, 5, 8)
+            for y in (1, 2, 3):
+                if post: p.set(x, y, z, "minecraft:stripped_spruce_log[axis=y]")
+            if not post:
+                p.set(x, 1, z, slab("spruce"))
+                p.set(x, 3, z, slab("spruce"))
+                p.set(x, 2, z, p.pick("minecraft:stripped_spruce_wood[axis=y]", pot(), "minecraft:air", "minecraft:hay_block[axis=y]"))
+                if p.chance(0.5): p.set(x, 4, z, p.pick("minecraft:stripped_spruce_wood[axis=y]", pot(), lantern(False)))
+    # A rack that came down: crates spilled across the floor.
+    for x, z in ((4, 3), (5, 4), (3, 4), (6, 3)):
+        p.set(x, 1, z, p.pick("minecraft:stripped_spruce_wood[axis=x]", "minecraft:stripped_spruce_wood[axis=z]", slab("spruce", "bottom")))
+    # The loading bay: hazard stripes before the supply crates, a stonecutter, the stock sign.
+    hazard(p, 0, [(8, z) for z in range(2, 9)])
     p.container(9, 1, 3, "supply", BARREL)
     p.container(9, 1, 7, "supply", BARREL)
-    p.set(9, 1, 5, "minecraft:iron_block")
-    cobwebs(p, 3, 1, 2, 1, 9, 4, 9)
+    p.set(9, 1, 5, "minecraft:stonecutter[facing=west]")
+    p.set(9, 3, 5, "minecraft:white_concrete")
+    sign(p, 8, 3, 5, "west", ["STORES", "Poke Balls: 0", "Potions: 0", "Ask Quartermaster"])
+    cobwebs(p, 3, 1, 2, 2, 9, 4, 8)
     return p
 
 
 def dorm():
-    p = room_shell("dorm", 302)
+    p = room_shell("dorm", 302, "light_blue")
+    # Bunks against the east wall: a lower bed, a spruce frame, an upper bed.
     for z in (2, 5, 8):
-        p.set(8, 1, z, "minecraft:white_bed[facing=east,occupied=false,part=head]")
-        p.set(7, 1, z, "minecraft:white_bed[facing=east,occupied=false,part=foot]")
-    p.set(2, 1, 2, "minecraft:bookshelf"); p.set(3, 1, 2, "minecraft:bookshelf")
-    p.set(2, 1, 8, "minecraft:crafting_table")
-    p.container(9, 1, 9, "supply", BARREL)
-    cobwebs(p, 4, 1, 2, 1, 9, 4, 9)
+        p.set(9, 1, z, "minecraft:light_blue_bed[facing=east,occupied=false,part=head]")
+        p.set(8, 1, z, "minecraft:light_blue_bed[facing=east,occupied=false,part=foot]")
+        p.set(9, 2, z, slab("spruce")); p.set(8, 2, z, slab("spruce"))
+        p.set(9, 3, z, "minecraft:white_bed[facing=east,occupied=false,part=head]")
+        p.set(8, 3, z, "minecraft:white_bed[facing=east,occupied=false,part=foot]")
+    # Lockers along the north wall (iron doors, shut), a desk with a lamp and books, a rug.
+    for x in range(2, 7):
+        p.set(x, 1, 1, "minecraft:iron_door[facing=south,half=lower,hinge=left,open=false,powered=false]")
+        p.set(x, 2, 1, "minecraft:iron_door[facing=south,half=upper,hinge=left,open=false,powered=false]")
+    p.set(2, 1, 9, "minecraft:bookshelf"); p.set(3, 1, 9, "minecraft:bookshelf"); p.set(2, 2, 9, "minecraft:bookshelf")
+    p.set(5, 1, 9, "minecraft:crafting_table"); p.set(5, 2, 9, lantern(False))
+    p.set(6, 1, 9, "minecraft:jukebox[has_record=false]")
+    for x in range(3, 7):
+        for z in range(4, 7):
+            p.set(x, 1, z, "minecraft:light_blue_carpet" if (x + z) % 3 else "minecraft:white_carpet")
+    p.container(7, 1, 9, "supply", BARREL)
+    sign(p, 6, 3, 9, "north", ["Lights out 22:00", "", "Leave the Voltorb", "alone. -Night shift"])
+    cobwebs(p, 4, 1, 3, 1, 9, 4, 9)
     return p
 
 
 def server_room():
-    p = room_shell("server_room", 303)
-    for x in (3, 5, 7):                       # racks
+    p = room_shell("server_room", 303, "cyan", lights=((2, 2), (2, 8)))
+    # Rack rows: a blackstone frame, observer faces, status lights (some still lit), cable runs overhead.
+    for x in (3, 5, 7):
         for z in range(2, 9):
             if z == 5: continue
-            for y in (1, 2, 3):
-                p.set(x, y, z, p.pick("minecraft:polished_blackstone", DEAD_LAMP, "minecraft:polished_blackstone_bricks", "minecraft:observer[facing=up,powered=false]"))
-    p.set(9, 1, 5, "minecraft:lectern[facing=west,has_book=false,powered=false]")
-    p.container(9, 1, 2, "supply", BARREL)
-    cobwebs(p, 2, 1, 1, 1, 9, 4, 9)
+            p.set(x, 1, z, "minecraft:polished_blackstone_bricks")
+            for y in (2, 3):
+                p.set(x, y, z, p.pick("minecraft:polished_blackstone", "minecraft:observer[facing=up,powered=false]", DEAD_LAMP,
+                                      "minecraft:waxed_oxidized_copper_bulb[lit=true,powered=false]", "minecraft:polished_blackstone"))
+            p.set(x, 4, z, "minecraft:chain[axis=z,waterlogged=false]")
+        p.set(x, 4, 5, "minecraft:chain[axis=z,waterlogged=false]")
+    # The monitor wall on the east side: cyan screens lit by lanterns set in the wall behind, a dead one, the operator's lectern.
+    for z in range(2, 9):
+        for y in (2, 3):
+            lit = p.chance(0.7)
+            p.set(10, y, z, "minecraft:sea_lantern" if lit else "minecraft:white_concrete")
+            p.set(9, y, z, "minecraft:cyan_stained_glass" if lit else "minecraft:tinted_glass")
+        p.set(9, 1, z, "minecraft:polished_blackstone_bricks")
+    p.set(8, 1, 5, "minecraft:lectern[facing=east,has_book=false,powered=false]")
+    p.container(8, 1, 2, "supply", BARREL)
+    sign(p, 9, 4, 5, "west", ["NODE 3", "Data corrupted.", "Something is living", "in the network."])
+    cobwebs(p, 2, 1, 1, 1, 8, 4, 9)
     return p
 
 
 def containment():
-    p = room_shell("containment", 304)
-    for cz in (2, 7):                         # two glass cells, one cracked open
-        for x in range(4, 8):
-            for z in range(cz, cz + 2):
-                p.set(x, 1, z, "minecraft:light_blue_stained_glass" if (x in (4, 7) or z in (cz, cz + 1)) else "minecraft:air")
-        for x in range(4, 8):
-            p.set(x, 4, cz, "minecraft:iron_bars"); p.set(x, 4, cz + 1, "minecraft:iron_bars")
-    for x in range(4, 8):
-        for z in (2, 3, 7, 8):
-            for y in (2, 3):
-                broken = z in (7, 8) and x in (5, 6)
-                p.set(x, y, z, "minecraft:air" if broken else "minecraft:light_blue_stained_glass")
-    p.set(5, 1, 7, "minecraft:water_cauldron[level=1]")
+    p = room_shell("containment", 304, "purple", lights=((2, 2), (2, 8), (5, 5)))
+    # Two cells against the north and south walls, glass in a copper frame. The south cell is broken open; something got out.
+    for cz, broken in ((1, False), (7, True)):
+        for x in range(5, 10):
+            for z in range(cz, cz + 3):
+                for y in (1, 2, 3):
+                    edge = x in (5, 9) or z in (cz, cz + 2)
+                    corner = x in (5, 9) and z in (cz, cz + 2)
+                    if corner: state = "minecraft:waxed_exposed_cut_copper"
+                    elif edge: state = "minecraft:light_blue_stained_glass"
+                    else: state = "minecraft:air"
+                    if broken and edge and not corner and (x == 5 or (z == cz and x in (6, 7))) and y <= 2: state = "minecraft:air"
+                    p.set(x, y, z, state)
+                corner = x in (5, 9) and z in (cz, cz + 2)
+                p.set(x, 4, z, "minecraft:waxed_exposed_cut_copper" if corner else "minecraft:light_blue_stained_glass"
+                      if x in (5, 9) or z in (cz, cz + 2) else "minecraft:iron_bars")
+        p.set(7, 1, cz + 1, "minecraft:water_cauldron[level=2]" if not broken else "minecraft:cauldron")
+    # The ooze trail from the broken cell to the door, and glass on the floor.
+    for x, z in ((5, 7), (4, 6), (3, 6), (2, 5), (1, 5), (4, 7), (3, 5)):
+        p.set(x, 1, z, p.pick("minecraft:purple_carpet", "minecraft:magenta_carpet", "minecraft:purple_carpet"))
+    # Hazard stripes in front of both cells, the observation desk by the door, the specimen locker between the cells.
+    hazard(p, 0, [(x, 4) for x in range(5, 10)] + [(x, 6) for x in range(5, 10)])
+    p.set(1, 1, 2, "minecraft:gray_concrete"); p.set(1, 2, 2, "minecraft:tinted_glass"); p.set(2, 1, 2, "minecraft:gray_concrete")
+    p.set(2, 2, 2, "minecraft:lectern[facing=south,has_book=false,powered=false]")
     p.container(9, 1, 5, "specimen", chest("west"))
-    cobwebs(p, 3, 1, 2, 1, 9, 4, 9)
+    sign(p, 4, 3, 1, "south", ["CELL A", "Subject stable.", "Feed at 08:00.", ""])
+    sign(p, 4, 3, 9, "north", ["CELL B", "Subject: unknown.", "It changes shape.", "DO NOT TOUCH."])
+    cobwebs(p, 3, 1, 3, 3, 4, 4, 7)
     return p
 
 
 def core():
     p = Piece("core", 15, 7, 13, 401)
-    p.box(0, 0, 0, 14, 6, 12, lab_wall(p), lab_floor(p), CEILING)
+    p.box(0, 0, 0, 14, 6, 12, "minecraft:white_concrete", "minecraft:smooth_stone", CEILING)
+    facility(p, 0, 0, 0, 14, 6, 12, "red")
     west_door(p, 13, 6)
-    ceiling_lights(p, 6, ((4, 3), (10, 3), (4, 9), (10, 9)))
-    # The pod in the middle: a sea lantern under glass, ringed in iron.
+    pokeball_emblem(p, 7.5, 6.5, 4.5)
+    bulbs(p, 6, ((3, 3), (11, 3), (3, 9), (11, 9)), dead=0.5)
+    # The Resonance pod: a copper ring, a glass column, the glowing core and the coil above it.
     for x in range(6, 9):
         for z in range(5, 8):
-            p.set(x, 1, z, "minecraft:polished_andesite")
-            for y in (2, 3): p.set(x, y, z, "minecraft:glass")
-            p.set(x, 4, z, "minecraft:iron_block")
-    p.set(7, 2, 6, LAMP); p.set(7, 3, 6, "minecraft:end_rod[facing=up]")
-    # The research terminal on the east wall: a console of lamps and observers with the terminal chest in front.
-    for z in range(4, 9):
+            ring = x != 7 or z != 6
+            p.set(x, 1, z, "minecraft:waxed_oxidized_cut_copper" if ring else "minecraft:sea_lantern")
+            for y in (2, 3): p.set(x, y, z, "minecraft:glass" if ring else "minecraft:air")
+            p.set(x, 4, z, "minecraft:waxed_copper_block" if ring else "minecraft:waxed_copper_grate")
+    p.set(7, 2, 6, "minecraft:end_rod[facing=up]"); p.set(7, 3, 6, "minecraft:end_rod[facing=up]")
+    p.set(7, 5, 6, "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]")
+    for x in range(9, 13): p.set(x, 4, 6, pipe("east"))           # the feed from the pod to the terminal
+    # The research terminal on the east wall: a console, screens lit from inside the wall, the terminal chest in front.
+    for z in range(3, 10):
         p.set(13, 1, z, "minecraft:polished_blackstone_bricks")
-        p.set(13, 2, z, DEAD_LAMP if z % 2 else "minecraft:observer[facing=west,powered=false]")
-        p.set(13, 3, z, "minecraft:tinted_glass")
+        for y in (2, 3):
+            lit = z in (4, 5, 7, 8) and (y == 2 or z in (5, 7))
+            p.set(14, y, z, "minecraft:sea_lantern" if lit else "minecraft:white_concrete")
+            p.set(13, y, z, ("minecraft:light_blue_stained_glass" if lit else "minecraft:tinted_glass") if z != 6 else "minecraft:polished_blackstone")
+        p.set(13, 4, z, "minecraft:polished_deepslate")
+    p.set(13, 2, 6, "minecraft:red_stained_glass"); p.set(14, 2, 6, "minecraft:sea_lantern")       # the alarm, still showing red
     p.set(12, 1, 5, "minecraft:lectern[facing=west,has_book=false,powered=false]")
     p.container(12, 1, 6, "terminal", chest("west"))
     p.set(12, 1, 7, "minecraft:lever[face=floor,facing=west,powered=false]")
-    p.container(1, 1, 11, "supply", BARREL)
+    sign(p, 12, 3, 6, "west", ["LOG 114", "Surge at 03:12.", "Every Magnemite", "came to us."])
+    # Benches on the north and south walls, a supply crate, and a cave-in in the north-west corner.
     for z in (1, 11):
-        for x in range(3, 12, 2): p.set(x, 1, z, "minecraft:smooth_stone_slab[type=top,waterlogged=false]")
+        for x in range(4, 11):
+            p.set(x, 1, z, "minecraft:gray_concrete")
+        p.set(5, 2, z, "minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=true,has_bottle_2=false]")
+        p.set(8, 2, z, lantern(False)); p.set(9, 2, z, "minecraft:flower_pot")
+    p.container(1, 1, 11, "supply", BARREL)
+    cave_in(p, 6, 2, 2, 3, 3)
     cobwebs(p, 5, 1, 2, 1, 13, 5, 11)
     return p
+
+
 
 
 PIECES = [hut(), hub(), hall("hall", 501), hall("hall_webbed", 502, flooded=True), storage(), dorm(), server_room(), containment(), core()]
