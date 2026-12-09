@@ -23,6 +23,9 @@ public final class SimPlayer {
     double sessionMinutes;
     final java.util.List<Rarity> unwanted = new java.util.ArrayList<>();
     boolean reclaimer, gambler;
+    /** Standing with the professor (docs/PROFESSOR-REQUESTS.md), and the week whose weekly request they last tried. */
+    long standing;
+    long weeklyTried = -1;
     /** First day (0-based) the team held a Legendary / a Mythic; -1 if never. */
     public int firstLegendaryDay = -1;
     public int firstMythicDay = -1;

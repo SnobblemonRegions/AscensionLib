@@ -39,6 +39,11 @@ public final class StationTestCommand {
                                         .then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
                                                 .executes(ctx -> give(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"),
                                                         StringArgumentType.getString(ctx, "what"), IntegerArgumentType.getInteger(ctx, "count"))))))
+                        .then(Commands.literal("request")
+                                .then(Commands.argument("key", StringArgumentType.word())
+                                        .then(Commands.argument("spec", StringArgumentType.greedyString())
+                                                .executes(ctx -> post(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"),
+                                                        StringArgumentType.getString(ctx, "key"), StringArgumentType.getString(ctx, "spec"))))))
                         .then(Commands.argument("kind", StringArgumentType.word())
                                 .then(Commands.argument("action", StringArgumentType.word())
                                         .executes(ctx -> run(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), StringArgumentType.getString(ctx, "kind"),
@@ -46,6 +51,27 @@ public final class StationTestCommand {
                                         .then(Commands.argument("json", StringArgumentType.greedyString())
                                                 .executes(ctx -> run(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), StringArgumentType.getString(ctx, "kind"),
                                                         StringArgumentType.getString(ctx, "action"), StringArgumentType.getString(ctx, "json")))))));
+    }
+
+    /** Puts a known request ({@code ProfessorRequests.Request.encode()} form) on the player's board, so a test can fill it. */
+    private static int post(CommandSourceStack source, ServerPlayer player, String key, String spec) {
+        var slot = ReclaimerWeb.Key.parse(key);
+        var store = com.ascensionlib.AscensionApi.store().orElse(null);
+        if (slot == null || store == null) {
+            source.sendFailure(Component.literal("No request slot " + key));
+            return 0;
+        }
+        try {
+            store.postProfessorRequest(player.getUUID(), slot.period(), slot.slot(), com.cobbleascend.domain.v1.ProfessorRequests.Request.decode(spec), true);
+        } catch (RuntimeException refused) {
+            source.sendFailure(Component.literal("Not posted: " + refused.getMessage()));
+            LoggerFactory.getLogger("AscensionLib/Test").info("Station test: request not posted for {}: {}", player.getGameProfile().getName(),
+                    refused.getMessage());
+            return 0;
+        }
+        LoggerFactory.getLogger("AscensionLib/Test").info("Station test: posted {} for {}", key, player.getGameProfile().getName());
+        source.sendSuccess(() -> Component.literal("Posted " + key), false);
+        return 1;
     }
 
     private static int give(CommandSourceStack source, ServerPlayer player, String what, int count) {
