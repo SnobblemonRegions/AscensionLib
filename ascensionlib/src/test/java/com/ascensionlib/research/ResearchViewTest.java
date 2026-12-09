@@ -131,6 +131,9 @@ class ResearchViewTest {
         assertEquals("Rough Skin", dossier.ability());
         assertEquals(60, dossier.level());
         assertEquals(3, dossier.wins());
+        String json = new Gson().toJson(page);                          // what WebUi sends the page
+        assertTrue(json.contains("\"name\":\"Dragon Claw\",\"type\":\"dragon\""), json);
+        assertTrue(json.contains("\"level\":60"), json);
     }
 
     @Test void anOpenDossierWithNoRecordedRaidStillShowsTheChart() {
