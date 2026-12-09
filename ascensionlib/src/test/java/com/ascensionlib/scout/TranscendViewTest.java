@@ -34,6 +34,16 @@ class TranscendViewTest {
         assertTrue(TranscendView.riderText(t, RULES).endsWith("+" + scaled + "%"));
     }
 
+    @Test void aNamedRecipeKeepsItsOwnTwistAndName() {
+        var t = BOOK.resolve("kyogre", "ashen_heart", "groudon", "last_breath");
+        assertEquals("primordial_clash", t.recipeId(), "this pair has a recipe of its own, not the lore fallback");
+        var power = TranscendView.powerOf(t, RULES);
+        assertEquals(t.twist().name(), power.twistName());
+        assertFalse(power.twistText().isBlank());
+        assertEquals(t.blurb(), power.blurb());
+        assertTrue(power.riderText().matches(".+ [+][0-9]+%"), power.riderText());
+    }
+
     @Test void theSameSignatureReadsTheSameEveryTime() {
         var a = TranscendView.powerOf(BOOK.resolve("charizard", "ashen_heart", "gyarados", "last_breath"), RULES);
         var b = TranscendView.powerOf(BOOK.resolve("charizard", "ashen_heart", "gyarados", "last_breath"), RULES);
