@@ -39,6 +39,63 @@
     "rarity": "epic",
     "kind": "Tool"
   },
+  "reclaimer": {
+    "base": "minecraft:knowledge_book",
+    "model": 8121,
+    "name": "Reclaimer",
+    "color": "#7fd3c4",
+    "lore": [
+      "Place it on a block, then right-click it",
+      "to turn unwanted Pokemon into Resonance Dust.",
+      "Sneak and right-click with an empty hand to pick it up."
+    ],
+    "rarity": "rare",
+    "kind": "Tool"
+  },
+  "altar": {
+    "base": "minecraft:knowledge_book",
+    "model": 8122,
+    "name": "Wager Altar",
+    "color": "#f2c14e",
+    "lore": [
+      "Place it on a block, then right-click it",
+      "to stake surplus materials on a prize.",
+      "Sneak and right-click with an empty hand to pick it up."
+    ],
+    "rarity": "epic",
+    "kind": "Tool"
+  },
+  "capture_tickets": {
+    "rare": {
+      "base": "minecraft:paper",
+      "model": 8123,
+      "name": "Rare Capture Ticket",
+      "color": "#5aa9ff",
+      "rarity": "rare",
+      "kind": "Ticket"
+    },
+    "epic": {
+      "base": "minecraft:paper",
+      "model": 8124,
+      "name": "Epic Capture Ticket",
+      "color": "#af69ff",
+      "rarity": "epic",
+      "kind": "Ticket"
+    },
+    "legendary": {
+      "base": "minecraft:paper",
+      "model": 8125,
+      "name": "Legendary Capture Ticket",
+      "color": "#ffb02e",
+      "rarity": "legendary",
+      "kind": "Ticket"
+    },
+    "lore": [
+      "Right-click to arm it. While it is armed, your next",
+      "wild catch rated below {floor} is raised to {floor}.",
+      "A catch already {floor} or better keeps the ticket."
+    ]
+  },
   "items": {
     "resonance_dust": {
       "base": "minecraft:glowstone_dust",

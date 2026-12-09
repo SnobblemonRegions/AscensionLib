@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:generic",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:paper",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_data": {
+                  "ascensionlib": {
+                    "capture_ticket": "epic"
+                  }
+                },
+                "minecraft:custom_model_data": 8124,
+                "minecraft:custom_name": "{\"text\":\"Epic Capture Ticket\",\"color\":\"#af69ff\",\"italic\":false}",
+                "minecraft:lore": [
+                  "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Ticket\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
+                  "{\"text\":\"Right-click to arm it. While it is armed, your next\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"wild catch rated below Epic is raised to Epic.\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"A catch already Epic or better keeps the ticket.\",\"color\":\"gray\",\"italic\":false}"
+                ],
+                "minecraft:max_stack_size": 16
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

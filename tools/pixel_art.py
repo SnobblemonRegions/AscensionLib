@@ -751,6 +751,106 @@ def research_bench():
     return c
 
 
+
+TEAL = ramp('1d4f4a', '2f7f76', '4fb3a6', '7fd3c4', 'd6fff7')
+
+
+def reclaimer():
+    """The Reclaimer: a squat teal machine with a steel hopper on top taking a Pokemon in, and a chute at its foot pouring a little heap of
+    gold Resonance Dust: what goes in comes out as dust."""
+    c = Canvas()
+    # the hopper: a steel funnel, wide at the top, with a dark mouth
+    c.poly([(5, 4), (26, 4), (22, 11), (9, 11)], STEEL[2])
+    for x in range(6, 26): c.set(x, 4, STEEL[4])
+    for x in range(7, 25): c.set(x, 5, STEEL[3])
+    c.poly([(8, 6), (23, 6), (21, 8), (10, 8)], rgb('16202b'))
+    c.line(9, 10, 22, 10, STEEL[1])
+    # a small round critter-shape dropping in: only its top shows above the funnel's mouth
+    c.disc(15.5, 6.6, 2.4, rgb('ff9aa8'), ry=1.4)
+    c.set(15, 6, rgb('ffd6dc'))
+    # the body: a teal block lit from the top left, a steel band and a read-out
+    c.poly([(6, 11), (25, 11), (26, 12), (26, 24), (25, 25), (6, 25), (5, 24), (5, 12)], TEAL[2])
+    for x in range(6, 26): c.set(x, 12, TEAL[3])
+    for y in range(13, 24): c.set(6, y, TEAL[3]); c.set(25, y, TEAL[1])
+    for x in range(6, 26): c.set(x, 24, TEAL[1])
+    c.poly([(5, 16), (26, 16), (26, 18), (5, 18)], STEEL[2])
+    for x in range(5, 27): c.set(x, 16, STEEL[3])
+    c.poly([(9, 19), (16, 19), (16, 22), (9, 22)], rgb('16202b'))
+    for x in range(10, 14): c.set(x, 20, TEAL[4])
+    c.disc(20.5, 20.5, 1.4, rgb('ffd166'))
+    # feet
+    for x in (7, 8, 23, 24): c.set(x, 26, STEEL[0])
+    # the chute on the right and the dust it pours
+    c.poly([(24, 20), (29, 20), (29, 23), (27, 23)], STEEL[2])
+    c.set(28, 21, STEEL[4])
+    for x, y in ((28, 24), (29, 25), (27, 26)): c.set(x, y, GOLD[3])
+    c.disc(27.5, 28.4, 3.2, GOLD[2], ry=1.6)
+    for x, y in ((26, 28), (28, 27), (29, 28)): c.set(x, y, GOLD[4])
+    c.sparkle(29, 15, rgb('fff3b0'), arm=1, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
+OBSIDIAN = ramp('120c1c', '22163a', '35265a', '4f3a80', '7a63b0')
+
+
+def wager_altar():
+    """The Wager Altar: a dark stone altar banded in gold, two short candles, and a glowing gold orb above it that holds the prize."""
+    c = Canvas()
+    # the plinth and the altar block
+    c.poly([(4, 25), (27, 25), (28, 26), (28, 29), (3, 29), (3, 26)], OBSIDIAN[1])
+    for x in range(4, 28): c.set(x, 25, OBSIDIAN[3])
+    c.poly([(7, 15), (24, 15), (25, 16), (25, 25), (6, 25), (6, 16)], OBSIDIAN[2])
+    for x in range(7, 25): c.set(x, 15, OBSIDIAN[4])
+    for y in range(16, 25): c.set(7, y, OBSIDIAN[3]); c.set(24, y, OBSIDIAN[1])
+    # the gold band and its gem
+    c.poly([(6, 19), (25, 19), (25, 21), (6, 21)], GOLD[2])
+    for x in range(6, 26): c.set(x, 19, GOLD[4])
+    for x in range(6, 26): c.set(x, 21, GOLD[1])
+    c.disc(15.5, 20, 1.6, rgb('ff5d73'))
+    c.set(15, 19, rgb('ffd6dc'))
+    # the candles at the corners, flames lit
+    for x in (8, 23):
+        c.poly([(x - 1, 10), (x + 1, 10), (x + 1, 15), (x - 1, 15)], PAPER[3])
+        c.set(x, 9, rgb('ffb02e')); c.set(x, 8, rgb('fff0b0'))
+    # the orb floating over the altar, gold and glowing
+    c.sphere(15.5, 8.5, 4.6, GOLD)
+    c.ring(15.5, 8.5, 6.2, 0.7, rgb('fff3b0'), only=lambda x, y: y < 8)
+    c.sparkle(25, 4, rgb('fff3b0'), arm=2, core=rgb('ffffff'))
+    c.sparkle(5, 5, rgb('fff3b0'), arm=1, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
+TICKET_BANDS = {'rare': ramp('1d3f6e', '2f6fb5', '5aa9ff', '9fd0ff', 'e6f6ff'),
+                'epic': ramp('3a1f6b', '6a3fb0', 'af69ff', 'd2aaff', 'f3eaff'),
+                'legendary': ramp('7a4f12', 'b07a1e', 'ffb02e', 'ffd27a', 'fff3b0')}
+
+
+def capture_ticket(floor):
+    """A capture ticket: a paper ticket with a perforated stub, a band in its floor's colour and a sparkle stamped on it."""
+    band = TICKET_BANDS[floor]
+    c = Canvas()
+    # the ticket, tilted a little by stepping its edges
+    c.poly([(3, 9), (28, 6), (29, 22), (4, 25)], PAPER[2])
+    c.line(3, 9, 28, 6, PAPER[4])
+    c.line(4, 25, 29, 22, PAPER[0])
+    # the coloured band on the left, a third of the ticket
+    c.poly([(3, 9), (11, 8), (12, 24), (4, 25)], band[2])
+    c.line(3, 9, 11, 8, band[3])
+    # the perforation between the band and the body
+    for y in range(9, 24, 2): c.set(12, y, PAPER[0])
+    # the stamp on the band: the set's four-point sparkle, the shape every reward in this pack shines with
+    c.sparkle(7, 16, band[4], arm=3, core=rgb('ffffff'))
+    c.set(6, 15, band[4]); c.set(8, 17, band[4]); c.set(6, 17, band[4]); c.set(8, 15, band[4])
+    # print lines on the body
+    for row, (x1, x2) in enumerate(((15, 26), (15, 23), (15, 25))):
+        y = 12 + row * 4
+        for x in range(x1, x2): c.set(x, y - (x - 15) // 9, PAPER[0] if row else band[1])
+    c.outline()
+    return c
+
+
 ICONS = {
     'resonance_dust': resonance_dust,
     'facet': facet,
@@ -771,6 +871,11 @@ ICONS = {
     'prime_serum': prime_serum,
     'research_journal': research_journal,
     'research_bench': research_bench,
+    'reclaimer': reclaimer,
+    'wager_altar': wager_altar,
+    'capture_ticket_rare': lambda: capture_ticket('rare'),
+    'capture_ticket_epic': lambda: capture_ticket('epic'),
+    'capture_ticket_legendary': lambda: capture_ticket('legendary'),
 }
 
 
