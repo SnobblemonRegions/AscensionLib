@@ -101,4 +101,69 @@ class ResearchViewTest {
         assertEquals(400 - ResearchView.MAX_FAMILIES, page.more());
         assertTrue(new Gson().toJson(page).length() < 30_000, "the page must fit one WebGUI event");
     }
+
+    private static final BossIntel.Entry GARCHOMP_SEEN = new BossIntel.Entry(List.of(new BossIntel.Move("Earthquake", "ground"),
+            new BossIntel.Move("Dragon Claw", "dragon"), new BossIntel.Move("Swords Dance", "normal"), new BossIntel.Move("Fire Fang", "fire")),
+            "Rough Skin", "Jolly", "Choice Band", 60, 3, NOW);
+
+    private static ResearchView.Page dossierPage(ResearchLedger ledger, Map<String, Integer> samples) {
+        return ResearchView.build(new ResearchView.Inputs(CATALOG, ledger, samples, 0, Optional.empty(), Map.of(), Map.of(), Map.of(), NOW,
+                s -> "dragon", s -> new ResearchView.BossSource(List.of("dragon", "ground"), s.equals("garchomp") ? GARCHOMP_SEEN : null)));
+    }
+
+    @Test void theDossierStaysClosedBelowFamilyLevelTwo() {
+        var page = dossierPage(new ResearchLedger(Map.of("gible", 15), Map.of("garchomp", 20)), Map.of("garchomp", 1));
+        var garchomp = page.boss().get(0);
+        assertNull(garchomp.dossier());
+        assertEquals("Research the Gible family to level 2 to open its Dossier", garchomp.opens());
+    }
+
+    @Test void anOpenDossierListsWeaknessesFirstAndTheSeenBuild() {
+        var page = dossierPage(new ResearchLedger(Map.of("gible", 40), Map.of("garchomp", 20)), Map.of("garchomp", 1));
+        var dossier = page.boss().get(0).dossier();
+        assertNotNull(dossier);
+        assertEquals("", page.boss().get(0).opens());
+        assertEquals(List.of("dragon", "ground"), dossier.types());
+        assertEquals(new ResearchView.Matchup("ice", "4x", 0), dossier.matchups().get(0));
+        assertTrue(dossier.matchups().contains(new ResearchView.Matchup("electric", "0", 4)));
+        assertTrue(dossier.matchups().contains(new ResearchView.Matchup("fairy", "2x", 1)));
+        assertEquals(4, dossier.moves().size());
+        assertEquals("Rough Skin", dossier.ability());
+        assertEquals(60, dossier.level());
+        assertEquals(3, dossier.wins());
+        String json = new Gson().toJson(page);                          // what WebUi sends the page
+        assertTrue(json.contains("\"name\":\"Dragon Claw\",\"type\":\"dragon\""), json);
+        assertTrue(json.contains("\"level\":60"), json);
+    }
+
+    @Test void anOpenDossierWithNoRecordedRaidStillShowsTheChart() {
+        var page = dossierPage(new ResearchLedger(Map.of("gible", 40, "charmander", 40), Map.of("charizard", 10)), Map.of("charizard", 1));
+        var dossier = page.boss().get(0).dossier();
+        assertEquals("charizard", page.boss().get(0).species());
+        assertTrue(dossier.moves().isEmpty());
+        assertEquals(0, dossier.level());
+        assertFalse(dossier.matchups().isEmpty());
+    }
+
+    @Test void onlyTheTopBossesCarryTheirDossierAndThePageStillFitsOneEvent() {
+        var pre = new HashMap<String, String>();
+        var points = new HashMap<String, Integer>();
+        var percent = new HashMap<String, Integer>();
+        var samples = new HashMap<String, Integer>();
+        for (int i = 0; i < 40; i++) {
+            pre.put("boss_" + i, "");
+            points.put("boss_" + i, 200);
+            percent.put("boss_" + i, 100 - i);
+            samples.put("boss_" + i, 3);
+        }
+        var catalog = ResearchFamilies.fromPreEvolutions(pre);
+        var page = ResearchView.build(new ResearchView.Inputs(catalog, new ResearchLedger(points, percent), samples, 0, Optional.empty(), Map.of(),
+                Map.of(), Map.of(), NOW, s -> "dragon", s -> new ResearchView.BossSource(List.of("dragon", "ground"), GARCHOMP_SEEN)));
+        assertEquals(40, page.boss().size());
+        assertEquals(ResearchView.MAX_DOSSIERS, page.boss().stream().filter(b -> b.dossier() != null).count());
+        assertNotNull(page.boss().get(0).dossier());
+        assertNull(page.boss().get(ResearchView.MAX_DOSSIERS).dossier());
+        assertTrue(page.boss().get(ResearchView.MAX_DOSSIERS).opens().startsWith("Dossier open"));
+        assertTrue(new Gson().toJson(page).length() < 30_000, "the page must fit one WebGUI event: " + new Gson().toJson(page).length());
+    }
 }

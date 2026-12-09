@@ -83,6 +83,7 @@ public final class FieldResearchRuntime {
                 return;
             }
             var tier = tierOf(species, boss.get().level());
+            BossIntel.observe(server, encounterId, species, System.currentTimeMillis());   // the Boss Dossier's build of this boss
             for (var player : players) {
                 try {
                     boolean first = untouched(store.get(), player);
@@ -100,6 +101,27 @@ public final class FieldResearchRuntime {
             }
         } catch (RuntimeException failure) {
             LOG.error("Raid research for {} failed", encounterId, failure);
+        }
+    }
+
+    /**
+     * {@link com.ascensionlib.AscensionResearch#raidCatchChance}: the base chance raised by the player's boss research on the species, capped
+     * at 25% and never lowered. Anything unavailable (no store, unknown species, a failure) gives the base back, so a catch never breaks here.
+     */
+    public static double raidCatchChance(UUID player, String speciesId, double base) {
+        double fallback = base > 0 ? Math.min(base, 1.0) : 0;                                        // NaN, zero or negative give 0
+        try {
+            var store = store();
+            if (player == null || store.isEmpty()) return fallback;
+            String species = ResearchCatalog.resolve(speciesId).orElse(null);
+            if (species == null) return fallback;
+            int percent = store.get().researchLedger(player).bossPercentOf(species);
+            double chance = FieldResearch.raidCatchChance(base, percent);
+            if (percent > 0) LOG.debug("Raid catch for {} on {}: {} -> {} ({}% boss research)", player, species, base, chance, percent);
+            return chance;
+        } catch (RuntimeException failure) {
+            LOG.warn("Raid catch chance for {} on {} failed; using the base chance: {}", player, speciesId, failure.toString());
+            return fallback;
         }
     }
 

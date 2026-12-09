@@ -45,8 +45,27 @@ public final class ResearchView {
 
     public record Armed(String family, String name, String kind) {}
 
-    /** Boss research on a species: percent, the raid catch multiplier it gives, and Boss Samples held. */
-    public record Boss(String species, String name, int percent, String multiplier, int samples) {}
+    /** At most this many bosses carry their Dossier in full (the most researched first), so the page stays one WebGUI event. */
+    public static final int MAX_DOSSIERS = 10;
+
+    /** One attacking type against a boss: {@code x} as a player reads it ("4x", "2x", "1/2", "1/4", "0"), {@code band} 0 (4x) to 4 (immune). */
+    public record Matchup(String t, String x, int band) {}
+
+    /**
+     * A boss's Dossier (decision 11), open at family level {@link FieldResearch#DOSSIER_LEVEL}: its types and what hits it, and the build the
+     * server last saw it fight with in a won raid ({@code moves} empty and {@code level} 0 when no win here recorded one).
+     */
+    public record Dossier(List<String> types, List<Matchup> matchups, List<BossIntel.Move> moves, String ability, String nature, String item,
+                          int level, int wins) {}
+
+    /**
+     * Boss research on a species: percent, the raid catch multiplier it gives, Boss Samples held, and its Dossier. {@code dossier} is null when
+     * the family is below level 2 ({@code opens} then says what opens it) or past the first {@link #MAX_DOSSIERS} bosses ({@code opens} says so).
+     */
+    public record Boss(String species, String name, int percent, String multiplier, int samples, Dossier dossier, String opens) {}
+
+    /** What the server knows of a species for its Dossier: its types, and the build seen in raids here (null when none). */
+    public record BossSource(List<String> types, BossIntel.Entry seen) {}
 
     /** The whole page. {@code now} is the server clock, so the page counts down against it rather than the player's own clock. */
     public record Page(long now, int top, int identified, int more, List<Family> families, Study study, List<Serum> serums, List<Armed> armed,
@@ -55,7 +74,14 @@ public final class ResearchView {
     /** What the page needs from the server, gathered by {@link ResearchWeb}. {@code typeOf} gives a species' primary type id, or "". */
     public record Inputs(ResearchFamilies.Catalog catalog, ResearchLedger ledger, Map<String, Integer> samples, int drives,
                          Optional<BenchStudies.Study> study, Map<String, Serums.Armed> armed, Map<Serums.Kind, Integer> craftsThisPeriod,
-                         Map<MaterialId, Long> held, long now, Function<String, String> typeOf) {}
+                         Map<MaterialId, Long> held, long now, Function<String, String> typeOf, Function<String, BossSource> bossOf) {
+        /** Without Dossier data: every boss shows types unknown and no build. */
+        public Inputs(ResearchFamilies.Catalog catalog, ResearchLedger ledger, Map<String, Integer> samples, int drives,
+                      Optional<BenchStudies.Study> study, Map<String, Serums.Armed> armed, Map<Serums.Kind, Integer> craftsThisPeriod,
+                      Map<MaterialId, Long> held, long now, Function<String, String> typeOf) {
+            this(catalog, ledger, samples, drives, study, armed, craftsThisPeriod, held, now, typeOf, s -> null);
+        }
+    }
 
     public static Page build(Inputs in) {
         var catalog = in.catalog();
@@ -92,11 +118,46 @@ public final class ResearchView {
         for (var species : bossSpecies) {
             int percent = ledger.bossPercentOf(species);
             boss.add(new Boss(species, FieldResearchRuntime.display(species), percent,
-                    String.format(Locale.ROOT, "%.2f", FieldResearch.raidCatchMultiplier(percent)), in.samples().getOrDefault(species, 0)));
+                    String.format(Locale.ROOT, "%.2f", FieldResearch.raidCatchMultiplier(percent)), in.samples().getOrDefault(species, 0), null, ""));
         }
         boss.sort(Comparator.<Boss>comparingInt(b -> -b.percent()).thenComparing(Boss::species));
+        int shown = 0;
+        for (int i = 0; i < boss.size(); i++) {
+            var b = boss.get(i);
+            int level = catalog.familyOf(b.species()).isPresent() ? ledger.levelForSpecies(catalog, b.species()) : 0;
+            if (!FieldResearch.dossierUnlocked(level)) {
+                boss.set(i, withDossier(b, null, "Research the " + FieldResearchRuntime.display(familyRoot(catalog, b.species()))
+                        + " family to level " + FieldResearch.DOSSIER_LEVEL + " to open its Dossier"));
+            } else if (shown >= MAX_DOSSIERS) {
+                boss.set(i, withDossier(b, null, "Dossier open: research this boss further to list it among your top " + MAX_DOSSIERS));
+            } else {
+                shown++;
+                boss.set(i, withDossier(b, dossier(in.bossOf().apply(b.species())), ""));
+            }
+        }
         int samples = in.samples().values().stream().mapToInt(Integer::intValue).sum();
         return new Page(in.now(), top, identified, Math.max(0, order.size() - families.size()), families, study, serums, armed, in.drives(), boss, samples);
+    }
+
+    private static Boss withDossier(Boss b, Dossier dossier, String opens) {
+        return new Boss(b.species(), b.name(), b.percent(), b.multiplier(), b.samples(), dossier, opens);
+    }
+
+    private static String familyRoot(ResearchFamilies.Catalog catalog, String species) {
+        return catalog.familyOf(species).map(ResearchFamilies.Family::id).orElse(species);
+    }
+
+    /** A Dossier from what the server knows; unknown types and no recorded build give an empty chart and no moves. */
+    static Dossier dossier(BossSource source) {
+        var types = source == null || source.types() == null ? List.<String>of() : List.copyOf(source.types());
+        var matchups = new ArrayList<Matchup>();
+        for (var m : com.cobbleascend.domain.v1.TypeChart.matchups(types)) {
+            double x = m.multiplier();
+            matchups.add(new Matchup(m.type(), m.label(), x >= 4 ? 0 : x >= 2 ? 1 : x >= 0.5 ? 2 : x > 0 ? 3 : 4));
+        }
+        var seen = source == null ? null : source.seen();
+        if (seen == null) return new Dossier(types, List.copyOf(matchups), List.of(), "", "", "", 0, 0);
+        return new Dossier(types, List.copyOf(matchups), seen.moves(), seen.ability(), seen.nature(), seen.item(), seen.level(), seen.wins());
     }
 
     private static Family family(ResearchFamilies.Family family, ResearchLedger ledger, ResearchFamilies.Catalog catalog, String id, boolean known,
@@ -123,7 +184,7 @@ public final class ResearchView {
     static String next(int level, int toNext) {
         return switch (level) {
             case 0 -> toNext + (toNext == 1 ? " more point identifies" : " more points identify") + " this family and reveals its line";
-            case 1 -> "Level 2 at 40: the Floor Serum recipe, and Floor Serums work on this family";
+            case 1 -> "Level 2 at 40: the Floor Serum recipe, and the Boss Dossier for its raid bosses";
             case 2 -> "Level 3 at 100: the Focus Serum recipe";
             case 3 -> "Level 4 at 200: the Prime Serum recipe";
             default -> "Fully researched: every serum works on this family";
