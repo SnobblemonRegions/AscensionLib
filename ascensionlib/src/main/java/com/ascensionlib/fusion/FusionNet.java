@@ -208,12 +208,11 @@ public final class FusionNet {
         }
         var cost = FusionRules.cost();
         String from = t.uniqueIds().stream().map(id -> rules.unique(id).map(u -> u.name()).orElse(id)).reduce((a, b) -> a + " + " + b).orElse("");
-        var twist = new StringBuilder();
-        for (var op : t.twist().effects()) twist.append(twist.length() == 0 ? "" : " and ").append(op.describe(t.benefitPercent()));
-        String rider = rules.affix(t.rider().affix()).base().name() + " +" + Math.round(t.rider().value() * t.benefitPercent() / 100f) + "%";
+        var power = com.ascensionlib.scout.TranscendView.powerOf(t, rules);
+        String twist = power.twistText(), rider = power.riderText();
         FusionWeb.emit(player, "fusionDetail", new FusionPayloads.Detail(host.getUuid().toString(), donor.getUuid().toString(),
                 cap(blockFor(host, hostProfile.get(), donor, donorProfile.get(), wallet, fusedSet), 250), t.name(), from, t.harmony().name().toLowerCase(java.util.Locale.ROOT), t.benefitPercent(),
-                t.drawbackPercent(), t.blurb(), t.signature().core(), t.signature().clutch(), t.signature().drawback(), t.twist().name(), twist.toString(),
+                t.drawbackPercent(), t.blurb(), t.signature().core(), t.signature().clutch(), t.signature().drawback(), t.twist().name(), twist,
                 rider, t.hostType() == null ? "" : t.hostType(), t.donorType() == null ? "" : t.donorType(),
                 new long[] {cost.get(MaterialId.RESONANCE_DUST), cost.get(MaterialId.FACET), cost.get(MaterialId.ASCENSION_CORE), cost.get(MaterialId.UNIQUE_CATALYST), cost.get(MaterialId.TOWER_MARK),
                         cost.getOrDefault(MaterialId.APEX_SHARD, 0L)},
