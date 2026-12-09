@@ -11,11 +11,16 @@ Cores and Apex Shards, and nobody's pacing changes. Status: **design, not built.
 - Stakes: three tiers on separate materials (below). Odds are shown on the altar's page.
 - Without Polymer the blocks do not exist; the rest of the mod runs unchanged (`suggests`, like WebGUI).
 
+**Built differently (2026-12-09):** the stations are placed the Research Bench's way instead of as Polymer blocks. A station is a barrier block
+dressed in vanilla display entities and recorded in saved data (`station/StationSites`, `ascensionlib_stations.dat`). It needs no new dependency or
+resource pack, every client draws it, and it reuses a pattern already tested live. The items are knowledge books with custom model data 8121 and 8122,
+crafted from the recipes below. See "As built" at the end.
+
 ## Dependencies
 
 | Need | How | Why |
 | --- | --- | --- |
-| `polymer-core`, `polymer-blocks` 0.9.19+1.21.1 | compile only (`libs/`, fetched by CI), loaded when installed | the blocks and their block-state pool |
+| ~~`polymer-core`, `polymer-blocks`~~ | not used (see "Built differently" above) | |
 | CobbleDollars 2.0.0 Beta-6.1 | **reflection**, no compile dependency | "All rights reserved"; not on a public Maven. Pays through `PlayerExtensionKt.earnCobbleDollars(Player, BigInteger, boolean applyMultiplier)` with `applyMultiplier` false, so a prize pays exactly its amount |
 | CobbleDollarsBridge | nothing | it only exposes the same balance to Impactor |
 
@@ -105,3 +110,23 @@ blocks. Both are `data/ascensionlib/recipe/*.json` and are meant to be tuned.
 3. Item and block registration behind the Polymer guards; ticket item and the capture hook.
 4. `reclaimer.html`, `altar.html`, their channels, rate limits and telemetry events.
 5. Art, recipes, resource pack, live-test checklist entries, and a sim run that reads the shipped tables.
+
+## As built (2026-12-09)
+
+- `station/Stations`: placing (an empty, dry space on solid ground, build permission, at most two of each kind per player) and picking up (owner or
+  operator, sneak and right-click with an empty hand). A creative break removes the station. A station whose barrier vanished is removed and drops its
+  item. Right-click opens the page.
+- `station/StationDisplays`: the parts, found by tag and healed idempotently every second near a player. The Altar's gold orb turns slowly.
+- `station/ReclaimerWeb`: the batch is checked whole before anything is paid (one refusal stops it), one Pokemon always stays in the party, loaned and
+  studied Pokemon are held back, and a shiny, upgraded, promoted, fused or Unique Pokemon needs `confirm`. Payment first, removal second. The page sends
+  its picks as `ids1`-`ids3` (a page argument holds at most 500 characters).
+- `station/AltarWeb`: one store transaction per play with the page's wallet revision. Tickets and CobbleDollars are handed over and then marked;
+  anything undelivered is handed over at login. A jackpot is announced server-wide.
+- `station/CaptureTickets`: right-click arms one stack (it glints) and disarms the others. A wild catch below the armed floor is profiled at the floor
+  and the ticket is used; one that already meets it keeps the ticket. Raid bosses (tagged at capture time), hatches and gifts never use one. The ticket
+  is taken first and given back if the profile fails.
+- `station/CobbleDollarsBridge`: reflection, by parameter types, once.
+- Pages: `ascensionlib_reclaimer` and `ascensionlib_altar` in SnobblemonServer 2.30.0.
+- Tested live with bots (`trade-bots/station-test.mjs`, 38 checks, through `/ascendteststation`): placing, the refusals, picking up, reclaiming
+  (including the second confirm), 30 Altar plays without CobbleDollars, a ticket raising a Common to Rare, and a ticket put away. Not yet tested: the pages
+  in a real client, and CobbleDollars prizes with CobbleDollars installed.

@@ -69,7 +69,10 @@ public final class ReclaimerWeb {
             if (!RateLimit.allow(player.getUUID(), "reclaimer.act", 3, 2)) return;
             Note note;
             try {
-                note = reclaim(player, WebUi.str(o, "ids", MAX_AT_ONCE * 37), "1".equals(WebUi.str(o, "confirm", 1)));
+                // the page sends its picks in three parts (a page argument holds at most 500 characters); a test sends them as one
+                String ids = String.join(",", WebUi.str(o, "ids", MAX_AT_ONCE * 37), WebUi.str(o, "ids1", 500), WebUi.str(o, "ids2", 500),
+                        WebUi.str(o, "ids3", 500));
+                note = reclaim(player, ids, "1".equals(WebUi.str(o, "confirm", 1)));
             } catch (RuntimeException failure) {
                 LOG.error("Reclaiming for {} failed", player.getGameProfile().getName(), failure);
                 note = new Note(false, "The Reclaimer jammed. Nothing more was taken; try again.");
@@ -206,8 +209,11 @@ public final class ReclaimerWeb {
     /** One Pokemon on the page: what it pays now, or why it cannot go, and what a second confirm is for. */
     public record Entry(String id, String sprite, String name, int level, boolean shiny, String rarity, long dust, boolean ok, String why, String warn) {}
 
-    public record Page(String owner, long dust, int today, int fullPerDay, int reducedPercent, List<Entry> party, int box, int boxes, String boxName,
-                       List<Entry> pc, int max, Note note) {}
+    /** What a profile of one rarity pays at full rate (an unprofiled Pokemon pays as a Common). */
+    public record Rate(String rarity, long dust) {}
+
+    public record Page(String owner, long dust, int today, int fullPerDay, int reducedPercent, List<Rate> rates, List<Entry> party, int box, int boxes,
+                       String boxName, List<Entry> pc, int max, Note note) {}
 
     static void send(ServerPlayer player, Note note) {
         var store = AscensionApi.store().orElse(null);
@@ -237,7 +243,13 @@ public final class ReclaimerWeb {
         WebSprites.feed(player, sprites);
         int today = store.threatUsedToday(player.getUUID(), ProgressionStore.RECLAIM_COUNTER);
         WebUi.emit(player, "reclaimerView", new Page(site == null ? "" : site.ownerName(), store.wallet(player.getUUID()).balance(MaterialId.RESONANCE_DUST),
-                today, Reclaimer.FULL_PER_DAY, Reclaimer.REDUCED_PERCENT, party, box, boxes, boxName, inBox, MAX_AT_ONCE, note));
+                today, Reclaimer.FULL_PER_DAY, Reclaimer.REDUCED_PERCENT, rates(), party, box, boxes, boxName, inBox, MAX_AT_ONCE, note));
+    }
+
+    private static List<Rate> rates() {
+        var out = new ArrayList<Rate>();
+        for (var r : com.cobbleascend.domain.Rarity.values()) out.add(new Rate(r.name().toLowerCase(Locale.ROOT), Reclaimer.payout(r, 0)));
+        return out;
     }
 
     private static Entry entry(ProgressionStore store, ServerPlayer player, Pokemon p, boolean lastInParty, List<String> sprites) {
