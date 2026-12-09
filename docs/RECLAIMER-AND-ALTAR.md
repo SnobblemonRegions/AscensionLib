@@ -29,6 +29,8 @@ missing, CobbleDollars prizes are simply not on the table.
 
 ## The Reclaimer
 
+**Replaced (2026-12-09):** the Reclaimer no longer buys Pokemon for dust by rarity. It is the professor's request board; see `docs/PROFESSOR-REQUESTS.md`. The trade-in below is kept as the record of the first design.
+
 A block you right-click to open `reclaimer.html` (a WebGUI page, like every screen). You pick Pokemon from your party or PC, see the dust each pays, and
 confirm. It pays by **rarity alone, never by materials invested**, so promote, trade and recycle can never loop into a profit (`docs/ECONOMY.md`).
 
@@ -117,7 +119,7 @@ blocks. Both are `data/ascensionlib/recipe/*.json` and are meant to be tuned.
   operator, sneak and right-click with an empty hand). A creative break removes the station. A station whose barrier vanished is removed and drops its
   item. Right-click opens the page.
 - `station/StationDisplays`: the parts, found by tag and healed idempotently every second near a player. The Altar's gold orb turns slowly.
-- `station/ReclaimerWeb`: the batch is checked whole before anything is paid (one refusal stops it), one Pokemon always stays in the party, loaned and
+- `station/ReclaimerWeb` (now the Professor's Requests, docs/PROFESSOR-REQUESTS.md; first built as): the batch is checked whole before anything is paid (one refusal stops it), one Pokemon always stays in the party, loaned and
   studied Pokemon are held back, and a shiny, upgraded, promoted, fused or Unique Pokemon needs `confirm`. Payment first, removal second. The page sends
   its picks as `ids1`-`ids3` (a page argument holds at most 500 characters).
 - `station/AltarWeb`: one store transaction per play with the page's wallet revision. Tickets and CobbleDollars are handed over and then marked;

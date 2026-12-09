@@ -143,8 +143,14 @@ public final class SimReport {
             var s = sim.sinks;
             int players = Math.max(1, sim.players().size());
             md.append("\n## Sink prototypes (not shipped rules)\n\n");
-            md.append(String.format(Locale.ROOT, "Reclaimer: %d Pokemon sent in by %d players, paying %d dust (%.1f dust per player per day).%n", s.reclaimed,
-                    s.reclaimers.size(), s.reclaimedDust, (double) s.reclaimedDust / players / sim.days()));
+            long filled = java.util.Arrays.stream(s.filledByTier).sum();
+            md.append(String.format(Locale.ROOT, "Professor's Requests: %d filled by %d players (Easy %d, Moderate %d, Hard %d, Expert %d, Master %d; %d weekly).%n",
+                    filled, s.reclaimers.size(), s.filledByTier[0], s.filledByTier[1], s.filledByTier[2], s.filledByTier[3], s.filledByTier[4], s.weeklyFilled));
+            md.append(String.format(Locale.ROOT, "Paid %d dust (%.1f per player per day), %d research, %d candies; tickets Rare %d, Epic %d, Legendary %d.%n",
+                    s.requestDust, (double) s.requestDust / players / sim.days(), s.requestResearch, s.candies, s.ticketsByFloor[2], s.ticketsByFloor[3],
+                    s.ticketsByFloor[4]));
+            md.append(String.format(Locale.ROOT, "Rerolls: %d, burning %d dust. Final ranks (Field Assistant to Professor's Partner): %s.%n", s.rerolls, s.rerollDust,
+                    java.util.Arrays.toString(s.finalRanks)));
             md.append(String.format(Locale.ROOT, "Wager Altar: %d plays by %d players (Bronze %d, Silver %d, Gold %d).%n", s.plays, s.gamblers.size(),
                     s.playsByTier[0], s.playsByTier[1], s.playsByTier[2]));
             md.append(String.format(Locale.ROOT, "Staked per player per day: %.0f dust, %.1f facets, %.2f Cores, %.1f Apex.%n", (double) s.stakedDust / players / sim.days(),

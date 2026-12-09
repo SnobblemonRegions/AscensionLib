@@ -3,6 +3,8 @@ package com.cobbleascend.sim;
 import com.cobbleascend.domain.Rarity;
 import com.cobbleascend.domain.Rules;
 import com.cobbleascend.domain.v1.MaterialId;
+import com.cobbleascend.domain.v1.ProfessorRequests;
+import com.cobbleascend.domain.v1.ProfessorRequests.Period;
 import com.cobbleascend.domain.v1.RaidRewardBands;
 import com.cobbleascend.domain.v1.RankedRules;
 import com.cobbleascend.domain.v1.ThreatAdvice;
@@ -51,6 +53,14 @@ public final class Simulation {
          * Wager Altar, the largest tier they can cover, up to {@code wagerPlaysPerDay} plays a play day.
          */
         public boolean recycle = false, gamble = false;
+        /**
+         * The Professor's Requests (replacing the R1 dust trade-in): the chance a player who plays that day fills a daily request of each tier (Easy to
+         * Master), the chance per week of filling the weekly one, the chance they reroll an Expert or Master request, and the dust they keep back from
+         * rerolls. Assumptions about effort, not rules.
+         */
+        public double[] requestFill = {0.9, 0.75, 0.5, 0.3, 0.15}, weeklyFill = {0.95, 0.85, 0.65, 0.45, 0.3};
+        public double requestRerollChance = 0.3;
+        public long requestRerollReserve = 3000;
         public double recycleParticipation = 0.8, gambleParticipation = 0.4;
         public int wagerReserve = 5000, wagerPlaysPerDay = 3;
         /** Facets, Cores and Apex Shards a gambler keeps back for the promotions still ahead of them. */
@@ -144,6 +154,7 @@ public final class Simulation {
     public Simulation run() {
         for (int day = 0; day < days; day++) runDay(day);
         if (research != null) research.finish();
+        if (model.recycle) for (SimPlayer player : players) if (player.reclaimer) sinks.finalRanks[ProfessorRequests.rankOf(player.standing)]++;
         return this;
     }
 
@@ -177,7 +188,7 @@ public final class Simulation {
             raid(group, day);
         }
         for (SimPlayer player : players) {
-            reclaim(player, day);
+            requests(player, day);
             promote(player, day);
             // Serums after promotions: a player spends on their team first, then on serums above a reserve.
             if (research != null) research.day(player, day, player.sessionMinutes, ledger);
@@ -185,20 +196,54 @@ public final class Simulation {
         }
     }
 
-    /** R1: today's unwanted Pokemon become dust by rarity (the first 20 in full, then a quarter); everyone else's are simply let go. */
-    private void reclaim(SimPlayer player, int day) {
-        if (model.recycle && player.reclaimer) {
-            int count = 0;
-            for (Rarity rarity : player.unwanted) {
-                long dust = Sinks.RECLAIM_DUST[rarity.ordinal()];
-                if (count++ >= Sinks.RECLAIM_FULL_PER_DAY) dust = Math.max(1, dust * Sinks.RECLAIM_REDUCED_PERCENT / 100);
-                ledger.mint(player, day, Map.of(MaterialId.RESONANCE_DUST, dust));
-                sinks.reclaimed++;
-                sinks.reclaimedDust += dust;
-                sinks.reclaimers.add(player.id);
+    /**
+     * The Professor's Requests at the Reclaimer (docs/PROFESSOR-REQUESTS.md): a playing participant tries each daily request on their board and, once a
+     * week, the weekly one, filling each with the chance its tier's effort allows. An Expert or Master request is sometimes rerolled for dust first,
+     * which buys a second try. The real reward table pays ({@link ProfessorRequests#reward}): dust enters the ledger, research, candies and tickets
+     * are counted.
+     */
+    private void requests(SimPlayer player, int day) {
+        player.unwanted.clear();
+        if (!model.recycle || !player.reclaimer || !player.playedToday) return;
+        sinks.reclaimers.add(player.id);
+        int rank = ProfessorRequests.rankOf(player.standing);
+        int rerolls = 0;
+        for (int slot = 0; slot < ProfessorRequests.dailySlots(rank); slot++) {
+            var tier = ProfessorRequests.targetTier(Period.DAILY, slot, rank);
+            double chance = model.requestFill[tier.ordinal()];
+            if (tier.ordinal() >= ProfessorRequests.Tier.EXPERT.ordinal() && sinkRandom.nextDouble() < model.requestRerollChance) {
+                long cost = ProfessorRequests.rerollCost(Period.DAILY, rerolls);
+                if (player.wallet.getOrDefault(MaterialId.RESONANCE_DUST, 0L) - model.requestRerollReserve >= cost) {
+                    ledger.burn(player, day, MaterialId.RESONANCE_DUST, cost);
+                    sinks.rerollDust += cost;
+                    sinks.rerolls++;
+                    rerolls++;
+                    chance = 1 - (1 - chance) * (1 - chance);
+                }
+            }
+            if (sinkRandom.nextDouble() < chance) fill(player, day, tier, Period.DAILY, 1, slot);
+        }
+        long week = Math.floorDiv(day, 7);
+        if (player.weeklyTried != week) {
+            player.weeklyTried = week;
+            var tier = ProfessorRequests.targetTier(Period.WEEKLY, 0, rank);
+            if (sinkRandom.nextDouble() < model.weeklyFill[tier.ordinal()]) {
+                fill(player, day, tier, Period.WEEKLY, 4, 9);
+                sinks.weeklyFilled++;
             }
         }
-        player.unwanted.clear();
+    }
+
+    private void fill(SimPlayer player, int day, ProfessorRequests.Tier tier, Period period, int count, int slot) {
+        var request = new ProfessorRequests.Request(count, "", "", "normal", 0, "", false, "", Rarity.COMMON, tier.minPoints);
+        var reward = ProfessorRequests.reward(request, period, count, 0, "sim|" + day + "|" + slot, player.id);
+        ledger.mint(player, day, Map.of(MaterialId.RESONANCE_DUST, reward.dust()));
+        sinks.requestDust += reward.dust();
+        sinks.requestResearch += reward.research();
+        for (var c : reward.candies()) sinks.candies += c.count();
+        for (var t : reward.tickets()) sinks.ticketsByFloor[t.ordinal()]++;
+        sinks.filledByTier[tier.ordinal()]++;
+        player.standing += ProfessorRequests.standing(request, period);
     }
 
     /**

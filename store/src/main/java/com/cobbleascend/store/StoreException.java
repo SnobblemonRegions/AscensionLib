@@ -23,7 +23,9 @@ public final class StoreException extends RuntimeException {
         /** A voucher batch the store never minted (a forged or foreign item). */
         UNKNOWN_VOUCHER,
         /** An unbond named a Pokemon that is not the host of a Fuser bond. */
-        NOT_BONDED
+        NOT_BONDED,
+        /** A professor's request turn-in or reroll the board refuses; the message is for the player. */
+        REQUEST_REFUSED
     }
 
     private final Code code;
