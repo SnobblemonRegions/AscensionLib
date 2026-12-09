@@ -90,3 +90,30 @@ Rough expectation per lab: about 70-110 dust, 1.5-2 Facets, 0.15 Unique Fragment
   `ascensionlib_zone_tier: 3`, and a few lab species spawned in caves under the area (y 25-31) unmarked (tier 1 there; minor).
 - **Not verified:** the claim message and the look in a real client; the hut on steep slopes (terrain adaptation `none`); water from caves
   flooding rooms; a real guard battle and capture keeping tier 3 (the mark is in the Pokemon's saved data, which Cobblemon's codec keeps).
+
+## The look (overhaul, 2026-12-09)
+
+The owner found the first build plain (every room the same speckled white concrete). The rooms keep their sizes, doorways, jigsaws, containers
+and guards; only what is inside changed. The story: the **Meridian Research Annex**, a Resonance study lab, abandoned after a power surge drew
+every electric Pokemon nearby (hence the guards).
+
+- **One facility language** (`facility()` in `tools/laboratory_structures.py`): a gray skirting, a coloured wayfinding stripe, white panels
+  with gray pilasters every four blocks, a gray cornice, a two-tone 2x2 tiled floor, deepslate door frames.
+- **A colour per wing:** hub and core lab red, storage yellow, dorm light blue, server room cyan, containment purple; halls neutral with a white
+  guide line and a copper pipe run.
+- **Light:** waxed copper bulbs (lit; exposed and weathered ones glow dimmer) with some dead redstone lamps; screens of stained glass lit by sea
+  lanterns set in the wall behind them. Waxed, so nothing oxidises further and no redstone is needed to keep them lit.
+- **Set pieces:** a Poke Ball floor emblem in the hub and under the core lab's Resonance pod (copper ring, glass column, glowing core, coil);
+  a reception counter; the terminal wall with a red alarm screen; storage racks with a fallen one and a hazard-striped loading bay; bunks,
+  iron-door lockers and a rug in the dorm; rack rows and a monitor wall in the server room; two specimen tanks in containment, one broken open,
+  with an ooze trail to the door.
+- **Story signs** (waxed, so players cannot edit them): the hut's closure notice, the hub plaque and evacuation notice, LOG 114 at the terminal,
+  the server node, the cells, the dorm and the stores.
+- **Cave-ins:** a corner of the hub and of the core lab, and the webbed hall, have their ceiling cells left unset so the rock above shows over
+  a rubble pile.
+
+Checked: `tools/laboratory_preview.py` (seeds 0 to 11: no overlaps, doorways, ladder, one terminal), `LaboratoryDataTest`, and live on the
+integration server: `/place structure ascensionlib:laboratory` placed one whole, its signs read back with their text, the bulbs stayed lit,
+no jigsaw blocks were left and the containers kept their markers. `tools/laboratory_scene.py` + `tools/laboratory_view.html` draw any seed in
+3D without a client. Not yet seen in a real client (light levels and the cave-ins on real terrain).
+
