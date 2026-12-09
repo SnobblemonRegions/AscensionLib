@@ -67,6 +67,11 @@ public final class Simulation {
         public int researchReserveDust = 1500, researchReserveFacets = 30, researchReserveMarks = 5;
         /** Sim-only: every research grant scaled to this percent (at least 1 point), to size the provisional numbers before the owner picks. */
         public int researchGrantPercent = 100;
+        /**
+         * Research Beacons (owner, 2026-12-08): on a play day a player with a fully researched raid species crafts and lights one with this chance
+         * (at most one a day, the domain's rule), and wins it with {@code beaconWinRate}: a win pays one Boss Sample of the species.
+         */
+        public double beaconUseChance = 0.5, beaconWinRate = 0.7;
     }
 
     private final long seed;

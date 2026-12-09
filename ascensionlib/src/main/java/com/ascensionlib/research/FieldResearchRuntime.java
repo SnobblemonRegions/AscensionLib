@@ -49,6 +49,7 @@ public final class FieldResearchRuntime {
         ResearchJournal.install();
         ResearchWeb.register();
         ResearchSerums.register();
+        ResearchBeacon.register();
         ResearchBench.register();
         BenchWeb.register();
     }
@@ -122,6 +123,36 @@ public final class FieldResearchRuntime {
         } catch (RuntimeException failure) {
             LOG.warn("Raid catch chance for {} on {} failed; using the base chance: {}", player, speciesId, failure.toString());
             return fallback;
+        }
+    }
+
+    /** A player's research level (0 to 4) on the family of a species; 0 when the library is not running, the species is unknown or it fails. */
+    public static int familyLevel(UUID player, String speciesId) {
+        try {
+            var store = store();
+            if (player == null || store.isEmpty()) return 0;
+            String species = ResearchCatalog.resolve(speciesId).orElse(null);
+            if (species == null) return 0;
+            var catalog = ResearchCatalog.get();
+            var family = catalog.familyOf(species);
+            return family.isEmpty() ? 0 : store.get().researchLedger(player).familyLevel(catalog, family.get().id());
+        } catch (RuntimeException failure) {
+            LOG.warn("Family level for {} on {} failed: {}", player, speciesId, failure.toString());
+            return 0;
+        }
+    }
+
+    /** Whether a player has a species fully researched: family level 4 and 100% boss research on it (follow-up decision 2). */
+    public static boolean fullyResearched(UUID player, String speciesId) {
+        try {
+            var store = store();
+            if (player == null || store.isEmpty()) return false;
+            String species = ResearchCatalog.resolve(speciesId).orElse(null);
+            if (species == null) return false;
+            return FieldResearch.fullyResearched(familyLevel(player, species), store.get().researchLedger(player).bossPercentOf(species));
+        } catch (RuntimeException failure) {
+            LOG.warn("Full research for {} on {} failed: {}", player, speciesId, failure.toString());
+            return false;
         }
     }
 

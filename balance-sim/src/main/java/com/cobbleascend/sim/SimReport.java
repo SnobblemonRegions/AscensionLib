@@ -179,6 +179,8 @@ public final class SimReport {
         }
         md.append(String.format(Locale.ROOT, "At the end: %.1f families at level 4 and %.1f raid bosses at 100%% boss research per researcher.%n",
                 (double) s.familiesAtLevel4 / researchers, (double) s.bossComplete / researchers));
+        md.append(String.format(Locale.ROOT, "Research Beacons: %d lit, %d won (%.3f a researcher a day); they burnt %.0f dust and %.2f facets per researcher per day.%n",
+                s.beacons, s.beaconWins, s.beacons / perDay, s.beaconDust / perDay, s.beaconFacets / perDay));
     }
 
     private static String num(double v) { return Double.isNaN(v) ? "never" : String.format(Locale.ROOT, "%.1f", v); }

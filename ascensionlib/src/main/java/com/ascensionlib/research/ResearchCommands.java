@@ -73,8 +73,25 @@ public final class ResearchCommands {
                                                 .executes(ctx -> arm(ctx.getSource(), StringArgumentType.getString(ctx, "serum"), species(ctx),
                                                         StringArgumentType.getString(ctx, "stat"), StringArgumentType.getString(ctx, "stat2"))))))))
                 .then(Commands.literal("disarm").then(Commands.argument("species", ResourceLocationArgument.id()).suggests(SPECIES)
-                        .executes(ctx -> disarm(ctx.getSource(), species(ctx)))));
+                        .executes(ctx -> disarm(ctx.getSource(), species(ctx)))))
+                .then(beacon());
     }
+
+    /** {@code research beacon [craft | light <species> | join <player> | start | cancel | leave]}: the Research Beacon. */
+    private static LiteralArgumentBuilder<CommandSourceStack> beacon() {
+        return Commands.literal("beacon")
+                .executes(ctx -> { var text = ResearchBeacon.status(ctx.getSource().getPlayerOrException()); ctx.getSource().sendSuccess(() -> text, false); return 1; })
+                .then(Commands.literal("craft").executes(ctx -> report(ctx.getSource(), ResearchBeacon.craft(ctx.getSource().getPlayerOrException()))))
+                .then(Commands.literal("light").then(Commands.argument("species", ResourceLocationArgument.id()).suggests(SPECIES)
+                        .executes(ctx -> report(ctx.getSource(), ResearchBeacon.light(ctx.getSource().getPlayerOrException(), known(species(ctx)))))))
+                .then(Commands.literal("join").then(Commands.argument("owner", StringArgumentType.word())
+                        .executes(ctx -> report(ctx.getSource(), ResearchBeacon.join(ctx.getSource().getPlayerOrException(),
+                                StringArgumentType.getString(ctx, "owner"))))))
+                .then(Commands.literal("start").executes(ctx -> report(ctx.getSource(), ResearchBeacon.start(ctx.getSource().getPlayerOrException()))))
+                .then(Commands.literal("cancel").executes(ctx -> report(ctx.getSource(), ResearchBeacon.cancel(ctx.getSource().getPlayerOrException()))))
+                .then(Commands.literal("leave").executes(ctx -> report(ctx.getSource(), ResearchBeacon.leave(ctx.getSource().getPlayerOrException()))));
+    }
+
 
     private static final com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> SERUM =
             (ctx, builder) -> SharedSuggestionProvider.suggest(new String[] {"floor", "focus", "prime"}, builder);
@@ -260,7 +277,7 @@ public final class ResearchCommands {
 
     private static int report(CommandSourceStack source, ResearchSerums.Result result) {
         if (!result.ok()) return fail(source, result.message());
-        source.sendSuccess(() -> Component.literal(result.message()).withStyle(ChatFormatting.AQUA), false);
+        if (!result.message().isEmpty()) source.sendSuccess(() -> Component.literal(result.message()).withStyle(ChatFormatting.AQUA), false);
         return 1;
     }
 
