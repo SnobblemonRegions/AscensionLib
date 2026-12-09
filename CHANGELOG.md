@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.4.0+fabric (2026-12-09)
 
 ### New
 - The Reclaimer: craft one (iron, a hopper, a composter and redstone) and place it. It is the professor's request board: three daily requests and a weekly one ask for Pokemon ("2 of the Pidgey family, level 20 or higher, caught in a Great Ball"). Hand in Pokemon that fit to fill a request for Resonance Dust, research, Cobblemon candies and, from Hard requests up, capture tickets. Harder requests pay more. Your own catches count in full, traded Pokemon half. Swap a request you do not like for dust (the price doubles each time that day). Filling requests raises your rank with the professor, from Field Assistant to Professor's Partner: higher ranks get harder, better-paid requests and a fourth daily one. A shiny, upgraded, promoted, fused or Unique Pokemon asks you to confirm twice. Handed-in Pokemon are gone for good.
 - The Wager Altar: craft one (gold blocks, an enchanting table and obsidian), place it, and stake surplus materials on Bronze, Silver or Gold. The odds and every prize are on its page before you stake: Scouters, Respec items, capture tickets and, on servers with CobbleDollars, CobbleDollars.
 - Capture tickets (Rare, Epic and Legendary) from the Altar: right-click one to arm it. Your next wild catch below its rarity is raised to it and the ticket is used; a catch that is already that rare keeps the ticket. Never on raid bosses, eggs or gifts.
 - Both pages need SnobblemonServer 2.31.0.
+- A Transcendent's inspect page now shows the exact power it grants (Core, Clutch, Twist, Rider, Drawback), the same words the Fuser showed before the bond. Needs SnobblemonServer 2.31.0 for the card.
 
 ## 1.3.0+fabric (2026-12-09)
 
