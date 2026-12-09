@@ -48,6 +48,9 @@ public final class Sinks {
 
     /** What the sinks did over a run. */
     public static final class Stats {
+        /** The Professor's Requests: filled by tier, dust and research paid, tickets by floor, candies, dust spent on rerolls, final ranks. */
+        public final long[] filledByTier = new long[5], ticketsByFloor = new long[6], finalRanks = new long[6];
+        public long requestDust, requestResearch, candies, rerollDust, rerolls, weeklyFilled;
         public long reclaimed, reclaimedDust, plays, stakedDust, stakedFacets, stakedCores, stakedApex, small, big, jackpots;
         public double stakeValue, prizeValue;
         public final long[] playsByTier = new long[TIERS.length];

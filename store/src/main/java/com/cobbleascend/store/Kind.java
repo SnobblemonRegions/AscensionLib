@@ -8,5 +8,7 @@ public enum Kind {
     /** Field Research (docs/FIELD-RESEARCH-DESIGN.md): research and bound items, Bench studies, serums. */
     RESEARCH, RESEARCH_STUDY, SERUM,
     /** The Reclaimer and the Wager Altar (docs/RECLAIMER-AND-ALTAR.md). */
-    RECLAIM, ALTAR
+    RECLAIM, ALTAR,
+    /** The Professor's Requests at the Reclaimer (docs/PROFESSOR-REQUESTS.md): a turn-in, a reroll. */
+    PROFESSOR_TURN_IN, PROFESSOR_REROLL
 }

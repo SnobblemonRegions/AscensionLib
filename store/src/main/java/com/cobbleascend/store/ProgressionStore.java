@@ -251,6 +251,8 @@ public final class ProgressionStore implements AutoCloseable {
             createResearchTables();
             // The Wager Altar's undelivered prizes: an extra table with no version bump, like the ones above.
             createAltarTable();
+            // The Professor's Requests: extra tables with no version bump, like the ones above.
+            createProfessorTables();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -319,6 +321,54 @@ public final class ProgressionStore implements AutoCloseable {
                         created_at INTEGER NOT NULL,
                         PRIMARY KEY(play_id, idx)) STRICT""");
             statement.execute("CREATE INDEX IF NOT EXISTS altar_undelivered ON altar_plays(player_id, delivered)");
+        }
+    }
+
+    private void createProfessorTables() throws SQLException {
+        try (var statement = db.createStatement()) {
+            // one row per board slot and period: the request as generated (ProfessorRequests.Request.encode), its progress, and when it was filled
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS professor_board(
+                        player_id TEXT NOT NULL,
+                        period_kind TEXT NOT NULL,
+                        period INTEGER NOT NULL,
+                        slot INTEGER NOT NULL,
+                        reroll INTEGER NOT NULL DEFAULT 0 CHECK(reroll >= 0),
+                        spec TEXT NOT NULL,
+                        own INTEGER NOT NULL DEFAULT 0 CHECK(own >= 0),
+                        traded INTEGER NOT NULL DEFAULT 0 CHECK(traded >= 0),
+                        filled_at INTEGER,
+                        PRIMARY KEY(player_id, period_kind, period, slot)) STRICT""");
+            // every Pokemon ever handed in: the primary key is the hard guarantee that one Pokemon is never counted twice
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS professor_turnins(
+                        pokemon_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        period_kind TEXT NOT NULL,
+                        period INTEGER NOT NULL,
+                        slot INTEGER NOT NULL,
+                        species TEXT NOT NULL,
+                        own INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL) STRICT""");
+            statement.execute("CREATE INDEX IF NOT EXISTS professor_turnins_slot ON professor_turnins(player_id, period_kind, period, slot)");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS professor_standing(
+                        player_id TEXT PRIMARY KEY,
+                        points INTEGER NOT NULL CHECK(points >= 0),
+                        filled INTEGER NOT NULL DEFAULT 0 CHECK(filled >= 0)) STRICT""");
+            // item rewards (capture tickets, candies) waiting to reach the player, like the altar's prizes
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS professor_rewards(
+                        op_id TEXT NOT NULL,
+                        idx INTEGER NOT NULL,
+                        player_id TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        item TEXT NOT NULL,
+                        amount INTEGER NOT NULL CHECK(amount > 0),
+                        delivered INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL,
+                        PRIMARY KEY(op_id, idx)) STRICT""");
+            statement.execute("CREATE INDEX IF NOT EXISTS professor_undelivered ON professor_rewards(player_id, delivered)");
         }
     }
 
@@ -1598,6 +1648,317 @@ public final class ProgressionStore implements AutoCloseable {
             }
             return null;
         });
+    }
+
+
+    // ---- the Professor's Requests (docs/PROFESSOR-REQUESTS.md) --------------------------------------------------------------------------------
+
+    /** One slot of a player's board this period: its request, how many Pokemon are in (caught by the player, or not), and whether it was filled. */
+    public record BoardSlot(ProfessorRequests.Period period, long periodNumber, int slot, int reroll, ProfessorRequests.Request request, int own,
+                            int traded, boolean filled) {
+        public int handedIn() { return own + traded; }
+        public int remaining() { return Math.max(0, request.count() - own - traded); }
+    }
+
+    /** A player's standing with the professor: points, rank and requests filled. */
+    public record Standing(long points, int rank, long filled) {}
+
+    /** One Pokemon handed in: its species (research goes to it) and whether the player caught it. */
+    public record TurnIn(UUID pokemonId, String species, boolean ownCatch) {}
+
+    /** An item reward of a filled request (a capture ticket floor, or a candy item path) not yet confirmed in the player's hands. */
+    public record ProfessorReward(UUID operationId, int index, String kind, String item, int amount) {}
+
+    /** The UTC epoch day of the store's clock: the board's periods are counted from it. */
+    public long epochDay() { return budgetDay(); }
+
+    public synchronized Standing professorStanding(UUID playerId) {
+        return read(() -> loadStanding(playerId));
+    }
+
+    /**
+     * The player's board for the current day and week, generating any slot not posted yet from {@code pool} (the species a request may name). A slot
+     * is posted once per period and then kept as it is, so a change to the pool or a rank-up mid-day never rewrites a request already shown.
+     */
+    public synchronized List<BoardSlot> professorBoard(UUID playerId, List<ProfessorRequests.SpeciesInfo> pool) {
+        Objects.requireNonNull(pool);
+        return transaction(() -> {
+            long day = budgetDay();
+            int rank = loadStanding(playerId).rank();
+            var out = new ArrayList<BoardSlot>();
+            for (var period : ProfessorRequests.Period.values()) {
+                long number = period.of(day);
+                int slots = period == ProfessorRequests.Period.DAILY ? ProfessorRequests.dailySlots(rank) : 1;
+                for (int slot = 0; slot < slots; slot++) {
+                    var have = loadSlot(playerId, period, number, slot);
+                    if (have == null && !pool.isEmpty()) {
+                        var request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, 0), period,
+                                ProfessorRequests.targetTier(period, slot, rank), pool);
+                        try (var statement = db.prepareStatement(
+                                "INSERT INTO professor_board(player_id, period_kind, period, slot, reroll, spec) VALUES(?, ?, ?, ?, 0, ?)")) {
+                            statement.setString(1, playerId.toString());
+                            statement.setString(2, period.id);
+                            statement.setLong(3, number);
+                            statement.setInt(4, slot);
+                            statement.setString(5, request.encode());
+                            statement.executeUpdate();
+                        }
+                        have = new BoardSlot(period, number, slot, 0, request, 0, 0, false);
+                    }
+                    if (have != null) out.add(have);
+                }
+            }
+            return out;
+        });
+    }
+
+    /**
+     * Puts {@code request} in one slot of the current period, replacing what was posted there, unless Pokemon were already handed in for it
+     * (REQUEST_REFUSED). With {@code reset} the slot's progress is wiped too (the Pokemon handed in stay counted, so they can never count again).
+     * For tests and admins: players only ever get generated requests.
+     */
+    public synchronized void postProfessorRequest(UUID playerId, ProfessorRequests.Period period, int slot, ProfessorRequests.Request request,
+                                                  boolean reset) {
+        Objects.requireNonNull(period);
+        Objects.requireNonNull(request);
+        transaction(() -> {
+            long number = period.of(budgetDay());
+            var have = loadSlot(playerId, period, number, slot);
+            if (have != null && !reset && (have.handedIn() > 0 || have.filled()))
+                throw new StoreException(Code.REQUEST_REFUSED, "Pokemon are already handed in for that request.");
+            try (var statement = db.prepareStatement(have == null
+                    ? "INSERT INTO professor_board(spec, player_id, period_kind, period, slot, reroll) VALUES(?, ?, ?, ?, ?, 0)"
+                    : "UPDATE professor_board SET spec = ?, own = 0, traded = 0, filled_at = NULL WHERE player_id = ? AND period_kind = ? AND period = ? AND slot = ?")) {
+                statement.setString(1, request.encode());
+                statement.setString(2, playerId.toString());
+                statement.setString(3, period.id);
+                statement.setLong(4, number);
+                statement.setInt(5, slot);
+                statement.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    /** How many rerolls the player has bought this period (each doubles the next one's price). */
+    public synchronized int professorRerolls(UUID playerId, ProfessorRequests.Period period) {
+        return read(() -> counter(playerId, "professor_reroll_" + period.id, period.of(budgetDay())));
+    }
+
+    /**
+     * Swaps one untouched request of the current period for a new one, for {@link ProfessorRequests#rerollCost} dust, in one transaction. A request
+     * with Pokemon already handed in, or filled, cannot be rerolled (REQUEST_REFUSED).
+     */
+    public synchronized Outcome rerollProfessorRequest(UUID operationId, UUID playerId, ProfessorRequests.Period period, int slot,
+                                                       List<ProfessorRequests.SpeciesInfo> pool, long expectedWalletRevision) {
+        Objects.requireNonNull(period);
+        return run(operationId, "PROFESSOR_REROLL|" + playerId + "|" + period.id + "|" + slot + "|" + expectedWalletRevision, () -> {
+            long number = period.of(budgetDay());
+            var have = loadSlot(playerId, period, number, slot);
+            if (have == null) throw new StoreException(Code.REQUEST_REFUSED, "That request is no longer on your board.");
+            if (have.filled()) throw new StoreException(Code.REQUEST_REFUSED, "That request is already filled.");
+            if (have.handedIn() > 0) throw new StoreException(Code.REQUEST_REFUSED, "Pokemon are already handed in for that request.");
+            if (pool.isEmpty()) throw new StoreException(Code.REQUEST_REFUSED, "The professor has nothing else to ask for.");
+            var before = loadWallet(playerId);
+            if (expectedWalletRevision != CraftRequest.ANY_REVISION && before.revision() != expectedWalletRevision)
+                throw new StoreException(Code.STALE_WALLET, "Wallet changed since it was shown");
+            String counter = "professor_reroll_" + period.id;
+            var cost = Map.of(MaterialId.RESONANCE_DUST, ProfessorRequests.rerollCost(period, counter(playerId, counter, number)));
+            var after = before.debit(cost);
+            int rank = loadStanding(playerId).rank();
+            var request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, have.reroll() + 1), period,
+                    ProfessorRequests.targetTier(period, slot, rank), pool);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveWallet(playerId, before, after);
+            bumpCounter(playerId, counter, number, 1);
+            try (var statement = db.prepareStatement(
+                    "UPDATE professor_board SET reroll = reroll + 1, spec = ? WHERE player_id = ? AND period_kind = ? AND period = ? AND slot = ?")) {
+                statement.setString(1, request.encode());
+                statement.setString(2, playerId.toString());
+                statement.setString(3, period.id);
+                statement.setLong(4, number);
+                statement.setInt(5, slot);
+                statement.executeUpdate();
+            }
+            return new Fresh(Kind.PROFESSOR_REROLL, playerId, null, null, after, cost, 0).moved(cost, Map.of(), "professor:reroll:" + period.id + ":" + slot);
+        });
+    }
+
+    /**
+     * Hands Pokemon in for one request of the current period. The caller has checked each Pokemon against the request with the live Pokemon
+     * ({@link ProfessorRequests#unmet}); this records them, refusing a Pokemon handed in before (by anyone), more Pokemon than the request still needs,
+     * or a filled request. When the request fills, it pays in the same transaction: dust to the wallet, research to the handed-in species, standing,
+     * and item rewards written undelivered ({@link #undeliveredProfessorRewards}). The reward is {@link ProfessorRequests#reward} seeded with the
+     * operation, so the caller recomputes it with {@link #professorReward}. The caller removes the Pokemon afterwards.
+     */
+    public synchronized Outcome turnInProfessorRequest(UUID operationId, UUID playerId, ProfessorRequests.Period period, int slot, List<TurnIn> pokemon,
+                                                       ResearchFamilies.Catalog catalog) {
+        Objects.requireNonNull(period);
+        if (pokemon.isEmpty()) throw new StoreException(Code.REQUEST_REFUSED, "Choose Pokemon to hand in.");
+        var canonical = new StringBuilder("PROFESSOR_TURN_IN|").append(playerId).append('|').append(period.id).append('|').append(slot);
+        for (var p : pokemon) canonical.append('|').append(p.pokemonId()).append(':').append(p.species()).append(':').append(p.ownCatch());
+        return run(operationId, canonical.toString(), () -> {
+            long number = period.of(budgetDay());
+            var have = loadSlot(playerId, period, number, slot);
+            if (have == null) throw new StoreException(Code.REQUEST_REFUSED, "That request is no longer on your board.");
+            if (have.filled()) throw new StoreException(Code.REQUEST_REFUSED, "That request is already filled.");
+            if (pokemon.size() > have.remaining())
+                throw new StoreException(Code.REQUEST_REFUSED, "That request needs only " + have.remaining() + " more.");
+            var seen = new HashSet<UUID>();
+            for (var p : pokemon) {
+                if (!seen.add(p.pokemonId())) throw new StoreException(Code.REQUEST_REFUSED, "The same Pokemon was listed twice.");
+                try (var statement = db.prepareStatement("SELECT 1 FROM professor_turnins WHERE pokemon_id = ?")) {
+                    statement.setString(1, p.pokemonId().toString());
+                    try (var rows = statement.executeQuery()) {
+                        if (rows.next()) throw new StoreException(Code.REQUEST_REFUSED, "One of those Pokemon was handed in before.");
+                    }
+                }
+            }
+            long now = options.clock().millis();
+            int own = have.own(), traded = have.traded();
+            for (var p : pokemon) {
+                try (var statement = db.prepareStatement("INSERT INTO professor_turnins(pokemon_id, player_id, period_kind, period, slot, species, own,"
+                        + " created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    statement.setString(1, p.pokemonId().toString());
+                    statement.setString(2, playerId.toString());
+                    statement.setString(3, period.id);
+                    statement.setLong(4, number);
+                    statement.setInt(5, slot);
+                    statement.setString(6, p.species());
+                    statement.setInt(7, p.ownCatch() ? 1 : 0);
+                    statement.setLong(8, now);
+                    statement.executeUpdate();
+                }
+                if (p.ownCatch()) own++;
+                else traded++;
+            }
+            boolean fills = own + traded >= have.request().count();
+            try (var statement = db.prepareStatement("UPDATE professor_board SET own = ?, traded = ?, filled_at = ? WHERE player_id = ? AND period_kind = ?"
+                    + " AND period = ? AND slot = ?")) {
+                statement.setInt(1, own);
+                statement.setInt(2, traded);
+                if (fills) statement.setLong(3, now);
+                else statement.setNull(3, Types.INTEGER);
+                statement.setString(4, playerId.toString());
+                statement.setString(5, period.id);
+                statement.setLong(6, number);
+                statement.setInt(7, slot);
+                statement.executeUpdate();
+            }
+            var gained = Map.<MaterialId, Long>of();
+            MaterialWallet after = null;
+            String detail = "professor:" + period.id + ":" + slot + ":+" + pokemon.size();
+            if (fills) {
+                var reward = ProfessorRequests.reward(have.request(), period, own, traded, operationId.toString(), playerId);
+                gained = Map.of(MaterialId.RESONANCE_DUST, reward.dust());
+                var before = loadWallet(playerId);
+                after = before.credit(gained);
+                options.faults().at(Faults.Point.AFTER_VALIDATION);
+                saveWallet(playerId, before, after);
+                // research: shared across the handed-in Pokemon's species, the remainder to the first; species without a family get none
+                var species = new ArrayList<String>();
+                try (var statement = db.prepareStatement("SELECT species FROM professor_turnins WHERE player_id = ? AND period_kind = ? AND period = ?"
+                        + " AND slot = ? ORDER BY created_at, pokemon_id")) {
+                    statement.setString(1, playerId.toString());
+                    statement.setString(2, period.id);
+                    statement.setLong(3, number);
+                    statement.setInt(4, slot);
+                    try (var rows = statement.executeQuery()) { while (rows.next()) species.add(rows.getString(1)); }
+                }
+                var known = species.stream().map(ResearchFamilies::normalise).filter(s -> s != null && catalog.knows(s)).toList();
+                for (int i = 0; i < known.size(); i++) {
+                    int share = reward.research() / known.size() + (i == 0 ? reward.research() % known.size() : 0);
+                    if (share > 0) creditResearch(playerId, catalog, known.get(i), share);
+                }
+                int earned = ProfessorRequests.standing(have.request(), period);
+                try (var statement = db.prepareStatement("INSERT INTO professor_standing(player_id, points, filled) VALUES(?, ?, 1)"
+                        + " ON CONFLICT(player_id) DO UPDATE SET points = points + excluded.points, filled = filled + 1")) {
+                    statement.setString(1, playerId.toString());
+                    statement.setLong(2, earned);
+                    statement.executeUpdate();
+                }
+                int index = 0;
+                for (var ticket : reward.tickets()) insertProfessorReward(operationId, index++, playerId, "ticket", ticket.id(), 1, now);
+                for (var candy : reward.candies()) insertProfessorReward(operationId, index++, playerId, "candy", candy.item(), candy.count(), now);
+                detail = "professor:" + period.id + ":" + slot + ":filled:" + have.request().tier().name().toLowerCase(Locale.ROOT);
+            }
+            return new Fresh(Kind.PROFESSOR_TURN_IN, playerId, null, null, after, gained, 0).moved(Map.of(), gained, detail);
+        });
+    }
+
+    /** The reward the turn-in with this operation paid, if it filled the request: the same seeded roll {@link #turnInProfessorRequest} made. */
+    public static ProfessorRequests.Reward professorReward(UUID operationId, UUID playerId, BoardSlot filled) {
+        return ProfessorRequests.reward(filled.request(), filled.period(), filled.own(), filled.traded(), operationId.toString(), playerId);
+    }
+
+    private void insertProfessorReward(UUID operationId, int index, UUID playerId, String kind, String item, int amount, long now) throws SQLException {
+        try (var statement = db.prepareStatement("INSERT INTO professor_rewards(op_id, idx, player_id, kind, item, amount, delivered, created_at)"
+                + " VALUES(?, ?, ?, ?, ?, ?, 0, ?)")) {
+            statement.setString(1, operationId.toString());
+            statement.setInt(2, index);
+            statement.setString(3, playerId.toString());
+            statement.setString(4, kind);
+            statement.setString(5, item);
+            statement.setInt(6, amount);
+            statement.setLong(7, now);
+            statement.executeUpdate();
+        }
+    }
+
+    /** The player's request item rewards never confirmed delivered, oldest first. */
+    public synchronized List<ProfessorReward> undeliveredProfessorRewards(UUID playerId) {
+        return read(() -> {
+            var out = new ArrayList<ProfessorReward>();
+            try (var statement = db.prepareStatement(
+                    "SELECT op_id, idx, kind, item, amount FROM professor_rewards WHERE player_id = ? AND delivered = 0 ORDER BY created_at, op_id, idx")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next())
+                        out.add(new ProfessorReward(UUID.fromString(rows.getString(1)), rows.getInt(2), rows.getString(3), rows.getString(4), rows.getInt(5)));
+                }
+            }
+            return out;
+        });
+    }
+
+    /** Records that one request item reward reached the player. Safe to repeat. */
+    public synchronized void markProfessorRewardDelivered(UUID operationId, int index) {
+        transaction(() -> {
+            try (var statement = db.prepareStatement("UPDATE professor_rewards SET delivered = 1 WHERE op_id = ? AND idx = ?")) {
+                statement.setString(1, operationId.toString());
+                statement.setInt(2, index);
+                statement.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    private Standing loadStanding(UUID playerId) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT points, filled FROM professor_standing WHERE player_id = ?")) {
+            statement.setString(1, playerId.toString());
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) return new Standing(0, 0, 0);
+                long points = rows.getLong(1);
+                return new Standing(points, ProfessorRequests.rankOf(points), rows.getLong(2));
+            }
+        }
+    }
+
+    private BoardSlot loadSlot(UUID playerId, ProfessorRequests.Period period, long number, int slot) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT reroll, spec, own, traded, filled_at FROM professor_board WHERE player_id = ? AND period_kind = ?"
+                + " AND period = ? AND slot = ?")) {
+            statement.setString(1, playerId.toString());
+            statement.setString(2, period.id);
+            statement.setLong(3, number);
+            statement.setInt(4, slot);
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) return null;
+                rows.getLong(5);
+                boolean filled = !rows.wasNull();
+                return new BoardSlot(period, number, slot, rows.getInt(1), ProfessorRequests.Request.decode(rows.getString(2)), rows.getInt(3),
+                        rows.getInt(4), filled);
+            }
+        }
     }
 
     private int threatCount(UUID playerId, String counter) throws SQLException {
