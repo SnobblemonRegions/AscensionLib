@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.4.0+fabric (2026-12-09)
 
 ### New
 - The Reclaimer: craft one (iron, a hopper, a composter and redstone), place it, and turn Pokemon you do not want into Resonance Dust. What a Pokemon pays depends only on its rarity (Common 3 up to Radiant 1,500). The first 20 each day pay in full, then 25%. Pick from your party and PC on its page; a shiny, upgraded, promoted, fused or Unique Pokemon asks you to confirm twice. Reclaimed Pokemon are released for good.
 - The Wager Altar: craft one (gold blocks, an enchanting table and obsidian), place it, and stake surplus materials on Bronze, Silver or Gold. The odds and every prize are on its page before you stake: Scouters, Respec items, capture tickets and, on servers with CobbleDollars, CobbleDollars.
 - Capture tickets (Rare, Epic and Legendary) from the Altar: right-click one to arm it. Your next wild catch below its rarity is raised to it and the ticket is used; a catch that is already that rare keeps the ticket. Never on raid bosses, eggs or gifts.
 - Both pages need SnobblemonServer 2.30.0.
+- A Transcendent's inspect page now shows the exact power it grants (Core, Clutch, Twist, Rider, Drawback), the same words the Fuser showed before the bond. Needs SnobblemonServer 2.31.0 for the card.
 
 ## 1.3.0+fabric (2026-12-09)
 
