@@ -50,8 +50,9 @@ final class AscendWiring {
 
     private record SweepJob(UUID player, Pokemon pokemon) {}
 
+    /** {@code ticketable}: a wild catch (not a raid boss) that the catcher's armed capture ticket may raise. */
     private record PendingAcquisition(Pokemon pokemon, UUID owner, Origin origin, boolean rollRarity, int tier,
-                                      MinecraftServer server, int queuedTick) {}
+                                      MinecraftServer server, int queuedTick, boolean ticketable) {}
 
     void register() {
         ServerLifecycleEvents.SERVER_STARTING.register(started -> server = started);
@@ -98,7 +99,10 @@ final class AscendWiring {
             int tier = ProfileZones.tierOf(event.getPokemon(), event.getPlayer().level().dimension().location());
             if (tier < 1) return;
             var s = event.getPlayer().getServer();
-            if (s != null) s.execute(() -> queue(event.getPokemon(), event.getPlayer().getUUID(), Origin.of("wild_capture"), true, tier, s, true));
+            // a raid boss carries its tag only on the entity, which is gone by the time the profile is made: note it now
+            var entity = event.getPokemon().getEntity();
+            boolean raidBoss = entity != null && entity.getTags().contains("cobbleraids_raid_boss");
+            if (s != null) s.execute(() -> queue(event.getPokemon(), event.getPlayer().getUUID(), Origin.of("wild_capture"), true, tier, s, true, !raidBoss));
         });
         // Anything else that lands in a player's party or PC (a starter, a shop, a crate, a command, a reward) is profiled at GIFT_TIER. The event
         // also fires on every PC/party move and for captures and hatches, so finishAcquisitions waits a few ticks for the capture/hatch hook to
@@ -143,6 +147,8 @@ final class AscendWiring {
             if (benchTest != null) dispatcher.register(benchTest);
             var beaconTest = com.ascensionlib.research.BeaconTestCommand.node();
             if (beaconTest != null) dispatcher.register(beaconTest);
+            var stationTest = com.ascensionlib.station.StationTestCommand.node();
+            if (stationTest != null) dispatcher.register(stationTest);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }
@@ -233,6 +239,10 @@ final class AscendWiring {
 
     /** {@code overrides}: a capture or hatch replaces a waiting gift entry for the same Pokemon; a gift never replaces anything. */
     private void queue(Pokemon pokemon, UUID owner, Origin origin, boolean rollRarity, int tier, MinecraftServer s, boolean overrides) {
+        queue(pokemon, owner, origin, rollRarity, tier, s, overrides, false);
+    }
+
+    private void queue(Pokemon pokemon, UUID owner, Origin origin, boolean rollRarity, int tier, MinecraftServer s, boolean overrides, boolean ticketable) {
         if (service() == null) {
             LOG.error("Progression is disabled; no profile created for {}", pokemon.getUuid());
             return;
@@ -241,7 +251,7 @@ final class AscendWiring {
             LOG.error("Acquisition queue full; profile not created for {}", pokemon.getUuid());
             return;
         }
-        var entry = new PendingAcquisition(pokemon, owner, origin, rollRarity, tier, s, s.getTickCount());
+        var entry = new PendingAcquisition(pokemon, owner, origin, rollRarity, tier, s, s.getTickCount(), ticketable);
         if (overrides) pending.put(pokemon.getUuid(), entry); else pending.putIfAbsent(pokemon.getUuid(), entry);
     }
 
@@ -265,8 +275,11 @@ final class AscendWiring {
             var service = service();
             if (service == null) continue;
             try {
-                var profile = service.acquire(item.pokemon(), item.origin(), item.rollRarity(), item.tier());
                 var owner = s.getPlayerList().getPlayer(item.owner());
+                // an armed capture ticket raises a wild catch below its floor (docs/RECLAIMER-AND-ALTAR.md); otherwise the usual rating
+                var profile = item.ticketable() && item.rollRarity() && owner != null
+                        ? com.ascensionlib.station.CaptureTickets.acquireWithTicket(service, owner, item.pokemon(), item.origin(), item.tier()) : null;
+                if (profile == null) profile = service.acquire(item.pokemon(), item.origin(), item.rollRarity(), item.tier());
                 BalanceLog.acquired(item.owner(), owner == null ? null : owner.level().dimension().location().toString(), item.tier(), item.pokemon(), profile);
                 LOG.info("acquired {} Pokemon {} ({}): {} slots {}", item.origin().kind(), item.pokemon().getUuid(),
                         profile.rarity().id(), profile.ordinarySlots().size(),
