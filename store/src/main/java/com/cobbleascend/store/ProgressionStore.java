@@ -1459,6 +1459,83 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    /** The {@code research_days} counter of Beacons used, per player and UTC day. */
+    public static final String BEACON_COUNTER = FieldResearch.Item.BEACON.id;
+
+    /**
+     * Crafts one Research Beacon (owner, 2026-12-08): needs level 4 on some family; the wallet pays {@link FieldResearch#BEACON_COST} and the Beacon is
+     * credited as a bound research item (never the wallet, so never tradable: decision 12), in one transaction.
+     */
+    public synchronized Outcome craftBeacon(UUID operationId, UUID playerId, ResearchFamilies.Catalog catalog, long expectedWalletRevision) {
+        return run(operationId, "BEACON_CRAFT|" + playerId + "|" + expectedWalletRevision, () -> {
+            var check = FieldResearch.beaconCraftCheck(loadResearch(playerId).highestLevel(catalog));
+            if (check != FieldResearch.BeaconCraftCheck.OK) throw new ResearchException(ResearchException.Reason.BEACON, check.name());
+            var before = loadWallet(playerId);
+            if (expectedWalletRevision != CraftRequest.ANY_REVISION && before.revision() != expectedWalletRevision)
+                throw new StoreException(Code.STALE_WALLET, "Wallet changed since it was shown");
+            var after = before.debit(FieldResearch.BEACON_COST);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveWallet(playerId, before, after);
+            addItem(playerId, FieldResearch.Item.BEACON, "", 1);
+            return new Fresh(Kind.RESEARCH, playerId, null, null, after, FieldResearch.BEACON_COST, 0)
+                    .moved(FieldResearch.BEACON_COST, Map.of(), "craft:" + FieldResearch.Item.BEACON.id);
+        });
+    }
+
+    /** Whether these players (owner first) could light a Beacon for this species now; reads only. Unknown species: {@link ResearchException}. */
+    public synchronized FieldResearch.BeaconCheck beaconCheck(List<UUID> participants, ResearchFamilies.Catalog catalog, String species) {
+        String id = knownSpecies(catalog, species);
+        return read(() -> checkBeacon(participants, catalog, id));
+    }
+
+    /**
+     * Lights a Beacon (decision 12; owner, 2026-12-08): checks again, then takes one Beacon from the owner (first in the list) and uses today's
+     * Beacon of every participant, in one transaction. Call it once the raid has started, and end the raid if this throws: one attempt, win or lose.
+     */
+    public synchronized Outcome lightBeacon(UUID operationId, List<UUID> participants, ResearchFamilies.Catalog catalog, String species) {
+        String id = knownSpecies(catalog, species);
+        var players = List.copyOf(participants);
+        if (players.isEmpty()) throw new ResearchException(ResearchException.Reason.BEACON, FieldResearch.BeaconCheck.NO_PARTICIPANTS.name());
+        var owner = players.get(0);
+        var names = new StringBuilder();
+        players.forEach(p -> names.append(p).append(','));
+        return run(operationId, "BEACON_LIGHT|" + names + "|" + id, () -> {
+            var check = checkBeacon(players, catalog, id);
+            if (check != FieldResearch.BeaconCheck.OK) throw new ResearchException(ResearchException.Reason.BEACON, check.name());
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            takeItem(owner, FieldResearch.Item.BEACON, "", 1);
+            long day = FieldResearch.utcDay(options.clock().millis());
+            for (var p : players) bumpCounter(p, BEACON_COUNTER, day, 1);
+            return new Fresh(Kind.RESEARCH, owner, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), "beacon:" + id + ":" + players.size());
+        });
+    }
+
+    /**
+     * Pays one player for a won Beacon raid: one Boss Sample of its species (decision 12a; owner, 2026-12-08: every winner). Research is not paid: every
+     * participant already has the species fully researched, so it would only be wasted. Use one operation per (encounter, player).
+     */
+    public synchronized Outcome settleBeacon(UUID operationId, UUID playerId, ResearchFamilies.Catalog catalog, String species) {
+        String id = knownSpecies(catalog, species);
+        return run(operationId, "BEACON_WIN|" + playerId + "|" + id, () -> {
+            addItem(playerId, FieldResearch.Item.BOSS_SAMPLE, id, 1);
+            return new Fresh(Kind.RESEARCH, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), "beacon-win:" + id);
+        });
+    }
+
+    private FieldResearch.BeaconCheck checkBeacon(List<UUID> participants, ResearchFamilies.Catalog catalog, String species) throws SQLException {
+        if (participants == null || participants.isEmpty()) return FieldResearch.BeaconCheck.NO_PARTICIPANTS;
+        if (participants.size() > FieldResearch.BEACON_MAX_PLAYERS) return FieldResearch.BeaconCheck.TOO_MANY_PLAYERS;
+        var family = catalog.familyOf(species).map(ResearchFamilies.Family::id).orElse(species);
+        long day = FieldResearch.utcDay(options.clock().millis());
+        var standings = new ArrayList<FieldResearch.BeaconStanding>();
+        for (var p : participants) {
+            var ledger = loadResearch(p);
+            standings.add(new FieldResearch.BeaconStanding(p, ledger.familyLevel(catalog, family), ledger.bossPercentOf(species), counter(p, BEACON_COUNTER, day)));
+        }
+        int held = loadItems(participants.get(0), FieldResearch.Item.BEACON).getOrDefault("", 0);
+        return FieldResearch.beaconCheck(standings, held);
+    }
+
     /**
      * Arms a serum from the wallet for one family (decision 6 and follow-up 1): the player's research on that family must be the serum's level,
      * the chosen stats valid and distinct, and no serum already armed for it. The serum leaves the wallet in the same transaction.
