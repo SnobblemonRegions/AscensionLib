@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The Reclaimer is now the Professor's Request Desk, and looks the part. On servers with Polymer's resource pack it is a modelled field desk: a corkboard of request cards pinned up in the tier colours, a clipboard form, the FILED stamp, a green banker's lamp, a Poke Ball and two books, in vanilla wood that sits naturally beside your builds. The item shows the same desk in your inventory. Without the pack it is built from vanilla blocks in the same layout. Desks already placed change on their own.
+- New recipe: paper, a book and a lantern over three spruce slabs, on two dark oak logs. Desk items you already have keep working.
+
 ## 1.4.0+fabric (2026-12-09)
 
 ### New

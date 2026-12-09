@@ -17,11 +17,11 @@
                   }
                 },
                 "minecraft:custom_model_data": 8121,
-                "minecraft:custom_name": "{\"text\":\"Reclaimer\",\"color\":\"#7fd3c4\",\"italic\":false}",
+                "minecraft:custom_name": "{\"text\":\"Professor's Request Desk\",\"color\":\"#7fd3c4\",\"italic\":false}",
                 "minecraft:lore": [
                   "[\"\",{\"text\":\"RARE\",\"color\":\"#38ccef\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Tool\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
-                  "{\"text\":\"Place it on a block, then right-click it\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"to turn unwanted Pokemon into Resonance Dust.\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"Place it on a block, then right-click it to read\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"the Professor's requests and hand in Pokemon for rewards.\",\"color\":\"gray\",\"italic\":false}",
                   "{\"text\":\"Sneak and right-click with an empty hand to pick it up.\",\"color\":\"gray\",\"italic\":false}"
                 ]
               }

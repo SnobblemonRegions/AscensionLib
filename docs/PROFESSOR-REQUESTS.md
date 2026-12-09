@@ -98,6 +98,19 @@ about 129 dust per player per day (about 16% on top of the rest of a player's du
 month, 32 Legendary tickets across everyone in 90 days. Swaps burned 392k dust. Players reach Researcher or Senior Researcher; nobody reaches
 Professor's Partner in 90 days.
 
+## The desk
+
+Players know the station as the Professor's Request Desk; its id, tag key (`reclaimer`) and model number (8121) are unchanged. With Polymer's
+resource pack installed, the station is one item display of its own item in mode `none`, drawing the 3D model from `tools/desk_art.py`
+(the model's 16 texels fill the block from its floor; the corkboard rises to 1.7 blocks, so the name floats at 1.85). The model mixes vanilla
+`dark_oak_planks`, `spruce_planks` and `stripped_dark_oak_log` with three textures of ours under `textures/block/professor_desk_*`: the cork with
+its pinned cards (tier inks as on the page), the clipboard form, and a palette of shaded swatches the small parts sample. Without Polymer the
+desk is built from vanilla block displays in the same layout. `StationDisplays.sync` removes whichever parts the current look does not use, so
+adding or removing Polymer heals every placed desk.
+
+Look at the model without a client: `python -I tools/desk_art.py <dir>`, copy `tools/desk_preview.html` there with `vanilla/<name>.png` taken
+from a client jar, serve the folder and open `desk_preview.html?model=professor_desk.json`.
+
 ## Code
 
 - `domain/v1/ProfessorRequests`: conditions, tiers, generation, the reward table, ranks, swap prices (`ProfessorRequestsTest`).
