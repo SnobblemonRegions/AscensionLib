@@ -541,6 +541,9 @@ public final class ResearchBeacon {
 
     // ---- helpers -------------------------------------------------------------------------------------------------------------------------
 
+    /** Whether the player has a lit Beacon waiting in its lobby. */
+    static boolean lit(UUID player) { return LOBBIES.containsKey(player); }
+
     static boolean busy(UUID player) {
         for (var lobby : LOBBIES.values()) if (lobby.members.contains(player)) return true;
         for (var fight : FIGHTS.values()) if (fight.players().contains(player)) return true;

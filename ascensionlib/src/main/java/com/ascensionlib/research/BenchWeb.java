@@ -69,6 +69,14 @@ public final class BenchWeb {
             }
             return from(ResearchSerums.arm(player, kind.get(), family, stats));
         }));
+        on("ascension_bench_beacon_craft", (player, o) -> act(player, () -> from(ResearchBeacon.craft(player))));
+        on("ascension_bench_beacon_light", (player, o) -> act(player, () -> {
+            String species = WebUi.str(o, "species", 64);
+            if (species.isEmpty()) return note(false, "Choose a species to light the Beacon for.");
+            var lit = ResearchBeacon.light(player, species);
+            return lit.ok() ? note(true, "Beacon lit for " + FieldResearchRuntime.display(species) + ". Close the page: the lobby is in chat, and the boss comes in "
+                    + ResearchBeacon.LOBBY_TICKS / 20 + " seconds.") : from(lit);
+        }));
         on("ascension_bench_disarm", (player, o) -> act(player, () -> {
             String family = WebUi.str(o, "family", 64);
             return family.isEmpty() ? note(false, "Choose a family.") : from(ResearchSerums.disarm(player, family));
@@ -237,13 +245,23 @@ public final class BenchWeb {
     public record SerumCard(String id, String name, int level, int chosen, int floor, int perfect, String cost, int used, int limit, String period,
                             long resets, long held, boolean open) {}
 
-    public record Family(String id, String name, int level, String armed) {}
+    /**
+     * A line on the arming desk. {@code armable} is false for a line serums never work on (a legendary line, Ditto's), which is listed only for its
+     * Beacon; {@code bosses} are its species that have a CobbleRaids raid, for the Beacon tab.
+     */
+    public record Family(String id, String name, int level, String armed, boolean armable, List<Boss> bosses) {}
+
+    /** A raid species of a line: ready to light a Beacon for, or {@code why} not. */
+    public record Boss(String id, String name, boolean ready, String why) {}
+
+    /** The player's Beacons: held, used today of the daily limit, the craft cost and whether it can be crafted, and whether Beacons can be lit here at all. */
+    public record Beacon(int held, int used, int perDay, String cost, boolean craftOk, String craftWhy, boolean lightable, boolean lit) {}
 
     /** {@code where} names the Bench whose capsule shows the study, "" when none does (a study started by command). */
     public record Study(String species, String name, String kind, long started, long ends, boolean here, String where) {}
 
     public record Page(long now, String owner, boolean mine, Study study, List<Member> party, List<Kind> kinds, List<SerumCard> serums,
-                       List<Family> families, int top, int samples, Note note) {}
+                       List<Family> families, int top, int samples, Beacon beacon, Note note) {}
 
     private static void send(ServerPlayer player, Note note) {
         var store = AscensionApi.store().orElse(null);
@@ -319,18 +337,45 @@ public final class BenchWeb {
             var a = armed.get(family);
             if (level < Serums.Kind.FLOOR.level && a == null) continue;
             var f = catalog.family(family).orElse(null);
-            if (f != null && ResearchSerums.excluded(f) && a == null) continue;
-            families.add(new Family(family, FieldResearchRuntime.display(family), level, a == null ? "" : a.kind().id));
+            boolean armable = f == null || !ResearchSerums.excluded(f);
+            if (!armable && a == null && level < FieldResearch.BEACON_LEVEL) continue;             // a line serums never touch shows only for its Beacon
+            families.add(new Family(family, FieldResearchRuntime.display(family), level, a == null ? "" : a.kind().id, armable,
+                    bosses(server, ledger, f, level)));
             if (families.size() >= 40) break;
         }
         armed.forEach((family, a) -> {
-            if (!seen.contains(family)) families.add(new Family(family, FieldResearchRuntime.display(family), 0, a.kind().id));
+            if (!seen.contains(family)) families.add(new Family(family, FieldResearchRuntime.display(family), 0, a.kind().id, true, List.of()));
         });
+
+        int held = store.researchItems(id, FieldResearch.Item.BEACON).getOrDefault("", 0);
+        int used = store.researchCounter(id, com.cobbleascend.store.ProgressionStore.BEACON_COUNTER, FieldResearch.utcDay(now));
+        boolean craftOk = FieldResearch.beaconCraftCheck(top) == FieldResearch.BeaconCraftCheck.OK;
+        var beacon = new Beacon(held, used, FieldResearch.BEACONS_PER_DAY, ResearchBeacon.cost(), craftOk,
+                craftOk ? "" : "Reach family level " + FieldResearch.BEACON_LEVEL + " on any line (your best is L" + top + ").",
+                ResearchBeacon.api().isPresent(), ResearchBeacon.lit(id));
 
         int sampleCount = samples.values().stream().mapToInt(Integer::intValue).sum();
         String owner = site == null ? "" : site.ownerName();
         boolean mine = site != null && site.owner().equals(id);
         WebSprites.feed(player, sprites);
-        WebUi.emit(player, "benchView", new Page(now, owner, mine, study, party, kinds, serums, families, top, sampleCount, note));
+        WebUi.emit(player, "benchView", new Page(now, owner, mine, study, party, kinds, serums, families, top, sampleCount, beacon, note));
+    }
+
+    /** A line's species that have a CobbleRaids raid, each ready for a Beacon or with what it still needs. */
+    private static List<Boss> bosses(net.minecraft.server.MinecraftServer server, com.cobbleascend.domain.v1.ResearchLedger ledger,
+                                     com.cobbleascend.domain.v1.ResearchFamilies.Family family, int level) {
+        if (family == null) return List.of();
+        var out = new ArrayList<Boss>();
+        for (var stage : family.stages()) {
+            for (var species : stage) {
+                if (ResearchBeacon.definitionOf(server, species).isEmpty()) continue;
+                int boss = ledger.bossPercentOf(species);
+                String why = level < FieldResearch.BEACON_LEVEL ? "Needs L" + FieldResearch.BEACON_LEVEL + " on this line (now L" + level + ")."
+                        : boss < FieldResearch.BOSS_MAX_PERCENT ? "Boss research " + boss + "/100%: analyse its Boss Samples at the Bench." : "";
+                out.add(new Boss(species, FieldResearchRuntime.display(species), why.isEmpty(), why));
+                if (out.size() >= 6) return out;
+            }
+        }
+        return out;
     }
 }
