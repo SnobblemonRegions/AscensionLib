@@ -360,6 +360,23 @@ public final class ResearchBeacon {
         }
     }
 
+    /**
+     * Test seam ({@link BeaconTestCommand}): reports {@code outcome} for every running Beacon fight as CobbleRaids would, with {@code absent} left out of
+     * the players still in it, then has CobbleRaids abort the real encounter. Its own end report then finds the fight settled and does nothing.
+     * Returns how many fights were ended.
+     */
+    static int testEnd(MinecraftServer server, String outcome, Set<UUID> absent) {
+        int ended = 0;
+        for (var entry : List.copyOf(FIGHTS.entrySet())) {
+            var remaining = new java.util.HashSet<>(entry.getValue().players());
+            remaining.removeAll(absent);
+            ended(server, entry.getKey(), outcome, remaining);
+            api().ifPresent(bridge -> bridge.abort(entry.getKey()));
+            ended++;
+        }
+        return ended;
+    }
+
     // ---- status --------------------------------------------------------------------------------------------------------------------------
 
     /** What the player can do with Beacons now: held, used today, and the species they could light one for. */
