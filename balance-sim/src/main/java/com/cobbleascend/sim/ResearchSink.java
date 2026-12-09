@@ -60,6 +60,8 @@ final class ResearchSink {
         final Map<Integer, List<Integer>> firstDayAtLevel = new HashMap<>();
         int maxCraftsSeenInADay, maxPrimeSeenInAWeek;
         long familiesAtLevel4, bossComplete;
+        /** Research Beacons lit and won, and what crafting them cost. */
+        long beacons, beaconWins, beaconDust, beaconFacets;
     }
 
     ResearchSink(Simulation.Model model, long seed) {
@@ -157,6 +159,7 @@ final class ResearchSink {
             stats.labGrants++;
         }
         craft(player, state, day, ledger);
+        beacon(player, state, day, ledger);
         int level = state.ledger.highestLevel(catalog);
         for (int l = 2; l <= level; l++) {
             var days = stats.firstDayAtLevel.computeIfAbsent(l, k -> new ArrayList<>());
@@ -201,6 +204,22 @@ final class ResearchSink {
             stats.maxCraftsSeenInADay = Math.max(stats.maxCraftsSeenInADay, today);
             stats.maxPrimeSeenInAWeek = Math.max(stats.maxPrimeSeenInAWeek, state.primeThisWeek);
         }
+    }
+
+    /** A Research Beacon: crafted and lit the same day (one a day), for a raid species the player has fully researched; a win pays a Boss Sample. */
+    private void beacon(SimPlayer player, State state, int day, Ledger ledger) {
+        if (FieldResearch.beaconCraftCheck(state.ledger.highestLevel(catalog)) != FieldResearch.BeaconCraftCheck.OK) return;
+        String ready = null;
+        for (var boss : bossSpecies) {
+            var family = catalog.familyOf(boss).map(ResearchFamilies.Family::id).orElse(boss);
+            if (FieldResearch.fullyResearched(state.ledger.familyLevel(catalog, family), state.ledger.bossPercentOf(boss))) { ready = boss; break; }
+        }
+        if (ready == null || random.nextDouble() >= model.beaconUseChance || !affords(player, FieldResearch.BEACON_COST)) return;
+        for (var cost : FieldResearch.BEACON_COST.entrySet()) ledger.burn(player, day, cost.getKey(), cost.getValue());
+        stats.beacons++;
+        stats.beaconDust += FieldResearch.BEACON_COST.getOrDefault(MaterialId.RESONANCE_DUST, 0L);
+        stats.beaconFacets += FieldResearch.BEACON_COST.getOrDefault(MaterialId.FACET, 0L);
+        if (random.nextDouble() < model.beaconWinRate) { state.samples.merge(ready, 1, Integer::sum); stats.beaconWins++; }
     }
 
     private boolean affords(SimPlayer player, Map<MaterialId, Long> cost) {

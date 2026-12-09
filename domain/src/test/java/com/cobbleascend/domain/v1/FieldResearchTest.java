@@ -72,19 +72,36 @@ class FieldResearchTest {
 
     @Test void beaconRules() {
         var full = new FieldResearch.BeaconStanding(ALICE, 4, 100, 0);
-        assertEquals(FieldResearch.BeaconCheck.OK, FieldResearch.beaconCheck(List.of(full)));
-        assertEquals(FieldResearch.BeaconCheck.NO_PARTICIPANTS, FieldResearch.beaconCheck(List.of()));
-        assertEquals(FieldResearch.BeaconCheck.NEEDS_FAMILY_LEVEL_4, FieldResearch.beaconCheck(List.of(new FieldResearch.BeaconStanding(ALICE, 3, 100, 0))));
-        assertEquals(FieldResearch.BeaconCheck.NEEDS_FULL_BOSS_RESEARCH, FieldResearch.beaconCheck(List.of(new FieldResearch.BeaconStanding(ALICE, 4, 90, 0))));
-        assertEquals(FieldResearch.BeaconCheck.DAILY_LIMIT, FieldResearch.beaconCheck(List.of(new FieldResearch.BeaconStanding(ALICE, 4, 100, 1))));
-        // A group: everyone must have the species fully researched (owner, decision 12 and follow-up 2).
-        assertEquals(FieldResearch.BeaconCheck.OK, FieldResearch.beaconCheck(List.of(full, new FieldResearch.BeaconStanding(BOB, 4, 100, 5))),
-                "only the owner spends a Beacon, so only the owner's daily count matters");
+        assertEquals(FieldResearch.BeaconCheck.OK, FieldResearch.beaconCheck(List.of(full), 1));
+        assertEquals(FieldResearch.BeaconCheck.NO_PARTICIPANTS, FieldResearch.beaconCheck(List.of(), 1));
+        assertEquals(FieldResearch.BeaconCheck.NO_PARTICIPANTS, FieldResearch.beaconCheck(null, 1));
+        assertEquals(FieldResearch.BeaconCheck.NEEDS_FAMILY_LEVEL_4, FieldResearch.beaconCheck(List.of(new FieldResearch.BeaconStanding(ALICE, 3, 100, 0)), 1));
+        assertEquals(FieldResearch.BeaconCheck.NEEDS_FULL_BOSS_RESEARCH, FieldResearch.beaconCheck(List.of(new FieldResearch.BeaconStanding(ALICE, 4, 90, 0)), 1));
+        assertEquals(FieldResearch.BeaconCheck.NO_BEACON, FieldResearch.beaconCheck(List.of(full), 0));
+        assertEquals(FieldResearch.BeaconCheck.DAILY_LIMIT, FieldResearch.beaconCheck(List.of(new FieldResearch.BeaconStanding(ALICE, 4, 100, 1)), 3),
+                "holding more Beacons never lifts the one-a-day limit");
+        // A group: everyone fully researched, and joining uses each member's Beacon for the day (owner, 2026-12-08).
+        assertEquals(FieldResearch.BeaconCheck.OK, FieldResearch.beaconCheck(List.of(full, new FieldResearch.BeaconStanding(BOB, 4, 100, 0)), 1));
+        assertEquals(FieldResearch.BeaconCheck.MEMBER_DAILY_LIMIT,
+                FieldResearch.beaconCheck(List.of(full, new FieldResearch.BeaconStanding(BOB, 4, 100, 1)), 1));
         assertEquals(FieldResearch.BeaconCheck.MEMBER_NOT_RESEARCHED,
-                FieldResearch.beaconCheck(List.of(full, new FieldResearch.BeaconStanding(BOB, 4, 99, 0))));
-        assertEquals(FieldResearch.BeaconCheck.MEMBER_NOT_RESEARCHED, FieldResearch.beaconCheck(List.of(full, full)), "a player listed twice");
+                FieldResearch.beaconCheck(List.of(full, new FieldResearch.BeaconStanding(BOB, 4, 99, 0)), 1));
+        assertEquals(FieldResearch.BeaconCheck.DUPLICATE_PLAYER, FieldResearch.beaconCheck(List.of(full, full), 1), "a player listed twice");
+        var five = new java.util.ArrayList<FieldResearch.BeaconStanding>();
+        five.add(full);
+        for (int i = 0; i < 4; i++) five.add(new FieldResearch.BeaconStanding(UUID.randomUUID(), 4, 100, 0));
+        assertEquals(FieldResearch.BeaconCheck.TOO_MANY_PLAYERS, FieldResearch.beaconCheck(five, 1));
+        assertEquals(FieldResearch.BeaconCheck.OK, FieldResearch.beaconCheck(five.subList(0, 4), 1));
         assertTrue(FieldResearch.fullyResearched(4, 100));
         assertFalse(FieldResearch.fullyResearched(3, 100));
+    }
+
+    @Test void beaconCrafting() {
+        assertEquals(FieldResearch.BeaconCraftCheck.NEEDS_FAMILY_LEVEL_4, FieldResearch.beaconCraftCheck(3));
+        assertEquals(FieldResearch.BeaconCraftCheck.OK, FieldResearch.beaconCraftCheck(4));
+        assertTrue(FieldResearch.BEACON_COST.values().stream().allMatch(n -> n > 0));
+        assertEquals("research_beacon", FieldResearch.Item.BEACON.id);
+        assertFalse(FieldResearch.Item.BEACON.perSpecies);
     }
 
     @Test void lockerSpeciesIsStableAndAlwaysAKnownGuard() {

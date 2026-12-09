@@ -101,7 +101,27 @@ public final class FieldResearch {
     public static boolean dossierUnlocked(int familyLevel) { return familyLevel >= DOSSIER_LEVEL; }
 
     /** Why a Research Beacon cannot start, or {@link BeaconCheck#OK}. */
-    public enum BeaconCheck { OK, NEEDS_FAMILY_LEVEL_4, NEEDS_FULL_BOSS_RESEARCH, DAILY_LIMIT, MEMBER_NOT_RESEARCHED, NO_PARTICIPANTS }
+    public enum BeaconCheck {
+        OK, NEEDS_FAMILY_LEVEL_4, NEEDS_FULL_BOSS_RESEARCH, NO_BEACON, DAILY_LIMIT, MEMBER_NOT_RESEARCHED, MEMBER_DAILY_LIMIT, DUPLICATE_PLAYER,
+        TOO_MANY_PLAYERS, NO_PARTICIPANTS
+    }
+
+    /** The most players one Beacon raid takes: CobbleRaids' own limit for an encounter ({@code EncounterRequest.MAX_PLAYERS}). */
+    public static final int BEACON_MAX_PLAYERS = 4;
+
+    /**
+     * What crafting one Research Beacon costs (owner, 2026-12-08: crafted for wallet materials, a sink). Provisional until the balance sim and the
+     * owner confirm it: between the Focus Serum (150 dust, 3 facets) and the Prime Serum (300 dust, a Tower Mark, a Boss Sample).
+     */
+    public static final java.util.Map<MaterialId, Long> BEACON_COST = java.util.Map.of(MaterialId.RESONANCE_DUST, 250L, MaterialId.FACET, 2L);
+
+    /** Why a Beacon cannot be crafted, or {@link BeaconCraftCheck#OK}. */
+    public enum BeaconCraftCheck { OK, NEEDS_FAMILY_LEVEL_4 }
+
+    /** Crafting a Beacon needs level 4 on at least one family (decision 12: it is unlocked at level 4); which species it is lit for is checked then. */
+    public static BeaconCraftCheck beaconCraftCheck(int highestFamilyLevel) {
+        return highestFamilyLevel >= BEACON_LEVEL ? BeaconCraftCheck.OK : BeaconCraftCheck.NEEDS_FAMILY_LEVEL_4;
+    }
 
     /** One participant's standing for the Beacon's species: their level on its family, their boss research on it, Beacons used today. */
     public record BeaconStanding(UUID player, int familyLevel, int bossPercent, int beaconsUsedToday) {}
@@ -112,19 +132,26 @@ public final class FieldResearch {
     }
 
     /**
-     * Whether a Beacon raid may start (decision 12): the owner (first in the list) must have the species fully researched and a Beacon left today;
-     * every other participant must also have it fully researched. One attempt: the store consumes the Beacon when the raid starts, win or lose.
+     * Whether a Beacon raid may start (decision 12; owner, 2026-12-08). The owner, first in the list, lights a Beacon they hold: they need the
+     * species fully researched and their Beacon for today unused. Every other participant needs it fully researched too, and joining uses their
+     * Beacon for the day as well (only the owner's Beacon item is spent). One attempt: the store spends everything when the raid starts, win or
+     * lose. At most {@link #BEACON_MAX_PLAYERS}, each listed once.
+     *
+     * @param ownerBeaconsHeld Beacons the owner holds
      */
-    public static BeaconCheck beaconCheck(List<BeaconStanding> participants) {
+    public static BeaconCheck beaconCheck(List<BeaconStanding> participants, int ownerBeaconsHeld) {
         if (participants == null || participants.isEmpty()) return BeaconCheck.NO_PARTICIPANTS;
+        if (participants.size() > BEACON_MAX_PLAYERS) return BeaconCheck.TOO_MANY_PLAYERS;
         var owner = participants.get(0);
         if (owner.familyLevel() < BEACON_LEVEL) return BeaconCheck.NEEDS_FAMILY_LEVEL_4;
         if (owner.bossPercent() < BOSS_MAX_PERCENT) return BeaconCheck.NEEDS_FULL_BOSS_RESEARCH;
+        if (ownerBeaconsHeld < 1) return BeaconCheck.NO_BEACON;
         if (owner.beaconsUsedToday() >= BEACONS_PER_DAY) return BeaconCheck.DAILY_LIMIT;
         var seen = new java.util.HashSet<UUID>();
         for (var p : participants) {
-            if (!seen.add(p.player())) return BeaconCheck.MEMBER_NOT_RESEARCHED;                       // the same player listed twice is refused
+            if (!seen.add(p.player())) return BeaconCheck.DUPLICATE_PLAYER;
             if (!fullyResearched(p.familyLevel(), p.bossPercent())) return BeaconCheck.MEMBER_NOT_RESEARCHED;
+            if (p.beaconsUsedToday() >= BEACONS_PER_DAY) return BeaconCheck.MEMBER_DAILY_LIMIT;
         }
         return BeaconCheck.OK;
     }
@@ -146,10 +173,10 @@ public final class FieldResearch {
     /**
      * Bound research items, held in the store's {@code research_items} table, never in the wallet and never tradable (owner decision 12): a Boss
      * Sample is of one species (from a raid win against that species' boss); a Data Drive (from a Laboratory terminal) is for any species the
-     * player chooses. Ids are stored: never rename.
+     * player chooses; a Research Beacon (crafted) is lit for any species the player has fully researched. Ids are stored: never rename.
      */
     public enum Item {
-        BOSS_SAMPLE("boss_sample", true), DATA_DRIVE("data_drive", false);
+        BOSS_SAMPLE("boss_sample", true), DATA_DRIVE("data_drive", false), BEACON("research_beacon", false);
 
         public final String id;
         /** Whether each item belongs to one species (a sample) or to none (a drive, stored with species ""). */

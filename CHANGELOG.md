@@ -4,7 +4,13 @@
 
 ### New
 - The Boss Dossier: once a family reaches research level 2, click one of its bosses in the Research Journal's Sample cooler to open its case file. It shows what hits the boss hard, what it shrugs off and what does nothing, plus the moves, ability, nature, held item and level it fought with the last time a raid against it was won on your server.
+- Research Beacons: once a species is fully researched (family level 4 and 100% boss research), craft a Beacon (250 Resonance Dust and 2 Facets) and light it to call that species' raid boss for one attempt. Fully researched friends nearby can join; joining uses their Beacon for the day. Win and every winner gets a Boss Sample, and the boss can be caught. One Beacon a day. `/ascend research beacon`.
+- The Bench page has a Beacon tab on its arming desk. Pick a line to see its raid species: light a Beacon for a fully researched one straight from the page, or see what any other still needs. You can craft a Beacon there too. The lobby still runs in chat. Needs the matching SnobblemonServer page.
 - For mod makers: `AscensionResearch.raidCatchChance` lets CobbleRaids raise the raid catch chance with a player's boss research (up to 25%). The request is in `docs/COBBLERAIDS-CATCH-HOOK-REQUEST.md`.
+- For mod makers: `AscensionResearch.familyLevel` and `fullyResearched` tell another mod how far a player has researched a species. CobbleTowers requests in `docs/COBBLETOWERS-REQUESTS.md`.
+
+### Fixed
+- The Research Journal no longer promises serum recipes to lines serums never work on (legendaries, mythicals, Ditto), and its level-4 line now names the Research Beacon.
 
 ## 1.2.0+fabric (2026-12-08)
 

@@ -389,3 +389,36 @@ Charmeleon set Attack and exactly one other stat to 31; the mark is in the saved
 - **Test seam.** `/ascendtestraidresearch <player> <species> <level> [boss entity]`: the optional entity stands in for the boss.
   `trade-bots/dossier-test.mjs` passed 8 of 8 (the build recorded with real names, a replayed settlement counted once, a gone boss keeping
   the build).
+
+## Step 7 as built: the Research Beacon (2026-12-08, branch `feature/research-beacon`)
+
+Owner decisions (2026-12-08), on top of decision 12 and 12a:
+
+1. **A Beacon is crafted for wallet materials** (a sink). Provisional price `FieldResearch.BEACON_COST`: 250 Resonance Dust and 2 Facets, between
+   the Focus and Prime Serums. Crafting needs level 4 on any family. The Beacon is a bound research item (`research_items`, item
+   `research_beacon`, never rename), never a wallet material, so it can never be traded.
+2. **The boss can be caught at normal raid odds**, with the research catch bonus once CobbleRaids adds the hook ("if players grind research it
+   should be a reward for doing so").
+3. **Every winner gets one Boss Sample, and joining uses each member's Beacon for the day.** Only the owner's Beacon item is spent.
+
+As built:
+
+- **Domain.** `FieldResearch.beaconCheck(participants, ownerBeaconsHeld)`: owner fully researched, holding a Beacon and with today unused; every
+  member fully researched with today unused; at most `BEACON_MAX_PLAYERS` (4, CobbleRaids' own limit), each listed once. `beaconCraftCheck`.
+- **Store.** `craftBeacon` (wallet debit and the item, one transaction), `beaconCheck` (read only), `lightBeacon` (checks again, takes the owner's
+  Beacon and bumps every participant's `research_days` counter `research_beacon` for the UTC day), `settleBeacon` (one Boss Sample, one operation
+  per encounter and player). Research is not paid on a win: every participant is already fully researched, so it would be wasted.
+- **Runtime** (`ResearchBeacon`). `/ascend research beacon [craft | light <species> | join <player> | start | cancel | leave]`. Lighting opens a
+  30-second lobby; fully researched players within 24 blocks get a clickable join. Nothing is spent until CobbleRaids has started the
+  encounter; if the store then refuses, the encounter is aborted. The boss is the species' CobbleRaids raid definition (the file named after the
+  species, else the first by id), found by reading `data/cobbleraids/raids/*.json` through the server's resources, at the definition's level,
+  four blocks in front of the owner when that space is open. CobbleRaids' encounter API is reached by reflection (`API_VERSION` 1); without it
+  Beacons can be crafted but not lit. Policy: catchable and progression (experience) on; raid rewards, raid history, health and PP carry-over off.
+  An owned encounter never reaches AscensionLib's ordinary raid settlement (CobbleRaids calls it only for natural raids), so nothing pays twice.
+- **Balance sim.** `beaconUseChance` 0.5 and `beaconWinRate` 0.7 in the model: 259 Beacons in 90 days for 141 researchers, about 5 dust and
+  0.04 facets per researcher per day, next to 185 dust for serums. A small sink at this price; the owner may raise it.
+- **Tests.** Domain and store unit tests; `trade-bots/beacon-test.mjs` (fixture `beacon-fixture.py` writes the bots' research while the server is
+  stopped or idle): crafting, lighting, the lobby offer, joins refused and accepted, putting it out, CobbleRaids starting a two-player owned
+  encounter, the Beacon and both days spent, the daily limit, and CobbleRaids holding a disconnected player's slot for 300 seconds before the
+  encounter ends. Winning and catching need a real client.
+

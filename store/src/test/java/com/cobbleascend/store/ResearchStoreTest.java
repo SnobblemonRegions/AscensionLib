@@ -221,6 +221,108 @@ class ResearchStoreTest {
         assertEquals(Map.of("garchomp", 2), store.researchItems(alice, FieldResearch.Item.BOSS_SAMPLE), "no sample burnt on a refusal");
     }
 
+    // ---- the Research Beacon ----------------------------------------------------------------------------------------------------------
+
+    /** Family level 4 on Gible's line and 100% boss research on Garchomp: "fully researched" (follow-up 2). Spends the samples it grants. */
+    private void fullyResearchGarchomp(ProgressionStore store, UUID player) {
+        researchGible(store, player, 200);
+        store.grantResearchItem(UUID.randomUUID(), player, CATALOG, FieldResearch.Item.BOSS_SAMPLE, "garchomp", 10);
+        for (int i = 0; i < 10; i++) {
+            store.startResearchStudy(UUID.randomUUID(), player, CATALOG, BenchStudies.Kind.ANALYSIS, UUID.randomUUID(), "garchomp", 0, UUID.randomUUID());
+            clock.advance(20 * 60_000L);
+            store.collectResearchStudy(player, CATALOG);
+        }
+    }
+
+    private static int beacons(ProgressionStore store, UUID player) {
+        return store.researchItems(player, FieldResearch.Item.BEACON).getOrDefault("", 0);
+    }
+
+    @Test void aBeaconIsCraftedAtLevelFourForTheWalletAndIsBound() {
+        var store = open();
+        store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 1_000L, MaterialId.FACET, 10L), "t");
+        researchGible(store, alice, 199);
+        assertEquals("NEEDS_FAMILY_LEVEL_4", detail(() -> store.craftBeacon(UUID.randomUUID(), alice, CATALOG, CraftRequest.ANY_REVISION)));
+        assertEquals(1_000, store.wallet(alice).balance(MaterialId.RESONANCE_DUST), "nothing taken for a refusal");
+        researchGible(store, alice, 200);
+        var outcome = store.craftBeacon(UUID.randomUUID(), alice, CATALOG, CraftRequest.ANY_REVISION);
+        assertEquals(1_000 - FieldResearch.BEACON_COST.get(MaterialId.RESONANCE_DUST), outcome.wallet().balance(MaterialId.RESONANCE_DUST));
+        assertEquals(10 - FieldResearch.BEACON_COST.get(MaterialId.FACET), outcome.wallet().balance(MaterialId.FACET));
+        assertEquals(1, beacons(store, alice));
+        assertTrue(Arrays.stream(MaterialId.values()).noneMatch(m -> m.name().contains("BEACON")), "a Beacon is never a wallet material");
+    }
+
+    @Test void aCraftRetriedWithTheSameOperationPaysOnce() {
+        var store = open();
+        store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 1_000L, MaterialId.FACET, 10L), "t");
+        researchGible(store, alice, 200);
+        var op = UUID.randomUUID();
+        store.craftBeacon(op, alice, CATALOG, CraftRequest.ANY_REVISION);
+        store.craftBeacon(op, alice, CATALOG, CraftRequest.ANY_REVISION);
+        assertEquals(1, beacons(store, alice));
+        assertEquals(1_000 - FieldResearch.BEACON_COST.get(MaterialId.RESONANCE_DUST), store.wallet(alice).balance(MaterialId.RESONANCE_DUST));
+    }
+
+    @Test void aShortWalletCraftsNothing() {
+        var store = open();
+        store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 1_000L), "t");
+        researchGible(store, alice, 200);
+        assertThrows(RuntimeException.class, () -> store.craftBeacon(UUID.randomUUID(), alice, CATALOG, CraftRequest.ANY_REVISION), "no facets");
+        assertEquals(0, beacons(store, alice));
+        assertEquals(1_000, store.wallet(alice).balance(MaterialId.RESONANCE_DUST));
+    }
+
+    @Test void lightingSpendsTheOwnersBeaconAndEveryonesDay() {
+        var store = open();
+        fullyResearchGarchomp(store, alice);
+        fullyResearchGarchomp(store, bob);
+        assertEquals(FieldResearch.BeaconCheck.NO_BEACON, store.beaconCheck(List.of(alice), CATALOG, "garchomp"));
+        store.grantResearchItem(UUID.randomUUID(), alice, CATALOG, FieldResearch.Item.BEACON, "", 2);
+        assertEquals(FieldResearch.BeaconCheck.OK, store.beaconCheck(List.of(alice, bob), CATALOG, "garchomp"));
+        store.lightBeacon(UUID.randomUUID(), List.of(alice, bob), CATALOG, "garchomp");
+        assertEquals(1, beacons(store, alice), "only the owner's Beacon is spent");
+        long today = FieldResearch.utcDay(clock.millis());
+        assertEquals(1, store.researchCounter(alice, ProgressionStore.BEACON_COUNTER, today));
+        assertEquals(1, store.researchCounter(bob, ProgressionStore.BEACON_COUNTER, today), "joining uses the member's Beacon for the day");
+        assertEquals("DAILY_LIMIT", detail(() -> store.lightBeacon(UUID.randomUUID(), List.of(alice), CATALOG, "garchomp")));
+        assertEquals(1, beacons(store, alice), "a refusal spends nothing");
+        clock.advance(24 * 3_600_000L);
+        assertEquals(FieldResearch.BeaconCheck.OK, store.beaconCheck(List.of(alice), CATALOG, "garchomp"), "a new UTC day");
+    }
+
+    @Test void aMemberWhoAlreadyJoinedTodayIsRefusedAndNothingIsSpent() {
+        var store = open();
+        fullyResearchGarchomp(store, alice);
+        fullyResearchGarchomp(store, bob);
+        store.grantResearchItem(UUID.randomUUID(), bob, CATALOG, FieldResearch.Item.BEACON, "", 1);
+        store.grantResearchItem(UUID.randomUUID(), alice, CATALOG, FieldResearch.Item.BEACON, "", 1);
+        store.lightBeacon(UUID.randomUUID(), List.of(bob), CATALOG, "garchomp");
+        assertEquals("MEMBER_DAILY_LIMIT", detail(() -> store.lightBeacon(UUID.randomUUID(), List.of(alice, bob), CATALOG, "garchomp")));
+        assertEquals(1, beacons(store, alice));
+        assertEquals(0, store.researchCounter(alice, ProgressionStore.BEACON_COUNTER, FieldResearch.utcDay(clock.millis())));
+    }
+
+    @Test void aMemberWithoutFullResearchIsRefused() {
+        var store = open();
+        fullyResearchGarchomp(store, alice);
+        researchGible(store, bob, 200);                                                                  // level 4, but no boss research
+        store.grantResearchItem(UUID.randomUUID(), alice, CATALOG, FieldResearch.Item.BEACON, "", 1);
+        assertEquals(FieldResearch.BeaconCheck.MEMBER_NOT_RESEARCHED, store.beaconCheck(List.of(alice, bob), CATALOG, "garchomp"));
+        assertEquals(FieldResearch.BeaconCheck.NEEDS_FULL_BOSS_RESEARCH, store.beaconCheck(List.of(alice), CATALOG, "gible"),
+                "boss research is per species, not per family");
+        assertEquals(ResearchException.Reason.UNKNOWN_SPECIES, refused(() -> store.beaconCheck(List.of(alice), CATALOG, "missingno")));
+    }
+
+    @Test void aWinPaysEachPlayerOneSampleOnce() {
+        var store = open();
+        var op = UUID.randomUUID();
+        store.settleBeacon(op, alice, CATALOG, "garchomp");
+        store.settleBeacon(op, alice, CATALOG, "garchomp");
+        store.settleBeacon(UUID.randomUUID(), bob, CATALOG, "garchomp");
+        assertEquals(Map.of("garchomp", 1), store.researchItems(alice, FieldResearch.Item.BOSS_SAMPLE));
+        assertEquals(Map.of("garchomp", 1), store.researchItems(bob, FieldResearch.Item.BOSS_SAMPLE));
+    }
+
     @Test void aRecalledAnalysisLosesItsSample() {
         var store = open();
         store.grantResearchItem(UUID.randomUUID(), alice, CATALOG, FieldResearch.Item.BOSS_SAMPLE, "garchomp", 1);

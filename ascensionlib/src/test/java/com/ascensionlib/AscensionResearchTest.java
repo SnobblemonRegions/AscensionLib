@@ -21,4 +21,11 @@ class AscensionResearchTest {
         assertEquals(0.1, AscensionResearch.raidCatchChance(null, null, 0.1));
         assertEquals(0.1, AscensionResearch.raidCatchChance(PLAYER, "", 0.1));
     }
+
+    @Test void researchQuestionsAnswerNoWithoutTheLibraryAndNeverThrow() {
+        assertEquals(0, AscensionResearch.familyLevel(PLAYER, "cobblemon:garchomp"));
+        assertEquals(0, AscensionResearch.familyLevel(null, null));
+        assertFalse(AscensionResearch.fullyResearched(PLAYER, "garchomp"));
+        assertFalse(AscensionResearch.fullyResearched(null, ""));
+    }
 }
