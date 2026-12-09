@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0+fabric (2026-12-09)
 
 ### New
 - The Boss Dossier: once a family reaches research level 2, click one of its bosses in the Research Journal's Sample cooler to open its case file. It shows what hits the boss hard, what it shrugs off and what does nothing, plus the moves, ability, nature, held item and level it fought with the last time a raid against it was won on your server.
