@@ -66,7 +66,7 @@ public final class TranscendView {
                 var resolved = Transcendence.shared().resolve(fusion.get().hostSpecies(), fusion.get().hostUnique(), fusion.get().donorSpecies(),
                         fusion.get().donorUnique());
                 name = resolved.name();
-                power = powerOf(resolved, service.rules());
+                try { power = powerOf(resolved, service.rules()); } catch (RuntimeException noPower) { power = null; }   // the name still stands without the power
             } catch (RuntimeException unresolved) {
                 name = "Transcendent";
             }
