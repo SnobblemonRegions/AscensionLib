@@ -153,7 +153,7 @@ class Piece:
 # The Meridian Research Annex: a Resonance study lab, abandoned after a power surge drew every electric Pokemon for miles. Every room is built
 # the same way so the facility reads as one place: a dark skirting, a coloured wayfinding stripe (each wing its own colour), white panels with
 # grey pilasters, a grey cornice, a two-tone tiled floor. Light comes from copper bulbs in every stage of oxidation (dimmer as they age) and
-# from screens lit from behind; some fixtures are dead. Cave-ins leave the ceiling open to the rock above (cells left unset keep the terrain).
+# from screens lit from behind; some fixtures are dead. Cave-ins swap ceiling panels for raw rock (never unset cells: those keep the terrain, water too).
 
 CEILING = "minecraft:smooth_stone"
 SKIRT = "minecraft:gray_concrete"
@@ -164,6 +164,7 @@ BARREL = "minecraft:barrel[facing=up,open=false]"
 BULBS = ("minecraft:waxed_copper_bulb[lit=true,powered=false]", "minecraft:waxed_exposed_copper_bulb[lit=true,powered=false]",
          "minecraft:waxed_weathered_copper_bulb[lit=true,powered=false]")
 RUBBLE = ("minecraft:cobbled_deepslate", "minecraft:gravel", "minecraft:tuff", "minecraft:cobblestone", "minecraft:andesite")
+ROCK = ("minecraft:cobbled_deepslate", "minecraft:tuff", "minecraft:cobblestone", "minecraft:andesite", "minecraft:stone")   # no gravel: it would fall
 
 
 def chest(facing): return "minecraft:chest[facing=" + facing + ",type=single,waterlogged=false]"
@@ -206,10 +207,11 @@ def cobwebs(p, count, x0, y0, z0, x1, y1, z1):
 
 
 def cave_in(p, ceiling_y, x0, z0, x1, z1, floor_y=0):
-    """The ceiling gives way: those cells are left unset (the rock above shows), with a rubble pile on the floor below."""
+    """The ceiling gives way: the panels are gone and raw rock shows, with a rubble pile on the floor below. The rock is placed, never left
+    unset: a cell left unset keeps whatever the terrain has there, and a lab can sit under the sea or beside an aquifer or a lava lake."""
     for x in range(x0, x1 + 1):
         for z in range(z0, z1 + 1):
-            p.cells.pop((x, ceiling_y, z), None)
+            p.set(x, ceiling_y, z, p.pick(*ROCK))
             p.set(x, floor_y + 1, z, p.pick(*RUBBLE))
             if p.chance(0.4): p.set(x, floor_y + 2, z, p.pick(*RUBBLE))
     for x in range(x0 - 1, x1 + 2):            # scattered stones round the edge
@@ -377,7 +379,8 @@ def hall(name, seed, flooded=False):
     p.jigsaw(0, 1, 2, "west_up", DOOR)
     p.jigsaw(8, 1, 2, "east_up", DOOR, NS + ":laboratory/rooms", DOOR)
     for x in range(1, 8): p.set(x, 3, 1, pipe("east"))                   # a pipe run along the north wall
-    p.set(4, 4, 2, DEAD_LAMP if flooded else p.pick(*BULBS))
+    p.set(2, 4, 2, DEAD_LAMP if flooded else "minecraft:waxed_copper_bulb[lit=true,powered=false]")   # one bright bulb, so no hall is pitch dark
+    p.set(6, 4, 2, "minecraft:waxed_exposed_copper_bulb[lit=true,powered=false]" if flooded else p.pick(*BULBS))
     if flooded:
         # the cave-in hall: half the ceiling down, rubble to wade past, webs everywhere
         cave_in(p, 4, 3, 1, 5, 1)
@@ -638,6 +641,10 @@ def write(path, data):
 
 def main():
     for piece in PIECES:
+        if piece.name != "hut":   # the hut stands on the surface and keeps the terrain round it; every room below must be sealed
+            sx, sy, sz = piece.size
+            holes = [(x, y, z) for x in range(sx) for y in range(sy) for z in range(sz) if (x, y, z) not in piece.cells]
+            assert not holes, f"{piece.name} has unset cells, which would let water or lava in: {holes[:5]}"
         write("structure/laboratory/" + piece.name + ".nbt", nbt_bytes(piece.to_nbt()))
     for path, data in JSON.items():
         write(path, (json.dumps(data, indent=2) + "\n").encode("utf-8"))

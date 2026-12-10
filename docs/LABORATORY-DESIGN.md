@@ -109,8 +109,9 @@ every electric Pokemon nearby (hence the guards).
   with an ooze trail to the door.
 - **Story signs** (waxed, so players cannot edit them): the hut's closure notice, the hub plaque and evacuation notice, LOG 114 at the terminal,
   the server node, the cells, the dorm and the stores.
-- **Cave-ins:** a corner of the hub and of the core lab, and the webbed hall, have their ceiling cells left unset so the rock above shows over
-  a rubble pile.
+- **Cave-ins:** a corner of the hub and of the core lab, and the webbed hall, have raw rock in place of ceiling panels over a rubble pile.
+  First built as unset cells (the terrain showing through); in a client a lab placed by the sea flooded through them, so the rock is now
+  placed and the generator refuses any underground piece with an unset cell (water, aquifers or lava would come in).
 
 Checked: `tools/laboratory_preview.py` (seeds 0 to 11: no overlaps, doorways, ladder, one terminal), `LaboratoryDataTest`, and live on the
 integration server: `/place structure ascensionlib:laboratory` placed one whole, its signs read back with their text, the bulbs stayed lit,
