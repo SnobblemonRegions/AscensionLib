@@ -145,7 +145,7 @@ public final class CurrencyItems {
         for (var floor : com.cobbleascend.domain.Rarity.values()) {
             var t = tickets.getAsJsonObject(floor.name().toLowerCase(java.util.Locale.ROOT));
             if (t == null) continue;
-            String word = floor.name().charAt(0) + floor.name().substring(1).toLowerCase(java.util.Locale.ROOT);
+            String word = floor.displayName();                                     // Awakened, not Legendary
             var lore = new java.util.ArrayList<String>();
             tickets.getAsJsonArray("lore").forEach(line -> lore.add(line.getAsString().replace("{floor}", word)));
             out.put(floor, new DexSpec(t.get("base").getAsString(), t.get("model").getAsInt(), t.get("name").getAsString(),

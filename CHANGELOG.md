@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1+fabric (2026-12-10)
+
+### Fixed
+- The top capture ticket is the Awakened Capture Ticket, as the rarity is called everywhere else; the Wishing Shrine and the ticket's own text said
+  Legendary. Tickets already in an inventory keep their old name until used.
+
 ## 1.6.0+fabric (2026-12-10)
 
 ### Changed

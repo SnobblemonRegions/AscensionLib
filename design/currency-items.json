@@ -85,7 +85,7 @@
     "legendary": {
       "base": "minecraft:paper",
       "model": 8125,
-      "name": "Legendary Capture Ticket",
+      "name": "Awakened Capture Ticket",
       "color": "#ffb02e",
       "rarity": "legendary",
       "kind": "Ticket"

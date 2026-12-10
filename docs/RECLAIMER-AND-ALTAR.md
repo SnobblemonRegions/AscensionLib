@@ -73,8 +73,8 @@ comes back on average. The page lists every prize and its odds before the player
 | Class | Bronze | Silver | Gold |
 | --- | --- | --- | --- |
 | Small | 500-3,000 Resonance Dust | 800-5,000 Resonance Dust | 2,000-10,000 Resonance Dust |
-| Big | Rare-floor capture ticket, 3 Rare Candies, or an Ability Capsule | Epic-floor ticket, an Ability Patch, or 5 Rare Candies | Legendary-floor ticket, Respec Prism, or an Ability Patch and 10 Rare Candies |
-| Jackpot | Epic-floor ticket and CobbleDollars up to 1,500, or a Master Ball | Legendary-floor ticket and CobbleDollars up to 2,000, or a Master Ball | Legendary-floor ticket and CobbleDollars up to 2,500, or a Master Ball and a Legendary-floor ticket |
+| Big | Rare-floor capture ticket, 3 Rare Candies, or an Ability Capsule | Epic-floor ticket, an Ability Patch, or 5 Rare Candies | Awakened-floor ticket, Respec Prism, or an Ability Patch and 10 Rare Candies |
+| Jackpot | Epic-floor ticket and CobbleDollars up to 1,500, or a Master Ball | Awakened-floor ticket and CobbleDollars up to 2,000, or a Master Ball | Awakened-floor ticket and CobbleDollars up to 2,500, or a Master Ball and a Awakened-floor ticket |
 
 **2026-12-10 (owner):** Scouters are no longer a prize, and a small wish pays only a random amount of Resonance Dust (leaning low, like CobbleDollars:
 Bronze averages about 1,330 back on a 2,000 stake). Big and great wishes gained Cobblemon's rarest consumables to be more interesting; the Master Ball is

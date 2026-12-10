@@ -200,7 +200,7 @@ public final class WagerAltar {
 
     /** What a capture-floor ticket is called on the page and the item. */
     public static String ticketName(Rarity floor) {
-        String r = floor.name().charAt(0) + floor.name().substring(1).toLowerCase(java.util.Locale.ROOT);
+        String r = floor.displayName();                                          // the name players see: Awakened, not Legendary
         return ("AEIOU".indexOf(r.charAt(0)) >= 0 ? "an " : "a ") + r + " Capture Ticket";
     }
 
