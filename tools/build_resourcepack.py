@@ -166,7 +166,7 @@ def main():
         write(PACK / f'assets/{NS}/models/item/{art}.json',
               json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{art}'}}, indent=2) + '\n')
         overrides.setdefault(ticket['base'].split(':', 1)[1], []).append({'predicate': {'custom_model_data': ticket['model']}, 'model': f'{NS}:item/{art}'})
-        word = floor.capitalize()
+        word = {'legendary': 'Awakened'}.get(floor, floor.capitalize())   # the name players see (Rarity.displayName)
         components = {
             'minecraft:custom_data': {NS: {'capture_ticket': floor}},
             'minecraft:custom_model_data': ticket['model'],

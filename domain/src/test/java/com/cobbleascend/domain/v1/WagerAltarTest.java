@@ -173,7 +173,7 @@ class WagerAltarTest {
         assertEquals(java.util.List.of("an Epic Capture Ticket and 750-1,500 CobbleDollars", "a Master Ball"),
                 WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.JACKPOT, true));
         assertEquals(java.util.List.of("an Epic Capture Ticket", "a Master Ball"), WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.JACKPOT, false));
-        assertTrue(WagerAltar.preview(WagerAltar.Tier.GOLD, WagerAltar.PrizeClass.BIG, true).contains("a Legendary Capture Ticket"));
+        assertTrue(WagerAltar.preview(WagerAltar.Tier.GOLD, WagerAltar.PrizeClass.BIG, true).contains("an Awakened Capture Ticket"), "players see Awakened, not Legendary (owner, 2026-12-10)");
         assertTrue(WagerAltar.preview(WagerAltar.Tier.SILVER, WagerAltar.PrizeClass.NOTHING, true).isEmpty());
     }
 }
