@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1+fabric (2026-12-10)
+
+### Fixed
+- The Wishing Shrine says "2,000 Resonance Dust", not "Resonance Dusts".
+
 ## 1.5.0+fabric (2026-12-10)
 
 ### Changed
