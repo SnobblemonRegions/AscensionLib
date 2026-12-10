@@ -37,6 +37,15 @@ public final class AltarWeb {
 
     public static void register() {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> OPEN.remove(handler.getPlayer().getUUID()));
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            tick++;
+            for (var it = LATER.iterator(); it.hasNext(); ) {
+                Later l = it.next();
+                if (l.due() > tick) continue;
+                it.remove();
+                try { l.task().run(); } catch (RuntimeException failure) { LOG.error("A delayed altar reveal failed", failure); }
+            }
+        });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
             try {
                 int n = deliver(handler.getPlayer());
@@ -83,8 +92,21 @@ public final class AltarWeb {
     /** Test seam: as if the player had opened this station's page. */
     static void openForTest(ServerPlayer player, StationSites.Site site) { OPEN.put(player.getUUID(), site.key()); }
 
-    /** What a play did: {@code prizeClass} names the group ("nothing", "small", "big", "jackpot"), {@code prizes} what arrived. */
-    public record Result(boolean ok, String text, String prizeClass, List<String> prizes) {}
+    /** What a play did: {@code prizeClass} names the group ("nothing", "small", "big", "jackpot"), {@code prizes} what arrived, {@code tier} the stake
+     *  played ("bronze", "silver", "gold"; empty when refused), so the page spins that machine's reels. */
+    public record Result(boolean ok, String text, String prizeClass, List<String> prizes, String tier) {
+        public Result(boolean ok, String text, String prizeClass, List<String> prizes) { this(ok, text, prizeClass, prizes, ""); }
+    }
+
+    /** The page's reels stop on the result 2.1 s after it arrives (SnobblemonServer gen_ui_altar.py REEL_STOP_MS); the result sound and the jackpot
+     *  announcement wait for them, so neither gives the outcome away while the reels still spin. */
+    static final int REVEAL_TICKS = 42;
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Later> LATER = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static long tick;
+
+    private record Later(long due, Runnable task) {}
+
+    private static void later(Runnable task) { LATER.add(new Later(tick + REVEAL_TICKS, task)); }
 
     // ---- playing ------------------------------------------------------------------------------------------------------------------------------
 
@@ -119,21 +141,26 @@ public final class AltarWeb {
         for (var prize : outcome.prizes()) prizes.add(describe(prize));
         String cls = outcome.prizeClass().name().toLowerCase(Locale.ROOT);
         LOG.info("{} staked {} at the Wager Altar: {} {}", player.getGameProfile().getName(), tier, cls, prizes);
-        switch (outcome.prizeClass()) {
-            case NOTHING -> player.level().playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.5f, 1.2f);
-            case SMALL -> player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.8f, 1f);
-            case BIG -> player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.8f, 1f);
-            case JACKPOT -> {
-                player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1f, 1f);
-                var server = player.getServer();
-                if (server != null) server.getPlayerList().broadcastSystemMessage(Component.literal("[Wager Altar] ").withStyle(ChatFormatting.GOLD)
-                        .append(Component.literal(player.getGameProfile().getName() + " hit the jackpot: " + String.join(", ", prizes) + "!")
-                                .withStyle(ChatFormatting.YELLOW)), false);
+        var level = player.level();
+        var pos = player.blockPosition();
+        var server = player.getServer();
+        String who = player.getGameProfile().getName();
+        var kind = outcome.prizeClass();
+        later(() -> {
+            switch (kind) {
+                case NOTHING -> level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.5f, 1.2f);
+                case SMALL -> level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.8f, 1f);
+                case BIG -> level.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.8f, 1f);
+                case JACKPOT -> {
+                    level.playSound(null, pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1f, 1f);
+                    if (server != null) server.getPlayerList().broadcastSystemMessage(Component.literal("[Wager Altar] ").withStyle(ChatFormatting.GOLD)
+                            .append(Component.literal(who + " hit the jackpot: " + String.join(", ", prizes) + "!").withStyle(ChatFormatting.YELLOW)), false);
+                }
             }
-        }
+        });
         String text = outcome.prizes().isEmpty() ? "The Altar keeps your stake. Nothing this time."
                 : "You won " + String.join(", ", prizes) + ".";
-        return new Result(true, text, cls, prizes);
+        return new Result(true, text, cls, prizes, tier.name().toLowerCase(Locale.ROOT));
     }
 
     /** Hands over every prize written down but not yet delivered; returns how many were. Items that do not fit drop at the player's feet. */
