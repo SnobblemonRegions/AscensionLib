@@ -33,6 +33,8 @@ import org.slf4j.LoggerFactory;
  * <li>{@code settlement} / {@code encounter}: how each raid, tower boss, trial and dungeon run ended and what it was worth (win rates by tier).</li>
  * <li>{@code join} / {@code leave}: a player's wallet and party at both ends of a session, and how long it lasted.</li>
  * <li>{@code economy}: the total of each material across all wallets every half hour (inflation).</li>
+ * <li>{@code raid_*}, {@code tower_*}: written by CobbleRaids and CobbleTowers through {@link com.ascensionlib.AscensionTelemetry} (how each raid
+ * and tower run ended, waits, refused starts); the list is in {@code docs/telemetry-events.md}.</li>
  * <li>{@code perf}: once a minute, the server tick, store transactions, page requests and the pages' own render times (see {@link Profiler}).</li>
  * </ul>
  */
@@ -128,6 +130,7 @@ public final class BalanceLog {
     // --- store operations -----------------------------------------------------------------------------
 
     private static void ledger(Committed c) {
+        com.ascensionlib.stats.AscStats.ledger(c);
         Profiler.record("store." + c.kind().name().toLowerCase(java.util.Locale.ROOT), c.nanos());
         Telemetry.log("ledger", e -> {
             e.addProperty("kind", c.kind().name());
@@ -148,9 +151,8 @@ public final class BalanceLog {
 
     /** A craft that committed: the slot it touched before and after, so a success rate or a value gain is a column, not a calculation. */
     public static void craft(ServerPlayer player, CraftRequest request, ProfileV1 before, Outcome outcome) {
-        Telemetry.log("craft", e -> {
+        java.util.function.Consumer<JsonObject> body = e -> {
             e.addProperty("kind", request.kind().name());
-            e.addProperty("player", Telemetry.playerKey(player.getUUID()));
             e.addProperty("pokemon", request.pokemonId().toString());
             e.addProperty("rarity", before.rarity().id());
             e.addProperty("replayed", outcome.replayed());
@@ -169,11 +171,17 @@ public final class BalanceLog {
             if (after != null && after.rarity() != before.rarity()) e.addProperty("rarityAfter", after.rarity().id());
             if (!outcome.cost().isEmpty()) e.add("spent", Telemetry.materials(outcome.cost()));
             if (outcome.creditsSpent() > 0) e.addProperty("credits", outcome.creditsSpent());
+        };
+        Telemetry.log("craft", e -> {
+            e.addProperty("player", Telemetry.playerKey(player.getUUID()));
+            body.accept(e);
         });
+        com.ascensionlib.stats.AscStats.craft(player.getUUID(), request.kind().name(), outcome.replayed(), before.rarity().id(), body);
     }
 
     /** A craft the player asked for and did not get, with the message they were shown. */
     public static void craftRefused(ServerPlayer player, String kind, String slotId, String reason) {
+        com.ascensionlib.stats.AscStats.craftRefused(player.getUUID(), kind, slotId, reason);
         Telemetry.log("craft_refused", e -> {
             e.addProperty("kind", kind);
             e.addProperty("player", Telemetry.playerKey(player.getUUID()));
@@ -186,6 +194,12 @@ public final class BalanceLog {
 
     /** A profile was created for a Pokemon: how it was obtained, where, and what it rolled. */
     public static void acquired(UUID owner, String dimension, int tier, Pokemon pokemon, ProfileV1 profile) {
+        try {
+            com.ascensionlib.stats.AscStats.acquired(owner, profile.origin().kind(), profile.rarity().id(), profile.rarity().ordinal(),
+                    pokemon.getShiny(), ProfileService.speciesIdOf(pokemon), pokemon.getLevel(), tier, dimension);
+        } catch (RuntimeException exception) {
+            LOG.debug("Acquire stat skipped: {}", exception.toString());
+        }
         Telemetry.log("acquire", e -> {
             e.addProperty("player", Telemetry.playerKey(owner));
             e.addProperty("origin", profile.origin().kind());
@@ -218,12 +232,16 @@ public final class BalanceLog {
     /** As above, for encounters whose ID is not a UUID (a raid's is its boss Pokemon's). */
     public static void encounter(String rewardKind, String encounterId, Map<String, Object> parameters, java.util.Collection<UUID> players) {
         double[] rarity = teamRarity(players);
+        com.ascensionlib.stats.AscStats.encounter(rewardKind, encounterId, parameters, players, rarity == null ? -1 : rarity[0]);
         Telemetry.log("encounter", e -> {
             e.addProperty("kind", rewardKind);
             e.addProperty("id", encounterId);
             if (rarity != null) {
                 e.addProperty("teamRarity", Math.round(rarity[0] * 100.0) / 100.0);
                 e.addProperty("teamRarityMax", (int) rarity[1]);
+                // Project Fusion fusions and Transcendents in the team, so their win rates can be told apart from the rest.
+                e.addProperty("teamFusions", (int) rarity[2]);
+                e.addProperty("teamTranscendents", (int) rarity[3]);
             }
             parameters.forEach((key, value) -> {
                 if (value instanceof Boolean b) e.addProperty(key, b);
@@ -239,14 +257,17 @@ public final class BalanceLog {
         return rarity == null ? -1 : rarity[0];
     }
 
-    /** {mean, max} rarity ordinal of the participants' profiled party Pokemon, or null when none is online or profiled. Never throws. */
+    /**
+     * {mean, max} rarity ordinal of the participants' profiled party Pokemon, then how many of them are Project Fusion fusions and how many
+     * are Transcendents; null when none is online or profiled. Never throws.
+     */
     private static double[] teamRarity(java.util.Collection<UUID> players) {
         if (players == null || players.isEmpty()) return null;
         var service = AscensionApi.service().orElse(null);
         MinecraftServer server = AscensionApi.server();
         if (service == null || server == null) return null;
         try {
-            int count = 0, sum = 0, max = 0;
+            int count = 0, sum = 0, max = 0, fusions = 0, transcendents = 0;
             for (UUID id : players) {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
                 if (player == null) continue;
@@ -255,11 +276,13 @@ public final class BalanceLog {
                     if (profile.isEmpty()) continue;
                     int ordinal = profile.get().rarity().ordinal();
                     sum += ordinal;
+                    if (com.ascensionlib.compat.FusionNbt.isFusion(pokemon)) fusions++;
+                    if (service.store().fusion(pokemon.getUuid()).isPresent()) transcendents++;
                     max = Math.max(max, ordinal);
                     count++;
                 }
             }
-            return count == 0 ? null : new double[] {(double) sum / count, max};
+            return count == 0 ? null : new double[] {(double) sum / count, max, fusions, transcendents};
         } catch (RuntimeException exception) {
             LOG.debug("Team rarity skipped: {}", exception.toString());
             return null;
@@ -268,6 +291,7 @@ public final class BalanceLog {
 
     /** How a reward settlement ended for each participant. A defeat is logged too: the share of victories is the point. */
     public static void settlement(String rewardKind, UUID encounterId, String outcome, Map<UUID, String> statuses) {
+        com.ascensionlib.stats.AscStats.settlement(rewardKind, encounterId, outcome, statuses);
         Telemetry.log("settlement", e -> {
             e.addProperty("kind", rewardKind);
             e.addProperty("id", encounterId.toString());
@@ -281,6 +305,7 @@ public final class BalanceLog {
     // --- sessions --------------------------------------------------------------------------------------
 
     public static void joined(ServerPlayer player) {
+        com.ascensionlib.stats.AscStats.joined(player);
         JOINED.put(player.getUUID(), System.currentTimeMillis());
         Telemetry.log("join", e -> {
             e.addProperty("player", Telemetry.playerKey(player.getUUID()));
@@ -289,6 +314,7 @@ public final class BalanceLog {
     }
 
     public static void left(ServerPlayer player) {
+        com.ascensionlib.stats.AscStats.left(player);
         Long since = JOINED.remove(player.getUUID());
         Telemetry.log("leave", e -> {
             e.addProperty("player", Telemetry.playerKey(player.getUUID()));
@@ -309,12 +335,15 @@ public final class BalanceLog {
                 var entry = new JsonObject();
                 entry.addProperty("species", ProfileService.speciesIdOf(pokemon));
                 entry.addProperty("level", pokemon.getLevel());
+                if (com.ascensionlib.compat.FusionNbt.isFusion(pokemon)) entry.addProperty("fusion", true);
                 if (profile.isPresent()) {
                     var p = profile.get();
                     entry.addProperty("rarity", p.rarity().id());
                     entry.addProperty("attunement", p.attunement());
                     entry.addProperty("pending", p.pendingCredits());
                     if (p.unique() != null) entry.addProperty("unique", p.unique().uniqueId());
+                    if (service.store().fusion(pokemon.getUuid()).isPresent()) entry.addProperty("transcendent", true);
+                    if (service.bondOf(pokemon.getUuid()).filter(b -> b.hostId().equals(pokemon.getUuid())).isPresent()) entry.addProperty("bonded", true);
                     entry.add("slots", slots(p));
                 }
                 party.add(entry);

@@ -240,18 +240,69 @@ public final class WalletItems {
         }
     }
 
-    /** Hands over any voucher batch whose items never reached this player (a crash between the debit and the hand-over). */
+    /**
+     * Hands over voucher batches still waiting for this player (encounter rewards, and a withdrawal a crash interrupted). The player keeps at most
+     * one stack of each material as items, and none when the main inventory has no free slot: different batches never stack together, so a run of payouts would otherwise take a slot each and fill
+     * the inventory. The rest of a batch, and every batch of a material the player already carries, is deposited into the wallet, and one chat line
+     * says how much went there. Order per batch: deposit, then items, then mark delivered; a crash in between repeats only what is still outstanding.
+     */
     public static void deliverPending(ServerPlayer player) {
         var service = AscensionApi.service().orElse(null);
         if (service == null) return;
-        for (var voucher : service.store().undeliveredVouchers(player.getUUID())) {
-            give(player, voucher.material(), (int) Math.min(ProgressionStore.MAX_MINT, voucher.outstanding()), voucher.batchId());
-            service.store().markVoucherDelivered(voucher.batchId());
-            LOG.info("Delivered voucher batch {} ({} {}) to {} after an interrupted hand-over", voucher.batchId(), voucher.outstanding(), voucher.material().id(),
-                    player.getGameProfile().getName());
-            player.sendSystemMessage(Component.literal("[Wallet] " + voucher.outstanding() + " " + CurrencyItems.spec(voucher.material()).name()
-                    + " delivered as items. Right-click to deposit, or keep them to trade."));
+        var store = service.store();
+        var deposited = new EnumMap<MaterialId, Long>(MaterialId.class);
+        for (var voucher : store.undeliveredVouchers(player.getUUID())) {
+            var material = voucher.material();
+            long outstanding = voucher.outstanding();
+            // No free slot means the stack would drop at the player's feet (lost in a tower), so all of it goes to the wallet.
+            long items = carriesVoucher(player, material) || freeSlots(player) == 0 ? 0 : Math.min(outstanding, CurrencyItems.STACK);
+            long rest = outstanding - items;
+            if (rest > 0) {
+                try {
+                    var op = UUID.nameUUIDFromBytes(("voucher_overflow|" + voucher.batchId()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    long got = store.redeemVoucher(op, player.getUUID(), voucher.batchId(), rest).cost().getOrDefault(material, 0L);
+                    if (got > 0) deposited.merge(material, got, Long::sum);
+                } catch (StoreException | CraftException exception) {
+                    LOG.warn("Could not deposit the overflow of voucher batch {} for {}; it waits for the next delivery: {}", voucher.batchId(),
+                            player.getGameProfile().getName(), exception.getMessage());
+                    continue;
+                }
+            }
+            if (items > 0) {
+                give(player, material, (int) items, voucher.batchId());
+                player.sendSystemMessage(Component.literal("[Wallet] " + items + " " + CurrencyItems.spec(material).name()
+                        + " delivered as items. Right-click to deposit, or keep them to trade."));
+            }
+            store.markVoucherDelivered(voucher.batchId());
+            LOG.info("Delivered voucher batch {} to {}: {} {} as items, {} into the wallet", voucher.batchId(), player.getGameProfile().getName(), items,
+                    material.id(), rest);
         }
+        if (!deposited.isEmpty()) player.sendSystemMessage(overflowLine(deposited));
+    }
+
+    /** Whether the player already carries a voucher (any batch) of this material in their main inventory. */
+    private static boolean carriesVoucher(ServerPlayer player, MaterialId material) {
+        for (int slot = 0; slot < MAIN_SLOTS; slot++) {
+            var parsed = parse(player.getInventory().getItem(slot));
+            if (parsed.isPresent() && parsed.get().batch() != null && parsed.get().material() == material) return true;
+        }
+        return false;
+    }
+
+    /** The chat line for rewards that went straight into the wallet: what and how much, and where to find it. */
+    static Component overflowLine(Map<MaterialId, Long> deposited) {
+        var plain = Style.EMPTY.withItalic(false);
+        var line = Component.literal("[Wallet] ").withStyle(plain.withColor(net.minecraft.ChatFormatting.GOLD));
+        boolean first = true;
+        for (var entry : deposited.entrySet()) {
+            var spec = CurrencyItems.spec(entry.getKey());
+            if (!first) line.append(Component.literal(", ").withStyle(plain.withColor(net.minecraft.ChatFormatting.GRAY)));
+            line.append(Component.literal("+" + String.format(java.util.Locale.ROOT, "%,d", entry.getValue()) + " " + spec.name())
+                    .withStyle(plain.withColor(TextColor.fromRgb(spec.color()))));
+            first = false;
+        }
+        return line.append(Component.literal(" went straight into your wallet, so your inventory stays free for loot. See the Wallet tab of your AscensionDex.")
+                .withStyle(plain.withColor(net.minecraft.ChatFormatting.GRAY)));
     }
 
     /**
@@ -291,6 +342,47 @@ public final class WalletItems {
         if (discarded > 0) text.append(". ").append(discarded).append(" duplicated or already-redeemed unit").append(discarded == 1 ? "" : "s").append(" discarded");
         if (unknown > 0) text.append(". ").append(unknown).append(" unrecognised voucher stack").append(unknown == 1 ? "" : "s").append(" left alone");
         return new Result(true, text + ".");
+    }
+
+    /**
+     * Before a craft that the wallet alone cannot pay: redeems just the shortfall of each priced material from the vouchers the player carries,
+     * so raid and tower rewards still held as items count toward the price. A stack is shrunk by what was taken (a partly used stack keeps the
+     * rest of its batch). Returns what was credited; empty when the wallet already covers the price or nothing matching is carried.
+     */
+    public static Map<MaterialId, Long> depositShortfall(ServerPlayer player, Map<MaterialId, Long> price) {
+        var credited = new EnumMap<MaterialId, Long>(MaterialId.class);
+        var service = AscensionApi.service().orElse(null);
+        if (service == null) return credited;
+        var wallet = service.store().wallet(player.getUUID());
+        var inventory = player.getInventory();
+        for (var entry : price.entrySet()) {
+            var material = entry.getKey();
+            long short_ = entry.getValue() - wallet.balance(material);
+            for (int slot = 0; slot < inventory.getContainerSize() && short_ > 0; slot++) {
+                var stack = inventory.getItem(slot);
+                var parsed = parse(stack);
+                if (parsed.isEmpty() || parsed.get().batch() == null || parsed.get().material() != material) continue;
+                int take = (int) Math.min(short_, stack.getCount());
+                try {
+                    long got = service.store().redeemVoucher(UUID.randomUUID(), player.getUUID(), parsed.get().batch(), take).cost().getOrDefault(material, 0L);
+                    stack.shrink(take);
+                    if (stack.isEmpty()) inventory.setItem(slot, ItemStack.EMPTY);
+                    short_ -= got;
+                    if (got > 0) credited.merge(material, got, Long::sum);
+                } catch (StoreException | CraftException exception) {
+                    LOG.warn("Could not redeem a carried {} voucher toward a craft for {}: {}", material.id(), player.getGameProfile().getName(), exception.getMessage());
+                }
+            }
+        }
+        if (!credited.isEmpty()) LOG.info("{} paid part of a craft from carried vouchers: {}", player.getGameProfile().getName(), credited);
+        return credited;
+    }
+
+    /** Whether the wallet plus the vouchers the player carries cover every material of a price. */
+    public static boolean canAffordWithCarried(com.cobbleascend.domain.v1.MaterialWallet wallet, Map<MaterialId, Long> carried, Map<MaterialId, Long> price) {
+        for (var entry : price.entrySet())
+            if (wallet.balance(entry.getKey()) + carried.getOrDefault(entry.getKey(), 0L) < entry.getValue()) return false;
+        return true;
     }
 
     /** Units of each voucher material the player is carrying right now (for the wallet page). */

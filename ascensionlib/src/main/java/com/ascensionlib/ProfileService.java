@@ -143,6 +143,31 @@ public final class ProfileService {
                 progression.create(id, runtime.authority(), atLeast(rules.base().rollRarity(random), floor), origin, level, types, random));
     }
 
+    /**
+     * Registers an owned Pokemon found in a profile zone of this tier (a Pokemon from a dungeon chest): its rarity is the zone's own
+     * rating for this Pokemon, exactly as a wild one of that tier would be rated, but never below {@code floor}. Where the rating
+     * already meets the floor it is the wild rating, slots and all; otherwise the floor is used and the slots are rolled for it.
+     * Same once-only guarantee as {@link #acquire}.
+     */
+    public ProfileV1 acquireAtTierWithFloor(Pokemon pokemon, Origin origin, Rarity floor, int tier) {
+        Objects.requireNonNull(floor, "floor");
+        int zone = Math.max(1, tier);
+        return register(pokemon, (id, level, types) -> {
+            var rating = progression.rateWild(store.wildSecret(), id, types, level, zone);
+            if (rating.rarity().ordinal() >= floor.ordinal())
+                return progression.createWild(store.wildSecret(), id, runtime.authority(), origin, level, types, zone);
+            return progression.create(id, runtime.authority(), floor, origin, level, types, random);
+        });
+    }
+
+    /**
+     * The rarity a capture of this Pokemon would get in a zone of this tier, by the same fixed rating {@link #acquire} uses for a wild capture, so a
+     * capture ticket can tell whether its floor would raise it. Read only: nothing is created.
+     */
+    public Rarity naturalRarity(Pokemon pokemon, int tier) {
+        return progression.rateWild(store.wildSecret(), pokemon.getUuid(), typesOf(pokemon), Math.max(1, pokemon.getLevel()), Math.max(1, tier)).rarity();
+    }
+
     /** The higher of two rarities. Package-visible for the tests. */
     static Rarity atLeast(Rarity rolled, Rarity floor) {
         return rolled.ordinal() >= floor.ordinal() ? rolled : floor;
@@ -192,7 +217,18 @@ public final class ProfileService {
 
     /** What the next Haunting roll on this Pokemon costs in Spooky Essence: 1, then 3, 5 and 8. */
     public long nextHauntingCost(UUID pokemonId) {
-        return Hauntings.cost(store.haunting(pokemonId).map(com.cobbleascend.store.HauntingRecord::rolls).orElse(0));
+        return nextEventCost(pokemonId, com.cobbleascend.domain.v1.EventFamily.HAUNTING);
+    }
+
+    /** How many rolls this Pokemon has had in {@code family} (0 when its event power, if any, is of the other family). */
+    public int eventRolls(UUID pokemonId, com.cobbleascend.domain.v1.EventFamily family) {
+        return store.haunting(pokemonId)
+                .map(record -> com.cobbleascend.domain.v1.EventFamily.rollsIn(family, record.hauntingId(), record.rolls())).orElse(0);
+    }
+
+    /** What the next roll in {@code family} on this Pokemon costs, in the family's currency. */
+    public long nextEventCost(UUID pokemonId, com.cobbleascend.domain.v1.EventFamily family) {
+        return family.cost(eventRolls(pokemonId, family));
     }
 
     /**
@@ -201,6 +237,14 @@ public final class ProfileService {
      * Spooky Essence.
      */
     public Hauntings.Haunting haunt(ServerPlayer player, Pokemon pokemon) {
+        return haunt(player, pokemon, com.cobbleascend.domain.v1.EventFamily.HAUNTING);
+    }
+
+    /**
+     * Spends the family's currency to give a Pokemon of the player's a random event power of that family (a Haunting, a Yuletide) in its one event
+     * slot, replacing the one it has. Same rules and refusals as the Haunting roll.
+     */
+    public Hauntings.Haunting haunt(ServerPlayer player, Pokemon pokemon, com.cobbleascend.domain.v1.EventFamily family) {
         if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !owns(player, pokemon))
             throw new IllegalArgumentException("That Pokemon is not yours");
         if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
@@ -208,9 +252,9 @@ public final class ProfileService {
             throw new IllegalStateException("Not during a battle");
         if (reconcile(pokemon).isEmpty()) throw new IllegalStateException("That Pokemon has no ascension profile");
         UUID id = pokemon.getUuid();
-        long price = nextHauntingCost(id);
+        long price = nextEventCost(id, family);
         try {
-            var outcome = store.haunt(UUID.randomUUID(), player.getUUID(), id, store.wallet(player.getUUID()).revision());
+            var outcome = store.haunt(UUID.randomUUID(), player.getUUID(), id, store.wallet(player.getUUID()).revision(), family);
             try {
                 project(pokemon, outcome.profile());
             } catch (RuntimeException exception) {
@@ -218,11 +262,11 @@ public final class ProfileService {
             }
         } catch (CraftException exception) {
             if (exception.reason() == CraftException.Reason.INSUFFICIENT_FUNDS)
-                throw new IllegalStateException("You need " + price + " Spooky Essence for this roll");
+                throw new IllegalStateException("You need " + price + " " + family.currencyName() + " for this roll");
             throw exception;
         }
-        return store.haunting(id).flatMap(record -> Hauntings.byId(record.hauntingId()))
-                .orElseThrow(() -> new IllegalStateException("The Haunting was recorded but could not be read"));
+        return store.haunting(id).flatMap(record -> com.cobbleascend.domain.v1.EventFamily.power(record.hauntingId()))
+                .orElseThrow(() -> new IllegalStateException("The " + family.label() + " was recorded but could not be read"));
     }
 
     private interface ProfileFactory { ProfileV1 create(UUID pokemonId, int level, List<String> types); }
@@ -402,6 +446,15 @@ public final class ProfileService {
     }
 
     /**
+     * As {@link #snapshot(UUID)} for a Pokemon at hand: a Project Fusion fusion that Genome Shift has turned head-for-body fights with
+     * its Transcendent's offence and defence types traded, since the head's type now leads.
+     */
+    public Optional<CombatSnapshot> snapshot(Pokemon pokemon) {
+        var snapshot = snapshot(pokemon.getUuid());
+        return com.ascensionlib.compat.FusionNbt.shifted(pokemon) ? snapshot.map(CombatSnapshot::withSwappedTypes) : snapshot;
+    }
+
+    /**
      * The best item-reward bonus in the player's party, in percent: the plain 777 Unique gives its fixed percent, a Transcendent
      * built on 777 gives its signature's percent times its benefit share. Read from the canonical store.
      */
@@ -432,6 +485,7 @@ public final class ProfileService {
             if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !owns(player, pokemon))
                 throw new IllegalArgumentException("Both Pokemon must be yours");
             if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
+            if (com.ascensionlib.research.ResearchLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.research.ResearchLocks.REASON);
         }
         if (com.cobblemon.mod.common.battles.BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null)
             throw new IllegalStateException("Not during a battle");
@@ -457,6 +511,59 @@ public final class ProfileService {
             LOG.error("Fusion committed but host {} could not be projected now; the next reconcile does it", host.getUuid(), exception);
         }
         return transcendent;
+    }
+
+    /**
+     * The Fuser bond (owner decision 2026-11-20, "permanent bond"): the same checks, rules and price as {@link #fuse}, recorded as a
+     * {@link com.cobbleascend.store.Bond}, but the donor is not removed: the caller hands both Pokemon to a Project Fusion Fuser, which
+     * makes the donor the fusion's head. Both must be in the party, where the Fuser takes them from. If the Fuser cannot start, the
+     * caller undoes this at once with {@link #unbond}; if it never finishes, Project Fusion's refund (or the login sweep) does.
+     */
+    public Transcendence.Transcendent bond(ServerPlayer player, Pokemon host, Pokemon donor, long hostRevision, long donorRevision, long walletRevision) {
+        for (var pokemon : List.of(host, donor)) {
+            if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !inParty(player, pokemon))
+                throw new IllegalArgumentException("Both Pokemon must be in your party");
+            if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
+            if (com.ascensionlib.research.ResearchLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.research.ResearchLocks.REASON);
+            if (com.ascensionlib.compat.FusionNbt.isFusion(pokemon)) throw new IllegalArgumentException("A fusion cannot be fused again");
+        }
+        if (com.cobblemon.mod.common.battles.BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null)
+            throw new IllegalStateException("Not during a battle");
+        var hostProfile = store.profile(host.getUuid()).orElseThrow(() -> new IllegalArgumentException("The host has no profile"));
+        var donorProfile = store.profile(donor.getUuid()).orElseThrow(() -> new IllegalArgumentException("The donor has no profile"));
+        if (hostProfile.unique() == null || donorProfile.unique() == null)
+            throw new CraftException(CraftException.Reason.NO_UNIQUE, "Both Pokemon must hold a Unique");
+        var transcendent = Transcendence.shared().resolve(speciesId(host), hostProfile.unique().uniqueId(),
+                speciesId(donor), donorProfile.unique().uniqueId());
+        var outcome = store.bond(new com.cobbleascend.store.FuseRequest(
+                operationId("bond", host.getUuid() + ":" + donor.getUuid()), player.getUUID(), host.getUuid(), donor.getUuid(),
+                speciesId(host), speciesId(donor), hostRevision, donorRevision, walletRevision));
+        try {
+            project(host, outcome.profile());
+        } catch (RuntimeException exception) {
+            LOG.error("Bond committed but host {} could not be projected now; the next reconcile does it", host.getUuid(), exception);
+        }
+        return transcendent;
+    }
+
+    /**
+     * Undoes the Fuser bond held by {@code hostId} and refunds its price, because the Fuser never finished. Safe to call again: the
+     * operation ID is fixed per bond, so a repeat is a replay. Returns false when there is no bond to undo.
+     */
+    public boolean unbond(UUID hostId, String why) {
+        var bond = store.bondOf(hostId).filter(b -> b.hostId().equals(hostId));
+        if (bond.isEmpty()) return false;
+        store.unbond(operationId("unbond", hostId + ":" + bond.get().fuseOperationId()), hostId);
+        LOG.info("Fuser bond of Pokemon {} undone and refunded to {}: {}", hostId, bond.get().playerId(), why);
+        return true;
+    }
+
+    /** The Fuser bond this Pokemon is the host or donor of, if any. */
+    public Optional<com.cobbleascend.store.Bond> bondOf(UUID pokemonId) { return store.bondOf(pokemonId); }
+
+    private static boolean inParty(ServerPlayer player, Pokemon pokemon) {
+        for (var member : Cobblemon.INSTANCE.getStorage().getParty(player)) if (member == pokemon) return true;
+        return false;
     }
 
     private static boolean owns(ServerPlayer player, Pokemon pokemon) {
@@ -498,6 +605,15 @@ public final class ProfileService {
         storage.getPC(player).forEach(all::add);
         for (var pokemon : all) {
             try {
+                // A Fuser bond's partner found on its own in storage: the Fuser never finished (a crash rolled the party back, or the
+                // Fuser handed both back and the refund hook did not run). A finished bond's host is a fusion and its donor lives inside
+                // it, so neither is ever here alone. Undo the bond and refund it; the donor stays, never removed.
+                var bond = store.bondOf(pokemon.getUuid());
+                if (bond.isPresent()) {
+                    if (!com.ascensionlib.compat.FusionNbt.isFusion(pokemon)) unbond(bond.get().hostId(), "partner found unfused at login");
+                    if (reconcile(pokemon).isPresent()) handled++;
+                    continue;
+                }
                 // A donor whose fusion committed but whose removal was cut short: finish it, never let it fight or craft again.
                 if (store.consumedBy(pokemon.getUuid()).isPresent()) {
                     removeFromStorage(player, pokemon);

@@ -4,7 +4,7 @@ usage: python -I tools/build_resourcepack.py
 
 Writes (all committed, regenerate after editing the design file or the art (tools/pixel_art.py)):
   resourcepack/                                                  the pack sources (pack.mcmeta, textures, models, base-item overrides)
-  ascensionlib/src/main/resources/web/ascensionlib/icons/*.png   the same icons for the web pages
+  art/icons/*.png   the same icons as source art (not shipped; tests check every currency and modifier has one)
   ascensionlib/src/main/resources/data/ascensionlib/loot_table/currency/*.json   one-item loot tables other mods and datapacks can reference
 and a zip you can host for clients, in build/AscensionLib-resourcepack.zip, printing its sha1 (put both in server.properties:
 resource-pack=<url>, resource-pack-sha1=<sha1>, require-resource-pack=true).
@@ -19,7 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DESIGN = json.loads((ROOT / 'design' / 'currency-items.json').read_text(encoding='utf-8'))
 NS = DESIGN['namespace']
 PACK = ROOT / 'resourcepack'
-ICONS = ROOT / 'ascensionlib/src/main/resources/web/ascensionlib/icons'
+ICONS = ROOT / 'art/icons'
 LOOT = ROOT / 'ascensionlib/src/main/resources/data' / NS / 'loot_table/currency'
 ICON = ROOT / 'ascensionlib/src/main/resources/assets/ascensionlib/icon.png'
 AFFIX_ICONS = ICONS / 'affix'   # one crest per modifier (tools/affix_art.py), shown on the craft, inspect and overlay pages
@@ -39,6 +39,9 @@ _spec_affix.loader.exec_module(affix_art)
 _spec_dome = importlib.util.spec_from_file_location('dome_art', pathlib.Path(__file__).resolve().parent / 'dome_art.py')
 dome_art = importlib.util.module_from_spec(_spec_dome)
 _spec_dome.loader.exec_module(dome_art)
+_spec_desk = importlib.util.spec_from_file_location('desk_art', pathlib.Path(__file__).resolve().parent / 'desk_art.py')
+desk_art = importlib.util.module_from_spec(_spec_desk)
+_spec_desk.loader.exec_module(desk_art)
 _spec_bar = importlib.util.spec_from_file_location('bossbar_art', pathlib.Path(__file__).resolve().parent / 'bossbar_art.py')
 bossbar_art = importlib.util.module_from_spec(_spec_bar)
 _spec_bar.loader.exec_module(bossbar_art)
@@ -66,6 +69,16 @@ def rarity_lore(rarity_id, kind):
 
 def component_text(text, color):
     return json.dumps({'text': text, 'color': color, 'italic': False}, separators=(',', ':'))
+
+
+# The stations' recipes: (pattern, key). The Request Desk is paper, a book and a lantern on a desk; the Altar is obsidian under an enchanting
+# table between two gold blocks. Drafts: tune them here and rebuild.
+STATION_RECIPES = {
+    # the Professor's Request Desk: paper, a book and a lantern on a spruce top over dark oak legs
+    'reclaimer': (['PBL', 'SSS', 'D D'], {'P': 'minecraft:paper', 'B': 'minecraft:book', 'L': 'minecraft:lantern', 'S': 'minecraft:spruce_slab',
+                                          'D': 'minecraft:dark_oak_log'}),
+    'altar': (['GEG', 'OOO', 'OOO'], {'G': 'minecraft:gold_block', 'E': 'minecraft:enchanting_table', 'O': 'minecraft:obsidian'}),
+}
 
 
 def main():
@@ -99,22 +112,70 @@ def main():
         table = {'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
             {'type': 'minecraft:item', 'name': spec['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}
         write(LOOT / f'{material}.json', json.dumps(table, indent=2) + '\n')
-    # the AscensionDex: not a currency, so no icon list or loot table entry, but the same pack
-    dex = DESIGN['dex']
-    image = icon_png('ascension_dex')
-    write(PACK / f'assets/{NS}/textures/item/ascension_dex.png', image)
-    write(ICONS / 'ascension_dex.png', image)
-    write(PACK / f'assets/{NS}/models/item/ascension_dex.json',
-          json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/ascension_dex'}}, indent=2) + '\n')
-    overrides.setdefault(dex['base'].split(':', 1)[1], []).append({'predicate': {'custom_model_data': dex['model']}, 'model': f'{NS}:item/ascension_dex'})
-    dex_components = {
-        'minecraft:custom_data': {NS: {'dex': True}},
-        'minecraft:custom_model_data': dex['model'],
-        'minecraft:custom_name': component_text(dex['name'], dex['color']),
-        'minecraft:lore': [rarity_lore(dex['rarity'], dex['kind'])] + [component_text(line, 'gray') for line in dex['lore']],
-    }
-    write(LOOT.parent / 'ascension_dex.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
-        {'type': 'minecraft:item', 'name': dex['base'], 'functions': [{'function': 'minecraft:set_components', 'components': dex_components}]}]}]}, indent=2) + '\n')
+    # the tools: the AscensionDex and the Research Journal. Not currencies, so no icon list entry, but the same pack; each has a loot table
+    # an operator can give (DexItem, ResearchJournal: the tag key is the item's identity, never rename it)
+    for key, art, tag in (('dex', 'ascension_dex', 'dex'), ('journal', 'research_journal', 'research_journal'),
+                          ('bench', 'research_bench', 'research_bench'), ('reclaimer', 'reclaimer', 'reclaimer'),
+                          ('altar', 'wager_altar', 'wager_altar')):
+        tool = DESIGN[key]
+        image = icon_png(art)
+        write(ICONS / f'{art}.png', image)
+        if key == 'reclaimer':
+            # the Professor's Request Desk is a 3D model (tools/desk_art.py): the item shows it, and the placed station draws it with one display
+            # of the item (station/StationDisplays). Its own textures sit with the block textures; the wood is vanilla's.
+            (PACK / f'assets/{NS}/textures/item/{art}.png').unlink(missing_ok=True)
+            for name, grid in desk_art.textures().items():
+                write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
+            write(PACK / f'assets/{NS}/models/item/{art}.json', json.dumps(desk_art.model(NS), indent=1) + '\n')
+        else:
+            write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
+            write(PACK / f'assets/{NS}/models/item/{art}.json',
+                  json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{art}'}}, indent=2) + '\n')
+        overrides.setdefault(tool['base'].split(':', 1)[1], []).append({'predicate': {'custom_model_data': tool['model']}, 'model': f'{NS}:item/{art}'})
+        components = {
+            'minecraft:custom_data': {NS: {tag: True}},
+            'minecraft:custom_model_data': tool['model'],
+            'minecraft:custom_name': component_text(tool['name'], tool['color']),
+            'minecraft:lore': [rarity_lore(tool['rarity'], tool['kind'])] + [component_text(line, 'gray') for line in tool['lore']],
+        }
+        write(LOOT.parent / f'{art}.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
+            {'type': 'minecraft:item', 'name': tool['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}, indent=2) + '\n')
+        if key == 'bench':
+            # the Research Bench is crafted: a glass capsule over a tumblestone core set in copper, on an iron base (ResearchBench reads the tag)
+            recipe = {'type': 'minecraft:crafting_shaped', 'category': 'misc', 'pattern': ['GGG', 'CTC', 'III'],
+                      'key': {'G': {'item': 'minecraft:glass'}, 'C': {'item': 'minecraft:copper_ingot'}, 'T': {'item': 'cobblemon:tumblestone'},
+                              'I': {'item': 'minecraft:iron_ingot'}},
+                      'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
+            write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
+        if key in STATION_RECIPES:
+            # the Reclaimer and the Wager Altar (docs/RECLAIMER-AND-ALTAR.md): vanilla ingredients only, since a recipe cannot match a custom item
+            pattern, ingredients = STATION_RECIPES[key]
+            recipe = {'type': 'minecraft:crafting_shaped', 'category': 'misc', 'pattern': pattern,
+                      'key': {k: {'item': v} for k, v in ingredients.items()},
+                      'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
+            write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
+    # the capture tickets (Wager Altar prizes): one model and one loot table per floor, the lore shared with {floor} filled in (CaptureTickets
+    # reads the tag; never rename it)
+    tickets = DESIGN['capture_tickets']
+    for floor in ('rare', 'epic', 'legendary'):
+        ticket = tickets[floor]
+        art = f'capture_ticket_{floor}'
+        image = icon_png(art)
+        write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
+        write(ICONS / f'{art}.png', image)
+        write(PACK / f'assets/{NS}/models/item/{art}.json',
+              json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{art}'}}, indent=2) + '\n')
+        overrides.setdefault(ticket['base'].split(':', 1)[1], []).append({'predicate': {'custom_model_data': ticket['model']}, 'model': f'{NS}:item/{art}'})
+        word = floor.capitalize()
+        components = {
+            'minecraft:custom_data': {NS: {'capture_ticket': floor}},
+            'minecraft:custom_model_data': ticket['model'],
+            'minecraft:custom_name': component_text(ticket['name'], ticket['color']),
+            'minecraft:lore': [rarity_lore(ticket['rarity'], ticket['kind'])] + [component_text(line.replace('{floor}', word), 'gray') for line in tickets['lore']],
+            'minecraft:max_stack_size': 16,
+        }
+        write(LOOT.parent / f'{art}.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
+            {'type': 'minecraft:item', 'name': ticket['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}, indent=2) + '\n')
     # the World Boss dome's glass panels (CobbleRaids places them as display entities; the numbers are frozen, see WorldBossDome there)
     for variant in range(dome_art.VARIANTS):
         name = f'world_event_dome_{variant}'

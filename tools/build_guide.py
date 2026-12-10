@@ -4,8 +4,11 @@ usage: python -I tools/build_guide.py            write the outputs
        python -I tools/build_guide.py --check     fail (exit 1) if an output is out of date or a placeholder cannot be resolved
 
 Writes (both committed):
-  ascensionlib/src/main/resources/web/ascensionlib/guide-data.js   window.GUIDE = {...}: the topics the Guide tab and guide.html draw (wikiOnly topics left out)
+  design/guide-generated.json   {facts, topics}: the in-game guide (wikiOnly topics left out); SnobbleGUIOverhaul's tools/sync_asc_guide.py copies it into
+                                the native Guide page (ascension_guide.json)
   docs/WIKI-HANDOFF.md                                             every topic as one Markdown document a wiki can be built from, plus the generated reference tables
+  design/index-generated.json   the AscensionDex Index tab's data (design/index.json plus the trait, theme, rarity, Unique and Transcendent data), with
+                                the suggested builds checked against the slot and family rules; SnobbleGUIOverhaul copies it into ascension_index.json
 
 Numbers: {placeholders} in guide.json are replaced from FACTS below, which reads the Java constants (so a changed rule changes the text) and the design JSON files.
 A placeholder with no fact is an error, so the guide never shows a stale or empty number. Pure Python, no libraries, deterministic.
@@ -18,8 +21,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 J = ROOT / 'domain/src/main/java/com/cobbleascend/domain/v1'
 DESIGN = ROOT / 'design'
-OUT_JS = ROOT / 'ascensionlib/src/main/resources/web/ascensionlib/guide-data.js'
+OUT_JSON = ROOT / 'design/guide-generated.json'
 OUT_MD = ROOT / 'docs/WIKI-HANDOFF.md'
+OUT_INDEX = ROOT / 'design/index-generated.json'
 
 
 def load(path):
@@ -139,24 +143,32 @@ def fill(text, facts, keep_live=False):
 
 
 
+# What players see for each stored rarity id. The ids stay (saved profiles use them); Legendary and Mythical were renamed on screen so they
+# cannot be confused with Cobblemon's Legendary and Mythical species. Keep in step with Rarity.displayName() and A.rarityName in ui.js.
+RARITY_NAMES = {'legendary': 'Awakened', 'mythical': 'Radiant'}
+SLOT_NAMES = {'prefix': 'Attack', 'suffix': 'Guard'}
+
+
+def rarity_name(rarity_id):
+    return RARITY_NAMES.get(rarity_id, rarity_id.capitalize())
+
+
 # ---- generated tables: each returns {head, rows} ---------------------------------------------------------------------------------------------
 
 def table_rarity(facts, towers, balance):
     total = sum(r['weight'] for r in balance['rarities'])
     rows = []
     for r in balance['rarities']:
-        label = 'Mythic' if r['id'] == 'mythical' else r['id'].capitalize()
         pct = r['weight'] * 100 / total
-        rows.append([label, str(r['prefixSlots'] + r['suffixSlots']), f"{r['prefixSlots']} prefix, {r['suffixSlots']} suffix", (f'{pct:.1f}%' if pct >= 1 else f'{pct:.2f}%') + ''])
-    return {'head': ['Rarity', 'Slots', 'Layout', 'Base chance'], 'rows': rows}
+        rows.append([rarity_name(r['id']), str(r['prefixSlots'] + r['suffixSlots']), f"{r['prefixSlots']} attack, {r['suffixSlots']} guard", (f'{pct:.1f}%' if pct >= 1 else f'{pct:.2f}%') + ''])
+    return {'head': ['Rarity', 'Trait slots', 'Layout', 'Base chance'], 'rows': rows}
 
 
 def table_promotion(facts, towers, balance):
     rows = []
     for p in balance['promotions']:
         cost = [f"{p['dust']} dust"] + ([f"{p['facets']} facets"] if p['facets'] else []) + ([f"{p['cores']} cores"] if p['cores'] else [])
-        name = lambda x: 'Mythic' if x == 'mythical' else x.capitalize()
-        rows.append([f"{name(p['from'])} to {name(p['to'])}", ', '.join(cost), str(p['attunement'])])
+        rows.append([f"{rarity_name(p['from'])} to {rarity_name(p['to'])}", ', '.join(cost), str(p['attunement'])])
     return {'head': ['Promotion', 'Cost', 'Attunement needed'], 'rows': rows}
 
 
@@ -194,8 +206,8 @@ def table_affix(facts, towers, balance):
     rows = []
     for a in affixes:
         bands = ranks[a['id']]
-        rows.append([a['name'], a['slot'].capitalize(), a['channel'], a['condition'], ' / '.join(f'{lo}-{hi}%' for lo, hi in bands)])
-    return {'head': ['Modifier', 'Slot', 'Channel', 'Effect', 'Values at ranks I / II / III / IV / V'], 'rows': rows}
+        rows.append([a['name'], SLOT_NAMES.get(a['slot'], a['slot'].capitalize()), a['channel'], a['condition'], ' / '.join(f'{lo}-{hi}%' for lo, hi in bands)])
+    return {'head': ['Trait', 'Slot', 'Channel', 'Effect', 'Values at ranks I / II / III / IV / V'], 'rows': rows}
 
 
 def table_transcendent(facts, towers, balance):
@@ -232,16 +244,25 @@ def resolve(guide, facts, towers, balance, keep_live=False):
                 blocks.append(dict(type='table', head=[fill(h, facts, keep_live) for h in b['head']], rows=[[fill(c, facts, keep_live) for c in row] for row in b['rows']]))
             else:
                 raise SystemExit(f"unknown block type {b['type']}")
-        topics.append({'id': topic['id'], 'title': topic['title'], 'wikiOnly': bool(topic.get('wikiOnly')), 'blocks': blocks})
+        out = {'id': topic['id'], 'title': topic['title'], 'wikiOnly': bool(topic.get('wikiOnly')), 'blocks': blocks}
+        # the skim layer, read before the blocks: one sentence, a few short points (an item {icon, text} shows that item's art), the topic's item art
+        if topic.get('tldr'):
+            out['tldr'] = fill(topic['tldr'], facts, keep_live)
+        if topic.get('glance'):
+            out['glance'] = [dict(icon=g['icon'], text=fill(g['text'], facts, keep_live)) if isinstance(g, dict) else fill(g, facts, keep_live) for g in topic['glance']]
+        for key in ('icon', 'path', 'open'):
+            if topic.get(key):
+                out[key] = topic[key]
+        topics.append(out)
     return topics
 
 
-def render_js(topics, facts):
+def render_json(topics, facts):
+    """The in-game guide, generated from design/guide.json (do not edit): facts are the defaults of the numbers a server can tune, which the Guide page
+    replaces with the live values the server sends (the text keeps them as {placeholders})."""
     game = [{k: v for k, v in t.items() if k != 'wikiOnly'} for t in topics if not t['wikiOnly']]
     live = {k: str(facts[k]) for k in LIVE}
-    return ('/* GENERATED by tools/build_guide.py from design/guide.json: do not edit. The in-game guide (the Guide tab and guide.html) draws this. facts are the defaults of the\n'
-            '   numbers a server can tune; the page replaces them with the live values the server sends (the text keeps them as {placeholders}). */\n'
-            'window.GUIDE = ' + json.dumps({'facts': live, 'topics': game}, indent=1, ensure_ascii=False) + ';\n')
+    return json.dumps({'facts': live, 'topics': game}, indent=1, ensure_ascii=False) + '\n'
 
 
 def md_table(block):
@@ -255,9 +276,13 @@ def render_md(guide, topics, facts):
     out = ['# AscensionLib: wiki handoff', '',
            'Generated by `tools/build_guide.py` from `design/guide.json`, the design data and the code, so every number matches the rules. Do not edit by hand: change the source and rebuild. Each `##` section is one wiki page.',
            '', '**About the mod.** AscensionLib is a server-side Fabric mod for Cobblemon (Minecraft 1.21.1). Every Pokémon gets a rarity and modifiers that change how it fights, and players grow them with upgrades, '
-           'materials and rare items. Screens are web pages shown by the WebGUI mod on the client. It is the shared library for CobbleRaids, CobbleTowers and ascensionDungeons.', '']
+           'materials and rare items. Screens are native pages shown by Snobblemon GUI (players need the Snobblemon Client). It is the shared library for CobbleRaids, CobbleTowers and ascensionDungeons.', '']
     for topic in topics:
         out += [f"## {topic['title']}", '']
+        if topic.get('tldr'):
+            out += [f"*{topic['tldr']}*", '']
+        if topic.get('glance'):
+            out += ['**At a glance:** ' + '; '.join(g['text'] if isinstance(g, dict) else g for g in topic['glance']) + '.', '']
         for b in topic['blocks']:
             if b['type'] == 'p':
                 out += [b['text'], '']
@@ -277,13 +302,79 @@ def render_md(guide, topics, facts):
     return '\n'.join(out)
 
 
+def resonance_themes():
+    """{affix id: theme name} from Resonance.java's static block, so the Index's themes are the ones battle uses."""
+    text = (J / 'Resonance.java').read_text(encoding='utf-8')
+    themes = {}
+    for m in re.finditer(r'theme\(Theme\.(\w+),([^;]*)\);', text):
+        for affix in re.findall(r'"(\w+)"', m.group(2)):
+            themes[affix] = m.group(1).capitalize()
+    if not themes:
+        raise SystemExit('cannot read the themes from Resonance.java')
+    return themes
+
+
+def build_index(balance):
+    """The AscensionDex Index tab (design/index.json plus the rules): every trait with its slot, theme, family, channel, rarity label and rank bands,
+    the theme multipliers and channel caps the bench adds up against, the rarity slot layouts, Uniques, Transcendent bases and the suggested builds."""
+    src = load(DESIGN / 'index.json')
+    affixes = load(DESIGN / 'affixes.json')['affixes']
+    ranked = load(DESIGN / 'ranked-catalog.json')
+    themes = resonance_themes()
+    rare, very_rare = src['labels']['rareAtOrBelow'], src['labels']['veryRareAtOrBelow']
+    traits = []
+    for a in affixes:
+        label = 'Very rare' if a['weight'] <= very_rare else 'Rare' if a['weight'] <= rare else ''
+        effect = a['condition']
+        # the catalog text already ends in " Rare." or " Very rare." for these; the label carries it instead, and the two must agree
+        suffix = re.search(r'\s(Very rare|Rare)\.$', effect)
+        if (suffix.group(1) if suffix else '') != label:
+            raise SystemExit(f"{a['id']}: weight {a['weight']} says {label or 'no label'} but its text says {suffix.group(1) if suffix else 'none'}")
+        if suffix:
+            effect = effect[:suffix.start()]
+        if a['channel'] not in src['channels']:
+            raise SystemExit(f"{a['id']}: channel {a['channel']} has no name in design/index.json")
+        traits.append({'id': a['id'], 'name': a['name'], 'slot': SLOT_NAMES[a['slot']], 'theme': themes.get(a['id'], ''), 'family': a['family'],
+                       'channel': a['channel'], 'label': label, 'effect': effect, 'ranks': ranked['ranks'][a['id']]})
+    by_id = {t['id']: t for t in traits}
+    rarities = [{'id': r['id'], 'name': rarity_name(r['id']), 'attack': r['prefixSlots'], 'guard': r['suffixSlots']} for r in balance['rarities']]
+    slots = {r['id']: r for r in rarities}
+    for b in src['builds']:
+        r = slots.get(b['rarity'])
+        if r is None:
+            raise SystemExit(f"build {b['id']}: unknown rarity {b['rarity']}")
+        missing = [t for t in b['traits'] if t not in by_id]
+        if missing:
+            raise SystemExit(f"build {b['id']}: unknown traits {missing}")
+        picked = [by_id[t] for t in b['traits']]
+        if sum(t['slot'] == 'Attack' for t in picked) != r['attack'] or sum(t['slot'] == 'Guard' for t in picked) != r['guard']:
+            raise SystemExit(f"build {b['id']}: does not fill {r['name']}'s {r['attack']} Attack and {r['guard']} Guard slots")
+        families = [t['family'] for t in picked]
+        if len(set(families)) != len(families):
+            raise SystemExit(f"build {b['id']}: two traits share a family")
+    two = java_const(J / 'Resonance.java', 'TWO_PIECES_PERCENT')
+    three = java_const(J / 'Resonance.java', 'THREE_PIECES_PERCENT')
+    t = load(DESIGN / 'transcendents.json')
+    uniques = {u['id']: u['name'] for u in ranked['uniques']}
+    return {
+        'traits': traits,
+        'themes': {'names': sorted(set(themes.values()), key=['Tempo', 'Toxin', 'Predator', 'Bulwark', 'Vitality'].index), 'twoPercent': two, 'threePercent': three},
+        'channels': [{'id': k, 'name': v, 'cap': balance['capsPercent'][k]} for k, v in src['channels'].items()],
+        'rarities': rarities,
+        'uniques': [{'name': u['name'], 'benefit': u['benefit'], 'drawback': u['drawback']} for u in ranked['uniques']],
+        'transcendents': [{'name': b.get('name', b['id'].replace('_', ' ').title()), 'from': [uniques.get(u, u) for u in b['uniques']], 'blurb': b['blurb']} for b in t['bases']],
+        'builds': [{k: b[k] for k in ('id', 'name', 'rarity', 'note', 'traits')} for b in src['builds']],
+    }
+
+
 def main():
     check = '--check' in sys.argv
     guide = load(DESIGN / 'guide.json')
     facts, towers, balance = build_facts()
     topics = resolve(guide, facts, towers, balance)
     game_topics = resolve(guide, facts, towers, balance, keep_live=True)
-    outputs = {OUT_JS: render_js(game_topics, facts), OUT_MD: render_md(guide, topics, facts)}
+    outputs = {OUT_JSON: render_json(game_topics, facts), OUT_MD: render_md(guide, topics, facts),
+               OUT_INDEX: json.dumps(build_index(balance), indent=1, ensure_ascii=False) + '\n'}
     stale = []
     for path, text in outputs.items():
         current = path.read_text(encoding='utf-8') if path.exists() else None

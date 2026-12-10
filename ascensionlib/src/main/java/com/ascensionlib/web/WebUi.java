@@ -6,10 +6,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,82 +13,114 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The bridge to WebGUI, the client mod that shows this server's web pages: opening a page for a player, pushing JSON events to it and
- * receiving the messages it posts. Every screen of this mod is a page under {@code web/ascensionlib/} in the jar, copied to WebGUI's
- * {@code config/webgui/web/} folder at start so WebGUI ships it to clients over the connection they already have; no client mod of ours.
+ * Where this mod's screens are shown: opening a page for a player, pushing JSON events to it and receiving the messages it posts.
  *
- * <p>WebGUI is optional at runtime. Nothing here touches its classes unless {@link #available()}. A page is code the player can edit,
- * so every message is bounded, parsed defensively and re-checked by the server exactly as a native packet would have been.
+ * <p>Every screen is a native page of Snobblemon GUI ({@code snobblemon_server}), drawn by the Snobblemon Client and reached through
+ * {@link SnobbleLink}. Snobblemon GUI is optional at runtime: without it there are no screens, and nothing here touches it. A page's messages come
+ * from the player's client, so every message is bounded, parsed defensively and re-checked by the server exactly as a native packet would have been.
  */
 public final class WebUi {
     private static final Logger LOG = LoggerFactory.getLogger("ascensionlib");
     private static final Gson GSON = new Gson();
     private static final int MAX_MESSAGE = 4096;
     private static boolean registered;
+    /** Whether Snobblemon GUI is installed and its page API bound; decided once. */
+    private static volatile Boolean bound;
 
     private WebUi() {}
 
-    public static boolean available() { return FabricLoader.getInstance().isModLoaded("webgui"); }
+    private static boolean bound() {
+        Boolean b = bound;
+        if (b != null) return b;
+        synchronized (WebUi.class) {
+            if (bound != null) return bound;
+            boolean ok = false;
+            if (FabricLoader.getInstance().isModLoaded(SnobbleLink.MOD_ID)) {
+                try {
+                    SnobbleLink.install();
+                    ok = true;
+                } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+                    LOG.warn("Snobblemon GUI is installed but its page API could not be bound; screens are off", exception);
+                }
+            }
+            bound = ok;
+            return ok;
+        }
+    }
 
-    /** Publishes the bundled pages when the server has started. Call once at startup; a no-op without WebGUI. */
+    /** Whether any screen can be shown on this server. */
+    public static boolean available() { return bound(); }
+
+    /** Whether the bridge takes party rarities for the Snobblemon Client's party marks (Snobblemon GUI 2.21+). */
+    public static boolean partyRarityAvailable() { return bound() && SnobbleLink.hasPartyRarity(); }
+
+    /** Sends this player's party rarities ({"<pokemon uuid>": "<rarity id>"}) to the bridge; nothing when it cannot take them. */
+    public static void partyRarity(ServerPlayer player, String json) {
+        if (partyRarityAvailable()) SnobbleLink.partyRarity(player, json);
+    }
+
+    /** Says at startup where the screens come from. Call once. */
     public static synchronized void init() {
         if (registered) return;
         registered = true;
-        if (!available()) {
-            LOG.info("WebGUI is not installed: AscensionLib's screens (craft, fusion, inspect, capture card) are unavailable. "
-                    + "Install the WebGUI mod on the server and on each client.");
-            return;
-        }
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> publish());
+        if (bound()) LOG.info("AscensionLib's screens are shown by Snobblemon GUI (native pages; players need the Snobblemon Client).");
+        else LOG.info("Snobblemon GUI is not installed: AscensionLib's screens (craft, fusion, inspect, capture card) are unavailable. "
+                + "Install Snobblemon GUI on the server and the Snobblemon Client on each client.");
     }
 
     /**
-     * Opens {@code page} (a file under web/ascensionlib/) for the player. Returns false and tells the player why when they cannot see it.
-     * A page that needs data asks for it with its own "ready" message once it has loaded.
+     * Opens {@code page} (a page name such as {@code craft.html}, the native page {@code ascensionlib_craft}) for the player. Returns false and tells
+     * the player why when they cannot see it. A page that needs data asks for it with its own "ready" message once it has opened.
      */
-    public static boolean open(ServerPlayer player, String page) {
-        if (!available()) {
-            player.sendSystemMessage(Component.literal("This screen needs the WebGUI mod on the server."));
+    public static boolean open(ServerPlayer player, String page) { return open(player, page, page, null); }
+
+    /**
+     * Opens a page of the AscensionDex that the Back button can return to: {@code key} names the page and its arguments, and {@code reopen}
+     * opens it again the same way (see {@link PageNav}).
+     */
+    public static boolean open(ServerPlayer player, String page, String key, PageNav.Reopen reopen) {
+        if (!bound()) {
+            player.sendSystemMessage(Component.literal("This screen needs Snobblemon GUI on the server."));
             return false;
         }
-        if (land.webgui.WebviewNetworking.clientKind(player) != land.webgui.WebviewNetworking.ClientKind.CURRENT) {
-            player.sendSystemMessage(Component.literal("This screen is a web page: install the WebGUI mod on your client."));
+        if (!canShow(player)) {
+            player.sendSystemMessage(Component.literal("This screen needs the Snobblemon Client mod on your game."));
             return false;
         }
         WebSprites.reset(player.getUUID());
+        PageNav.opening(player.getUUID(), key, reopen, GuiPresence.isOpen(player.getUUID()));   // read before touch: was a page already up?
         GuiPresence.touch(player.getUUID());
-        land.webgui.api.WebviewApi.openGui(player, "webgui://ascensionlib/" + page);
+        if (!SnobbleLink.open(player, page)) LOG.warn("Snobblemon GUI has no page {} for {}", SnobbleLink.pageId(page), player.getGameProfile().getName());
         return true;
     }
 
     /** Opens a transparent overlay (HUD) page; the player can still play. */
     public static boolean openHud(ServerPlayer player, String page) {
-        if (!available() || land.webgui.WebviewNetworking.clientKind(player) != land.webgui.WebviewNetworking.ClientKind.CURRENT) return false;
+        if (!canShow(player)) return false;
         WebSprites.reset(player.getUUID());
-        land.webgui.api.WebviewApi.openHud(player, "webgui://ascensionlib/" + page);
-        return true;
+        return SnobbleLink.openHud(player, page);
     }
 
-    /** Whether this player's client can show our pages. */
+    /** Whether this player's client can show our pages (it has the Snobblemon Client). */
     public static boolean canShow(ServerPlayer player) {
-        return available() && land.webgui.WebviewNetworking.clientKind(player) == land.webgui.WebviewNetworking.ClientKind.CURRENT;
+        return bound() && SnobbleLink.canShow(player);
     }
 
-    /** WebGUI refuses a single event over 32 KB; stay under it with room for the framing. */
+    /** The most one page event may carry: far above any page's needs, so a runaway payload is caught rather than sent. */
     private static final int MAX_EVENT = 30_000;
 
     /** Sends one JSON event to the player's open page. */
     public static void emit(ServerPlayer player, String event, Object payload) { emitRaw(player, event, GSON.toJson(payload)); }
 
-    /** Sends an event whose JSON is already built; an event too large for WebGUI is logged and dropped, never truncated. */
+    /** Sends an event whose JSON is already built; an oversized event is logged and dropped, never truncated. */
     public static void emitRaw(ServerPlayer player, String event, String json) {
-        if (!available()) return;
+        if (!bound()) return;
         if (json.length() > MAX_EVENT) {
-            LOG.warn("Page event {} for {} is {} characters, over WebGUI's limit; not sent", event, player.getGameProfile().getName(), json.length());
+            LOG.warn("Page event {} for {} is {} characters, over the limit; not sent", event, player.getGameProfile().getName(), json.length());
             return;
         }
         Profiler.sample("emit." + event + ".chars", json.length());
-        land.webgui.api.WebviewApi.emitToPage(player, event, json);
+        SnobbleLink.emit(player, event, json);
     }
 
     /** What a page's message handler receives: the player and the parsed JSON object the page posted. */
@@ -103,8 +131,8 @@ public final class WebUi {
      * a failure in the handler is logged and never reaches the page.
      */
     public static void listen(String channel, PageHandler handler) {
-        if (!available()) return;
-        land.webgui.api.WebviewApi.onPageEvent(channel, (player, raw) -> {
+        if (!bound()) return;
+        java.util.function.BiConsumer<ServerPlayer, String> route = (player, raw) -> {
             var server = player.getServer();
             if (server == null || raw == null || raw.length() > MAX_MESSAGE) return;
             long queued = Profiler.start();
@@ -122,7 +150,8 @@ public final class WebUi {
                 }
                 Profiler.stop("page." + channel + ".run", started);
             });
-        });
+        };
+        SnobbleLink.listen(channel, route);
     }
 
     /** A bounded string field, or "" when absent or too long. */
@@ -148,31 +177,4 @@ public final class WebUi {
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() && value.getAsBoolean();
     }
 
-    /** Copies every file under the jar's web/ascensionlib/ to WebGUI's web folder, then asks WebGUI to rescan. */
-    private static void publish() {
-        try {
-            var container = FabricLoader.getInstance().getModContainer("ascensionlib").orElse(null);
-            if (container == null) return;
-            var source = container.findPath("web/ascensionlib").orElse(null);
-            if (source == null) return;
-            Path target = FabricLoader.getInstance().getConfigDir().resolve("webgui").resolve("web").resolve("ascensionlib");
-            Files.createDirectories(target);
-            int copied = 0;
-            try (var files = Files.walk(source)) {
-                for (Path file : (Iterable<Path>) files::iterator) {
-                    if (!Files.isRegularFile(file)) continue;
-                    Path out = target.resolve(source.relativize(file).toString());
-                    byte[] bytes = Files.readAllBytes(file);
-                    if (Files.exists(out) && java.util.Arrays.equals(Files.readAllBytes(out), bytes)) continue;
-                    Files.createDirectories(out.getParent());
-                    Files.write(out, bytes);
-                    copied++;
-                }
-            }
-            land.webgui.server.WebviewAssets.reload();
-            LOG.info("Published the AscensionLib pages to {} ({} updated)", target, copied);
-        } catch (IOException | RuntimeException | LinkageError exception) {
-            LOG.warn("Could not publish the AscensionLib web pages; the screens will not open", exception);
-        }
-    }
 }

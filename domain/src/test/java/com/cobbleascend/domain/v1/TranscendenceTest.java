@@ -44,7 +44,7 @@ class TranscendenceTest {
     }
 
     @Test void thereIsOneBaseForEveryPairOfUniques() {
-        assertEquals(21, BOOK.baseCount());
+        assertEquals(105, BOOK.baseCount(), "one base for every pair of the 15 Uniques");
         var rules = RankedRules.defaults();
         var ids = rules.uniques().stream().map(UniqueDefinition::id).sorted().toList();
         var names = new HashSet<String>();
@@ -177,5 +177,14 @@ class TranscendenceTest {
             }
         }
         assertFalse(ids.isEmpty());
+    }
+
+    @Test void recipeHintsNameThePartnersThatCompleteANamedRecipe() {
+        var kyogre = BOOK.recipesFor("kyogre", 3);
+        assertTrue(kyogre.stream().anyMatch(h -> h.partnerSpecies().equals("groudon")), "Kyogre's pair recipe names Groudon");
+        assertTrue(kyogre.stream().noneMatch(h -> h.partnerSpecies().equals("kyogre")), "a species is never its own partner");
+        assertTrue(BOOK.recipesFor("not_a_species", 3).isEmpty());
+        for (var species : new String[] {"bulbasaur", "pikachu", "eevee", "gyarados"})
+            BOOK.recipesFor(species, 2).forEach(h -> assertFalse(h.recipeName().isBlank()));
     }
 }

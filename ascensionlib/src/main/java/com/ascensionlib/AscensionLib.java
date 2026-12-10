@@ -32,10 +32,20 @@ public final class AscensionLib implements ModInitializer {
             LOG.error("SQLite driver is NOT usable; progression will stay disabled", exception);
         }
         com.ascensionlib.scout.ScoutNet.register();
+        // Abandoned Laboratories: per-player container searches and guard tiers (the structure itself is datapack data in the jar).
+        com.ascensionlib.laboratory.LabContainers.register();
+        com.ascensionlib.laboratory.LabGuards.register();
+        // Field Research: the species catalog, raid and Laboratory research, the Bench locks.
+        com.ascensionlib.research.FieldResearchRuntime.register();
         // Optional: with Polymer installed, the item art joins its server resource pack (the class is not loaded otherwise).
         if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("polymer-resource-pack")) com.ascensionlib.wallet.PolymerPack.register();
         ServerLifecycleEvents.SERVER_STARTING.register(this::start);
         ServerLifecycleEvents.SERVER_STOPPING.register(this::stop);
+        // Closed only once the server has stopped: players are disconnected and other mods end their raids and runs after STOPPING,
+        // and those endings (leave, raid_end server_stop, interrupted tower floors) must still reach the log.
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> Telemetry.close());
+        // After the stop has disconnected everyone, so each player's leave (and online time) is recorded before the stats close.
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.ascensionlib.stats.AscStats.close());
         // A player who leaves keeps neither their request throttles nor an "armed" battle: the encounter owner re-arms at the next battle.
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             var id = handler.getPlayer().getUUID();
@@ -47,6 +57,9 @@ public final class AscensionLib implements ModInitializer {
             com.ascensionlib.scout.ScoutEncounters.endWild(id);
             com.ascensionlib.craft.CraftNet.forget(id);
             com.ascensionlib.fusion.FusionWeb.forget(id);
+            com.ascensionlib.fusion.TranscendReveal.forget(id);
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(com.ascensionlib.compat.ProjectFusionGuard.MOD_ID))
+                com.ascensionlib.compat.bond.FuserBond.forget(id);
             com.ascensionlib.scout.ScoutEncounters.disarmBattle(java.util.List.of(id));
         });
         new AscendWiring().register();
@@ -55,6 +68,7 @@ public final class AscensionLib implements ModInitializer {
 
     private void start(MinecraftServer server) {
         CompatReport.log(LOG);
+        com.ascensionlib.compat.ProjectFusionGuard.check(LOG);
         var config = TunablesConfig.loadAndUse(TunablesConfig.file());
         var changed = TunablesConfig.differences(com.cobbleascend.domain.v1.Tunables.defaults(), config.tunables());
         if (!changed.isEmpty()) LOG.info("Configuration differs from the defaults: {}", changed);
@@ -62,13 +76,13 @@ public final class AscensionLib implements ModInitializer {
         AscensionApi.attach(runtime, runtime.enabled() ? new ProfileService(runtime, rules) : null, server);
         com.ascensionlib.scout.ScoutEncounters.attach(server);
         Telemetry.open(server.getWorldPath(LevelResource.ROOT).resolve(AscensionRuntime.DATA_DIRECTORY).resolve("telemetry"));
+        com.ascensionlib.stats.AscStats.open(server);   // developer stats (real players), beside the hashed balance telemetry
         if (runtime.enabled()) BalanceLog.attach(runtime.store());
         BalanceLog.serverStarted(server, changed);
     }
 
     private void stop(MinecraftServer server) {
         BalanceLog.serverStopping(server);
-        Telemetry.close();
         com.ascensionlib.net.RateLimit.clear();
         com.ascensionlib.scout.ScoutEncounters.detach();
         AscensionApi.detach();

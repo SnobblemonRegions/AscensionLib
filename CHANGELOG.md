@@ -1,6 +1,79 @@
 # Changelog
 
-## Unreleased (balance/phase-1): the Threat system, off by default
+## Unreleased
+
+### Changed
+- The Reclaimer is now the Professor's Request Desk, and looks the part. On servers with Polymer's resource pack it is a modelled field desk: a corkboard of request cards pinned up in the tier colours, a clipboard form, the FILED stamp, a green banker's lamp, a Poke Ball and two books, in vanilla wood that sits naturally beside your builds. The item shows the same desk in your inventory. Without the pack it is built from vanilla blocks in the same layout. Desks already placed change on their own.
+- New recipe: paper, a book and a lantern over three spruce slabs, on two dark oak logs. Desk items you already have keep working.
+- Abandoned Laboratories have a new look: the Meridian Research Annex. Each wing has its own colour, the hub and core lab carry a Poke Ball floor emblem, copper bulbs and glowing screens light the rooms, and every room has its own set piece (a broken specimen tank, a server floor, bunks and lockers, storage racks, the Resonance pod). Signs left by the staff tell what happened, and parts of the ceiling have caved in. Only newly generated labs get the new rooms.
+
+## 1.4.0+fabric (2026-12-09)
+
+### New
+- The Reclaimer: craft one (iron, a hopper, a composter and redstone) and place it. It is the professor's request board: three daily requests and a weekly one ask for Pokemon ("2 of the Pidgey family, level 20 or higher, caught in a Great Ball"). Hand in Pokemon that fit to fill a request for Resonance Dust, research, Cobblemon candies and, from Hard requests up, capture tickets. Harder requests pay more. Your own catches count in full, traded Pokemon half. Swap a request you do not like for dust (the price doubles each time that day). Filling requests raises your rank with the professor, from Field Assistant to Professor's Partner: higher ranks get harder, better-paid requests and a fourth daily one. A shiny, upgraded, promoted, fused or Unique Pokemon asks you to confirm twice. Handed-in Pokemon are gone for good.
+- The Wager Altar: craft one (gold blocks, an enchanting table and obsidian), place it, and stake surplus materials on Bronze, Silver or Gold. The odds and every prize are on its page before you stake: Scouters, Respec items, capture tickets and, on servers with CobbleDollars, CobbleDollars.
+- Capture tickets (Rare, Epic and Legendary) from the Altar: right-click one to arm it. Your next wild catch below its rarity is raised to it and the ticket is used; a catch that is already that rare keeps the ticket. Never on raid bosses, eggs or gifts.
+- Both pages need SnobblemonServer 2.31.0.
+- A Transcendent's inspect page now shows the exact power it grants (Core, Clutch, Twist, Rider, Drawback), the same words the Fuser showed before the bond. Needs SnobblemonServer 2.31.0 for the card.
+
+## 1.3.0+fabric (2026-12-09)
+
+### New
+- The Boss Dossier: once a family reaches research level 2, click one of its bosses in the Research Journal's Sample cooler to open its case file. It shows what hits the boss hard, what it shrugs off and what does nothing, plus the moves, ability, nature, held item and level it fought with the last time a raid against it was won on your server.
+- Research Beacons: once a species is fully researched (family level 4 and 100% boss research), craft a Beacon (250 Resonance Dust and 2 Facets) and light it to call that species' raid boss for one attempt. Fully researched friends nearby can join; joining uses their Beacon for the day. Win and every winner gets a Boss Sample, and the boss can be caught. One Beacon a day. `/ascend research beacon`.
+- The Bench page has a Beacon tab on its arming desk. Pick a line to see its raid species: light a Beacon for a fully researched one straight from the page, or see what any other still needs. You can craft a Beacon there too. The lobby still runs in chat. Needs the matching SnobblemonServer page.
+- For mod makers: `AscensionResearch.raidCatchChance` lets CobbleRaids raise the raid catch chance with a player's boss research (up to 25%). The request is in `docs/COBBLERAIDS-CATCH-HOOK-REQUEST.md`.
+- For mod makers: `AscensionResearch.familyLevel` and `fullyResearched` tell another mod how far a player has researched a species. CobbleTowers requests in `docs/COBBLETOWERS-REQUESTS.md`.
+
+### Fixed
+- The Research Journal no longer promises serum recipes to lines serums never work on (legendaries, mythicals, Ditto), and its level-4 line now names the Research Beacon.
+
+## 1.2.0+fabric (2026-12-08)
+
+### New
+- Field Research: research Pokémon families by winning raids, searching Abandoned Laboratories and studying Pokémon. Each family fills a 200-point meter with four levels.
+- The Research Journal shows your specimen shelf: a jar per family, your study, your serums and your Boss Samples. You get one with your first research, or with `/ascend research journal`.
+- Serums: craft Floor, Focus and Prime Serums once a family is researched, arm one for a family, and your next wild catch of that family gets better IVs (Floor: one stat at least 20; Focus: two stats at least 25; Prime: one chosen stat and one random stat at 31). `/ascend research serums`, `craft`, `arm` and `disarm`. Serums never work on legendaries, mythicals, Ultra Beasts, Ditto, raid catches, gifts or eggs.
+- The Research Bench: craft one (three glass, copper / tumblestone / copper, three iron) and place it anywhere. Right-click it to put a Pokémon from your party in its capsule for a Quick (20 min), Standard (8 h) or Boss Analysis study, collect the research when the lamp turns green, and craft and arm serums at its serum bench. The studied Pokémon turns slowly inside the glass for everyone to see. Sneak and right-click with an empty hand to pick your Bench up again (up to 4 placed per player). Your study is yours, not the Bench's: it carries on if the Bench is moved.
+- The Bench page tells you which Bench your study is in, and why the study buttons are greyed out while one is running (one study at a time).
+
+## 1.1.4+fabric (2026-12-05)
+
+### New
+- Snobblemas: Tinsel, the Tinselpeak event material (capped at 60 a day), the Gift Box, ten Yuletide affixes sharing the event slot with the Hauntings, and the Christmas Star title.
+- Developer player stats (Snobble Stats) are back in the release build, read with `/ascend admin devstats`. Players never see them.
+
+## 1.1.3+fabric (2026-12-04)
+
+### Fixed
+- Promoting to Awakened or Radiant, and Overreach, now count the Apex Shards you carry as items. You no longer have to right-click each stack first: confirming takes just what is missing from your carried shards.
+
+## 1.1.2+fabric (2026-12-04)
+
+### Fixed
+- Rewards no longer fill your inventory. You keep one stack of each material as items to trade; the rest goes straight into your wallet, with a chat line saying how much. With a full inventory, all of it goes to the wallet instead of dropping at your feet.
+
+## 1.1.1+fabric (2026-11-29)
+
+### Changed
+- Spooky Essence no longer drops now that Halloween is over. Essence you already have keeps working.
+
+## 1.1.0+fabric (2026-11-27)
+
+### New
+- Abandoned Laboratories: ruined labs hidden across the overworld. Search their containers for Ascension materials (every player gets their own loot from each one), but watch out for the tough tier-3 guards inside.
+- 20 new traits and 8 new Uniques, and a Transcendent recipe for every pair of Uniques: 105 in all.
+- Transcendence at the Fuser: with Project Fusion, fusing two Pokémon that each hold a Unique can bond them into one Transcendent. The bond is for good and can never be split.
+- Rarity sparkle: a small sparkle on Cobblemon's party bar and Summary screen shows each Pokémon's rarity. Hover it to see what that rarity means. Needs Snobblemon Client 2.25.0.
+
+### Changed
+- The top two rarities have new names: Legendary is now Awakened and Mythical is now Radiant. Your Pokémon keep their rarity.
+- The AscensionDex is easier to use: a Back button on every screen, one screen size throughout, trait ranks on the home screen, real odds when you Reforge, materials grouped by use in the Wallet and a Guide you can skim.
+- Radiant Pokémon shine with a shimmering pearl frame in the Dex.
+- Enemy traits shown by the Scouter and Inspect now say what they do.
+- Dex screens open through Snobblemon Client. You no longer need the WebGUI mod; update to Snobblemon Client 2.25.0.
+
+## For server owners: the Threat system (in 1.1.0, off by default)
 
 - **Threat bands.** `threat_1` to `threat_7` enemy tiers. With the new `threat.enabled` setting on, legacy tiers fight as their bands. Bosses get bonus rank credits, and from Threat V a Unique. Threat VII enemies are Perfected, and each has a Unique. Owners can override the tiers with `config/ascensionlib-enemy-tiers.json`.
 - **Rarity aura.** With Threat on, every profiled Pokemon fights with +0 to +26% Atk, SpA, Def and SpD by rarity, applied after the affix caps.

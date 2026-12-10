@@ -133,7 +133,7 @@ def main():
     print('\nHours of Tower play (one completion = 1 hour) to reach a goal, at the mean payout:')
     for name, cost in GOALS.items():
         print(f'  {name}: {hours_to(cost, mean):.1f} h' + (f"  (attunement alone: {cost['attunement'] / ATTUNEMENT_PER_RUN:.0f} h)" if 'attunement' in cost else ''))
-    print(f"  one Catalyst from fragments plus crown catalysts: {100 / mean['fragments']:.1f} h from fragments alone; crown catalysts add {mean['catalysts']:.2f} per hour")
+    print(f"  one Catalyst from fragments plus crown catalysts: {40 / mean['fragments']:.1f} h from fragments alone; crown catalysts add {mean['catalysts']:.2f} per hour")
 
     print('\nIncome per hour of play, to check the Tower stays the best place to earn (dust / facets / cores):')
     print(f"  Tower completion (mean): {mean['dust']:.0f} / {mean['facets']:.1f} / {mean['cores']:.2f}   plus {mean['marks']:.1f} Marks, {mean['fragments']:.0f} fragments")

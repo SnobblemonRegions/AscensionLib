@@ -1,0 +1,26 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/paper"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 8123
+      },
+      "model": "ascensionlib:item/capture_ticket_rare"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8124
+      },
+      "model": "ascensionlib:item/capture_ticket_epic"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8125
+      },
+      "model": "ascensionlib:item/capture_ticket_legendary"
+    }
+  ]
+}

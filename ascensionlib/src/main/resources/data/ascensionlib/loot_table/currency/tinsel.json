@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:generic",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:firework_star",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_data": {
+                  "ascensionlib": {
+                    "material": "tinsel"
+                  }
+                },
+                "minecraft:custom_model_data": 8115,
+                "minecraft:custom_name": "{\"text\":\"Tinsel\",\"color\":\"#f2c765\",\"italic\":false}",
+                "minecraft:lore": [
+                  "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Event\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
+                  "{\"text\":\"Snobblemas 2026. Spent on a Pokemon\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"to give it a random Yuletide affix.\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"Earned in Tinselpeak; trade it\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"freely. It works after the event ends.\",\"color\":\"gray\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

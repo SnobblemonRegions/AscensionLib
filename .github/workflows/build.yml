@@ -35,14 +35,6 @@ jobs:
       - name: Make the wrapper executable
         run: chmod +x gradlew
 
-      # The mod compiles against WebGUI (MIT, github.com/mc-webgui/webgui), which is not committed: fetch the release and make the local dev copy.
-      - name: Fetch WebGUI
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download v2.0.0 -R mc-webgui/webgui -p 'webgui-fabric-2.0.0+mc1.21.1.jar' -D ascensionlib/libs
-          python3 tools/prepare_webgui_dev_jar.py
-
       # The mod also compiles against Polymer's resource-pack API (not committed): two small jars from the Nucleoid Maven.
       - name: Fetch Polymer
         run: |
@@ -50,6 +42,13 @@ jobs:
           for artifact in polymer-resource-pack polymer-common; do
             curl -fsSL -o "ascensionlib/libs/$artifact-0.9.19+1.21.1.jar" "$base/$artifact/0.9.19%2B1.21.1/$artifact-0.9.19%2B1.21.1.jar"
           done
+
+      # The Fuser bond compiles against Cobblemon Project Fusion (All Rights Reserved): fetched from CurseForge's CDN for the build only, checked
+      # against its known hash, never committed or shipped in the jar (ascensionlib/libs/README.md).
+      - name: Fetch Project Fusion
+        run: |
+          curl -fsSL -o ascensionlib/libs/project-fusion-fabric-2.1.0.jar "https://mediafilez.forgecdn.net/files/9587/558/Cobblemon-Project-Fusion-fabric-2.1.0.jar"
+          echo "7ed038a3e5ee6d380319f6d1e167ee0ef3cbb5694f3b99ad0d11480129937b82  ascensionlib/libs/project-fusion-fabric-2.1.0.jar" | sha256sum -c -
 
       # domain and store are plain Java; ascensionlib is the Fabric mod, built against Cobblemon from the Modrinth Maven.
       - name: Compile and test
@@ -76,7 +75,7 @@ jobs:
       - name: Check the resource pack is up to date
         run: |
           python3 tools/build_resourcepack.py
-          git diff --exit-code -- resourcepack ascensionlib/src/main/resources/web/ascensionlib/icons ascensionlib/src/main/resources/data
+          git diff --exit-code -- resourcepack art/icons ascensionlib/src/main/resources/data
 
       # The jar must nest domain, store and the SQLite driver, with the bundled catalog equal to design/.
       - name: Verify the built jar

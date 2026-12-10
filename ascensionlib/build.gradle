@@ -4,6 +4,15 @@ plugins {
     id 'org.jetbrains.kotlin.jvm'
 }
 base { archivesName = 'AscensionLib' }
+// The jars compiled against from libs/ are not in git (licences; see libs/README.md). Without one, Loom stops later with only "Failed to compute
+// checksum", which names no file. Check them first and say which one is missing and where to get it. Keep this list in step with the
+// files('libs/...') lines under dependencies.
+def localJars = ['polymer-resource-pack-0.9.19+1.21.1.jar', 'polymer-common-0.9.19+1.21.1.jar', 'project-fusion-fabric-2.1.0.jar']
+def missingJars = localJars.findAll { !file("libs/$it").exists() }
+if (!missingJars.isEmpty()) {
+    throw new GradleException("Missing from ascensionlib/libs/: ${missingJars.join(', ')}. These jars are compiled against but not kept in git; "
+            + "ascensionlib/libs/README.md says where to download each one and what to name it.")
+}
 loom {
     // Generates the mixin refmap. Without it the injections that target Minecraft-named methods (render, mouseClicked, init)
     // are written with Mojang names, which exist only in a development run: in a normal install they cannot be found.
@@ -21,6 +30,10 @@ repositories {
         forRepository { maven { url = 'https://api.modrinth.com/maven' } }
         filter { includeGroup 'maven.modrinth' }
     }
+    exclusiveContent {
+        forRepository { maven { url = file('libs/maven') } }
+        filter { includeGroup 'com.snobble' }
+    }
 }
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.1'
@@ -28,13 +41,11 @@ dependencies {
     modImplementation 'net.fabricmc:fabric-loader:0.19.5'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.6+1.21.1'
     modImplementation 'maven.modrinth:MdwFAVRL:GJ2a1b8O'
-    // WebGUI (github.com/mc-webgui/webgui, MIT) shows the server's pages on each client. Optional at runtime, so compile against it only;
-    // download its v2.0.0 jar and run tools/prepare_webgui_dev_jar.py (see libs/README.md). The dev server loads it too.
-    modCompileOnly files('libs/webgui-dev.jar')
-    modLocalRuntime files('libs/webgui-dev.jar')
     // Polymer (github.com/Patbox/polymer, LGPL) hosts the server resource pack. Optional at runtime: when it is installed the mod adds its item
     // art to the pack itself (PolymerPack); without it the mod runs unchanged. Compile against the two jars only (libs/README.md).
     modCompileOnly files('libs/polymer-resource-pack-0.9.19+1.21.1.jar', 'libs/polymer-common-0.9.19+1.21.1.jar')
+    // Cobblemon Project Fusion (All Rights Reserved) is compiled against only, for the Fuser bond; never included (libs/README.md).
+    modCompileOnly files('libs/project-fusion-fabric-2.1.0.jar')
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.2.20'
     // Loom's dev-remapped dependency omits the upstream nested jars. Production Cobblemon
     // supplies these; declare them explicitly only for the development runtime.
@@ -50,6 +61,10 @@ dependencies {
     include project(':store')
     // Loom includes only the named artifact, so the pinned JDBC driver is nested explicitly.
     include 'org.xerial:sqlite-jdbc:3.53.4.0'
+    // Snobble Stats (../snobble-stats): the player stats and event log shared with CobbleRaids and CobbleTowers. Plain Java, nested
+    // in the jar; Fabric Loader keeps one copy, the newest, when several mods carry it.
+    implementation 'com.snobble:snobble-stats:1.0.0'
+    include 'com.snobble:snobble-stats:1.0.0'
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/firework_star"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 8115
+      },
+      "model": "ascensionlib:item/tinsel"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 9115
+      },
+      "model": "ascensionlib:item/tinsel_voucher"
+    }
+  ]
+}

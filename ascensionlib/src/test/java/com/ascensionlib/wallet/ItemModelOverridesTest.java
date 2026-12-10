@@ -41,9 +41,18 @@ class ItemModelOverridesTest {
         var numbers = new HashSet<Integer>();
         required.values().forEach(list -> list.forEach(e -> assertTrue(numbers.add(e.getAsJsonObject().getAsJsonObject("predicate").get("custom_model_data").getAsInt()),
                 "a custom model number is used twice")));
-        int expected = 1 + ItemModelOverrides.DOME_VARIANTS + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
+        // the Dex, the Research Journal, the Research Bench, the Reclaimer, the Wager Altar and the capture tickets, the dome panels, and every
+        // material with its voucher
+        int expected = 5 + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
         assertEquals(expected, numbers.size());
         assertTrue(numbers.contains(CurrencyItems.dex().model()));
+        assertTrue(numbers.contains(CurrencyItems.journal().model()));
+        assertTrue(numbers.contains(CurrencyItems.bench().model()));
+        assertTrue(numbers.contains(CurrencyItems.reclaimer().model()));
+        assertTrue(numbers.contains(CurrencyItems.altar().model()));
+        assertEquals(3, CurrencyItems.tickets().size(), "Rare, Epic and Legendary: no Mythical ticket");
+        CurrencyItems.tickets().values().forEach(t -> assertTrue(numbers.contains(t.model())));
+        assertTrue(required.containsKey("paper"), "the capture tickets draw on paper");
         assertTrue(required.containsKey("glowstone_dust"), "Resonance Dust draws on glowstone dust");
     }
 

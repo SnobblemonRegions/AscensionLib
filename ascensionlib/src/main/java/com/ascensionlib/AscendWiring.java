@@ -50,8 +50,9 @@ final class AscendWiring {
 
     private record SweepJob(UUID player, Pokemon pokemon) {}
 
+    /** {@code ticketable}: a wild catch (not a raid boss) that the catcher's armed capture ticket may raise. */
     private record PendingAcquisition(Pokemon pokemon, UUID owner, Origin origin, boolean rollRarity, int tier,
-                                      MinecraftServer server, int queuedTick) {}
+                                      MinecraftServer server, int queuedTick, boolean ticketable) {}
 
     void register() {
         ServerLifecycleEvents.SERVER_STARTING.register(started -> server = started);
@@ -71,6 +72,7 @@ final class AscendWiring {
             safely("voucher delivery", () -> com.ascensionlib.wallet.WalletItems.deliverPending(handler.getPlayer()));
         }));
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.wallet.WalletItems::tick);
+        ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.dex.PartyRarityFeed::tick);
         // Physical rewards: right-clicking a voucher deposits it (before the base item's own use, so a Catalyst's knowledge book is never opened).
         net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> {
             var stack = player.getItemInHand(hand);
@@ -89,14 +91,18 @@ final class AscendWiring {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, left) -> {
             sweepQueue.removeIf(job -> job.player().equals(handler.getPlayer().getUUID()));
             known.remove(handler.getPlayer().getUUID());
+            com.ascensionlib.dex.PartyRarityFeed.forget(handler.getPlayer().getUUID());
         });
         CobblemonEvents.POKEMON_CAPTURED.subscribe((Consumer<PokemonCapturedEvent>) event -> {
             // Every wild capture rolls a profile at its dimension's tier (1, the ordinary table, unless the configuration or a mod says otherwise); the
             // ball is thrown from the dimension the wild Pokemon is in. A dimension set to tier 0 gives none: the Pokemon stays unprofiled until a Sigil.
-            int tier = ProfileZones.tierOf(event.getPlayer().level().dimension().location());
+            int tier = ProfileZones.tierOf(event.getPokemon(), event.getPlayer().level().dimension().location());
             if (tier < 1) return;
             var s = event.getPlayer().getServer();
-            if (s != null) s.execute(() -> queue(event.getPokemon(), event.getPlayer().getUUID(), Origin.of("wild_capture"), true, tier, s, true));
+            // a raid boss carries its tag only on the entity, which is gone by the time the profile is made: note it now
+            var entity = event.getPokemon().getEntity();
+            boolean raidBoss = entity != null && entity.getTags().contains("cobbleraids_raid_boss");
+            if (s != null) s.execute(() -> queue(event.getPokemon(), event.getPlayer().getUUID(), Origin.of("wild_capture"), true, tier, s, true, !raidBoss));
         });
         // Anything else that lands in a player's party or PC (a starter, a shop, a crate, a command, a reward) is profiled at GIFT_TIER. The event
         // also fires on every PC/party move and for captures and hatches, so finishAcquisitions waits a few ticks for the capture/hatch hook to
@@ -132,6 +138,17 @@ final class AscendWiring {
                 dispatcher.register(TradeTestCommand.lockNode());
                 dispatcher.register(TradeTestCommand.escrowNode());
             }
+            // Test seam for Field Research's raid hook, only under -Dascensionlib.testResearch=true.
+            var raidResearchTest = com.ascensionlib.research.RaidResearchTestCommand.node();
+            if (raidResearchTest != null) dispatcher.register(raidResearchTest);
+            var serumCatchTest = com.ascensionlib.research.SerumCaptureTestCommand.node();
+            if (serumCatchTest != null) dispatcher.register(serumCatchTest);
+            var benchTest = com.ascensionlib.research.BenchTestCommand.node();
+            if (benchTest != null) dispatcher.register(benchTest);
+            var beaconTest = com.ascensionlib.research.BeaconTestCommand.node();
+            if (beaconTest != null) dispatcher.register(beaconTest);
+            var stationTest = com.ascensionlib.station.StationTestCommand.node();
+            if (stationTest != null) dispatcher.register(stationTest);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }
@@ -222,6 +239,10 @@ final class AscendWiring {
 
     /** {@code overrides}: a capture or hatch replaces a waiting gift entry for the same Pokemon; a gift never replaces anything. */
     private void queue(Pokemon pokemon, UUID owner, Origin origin, boolean rollRarity, int tier, MinecraftServer s, boolean overrides) {
+        queue(pokemon, owner, origin, rollRarity, tier, s, overrides, false);
+    }
+
+    private void queue(Pokemon pokemon, UUID owner, Origin origin, boolean rollRarity, int tier, MinecraftServer s, boolean overrides, boolean ticketable) {
         if (service() == null) {
             LOG.error("Progression is disabled; no profile created for {}", pokemon.getUuid());
             return;
@@ -230,7 +251,7 @@ final class AscendWiring {
             LOG.error("Acquisition queue full; profile not created for {}", pokemon.getUuid());
             return;
         }
-        var entry = new PendingAcquisition(pokemon, owner, origin, rollRarity, tier, s, s.getTickCount());
+        var entry = new PendingAcquisition(pokemon, owner, origin, rollRarity, tier, s, s.getTickCount(), ticketable);
         if (overrides) pending.put(pokemon.getUuid(), entry); else pending.putIfAbsent(pokemon.getUuid(), entry);
     }
 
@@ -254,8 +275,11 @@ final class AscendWiring {
             var service = service();
             if (service == null) continue;
             try {
-                var profile = service.acquire(item.pokemon(), item.origin(), item.rollRarity(), item.tier());
                 var owner = s.getPlayerList().getPlayer(item.owner());
+                // an armed capture ticket raises a wild catch below its floor (docs/RECLAIMER-AND-ALTAR.md); otherwise the usual rating
+                var profile = item.ticketable() && item.rollRarity() && owner != null
+                        ? com.ascensionlib.station.CaptureTickets.acquireWithTicket(service, owner, item.pokemon(), item.origin(), item.tier()) : null;
+                if (profile == null) profile = service.acquire(item.pokemon(), item.origin(), item.rollRarity(), item.tier());
                 BalanceLog.acquired(item.owner(), owner == null ? null : owner.level().dimension().location().toString(), item.tier(), item.pokemon(), profile);
                 LOG.info("acquired {} Pokemon {} ({}): {} slots {}", item.origin().kind(), item.pokemon().getUuid(),
                         profile.rarity().id(), profile.ordinarySlots().size(),
@@ -288,6 +312,8 @@ final class AscendWiring {
                         .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
                                 .executes(ctx -> haunt(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot")))))
                 .then(Commands.literal("dex").executes(ctx -> dex(ctx.getSource())))
+                // /ascend research [family <species> | drive <species>]: the player's Field Research (docs/FIELD-RESEARCH-DESIGN.md).
+                .then(com.ascensionlib.research.ResearchCommands.player())
                 // /ascend calm [on|off]: no animation, flash or flare on the pages, for players who are sensitive to them. Also a button in every page's header.
                 .then(Commands.literal("calm")
                         .executes(ctx -> calm(ctx.getSource(), null))
@@ -304,6 +330,8 @@ final class AscendWiring {
                                 .then(Commands.argument("enemy", IntegerArgumentType.integer(1, 16))
                                         .executes(ctx -> scoutUse(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "enemy"))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
+                        .then(com.ascensionlib.research.ResearchCommands.admin())
+                        .then(com.ascensionlib.stats.StatsCommand.node(com.ascensionlib.stats.AscStats::sink))
                         .then(Commands.literal("inspect")
                                 .executes(ctx -> inspect(ctx.getSource(), 1))
                                 .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
@@ -359,6 +387,10 @@ final class AscendWiring {
                                                 .executes(ctx -> grantAttunement(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot"),
                                                         IntegerArgumentType.getInteger(ctx, "points"))))))
                         // /ascend admin completion <tier> [pay]: show the Tower completion reveal for a tier; with "pay" it settles a real chest for you.
+                        // /ascend admin transcend <slot>: replay the Transcendence reveal for a bonded fusion in the party (nothing is changed)
+                        .then(Commands.literal("transcend")
+                                .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
+                                        .executes(ctx -> transcendPreview(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot")))))
                         .then(Commands.literal("completion")
                                 .then(Commands.argument("tier", StringArgumentType.word())
                                         .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(List.of("bronze", "silver", "gold", "mythic"), builder))
@@ -655,7 +687,7 @@ final class AscendWiring {
             return 0;
         }
         if (!com.ascensionlib.fusion.FusionWeb.available()) {
-            source.sendFailure(Component.literal("The fusion screen is a web page: install the WebGUI mod on the server."));
+            source.sendFailure(Component.literal("The fusion screen needs Snobblemon GUI on the server."));
             return 0;
         }
         com.ascensionlib.fusion.FusionNet.openFor(player, pokemon);
@@ -689,7 +721,7 @@ final class AscendWiring {
     }
 
     private int openGuide(CommandSourceStack source) throws CommandSyntaxException {
-        return com.ascensionlib.web.WebUi.open(source.getPlayerOrException(), "guide.html") ? 1 : 0;
+        return com.ascensionlib.web.GuideWeb.open(source.getPlayerOrException(), "") ? 1 : 0;
     }
 
     private int reveals(CommandSourceStack source, Boolean enabled) throws CommandSyntaxException {
@@ -743,6 +775,22 @@ final class AscendWiring {
         }
         source.sendSuccess(() -> Component.literal("[Ascend] Backed up the progression store to " + path.get() + " (the newest "
                 + com.cobbleascend.store.StoreBackups.KEEP + " are kept)."), true);
+        return 1;
+    }
+
+    private int transcendPreview(CommandSourceStack source, int slot) throws CommandSyntaxException {
+        if (!ready(source)) return 0;
+        var player = source.getPlayerOrException();
+        var pokemon = Cobblemon.INSTANCE.getStorage().getParty(player).get(slot - 1);
+        if (pokemon == null) {
+            source.sendFailure(Component.literal("That party slot is empty."));
+            return 0;
+        }
+        if (!com.ascensionlib.fusion.TranscendReveal.preview(player, service(), pokemon)) {
+            source.sendFailure(Component.literal("That Pokemon is not a bonded Transcendent."));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("[Ascend] Transcendence reveal sent for slot " + slot + "."), false);
         return 1;
     }
 
@@ -832,7 +880,7 @@ final class AscendWiring {
         }
         var pokemon = best.getPokemon();
         try {
-            var rating = service.previewWild(pokemon, Math.max(1, ProfileZones.tierOf(best.level().dimension().location())));
+            var rating = service.previewWild(pokemon, Math.max(1, ProfileZones.tierOf(pokemon, best.level().dimension().location())));
             var text = new StringBuilder(pokemon.getSpecies().getName() + " Lv" + pokemon.getLevel() + " · " + pokemon.getUuid()
                     + " · would be " + rating.rarity().id() + ", " + rating.upgradesOnCapture() + " upgrade(s) on capture:");
             for (var slotData : rating.slots()) {
@@ -867,8 +915,7 @@ final class AscendWiring {
     }
 
     private static String title(ProfileV1 profile) {
-        String id = profile.rarity().id();
-        String name = id.equals("mythical") ? "Mythic" : Character.toUpperCase(id.charAt(0)) + id.substring(1);
+        String name = profile.rarity().displayName();
         return profile.unique() == null ? name : name + " · Unique";
     }
 }

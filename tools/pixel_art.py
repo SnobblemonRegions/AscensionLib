@@ -486,6 +486,45 @@ def spooky_essence():
     return c
 
 
+BERRY = ramp('5e1018', '8f1f2a', 'c0303b', 'e24a52', 'ffb3b6')
+PINE = ramp('16301c', '24502c', '2f6b3f', '4f9a5a', '9fd8a3')
+
+
+def tinsel():
+    c = Canvas()
+    # Tinsel: a loop of gold garland swagged across the icon, its strands fluffed out above and below, a red bauble hanging from the dip
+    # and a pine sprig where the swag is tied. Event material of Snobblemas 2026.
+    def swag(x):
+        return 11 + 7 * math.sin((x - 3) / 25 * math.pi)            # one long dip, lowest in the middle
+    for x in range(2, 30):
+        y = swag(x)
+        for dy in (-1, 0, 1):
+            c.set(x, int(round(y + dy)), GOLD[2 + dy])
+        # the fluff: strands sticking out, alternating bright and shaded so the band shimmers
+        up, down = int(round(y - 2)), int(round(y + 2))
+        c.set(x, up, GOLD[4] if x % 3 == 0 else GOLD[3] if x % 3 == 1 else None)
+        c.set(x, down, GOLD[1] if x % 2 == 0 else GOLD[0])
+        if x % 4 == 1: c.set(x, up - 1, GOLD[4])
+        if x % 5 == 2: c.set(x, down + 1, GOLD[1])
+    c.px = [[p for p in row] for row in c.px]
+    for x, y in ((6, 12), (12, 17), (19, 17), (25, 12)):         # glints on the band
+        c.set(x, y, GOLD[4])
+    # the bauble: a cap and loop at the swag's lowest point, the ball below
+    c.set(16, 20, GOLD[1]); c.set(15, 20, GOLD[3])
+    c.set(15, 21, GOLD[2]); c.set(16, 21, GOLD[2]); c.set(17, 21, GOLD[1])
+    c.sphere(16, 25.5, 4.6, BERRY)
+    c.set(14, 23, BERRY[4]); c.set(13, 24, BERRY[3])
+    # the pine sprig tying the left end
+    for (x, y, t) in [(2, 5, 2), (3, 4, 3), (4, 5, 2), (3, 6, 1), (5, 4, 3), (5, 6, 1), (6, 5, 2), (4, 3, 4), (1, 6, 1)]:
+        c.set(x, y, PINE[t])
+    c.set(4, 6, BERRY[3]); c.set(5, 7, BERRY[2])               # two holly berries
+    # glints as single dots: a four-armed sparkle is a plus, which the owner bans on the event's art
+    c.set(26, 4, GOLD[4]); c.set(27, 5, GOLD[3]); c.set(24, 7, GOLD[3])
+    c.set(29, 20, GOLD[4]); c.set(8, 24, GOLD[3])
+    c.outline()
+    return c
+
+
 # Crowned Crest (balance phase 1): three teal crystals in a gold crown with a red gem. Drawn as a palette and a pixel map rather than
 # primitives because it is the owner-approved concept art pixel for pixel; 'O' is the shared outline.
 APEX_PALETTE = {'a': '9ff0e0', 'b': '0f4a50', 'c': 'f0fffb', 'd': '3cc2b2', 'e': '208a86', 'f': 'fff0b0', 'g': 'f2c765', 'h': 'b07a1e', 'i': 'ff6a7a', 'j': 'd6334a', 'k': 'ffd0d6', 'l': '7a1424', 'm': 'd9a441', 'n': '7a4f12'}
@@ -534,6 +573,55 @@ def apex_shard():
     return c
 
 
+GLASS = ramp('3c5866', '6f95a6', 'a9cbd6', 'd8eef3', 'ffffff')
+CORK = ramp('4a2e17', '6e4524', '94612f', 'b98243', 'd9a868')
+
+
+def serum(liquid, bands, star=False):
+    """A Field Research serum: a stoppered glass vial of coloured liquid. Floor, Focus and Prime differ in colour, in the number of white
+    measuring bands on the glass (one, two, three) and Prime's sparkle, so they stay apart even for a colour-blind player."""
+    c = Canvas()
+    # the vial: a slim neck over a rounded body
+    c.poly([(13, 5), (19, 5), (19, 10), (13, 10)], GLASS[1])                          # neck
+    c.poly([(10, 10), (22, 10), (24, 14), (24, 25), (21, 28), (11, 28), (8, 25), (8, 14)], GLASS[1])   # body
+    # the liquid, filling the body to just below the shoulder, lit from the upper left
+    c.poly([(9, 15), (23, 15), (23, 25), (20.5, 27), (11.5, 27), (9, 25)], liquid[2])
+    c.poly([(9, 15), (23, 15), (23, 17), (9, 17)], liquid[3])                         # the meniscus catches the light
+    c.poly([(19, 18), (23, 18), (23, 25), (20.5, 27), (17, 27)], liquid[1])            # the shaded side
+    c.poly([(10, 25), (22, 25), (20.5, 27), (11.5, 27)], liquid[0])
+    for x, y in ((12, 20), (15, 22), (13, 24), (17, 19)): c.set(x, y, liquid[4])       # bubbles
+    # glass highlights over everything: a bright stripe down the left and a glint on the shoulder
+    for y in range(11, 25): c.set(10, y, GLASS[3])
+    for y in range(12, 22): c.set(11, y, GLASS[4] if y % 3 else GLASS[3])
+    c.set(14, 11, GLASS[4]); c.set(15, 11, GLASS[3])
+    for y in range(6, 10): c.set(14, y, GLASS[3])
+    # measuring bands: one for Floor, two for Focus, three for Prime
+    for i in range(bands):
+        y = 26 - 3 * i
+        for x in range(18, 23): c.set(x, y, GLASS[4])
+    # the cork
+    c.poly([(12, 2), (20, 2), (20, 6), (12, 6)], CORK[2])
+    for x in range(12, 20): c.set(x, 2, CORK[4]); c.set(x, 5, CORK[0])
+    c.set(13, 3, CORK[3]); c.set(17, 4, CORK[1])
+    if star:
+        c.sparkle(26, 6, rgb('fff3b0'), arm=2, core=rgb('ffffff'))
+        c.sparkle(6, 22, rgb('ffd6f2'), arm=1, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
+def floor_serum():
+    return serum(ramp('1f5c3d', '33895c', '4fb57f', '6fd3a0', 'c8f5dc'), 1)
+
+
+def focus_serum():
+    return serum(ramp('163a73', '2a62b0', '3f86e0', '5aa9ff', 'cfe6ff'), 2)
+
+
+def prime_serum():
+    return serum(ramp('6a1650', '9c2a7b', 'd04aa8', 'ff7ad9', 'ffd6f2'), 3, star=True)
+
+
 PAPER = ramp('8f8668', 'c4bb9b', 'e8e1c9', 'f6f1df', 'ffffff')
 WAX = ramp('5e1018', '8a1f2b', 'b72e3d', 'd23a46', 'ff9aa0')
 
@@ -564,6 +652,205 @@ def render_voucher(name):
     return voucher(name).rows()
 
 
+COVER = ramp('7a2e14', 'c95a35', 'ff8a5c', 'ffab80', 'ffd9c2')
+PAGE = ramp('b89a6a', 'd9c49a', 'f2e6c6', 'fff7e6', 'ffffff')
+MINT = ramp('1d6b52', '2f9c78', '3ccf91', '8fe8c0', 'e6fff4')
+
+
+def research_journal():
+    """The Research Journal: a chunky orange field notebook, cream pages showing at the edge, a yellow elastic strap and a pink ribbon, with a
+    specimen jar on a cream label: the same jar the journal's page is built around."""
+    c = Canvas()
+    # the page block behind the cover, peeking out on the right and at the bottom, with ruled edges
+    c.poly([(7, 5), (27, 5), (28, 6), (28, 27), (27, 28), (7, 28)], PAGE[2])
+    for y in range(7, 27, 2): c.set(27, y, PAGE[1]); c.set(26, y, PAGE[1])
+    for x in range(9, 27, 2): c.set(x, 27, PAGE[1])
+    for y in range(6, 27): c.set(25, y, PAGE[3])
+    # the cover, rounded at the corners, lit from the top left; the spine is a darker band on the left
+    c.poly([(5, 3), (24, 3), (25, 4), (25, 25), (24, 26), (5, 26), (4, 25), (4, 4)], COVER[2])
+    for x in range(5, 25): c.set(x, 4, COVER[3])
+    for y in range(5, 26): c.set(24, y, COVER[1])
+    for x in range(5, 25): c.set(x, 25, COVER[1])
+    for y in range(4, 26):
+        c.set(4, y, COVER[1]); c.set(5, y, COVER[0] if y % 4 == 1 else COVER[1]); c.set(6, y, COVER[3])
+    c.set(5, 3, COVER[3])
+    # the label: a cream card with a specimen jar on it
+    c.poly([(9, 7), (20, 7), (21, 8), (21, 21), (20, 22), (9, 22), (8, 21), (8, 8)], PAGE[3])
+    for x in range(9, 21): c.set(x, 21, PAGE[1])
+    for y in range(8, 22): c.set(20, y, PAGE[2])
+    # the jar: a pink lid wider than the glass, rounded glass, mint liquid with a tiny sleeping critter floating in it, and a glint
+    c.poly([(11, 12), (18, 12), (18, 19), (17, 20), (12, 20), (11, 19)], rgb('d6f6ff'))
+    c.poly([(11, 14), (18, 14), (18, 19), (17, 20), (12, 20), (11, 19)], MINT[2])
+    for x in range(11, 18): c.set(x, 14, MINT[3])
+    for y in range(15, 20): c.set(17, y, MINT[1])
+    c.disc(14.5, 17.2, 2.6, MINT[4], ry=2.1)                          # the critter: a round little blob
+    c.set(13, 17, OUTLINE); c.set(16, 17, OUTLINE)                     # two dot eyes
+    c.set(12, 18, rgb('ff9aa8')); c.set(17, 18, rgb('ff9aa8'))         # blush
+    c.set(14, 18, MINT[1]); c.set(15, 18, MINT[1])                     # a small smile
+    for y in range(12, 16): c.set(12, y, PAGE[4])
+    for y in range(12, 20): c.set(10, y, OUTLINE); c.set(19, y, OUTLINE)
+    c.set(11, 20, OUTLINE); c.set(18, 20, OUTLINE)
+    for x in range(12, 18): c.set(x, 21, OUTLINE)
+    c.poly([(10, 9), (20, 9), (20, 12), (10, 12)], rgb('ff5d73'))
+    for x in range(10, 20): c.set(x, 9, rgb('ff9aa8')); c.set(x, 11, rgb('d6334a'))
+    for x in range(10, 20): c.set(x, 8, OUTLINE)
+    c.set(9, 9, OUTLINE); c.set(9, 10, OUTLINE); c.set(9, 11, OUTLINE); c.set(20, 9, OUTLINE); c.set(20, 10, OUTLINE); c.set(20, 11, OUTLINE)
+    # the elastic strap across the right edge of the cover
+    for y in range(3, 27):
+        c.set(22, y, rgb('ffd166')); c.set(23, y, rgb('d9a441'))
+    c.set(22, 3, rgb('fff3b0'))
+    # the ribbon bookmark hanging out of the bottom, notched at its end
+    for y in range(26, 31):
+        c.set(12, y, rgb('ff5d73')); c.set(13, y, rgb('d6334a'))
+    c.set(13, 30, None)
+    # a little sparkle: the journal is new and full of promise
+    c.sparkle(28, 3, rgb('fff3b0'), arm=2, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
+BENCH_STEEL = ramp('2b3440', '4a5868', '74879b', 'a9bccc', 'e3eef5')
+BENCH_GLASS = ramp('5aa9c9', '8fd3ec', 'c4ecf8', 'e6f9ff', 'ffffff')
+
+
+def research_bench():
+    """The Research Bench: a squat steel incubator with a rounded glass capsule on top, a sleeping mint critter curled inside it, a pink cap,
+    a small mint read-out on the front and a green READY lamp: the Bench the journal's incubator is drawn after."""
+    c = Canvas()
+    # the base: a steel block, lit from the top left, with a darker plinth and two feet
+    c.poly([(5, 19), (26, 19), (27, 20), (27, 27), (26, 28), (5, 28), (4, 27), (4, 20)], BENCH_STEEL[2])
+    for x in range(5, 27): c.set(x, 20, BENCH_STEEL[3]); c.set(x, 27, BENCH_STEEL[1])
+    for y in range(21, 27): c.set(26, y, BENCH_STEEL[1]); c.set(5, y, BENCH_STEEL[3])
+    for x in (6, 7, 24, 25): c.set(x, 29, BENCH_STEEL[0])
+    # the read-out: a dark screen with a mint bar half full, and the READY lamp beside it
+    c.poly([(8, 22), (19, 22), (19, 26), (8, 26)], rgb('16202b'))
+    for x in range(9, 15): c.set(x, 24, MINT[3])
+    for x in range(15, 19): c.set(x, 24, rgb('2a3a48'))
+    c.set(9, 23, MINT[4])
+    c.disc(22.5, 24, 1.6, MINT[2]); c.set(22, 23, MINT[4])
+    # the collar the capsule sits in
+    c.poly([(6, 17), (25, 17), (25, 19), (6, 19)], BENCH_STEEL[1])
+    for x in range(6, 26): c.set(x, 17, BENCH_STEEL[3])
+    # the capsule: rounded glass, a mint glow at its foot, and the critter asleep inside
+    c.poly([(8, 9), (23, 9), (24, 10), (24, 17), (7, 17), (7, 10)], BENCH_GLASS[2])
+    c.disc(15.5, 9.5, 8.5, BENCH_GLASS[2], ry=4.5)
+    for x in range(8, 24): c.set(x, 16, MINT[3])
+    c.disc(15.5, 13.6, 3.6, MINT[2], ry=2.8)                          # the critter: a round sleeping blob
+    c.disc(14.6, 12.6, 1.6, MINT[3], ry=1.1)
+    c.set(14, 13, OUTLINE); c.set(17, 13, OUTLINE)                     # closed eyes
+    c.set(13, 14, rgb('ff9aa8')); c.set(18, 14, rgb('ff9aa8'))         # blush
+    c.set(19, 10, BENCH_GLASS[4]); c.set(20, 11, BENCH_GLASS[4]); c.set(20, 12, BENCH_GLASS[3])   # a glint on the glass
+    for y in range(8, 17): c.set(9, y, BENCH_GLASS[3])
+    # the pink cap on top of the dome with a little vent
+    c.poly([(12, 3), (19, 3), (20, 4), (20, 6), (11, 6), (11, 4)], rgb('ff5d73'))
+    for x in range(12, 20): c.set(x, 3, rgb('ff9aa8')); c.set(x, 6, rgb('d6334a'))
+    c.set(15, 2, BENCH_STEEL[3]); c.set(16, 2, BENCH_STEEL[3])
+    # a sparkle: research in progress
+    c.sparkle(27, 6, rgb('fff3b0'), arm=2, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
+
+TEAL = ramp('1d4f4a', '2f7f76', '4fb3a6', '7fd3c4', 'd6fff7')
+
+
+def reclaimer():
+    """The Reclaimer: a squat teal machine with a steel hopper on top taking a Pokemon in, and a chute at its foot pouring a little heap of
+    gold Resonance Dust: what goes in comes out as dust."""
+    c = Canvas()
+    # the hopper: a steel funnel, wide at the top, with a dark mouth
+    c.poly([(5, 4), (26, 4), (22, 11), (9, 11)], STEEL[2])
+    for x in range(6, 26): c.set(x, 4, STEEL[4])
+    for x in range(7, 25): c.set(x, 5, STEEL[3])
+    c.poly([(8, 6), (23, 6), (21, 8), (10, 8)], rgb('16202b'))
+    c.line(9, 10, 22, 10, STEEL[1])
+    # a small round critter-shape dropping in: only its top shows above the funnel's mouth
+    c.disc(15.5, 6.6, 2.4, rgb('ff9aa8'), ry=1.4)
+    c.set(15, 6, rgb('ffd6dc'))
+    # the body: a teal block lit from the top left, a steel band and a read-out
+    c.poly([(6, 11), (25, 11), (26, 12), (26, 24), (25, 25), (6, 25), (5, 24), (5, 12)], TEAL[2])
+    for x in range(6, 26): c.set(x, 12, TEAL[3])
+    for y in range(13, 24): c.set(6, y, TEAL[3]); c.set(25, y, TEAL[1])
+    for x in range(6, 26): c.set(x, 24, TEAL[1])
+    c.poly([(5, 16), (26, 16), (26, 18), (5, 18)], STEEL[2])
+    for x in range(5, 27): c.set(x, 16, STEEL[3])
+    c.poly([(9, 19), (16, 19), (16, 22), (9, 22)], rgb('16202b'))
+    for x in range(10, 14): c.set(x, 20, TEAL[4])
+    c.disc(20.5, 20.5, 1.4, rgb('ffd166'))
+    # feet
+    for x in (7, 8, 23, 24): c.set(x, 26, STEEL[0])
+    # the chute on the right and the dust it pours
+    c.poly([(24, 20), (29, 20), (29, 23), (27, 23)], STEEL[2])
+    c.set(28, 21, STEEL[4])
+    for x, y in ((28, 24), (29, 25), (27, 26)): c.set(x, y, GOLD[3])
+    c.disc(27.5, 28.4, 3.2, GOLD[2], ry=1.6)
+    for x, y in ((26, 28), (28, 27), (29, 28)): c.set(x, y, GOLD[4])
+    c.sparkle(29, 15, rgb('fff3b0'), arm=1, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
+OBSIDIAN = ramp('120c1c', '22163a', '35265a', '4f3a80', '7a63b0')
+
+
+def wager_altar():
+    """The Wager Altar: a dark stone altar banded in gold, two short candles, and a glowing gold orb above it that holds the prize."""
+    c = Canvas()
+    # the plinth and the altar block
+    c.poly([(4, 25), (27, 25), (28, 26), (28, 29), (3, 29), (3, 26)], OBSIDIAN[1])
+    for x in range(4, 28): c.set(x, 25, OBSIDIAN[3])
+    c.poly([(7, 15), (24, 15), (25, 16), (25, 25), (6, 25), (6, 16)], OBSIDIAN[2])
+    for x in range(7, 25): c.set(x, 15, OBSIDIAN[4])
+    for y in range(16, 25): c.set(7, y, OBSIDIAN[3]); c.set(24, y, OBSIDIAN[1])
+    # the gold band and its gem
+    c.poly([(6, 19), (25, 19), (25, 21), (6, 21)], GOLD[2])
+    for x in range(6, 26): c.set(x, 19, GOLD[4])
+    for x in range(6, 26): c.set(x, 21, GOLD[1])
+    c.disc(15.5, 20, 1.6, rgb('ff5d73'))
+    c.set(15, 19, rgb('ffd6dc'))
+    # the candles at the corners, flames lit
+    for x in (8, 23):
+        c.poly([(x - 1, 10), (x + 1, 10), (x + 1, 15), (x - 1, 15)], PAPER[3])
+        c.set(x, 9, rgb('ffb02e')); c.set(x, 8, rgb('fff0b0'))
+    # the orb floating over the altar, gold and glowing
+    c.sphere(15.5, 8.5, 4.6, GOLD)
+    c.ring(15.5, 8.5, 6.2, 0.7, rgb('fff3b0'), only=lambda x, y: y < 8)
+    c.sparkle(25, 4, rgb('fff3b0'), arm=2, core=rgb('ffffff'))
+    c.sparkle(5, 5, rgb('fff3b0'), arm=1, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
+TICKET_BANDS = {'rare': ramp('1d3f6e', '2f6fb5', '5aa9ff', '9fd0ff', 'e6f6ff'),
+                'epic': ramp('3a1f6b', '6a3fb0', 'af69ff', 'd2aaff', 'f3eaff'),
+                'legendary': ramp('7a4f12', 'b07a1e', 'ffb02e', 'ffd27a', 'fff3b0')}
+
+
+def capture_ticket(floor):
+    """A capture ticket: a paper ticket with a perforated stub, a band in its floor's colour and a sparkle stamped on it."""
+    band = TICKET_BANDS[floor]
+    c = Canvas()
+    # the ticket, tilted a little by stepping its edges
+    c.poly([(3, 9), (28, 6), (29, 22), (4, 25)], PAPER[2])
+    c.line(3, 9, 28, 6, PAPER[4])
+    c.line(4, 25, 29, 22, PAPER[0])
+    # the coloured band on the left, a third of the ticket
+    c.poly([(3, 9), (11, 8), (12, 24), (4, 25)], band[2])
+    c.line(3, 9, 11, 8, band[3])
+    # the perforation between the band and the body
+    for y in range(9, 24, 2): c.set(12, y, PAPER[0])
+    # the stamp on the band: the set's four-point sparkle, the shape every reward in this pack shines with
+    c.sparkle(7, 16, band[4], arm=3, core=rgb('ffffff'))
+    c.set(6, 15, band[4]); c.set(8, 17, band[4]); c.set(6, 17, band[4]); c.set(8, 15, band[4])
+    # print lines on the body
+    for row, (x1, x2) in enumerate(((15, 26), (15, 23), (15, 25))):
+        y = 12 + row * 4
+        for x in range(x1, x2): c.set(x, y - (x - 15) // 9, PAPER[0] if row else band[1])
+    c.outline()
+    return c
+
+
 ICONS = {
     'resonance_dust': resonance_dust,
     'facet': facet,
@@ -578,6 +865,17 @@ ICONS = {
     'unique_respec': unique_respec,
     'spooky_essence': spooky_essence,
     'apex_shard': apex_shard,
+    'tinsel': tinsel,
+    'floor_serum': floor_serum,
+    'focus_serum': focus_serum,
+    'prime_serum': prime_serum,
+    'research_journal': research_journal,
+    'research_bench': research_bench,
+    'reclaimer': reclaimer,
+    'wager_altar': wager_altar,
+    'capture_ticket_rare': lambda: capture_ticket('rare'),
+    'capture_ticket_epic': lambda: capture_ticket('epic'),
+    'capture_ticket_legendary': lambda: capture_ticket('legendary'),
 }
 
 

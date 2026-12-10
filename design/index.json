@@ -1,0 +1,42 @@
+{
+ "schemaVersion": 1,
+ "about": "Source for the AscensionDex Index tab. tools/build_guide.py joins it with the trait, theme, rarity, Unique and Transcendent data into design/index-generated.json and checks every build: its traits exist, fit the rarity's Attack and Guard slots, and no two share a family.",
+ "labels": {"rareAtOrBelow": 8, "veryRareAtOrBelow": 3},
+ "channels": {
+  "outgoingDamage": "Damage dealt",
+  "incomingReduction": "Damage taken",
+  "healing": "Healing",
+  "residual": "Damage over time",
+  "mechanic": "Mechanics"
+ },
+ "builds": [
+  {
+   "id": "predator_striker",
+   "name": "Predator Striker",
+   "rarity": "mythical",
+   "note": "Finish weakened targets and crit hard; Bulwark guards keep it standing.",
+   "traits": ["executioner", "keen_edge", "pressure_point", "stubborn", "stalwart", "resolute"]
+  },
+  {
+   "id": "toxin_spreader",
+   "name": "Toxin Spreader",
+   "rarity": "epic",
+   "note": "Burn on contact, make the burn hurt more, and shrug off status yourself.",
+   "traits": ["searing_touch", "smoldering", "insulated", "purging"]
+  },
+  {
+   "id": "tempo_opener",
+   "name": "Tempo Opener",
+   "rarity": "legendary",
+   "note": "Hit hardest the turn you arrive, then switch out and heal.",
+   "traits": ["opening_strike", "ambush", "swift_strike", "bracing_entry", "fresh_legs"]
+  },
+  {
+   "id": "vitality_sustain",
+   "name": "Vitality Sustain",
+   "rarity": "epic",
+   "note": "Stay above 80% HP: deal more, take less, and heal from your own hits.",
+   "traits": ["healthy_force", "physical_force", "healthy_guard", "siphon"]
+  }
+ ]
+}

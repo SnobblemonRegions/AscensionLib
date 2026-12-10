@@ -9,6 +9,30 @@
         "custom_model_data": 8110
       },
       "model": "ascensionlib:item/ascension_dex"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8119
+      },
+      "model": "ascensionlib:item/research_journal"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8120
+      },
+      "model": "ascensionlib:item/research_bench"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8121
+      },
+      "model": "ascensionlib:item/reclaimer"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8122
+      },
+      "model": "ascensionlib:item/wager_altar"
     }
   ]
 }
