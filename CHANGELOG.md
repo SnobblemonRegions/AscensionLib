@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1+fabric (2026-12-10)
+
+### Changed
+- The Research Bench's model is now made in Blockbench: `art/blockbench/research_bench.bbmodel` is the source (85 cubes in named groups), and
+  its Java export is what the pack ships. The lid and the emitter are octagons that match the capsule, the pressure gauge moved onto the
+  housing's side, and the housing shows a lit seam, vent slits and rivets. To change the model, edit the .bbmodel and export it over
+  `art/blockbench/research_bench.json` (see `tools/bench_art.py`).
+
 ## 1.7.0+fabric (2026-12-10)
 
 ### Changed
