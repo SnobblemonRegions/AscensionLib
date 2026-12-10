@@ -111,16 +111,17 @@ class ReclaimAltarStoreTest {
         var store = open();
         store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 2_000L), "t");
         var op = playWhere(alice, WagerAltar.Tier.BRONZE, true, o -> pays(o, WagerAltar.Kind.MATERIAL));
+        long won = ProgressionStore.altarOutcome(op, alice, WagerAltar.Tier.BRONZE, true).prizes().get(0).amount();
         store.playAltar(op, alice, WagerAltar.Tier.BRONZE, true, CraftRequest.ANY_REVISION);
-        assertEquals(0, dust(store, alice));
-        assertEquals(3, store.wallet(alice).balance(MaterialId.SCOUTER));
+        assertTrue(won >= 500 && won <= 3_000, "a small wish's dust: " + won);
+        assertEquals(won, dust(store, alice), "the stake out and the small wish's dust back, in one step");
         assertTrue(store.undeliveredAltarPrizes(alice).isEmpty());
     }
 
     @Test void aTicketAndCobbleDollarsWaitUndeliveredUntilMarkedAndAReplayAddsNothing() {
         var store = open();
         store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 2_000L), "t");
-        var op = playWhere(alice, WagerAltar.Tier.BRONZE, true, o -> o.prizeClass() == WagerAltar.PrizeClass.JACKPOT);
+        var op = playWhere(alice, WagerAltar.Tier.BRONZE, true, o -> o.prizeClass() == WagerAltar.PrizeClass.JACKPOT && pays(o, WagerAltar.Kind.CAPTURE_TICKET));
         var outcome = ProgressionStore.altarOutcome(op, alice, WagerAltar.Tier.BRONZE, true);
         store.playAltar(op, alice, WagerAltar.Tier.BRONZE, true, CraftRequest.ANY_REVISION);
         assertTrue(store.playAltar(op, alice, WagerAltar.Tier.BRONZE, true, CraftRequest.ANY_REVISION).replayed());
@@ -142,7 +143,7 @@ class ReclaimAltarStoreTest {
     @Test void withoutCobbleDollarsNoCobbleDollarsAreOwed() {
         var store = open();
         store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 2_000L), "t");
-        var op = playWhere(alice, WagerAltar.Tier.BRONZE, false, o -> o.prizeClass() == WagerAltar.PrizeClass.JACKPOT);
+        var op = playWhere(alice, WagerAltar.Tier.BRONZE, false, o -> o.prizeClass() == WagerAltar.PrizeClass.JACKPOT && pays(o, WagerAltar.Kind.CAPTURE_TICKET));
         store.playAltar(op, alice, WagerAltar.Tier.BRONZE, false, CraftRequest.ANY_REVISION);
         var waiting = store.undeliveredAltarPrizes(alice);
         assertEquals(1, waiting.size());
@@ -167,7 +168,7 @@ class ReclaimAltarStoreTest {
         var crash = new ProgressionStoreTest.CrashAt();
         var store = open(crash);
         store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 2_000L), "t");
-        var op = playWhere(alice, WagerAltar.Tier.BRONZE, true, o -> o.prizeClass() == WagerAltar.PrizeClass.BIG);
+        var op = playWhere(alice, WagerAltar.Tier.BRONZE, true, o -> o.prizeClass() == WagerAltar.PrizeClass.BIG && pays(o, WagerAltar.Kind.CAPTURE_TICKET));
         for (var point : List.of(Faults.Point.AFTER_VALIDATION, Faults.Point.BEFORE_COMMIT)) {
             crash.armed = point;
             assertThrows(ProgressionStoreTest.SimulatedCrash.class, () -> store.playAltar(op, alice, WagerAltar.Tier.BRONZE, true, CraftRequest.ANY_REVISION));
@@ -180,5 +181,19 @@ class ReclaimAltarStoreTest {
         assertTrue(store.playAltar(op, alice, WagerAltar.Tier.BRONZE, true, CraftRequest.ANY_REVISION).replayed());
         assertEquals(0, dust(store, alice));
         assertEquals(1, store.undeliveredAltarPrizes(alice).size(), "the Rare ticket waits, once");
+    }
+
+    @Test void anItemPrizeWaitsUndeliveredWithItsItemAndCount() {
+        var store = open();
+        store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 2_000L), "t");
+        var op = playWhere(alice, WagerAltar.Tier.BRONZE, true, o -> pays(o, WagerAltar.Kind.ITEM));
+        var prize = ProgressionStore.altarOutcome(op, alice, WagerAltar.Tier.BRONZE, true).prizes().get(0);
+        store.playAltar(op, alice, WagerAltar.Tier.BRONZE, true, CraftRequest.ANY_REVISION);
+        var waiting = store.undeliveredAltarPrizes(alice);
+        assertEquals(1, waiting.size());
+        assertEquals(WagerAltar.Kind.ITEM, waiting.get(0).kind());
+        assertEquals(prize.item(), waiting.get(0).item());
+        assertEquals(prize.amount(), waiting.get(0).amount());
+        assertEquals(null, waiting.get(0).floor(), "an item prize names no ticket floor");
     }
 }

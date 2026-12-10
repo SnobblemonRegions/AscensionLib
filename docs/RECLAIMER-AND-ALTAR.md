@@ -72,9 +72,13 @@ comes back on average. The page lists every prize and its odds before the player
 
 | Class | Bronze | Silver | Gold |
 | --- | --- | --- | --- |
-| Small | 3 Scouters, or CobbleDollars 100-400 | 5 Scouters, or CobbleDollars 300-800 | Respec Hourglass, or CobbleDollars 600-1,200 |
-| Big | Rare-floor capture ticket | Epic-floor ticket | Respec Prism, or Legendary-floor ticket |
-| Jackpot | Epic-floor ticket and CobbleDollars up to 1,500 | Legendary-floor ticket and CobbleDollars up to 2,000 | Legendary-floor ticket and CobbleDollars up to 2,500 |
+| Small | 500-3,000 Resonance Dust | 800-5,000 Resonance Dust | 2,000-10,000 Resonance Dust |
+| Big | Rare-floor capture ticket, 3 Rare Candies, or an Ability Capsule | Epic-floor ticket, an Ability Patch, or 5 Rare Candies | Legendary-floor ticket, Respec Prism, or an Ability Patch and 10 Rare Candies |
+| Jackpot | Epic-floor ticket and CobbleDollars up to 1,500, or a Master Ball | Legendary-floor ticket and CobbleDollars up to 2,000, or a Master Ball | Legendary-floor ticket and CobbleDollars up to 2,500, or a Master Ball and a Legendary-floor ticket |
+
+**2026-12-10 (owner):** Scouters are no longer a prize, and a small wish pays only a random amount of Resonance Dust (leaning low, like CobbleDollars:
+Bronze averages about 1,330 back on a 2,000 stake). Big and great wishes gained Cobblemon's rarest consumables to be more interesting; the Master Ball is
+the great wish's alternative to a ticket. The Respec Hourglass (Gold's old small wish) is no longer a prize. Item prizes are written to `altar_plays` like tickets (the item id in the `floor` column, so no schema change).
 
 Respec items are the owner's deliberate cost (`docs/RESPEC-DESIGN.md`); they stay out of Bronze and are one prize in two classes at most.
 

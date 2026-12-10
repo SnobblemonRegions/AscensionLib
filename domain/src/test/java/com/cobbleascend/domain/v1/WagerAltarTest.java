@@ -53,12 +53,47 @@ class WagerAltarTest {
     @Test void prizesAreNeverSurplusMaterialsOrUniqueItems() {
         for (var tier : Tier.values()) for (int i = 0; i < 20_000; i++) {
             for (var prize : WagerAltar.roll("safe-" + i, new UUID(3, i), tier).prizes()) {
-                if (prize.kind() == Kind.MATERIAL) {
+                if (prize.kind() == Kind.MATERIAL && prize.material() != MaterialId.RESONANCE_DUST) {
                     assertFalse(NEVER_A_PRIZE.contains(prize.material()), "a prize of " + prize.material());
                     assertTrue(prize.amount() > 0);
                 }
+                assertFalse(prize.kind() == Kind.MATERIAL && prize.material() == MaterialId.SCOUTER, "Scouters are no longer a prize (owner, 2026-12-10)");
             }
         }
+    }
+
+    @Test void aSmallWishPaysOnlyDustAndOnAverageLessThanTheBronzeStake() {
+        long paid = 0, wins = 0;
+        for (var tier : Tier.values()) for (int i = 0; i < 20_000; i++) {
+            var outcome = WagerAltar.roll("dust-" + i, new UUID(9, i), tier);
+            for (var prize : outcome.prizes()) {
+                boolean dust = prize.kind() == Kind.MATERIAL && prize.material() == MaterialId.RESONANCE_DUST;
+                assertEquals(outcome.prizeClass() == PrizeClass.SMALL, dust, "dust is the small wish's prize and only its prize");
+                if (dust && tier == Tier.BRONZE) {
+                    assertTrue(prize.amount() >= 500 && prize.amount() <= 3_000, "Bronze dust " + prize.amount());
+                    paid += prize.amount();
+                    wins++;
+                }
+            }
+        }
+        assertTrue(paid / (double) wins < Tier.BRONZE.stake().get(MaterialId.RESONANCE_DUST), "a small wish returns less dust than it took, on average");
+    }
+
+    @Test void itemPrizesAreCobblemonConsumablesWithANameAndACount() {
+        var allowed = Set.of(WagerAltar.RARE_CANDY, WagerAltar.ABILITY_CAPSULE, WagerAltar.ABILITY_PATCH, WagerAltar.MASTER_BALL);
+        boolean masterBall = false;
+        for (var tier : Tier.values()) for (int i = 0; i < 60_000; i++) {
+            for (var prize : WagerAltar.roll("item-" + i, new UUID(10, i), tier).prizes()) {
+                if (prize.kind() != Kind.ITEM) continue;
+                assertTrue(allowed.contains(prize.item()), prize.item());
+                assertTrue(prize.amount() >= 1);
+                masterBall |= prize.item().equals(WagerAltar.MASTER_BALL);
+            }
+        }
+        assertTrue(masterBall, "the great wish can pay a Master Ball");
+        assertEquals("Rare Candies", WagerAltar.itemName(WagerAltar.RARE_CANDY, 3));
+        assertEquals("Master Ball", WagerAltar.itemName(WagerAltar.MASTER_BALL, 1));
+        assertEquals("Ability Patch", WagerAltar.itemName(WagerAltar.ABILITY_PATCH, 1));
     }
 
     @Test void ticketsAreCaptureFloorsFromRareToLegendaryOnly() {
@@ -101,14 +136,15 @@ class WagerAltarTest {
         assertThrows(IllegalArgumentException.class, () -> WagerAltar.cobbleDollarsIn(random, 5, 4));
     }
 
-    @Test void theRespecItemsAreOnlyInTheGoldTierAndTheJackpotIsAlwaysATicket() {
+    @Test void theRespecItemsAreOnlyInTheGoldTierAndTheJackpotIsATicketOrAMasterBall() {
         for (var tier : Tier.values()) for (int i = 0; i < 30_000; i++) {
             var outcome = WagerAltar.roll("respec-" + i, new UUID(6, i), tier);
             for (var prize : outcome.prizes())
                 if (prize.kind() == Kind.MATERIAL && (prize.material() == MaterialId.RANK_RESPEC || prize.material() == MaterialId.UNIQUE_RESPEC))
                     assertEquals(Tier.GOLD, tier, "Respec items are a deliberate cost, so only Gold pays them");
             if (outcome.prizeClass() == PrizeClass.JACKPOT)
-                assertTrue(outcome.prizes().stream().anyMatch(p -> p.kind() == Kind.CAPTURE_TICKET), "a jackpot carries a ticket");
+                assertTrue(outcome.prizes().stream().anyMatch(p -> p.kind() == Kind.CAPTURE_TICKET || WagerAltar.MASTER_BALL.equals(p.item())),
+                        "a jackpot carries a ticket or a Master Ball");
         }
     }
 
@@ -130,11 +166,13 @@ class WagerAltarTest {
     }
 
     @Test void thePreviewNamesEveryAlternativeInWords() {
-        assertEquals(java.util.List.of("3 Scouters", "100-400 CobbleDollars"), WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.SMALL, true));
-        assertEquals(java.util.List.of("3 Scouters"), WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.SMALL, false));
-        assertEquals(java.util.List.of("an Epic Capture Ticket and 750-1,500 CobbleDollars"),
+        assertEquals(java.util.List.of("500-3,000 Resonance Dust"), WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.SMALL, true));
+        assertEquals(java.util.List.of("500-3,000 Resonance Dust"), WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.SMALL, false));
+        assertEquals(java.util.List.of("a Rare Capture Ticket", "3 Rare Candies", "an Ability Capsule"),
+                WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.BIG, true));
+        assertEquals(java.util.List.of("an Epic Capture Ticket and 750-1,500 CobbleDollars", "a Master Ball"),
                 WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.JACKPOT, true));
-        assertEquals(java.util.List.of("an Epic Capture Ticket"), WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.JACKPOT, false));
+        assertEquals(java.util.List.of("an Epic Capture Ticket", "a Master Ball"), WagerAltar.preview(WagerAltar.Tier.BRONZE, WagerAltar.PrizeClass.JACKPOT, false));
         assertTrue(WagerAltar.preview(WagerAltar.Tier.GOLD, WagerAltar.PrizeClass.BIG, true).contains("a Legendary Capture Ticket"));
         assertTrue(WagerAltar.preview(WagerAltar.Tier.SILVER, WagerAltar.PrizeClass.NOTHING, true).isEmpty());
     }

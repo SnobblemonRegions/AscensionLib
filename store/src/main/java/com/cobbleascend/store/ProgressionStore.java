@@ -1573,7 +1573,8 @@ public final class ProgressionStore implements AutoCloseable {
     }
 
     /** The prize of an altar play that is not a wallet material: a capture ticket of a floor, or CobbleDollars. */
-    public record AltarPrize(UUID playId, int index, WagerAltar.Kind kind, com.cobbleascend.domain.Rarity floor, int amount) {}
+    /** An altar prize written down for delivery. {@code item} is set for {@link WagerAltar.Kind#ITEM} (kept in the {@code floor} column: no schema change). */
+    public record AltarPrize(UUID playId, int index, WagerAltar.Kind kind, com.cobbleascend.domain.Rarity floor, int amount, String item) {}
 
     /**
      * One play of the Wager Altar: the stake is taken, {@link WagerAltar#roll} decides the prizes from the operation id, wallet prizes (Scouters, Respec
@@ -1603,7 +1604,7 @@ public final class ProgressionStore implements AutoCloseable {
                     statement.setInt(2, index++);
                     statement.setString(3, playerId.toString());
                     statement.setString(4, prize.kind().name());
-                    statement.setString(5, prize.floor() == null ? null : prize.floor().name());
+                    statement.setString(5, prize.kind() == WagerAltar.Kind.ITEM ? prize.item() : prize.floor() == null ? null : prize.floor().name());
                     statement.setLong(6, prize.kind() == WagerAltar.Kind.COBBLEDOLLARS ? prize.cobbleDollars() : prize.amount());
                     statement.setLong(7, options.clock().millis());
                     statement.executeUpdate();
@@ -1629,8 +1630,10 @@ public final class ProgressionStore implements AutoCloseable {
                 try (var rows = statement.executeQuery()) {
                     while (rows.next()) {
                         String floor = rows.getString(4);
-                        out.add(new AltarPrize(UUID.fromString(rows.getString(1)), rows.getInt(2), WagerAltar.Kind.valueOf(rows.getString(3)),
-                                floor == null ? null : com.cobbleascend.domain.Rarity.valueOf(floor), (int) rows.getLong(5)));
+                        var kind = WagerAltar.Kind.valueOf(rows.getString(3));
+                        boolean item = kind == WagerAltar.Kind.ITEM;
+                        out.add(new AltarPrize(UUID.fromString(rows.getString(1)), rows.getInt(2), kind,
+                                item || floor == null ? null : com.cobbleascend.domain.Rarity.valueOf(floor), (int) rows.getLong(5), item ? floor : null));
                     }
                 }
             }
