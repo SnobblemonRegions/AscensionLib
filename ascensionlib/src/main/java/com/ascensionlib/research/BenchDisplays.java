@@ -17,7 +17,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
 /**
- * What a Research Bench looks like: vanilla display entities around the barrier block, so every client draws it with no resource pack. A steel
+ * What a Research Bench looks like. With Polymer's resource pack installed (the pack carries AscensionLib's models, so every client has them), one
+ * item display draws the Bench's 3D model (tools/bench_art.py: a field-lab containment pod), with the status lamp in its housing and the studied
+ * Pokemon in the capsule as separate displays placed to fit it. Without the pack, vanilla display entities draw it, so every client sees it: a steel
  * base and plate, a glass capsule with a pink cap, a status lamp on the front, the studied Pokemon turning slowly inside the capsule (Cobblemon's
  * own model item), and a label above. Each part is tagged with its Bench and its name; {@link #sync} finds the parts by tag, makes any that are
  * missing, removes duplicates and updates what changed. It is idempotent, so a chunk reload, a crash or a {@code /kill} heals on the next pass.
@@ -49,7 +51,22 @@ final class BenchDisplays {
             new Part("cap", "minecraft:pink_concrete", -0.17f, 0.87f, -0.17f, 0.34f, 0.07f, 0.34f),
             new Part("vent", "minecraft:smooth_quartz", -0.06f, 0.94f, -0.06f, 0.12f, 0.04f, 0.12f));
 
+    /** The name of the single part that draws the modelled Bench. */
+    static final String MODEL = "model";
+    /** The modelled Bench's lamp: x, y, z of its low corner from the block's centre and floor, and its size (tools/bench_art.py LAMP, in blocks). */
+    static final float[] MODELLED_LAMP = {(12.75f - 8f) / 16f, 6.75f / 16f, (12.75f - 8f) / 16f, 1.75f / 16f};
+    /** Where the studied Pokemon turns: its centre height and its scale, inside the vanilla capsule or the model's (bench_art.py POKEMON_Y, _SCALE). */
+    private static final float POKEMON_Y = 0.58f, POKEMON_SCALE = 0.42f, MODELLED_POKEMON_Y = 10.4f / 16f, MODELLED_POKEMON_SCALE = 0.40f;
+
     private BenchDisplays() {}
+
+    /**
+     * Whether the Bench is drawn with its model: when Polymer's resource pack is installed, the pack carries AscensionLib's models
+     * (wallet/PolymerPack), so the server's clients have them (StationDisplays.modelled, the same rule).
+     */
+    static boolean modelled() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("polymer-resource-pack");
+    }
 
     static String siteTag(BlockPos pos) { return SITE_PREFIX + pos.getX() + "." + pos.getY() + "." + pos.getZ(); }
 
@@ -76,11 +93,25 @@ final class BenchDisplays {
             if (part.isEmpty() || byPart.containsKey(part)) e.discard();                       // a duplicate or a stray: keep one of each
             else byPart.put(part, e);
         }
-        for (var part : PARTS) if (!byPart.containsKey(part.name)) spawnBlock(level, pos, yaw, part.name, part.block, part.x, part.y, part.z, part.sx, part.sy, part.sz);
-        // the lamp: a small glowing panel on the front face, recoloured by state
-        var lamp = byPart.get("lamp");
-        if (lamp == null) spawnBlock(level, pos, yaw, "lamp", look.lamp().block, -0.07f, 0.10f, 0.455f, 0.14f, 0.10f, 0.02f);
-        else if (!blockOf(lamp).equals(look.lamp().block)) setBlock(lamp, look.lamp().block);
+        boolean modelled = modelled();
+        // the body: the model, or the vanilla blocks; the other look's parts go, so switching either way heals on this pass
+        for (var part : PARTS) {
+            var e = byPart.get(part.name);
+            if (modelled && e != null) e.discard();
+            else if (!modelled && e == null) spawnBlock(level, pos, yaw, part.name, part.block, part.x, part.y, part.z, part.sx, part.sy, part.sz);
+        }
+        var model = byPart.get(MODEL);
+        if (modelled && model == null) spawnModel(level, pos, yaw);
+        else if (!modelled && model != null) model.discard();
+        // the lamp, recoloured by state: a cube in the model's housing at the front right, or a small panel on the vanilla base's front face
+        String lampName = modelled ? "lamp_model" : "lamp", otherLamp = modelled ? "lamp" : "lamp_model";
+        if (byPart.containsKey(otherLamp)) byPart.get(otherLamp).discard();
+        var lamp = byPart.get(lampName);
+        if (lamp == null) {
+            if (modelled) spawnBlock(level, pos, yaw, lampName, look.lamp().block, MODELLED_LAMP[0], MODELLED_LAMP[1], MODELLED_LAMP[2],
+                    MODELLED_LAMP[3], MODELLED_LAMP[3], MODELLED_LAMP[3]);
+            else spawnBlock(level, pos, yaw, lampName, look.lamp().block, -0.07f, 0.10f, 0.455f, 0.14f, 0.10f, 0.02f);
+        } else if (!blockOf(lamp).equals(look.lamp().block)) setBlock(lamp, look.lamp().block);
         // the Pokemon: turning slowly; replaced when the picture changes, removed when the capsule is empty
         var mon = byPart.get("pokemon");
         if (look.pokemon().isEmpty()) {
@@ -89,9 +120,9 @@ final class BenchDisplays {
             float angle = (float) ((gameTime % 400L) / 400.0 * Math.PI * 2);
             if (mon == null || !ItemStack.isSameItemSameComponents(itemOf(level, mon), look.pokemon())) {
                 if (mon != null) mon.discard();
-                spawnPokemon(level, pos, yaw, look.pokemon(), angle);
+                spawnPokemon(level, pos, yaw, look.pokemon(), angle, modelled);
             } else {
-                turn(mon, angle);
+                turn(mon, angle, modelled);
             }
         }
         // the label above, facing whoever looks at it
@@ -145,7 +176,7 @@ final class BenchDisplays {
         state.putString("Name", block);
         tag.put("block_state", state);
         tag.put("transformation", transformation(x, y, z, sx, sy, sz, 0f));
-        if (part.equals("lamp")) {
+        if (part.startsWith("lamp")) {
             var light = new CompoundTag();
             light.putInt("sky", 15);
             light.putInt("block", 15);
@@ -154,11 +185,36 @@ final class BenchDisplays {
         add(level, EntityType.BLOCK_DISPLAY, tag);
     }
 
-    private static void spawnPokemon(ServerLevel level, BlockPos pos, float yaw, ItemStack picture, float angle) {
+    /**
+     * The Bench's own item, shown with no display transform: the model's 16 texels fill the block from its floor. Item displays draw their item
+     * turned half a turn (DisplayRenderer.ItemDisplayRenderer), so the transformation turns it back and the model's front (south) faces the way the
+     * Bench does, like the block parts (StationDisplays.spawnModel, the same rule).
+     */
+    private static void spawnModel(ServerLevel level, BlockPos pos, float yaw) {
+        var spec = com.cobbleascend.domain.v1.CurrencyItems.bench();
+        var tag = base(pos, yaw, 0, MODEL);
+        var item = new CompoundTag();
+        item.putString("id", spec.baseItem());
+        item.putInt("count", 1);
+        var components = new CompoundTag();
+        components.putInt("minecraft:custom_model_data", spec.model());
+        item.put("components", components);
+        tag.put("item", item);
+        tag.putString("item_display", "none");
+        tag.put("transformation", transformation(0f, 0.5f, 0f, 1f, 1f, 1f, (float) Math.PI));
+        add(level, EntityType.ITEM_DISPLAY, tag);
+    }
+
+    private static CompoundTag pokemonTransform(float angle, boolean modelled) {
+        float y = modelled ? MODELLED_POKEMON_Y : POKEMON_Y, scale = modelled ? MODELLED_POKEMON_SCALE : POKEMON_SCALE;
+        return transformation(0f, y, 0f, scale, scale, scale, angle);
+    }
+
+    private static void spawnPokemon(ServerLevel level, BlockPos pos, float yaw, ItemStack picture, float angle, boolean modelled) {
         var tag = base(pos, yaw, 0, "pokemon");
         tag.put("item", picture.save(level.registryAccess()));
         tag.putString("item_display", "fixed");
-        tag.put("transformation", transformation(0f, 0.58f, 0f, 0.42f, 0.42f, 0.42f, angle));
+        tag.put("transformation", pokemonTransform(angle, modelled));
         tag.putInt("interpolation_duration", 21);
         add(level, EntityType.ITEM_DISPLAY, tag);
     }
@@ -200,9 +256,9 @@ final class BenchDisplays {
     }
 
     /** A new turn for the Pokemon, which clients ease into over the next second. */
-    private static void turn(Display e, float angle) {
+    private static void turn(Display e, float angle, boolean modelled) {
         var tag = saved(e);
-        tag.put("transformation", transformation(0f, 0.58f, 0f, 0.42f, 0.42f, 0.42f, angle));
+        tag.put("transformation", pokemonTransform(angle, modelled));
         tag.putInt("interpolation_duration", 21);
         tag.putInt("start_interpolation", 0);
         e.load(tag);

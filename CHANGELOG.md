@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0+fabric (2026-12-10)
+
+### Changed
+- The Research Bench has a real 3D model on servers with the resource pack: a field-lab containment pod with a riveted steel housing, a console
+  with a green readout and buttons, a copper deck, a glowing tumblestone emitter, an octagonal glass capsule (the studied Pokemon turns inside it),
+  a pressure gauge and the status lamp in its own cage. The Bench item shows the same model. Servers without the pack keep the old look.
+
 ## 1.6.1+fabric (2026-12-10)
 
 ### Fixed
