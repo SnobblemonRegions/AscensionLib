@@ -1,11 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.5.0+fabric (2026-12-10)
 
 ### Changed
+- The Wager Altar is now Jirachi's Wishing Shrine. Your offering (Bronze, Silver or Gold) and a wish turn three paper wish tags; three Wishing Stars grant the great wish, three Comet Shards a bright wish, three Crescent Moons a small one. The odds and prizes are the same as before and still shown on the page before you wish. The win sound and the server-wide announcement for a great wish now wait until the tags stop, so they never give the result away. Needs SnobblemonServer 2.32.0 for the new page.
+- Raids pay more the harder they are. A Starter win was paying almost what a Legendary did, so Starters were the best farm. For a full share: Starter 60 Resonance Dust, a 25% Core chance and 1.5 Facets; Powerhouse 110, 40% and 2.5; Legendary 170, 65% and 4; Mythical 240, 90% and 5. The first raid win of the day still pays double.
+- A Unique Catalyst now takes 40 Unique Fragments instead of 100, so Uniques and Fusion are within reach. Fragments still come from Tower bosses and Abandoned Laboratories.
 - The Reclaimer is now the Professor's Request Desk, and looks the part. On servers with Polymer's resource pack it is a modelled field desk: a corkboard of request cards pinned up in the tier colours, a clipboard form, the FILED stamp, a green banker's lamp, a Poke Ball and two books, in vanilla wood that sits naturally beside your builds. The item shows the same desk in your inventory. Without the pack it is built from vanilla blocks in the same layout. Desks already placed change on their own.
 - New recipe: paper, a book and a lantern over three spruce slabs, on two dark oak logs. Desk items you already have keep working.
 - Abandoned Laboratories have a new look: the Meridian Research Annex. Each wing has its own colour, the hub and core lab carry a Poke Ball floor emblem, copper bulbs and glowing screens light the rooms, and every room has its own set piece (a broken specimen tank, a server floor, bunks and lockers, storage racks, the Resonance pod). Signs left by the staff tell what happened, and parts of the ceiling have caved in. Only newly generated labs get the new rooms.
+
+### Fixed
+- The auction guard no longer reports and backs up the same listing over and over. It now only acts on a copy that is really in the seller's party or PC, and reports a copy it cannot remove once per server run.
 
 ## 1.4.0+fabric (2026-12-09)
 
