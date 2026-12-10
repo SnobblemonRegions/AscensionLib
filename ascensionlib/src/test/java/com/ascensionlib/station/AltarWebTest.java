@@ -11,6 +11,6 @@ class AltarWebTest {
         assertEquals("Facets", AltarWeb.plural("Facet", 150));
         assertEquals("Facet", AltarWeb.plural("Facet", 1));
         assertEquals("Apex Shards", AltarWeb.plural("Apex Shard", 60));
-        assertEquals("Scouters", AltarWeb.plural("Scouters", 3));
+        assertEquals("Ability Capsules", AltarWeb.plural("Ability Capsules", 3));
     }
 }

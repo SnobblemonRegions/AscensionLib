@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0+fabric (2026-12-10)
+
+### Changed
+- Wishing Shrine prizes: Scouters are gone. A small wish pays a random amount of Resonance Dust (Bronze 500-3,000, Silver 800-5,000, Gold
+  2,000-10,000). Big wishes can pay Rare Candies, an Ability Capsule or an Ability Patch besides capture tickets, and a great wish can pay a Master Ball. The Respec Hourglass is no longer a prize.
+
 ## 1.5.1+fabric (2026-12-10)
 
 ### Fixed

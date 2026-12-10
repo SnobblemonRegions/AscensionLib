@@ -180,6 +180,20 @@ public final class AltarWeb {
                 }
                 case COBBLEDOLLARS -> CobbleDollarsBridge.pay(player, prize.amount());       // not now: kept, and paid at a later login
                 case MATERIAL -> true;                                                       // credited with the stake: never written down
+                case ITEM -> {
+                    var item = prize.item() == null ? null
+                            : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("cobblemon", prize.item())).orElse(null);
+                    if (item == null) LOG.error("Altar prize {}#{}: no item cobblemon:{}; marked so it is not retried", prize.playId(), prize.index(), prize.item());
+                    else {
+                        int left = Math.max(1, prize.amount());
+                        while (left > 0) {
+                            var stack = new net.minecraft.world.item.ItemStack(item, Math.min(left, item.getDefaultMaxStackSize()));
+                            left -= stack.getCount();
+                            if (!player.getInventory().add(stack)) player.drop(stack, false);
+                        }
+                    }
+                    yield true;
+                }
             };
             if (!done) continue;
             // marked after handing over: the store commits at once while the inventory saves later, so the reverse order could lose a prize
@@ -194,6 +208,7 @@ public final class AltarWeb {
             case MATERIAL -> String.format(Locale.ROOT, "%,d", prize.amount()) + " " + materialName(prize.material(), prize.amount());
             case CAPTURE_TICKET -> WagerAltar.ticketName(prize.floor()).replaceFirst("^an? ", "");
             case COBBLEDOLLARS -> String.format(Locale.ROOT, "%,d", prize.cobbleDollars()) + " CobbleDollars";
+            case ITEM -> (prize.amount() == 1 ? "a " : prize.amount() + " ") + WagerAltar.itemName(prize.item(), prize.amount());
         };
     }
 
