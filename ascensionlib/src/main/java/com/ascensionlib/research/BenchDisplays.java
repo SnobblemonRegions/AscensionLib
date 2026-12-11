@@ -36,6 +36,9 @@ final class BenchDisplays {
         final String block;
 
         Lamp(String block) { this.block = block; }
+
+        /** The model number of the modelled Bench in this state: its screen and glows animate to match (ItemModelOverrides.BENCH_STATES). */
+        int model() { return com.ascensionlib.wallet.ItemModelOverrides.BENCH_STATE_FIRST_MODEL + ordinal(); }
     }
 
     /** What a Bench should show right now. */
@@ -56,6 +59,8 @@ final class BenchDisplays {
     /** The modelled Bench's lamp: x, y, z of its low corner from the block's centre and floor, and its size (tools/bench_art.py LAMP, in blocks). */
     static final float[] MODELLED_LAMP = {(12.75f - 8f) / 16f, 6.75f / 16f, (12.75f - 8f) / 16f, 1.75f / 16f};
     /** Where the studied Pokemon turns: its centre height and its scale, inside the vanilla capsule or the model's (bench_art.py POKEMON_Y, _SCALE). */
+    /** How far the studied Pokemon bobs above and below its height while it is studied, in blocks. */
+    private static final float BOB = 0.035f;
     private static final float POKEMON_Y = 0.58f, POKEMON_SCALE = 0.42f, MODELLED_POKEMON_Y = 10.4f / 16f, MODELLED_POKEMON_SCALE = 0.40f;
 
     private BenchDisplays() {}
@@ -101,8 +106,9 @@ final class BenchDisplays {
             else if (!modelled && e == null) spawnBlock(level, pos, yaw, part.name, part.block, part.x, part.y, part.z, part.sx, part.sy, part.sz);
         }
         var model = byPart.get(MODEL);
-        if (modelled && model == null) spawnModel(level, pos, yaw);
+        if (modelled && model == null) spawnModel(level, pos, yaw, look.lamp().model());
         else if (!modelled && model != null) model.discard();
+        else if (model != null && modelOf(model) != look.lamp().model()) setModel(model, look.lamp().model());   // the state changed: swap its animation
         // the lamp, recoloured by state: a cube in the model's housing at the front right, or a small panel on the vanilla base's front face
         String lampName = modelled ? "lamp_model" : "lamp", otherLamp = modelled ? "lamp" : "lamp_model";
         if (byPart.containsKey(otherLamp)) byPart.get(otherLamp).discard();
@@ -118,11 +124,13 @@ final class BenchDisplays {
             if (mon != null) mon.discard();
         } else {
             float angle = (float) ((gameTime % 400L) / 400.0 * Math.PI * 2);
+            // while it is studied, the Pokemon also bobs: a 4-second wave, sampled at each sync and eased by the clients' interpolation
+            float bob = look.lamp() == Lamp.STUDYING ? (float) (BOB * Math.sin((gameTime % 80L) / 80.0 * Math.PI * 2)) : 0f;
             if (mon == null || !ItemStack.isSameItemSameComponents(itemOf(level, mon), look.pokemon())) {
                 if (mon != null) mon.discard();
-                spawnPokemon(level, pos, yaw, look.pokemon(), angle, modelled);
+                spawnPokemon(level, pos, yaw, look.pokemon(), angle, bob, modelled);
             } else {
-                turn(mon, angle, modelled);
+                turn(mon, angle, bob, modelled);
             }
         }
         // the label above, facing whoever looks at it
@@ -190,14 +198,14 @@ final class BenchDisplays {
      * turned half a turn (DisplayRenderer.ItemDisplayRenderer), so the transformation turns it back and the model's front (south) faces the way the
      * Bench does, like the block parts (StationDisplays.spawnModel, the same rule).
      */
-    private static void spawnModel(ServerLevel level, BlockPos pos, float yaw) {
+    private static void spawnModel(ServerLevel level, BlockPos pos, float yaw, int modelNumber) {
         var spec = com.cobbleascend.domain.v1.CurrencyItems.bench();
         var tag = base(pos, yaw, 0, MODEL);
         var item = new CompoundTag();
         item.putString("id", spec.baseItem());
         item.putInt("count", 1);
         var components = new CompoundTag();
-        components.putInt("minecraft:custom_model_data", spec.model());
+        components.putInt("minecraft:custom_model_data", modelNumber);
         item.put("components", components);
         tag.put("item", item);
         tag.putString("item_display", "none");
@@ -205,16 +213,16 @@ final class BenchDisplays {
         add(level, EntityType.ITEM_DISPLAY, tag);
     }
 
-    private static CompoundTag pokemonTransform(float angle, boolean modelled) {
-        float y = modelled ? MODELLED_POKEMON_Y : POKEMON_Y, scale = modelled ? MODELLED_POKEMON_SCALE : POKEMON_SCALE;
+    private static CompoundTag pokemonTransform(float angle, float bob, boolean modelled) {
+        float y = (modelled ? MODELLED_POKEMON_Y : POKEMON_Y) + bob, scale = modelled ? MODELLED_POKEMON_SCALE : POKEMON_SCALE;
         return transformation(0f, y, 0f, scale, scale, scale, angle);
     }
 
-    private static void spawnPokemon(ServerLevel level, BlockPos pos, float yaw, ItemStack picture, float angle, boolean modelled) {
+    private static void spawnPokemon(ServerLevel level, BlockPos pos, float yaw, ItemStack picture, float angle, float bob, boolean modelled) {
         var tag = base(pos, yaw, 0, "pokemon");
         tag.put("item", picture.save(level.registryAccess()));
         tag.putString("item_display", "fixed");
-        tag.put("transformation", pokemonTransform(angle, modelled));
+        tag.put("transformation", pokemonTransform(angle, bob, modelled));
         tag.putInt("interpolation_duration", 21);
         add(level, EntityType.ITEM_DISPLAY, tag);
     }
@@ -256,11 +264,26 @@ final class BenchDisplays {
     }
 
     /** A new turn for the Pokemon, which clients ease into over the next second. */
-    private static void turn(Display e, float angle, boolean modelled) {
+    private static void turn(Display e, float angle, float bob, boolean modelled) {
         var tag = saved(e);
-        tag.put("transformation", pokemonTransform(angle, modelled));
+        tag.put("transformation", pokemonTransform(angle, bob, modelled));
         tag.putInt("interpolation_duration", 21);
         tag.putInt("start_interpolation", 0);
+        e.load(tag);
+    }
+
+    /** The model number the modelled Bench's item display shows. */
+    private static int modelOf(Display e) {
+        return saved(e).getCompound("item").getCompound("components").getInt("minecraft:custom_model_data");
+    }
+
+    private static void setModel(Display e, int modelNumber) {
+        var tag = saved(e);
+        var item = tag.getCompound("item");
+        var components = item.getCompound("components");
+        components.putInt("minecraft:custom_model_data", modelNumber);
+        item.put("components", components);
+        tag.put("item", item);
         e.load(tag);
     }
 

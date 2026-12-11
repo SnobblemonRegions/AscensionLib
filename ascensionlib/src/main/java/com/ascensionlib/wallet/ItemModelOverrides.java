@@ -26,6 +26,13 @@ public final class ItemModelOverrides {
     public static final String DOME_BASE = "ender_eye";
     public static final int DOME_FIRST_MODEL = 8201;
     public static final int DOME_VARIANTS = 4;
+    /**
+     * The placed Research Bench's states (research/BenchDisplays.Lamp, in order): child models of the Bench's model with animated screen and
+     * glow textures (tools/bench_art.py STATE_FIRST_MODEL, STATES). On the Bench's base item, after every lower number: model numbers match
+     * as "at least", so the last match wins and the highest numbers go last.
+     */
+    public static final int BENCH_STATE_FIRST_MODEL = 8211;
+    public static final java.util.List<String> BENCH_STATES = java.util.List.of("idle", "studying", "ready");
 
     private ItemModelOverrides() {}
 
@@ -51,6 +58,8 @@ public final class ItemModelOverrides {
                 .add(entry(ticket.model(), "capture_ticket_" + floor.name().toLowerCase(java.util.Locale.ROOT))));
         var dome = byBase.computeIfAbsent(DOME_BASE, k -> new JsonArray());
         for (int variant = 0; variant < DOME_VARIANTS; variant++) dome.add(entry(DOME_FIRST_MODEL + variant, "world_event_dome_" + variant));
+        var states = byBase.computeIfAbsent(baseName(bench.baseItem()), k -> new JsonArray());
+        for (int i = 0; i < BENCH_STATES.size(); i++) states.add(entry(BENCH_STATE_FIRST_MODEL + i, "research_bench_" + BENCH_STATES.get(i)));
         return byBase;
     }
 
