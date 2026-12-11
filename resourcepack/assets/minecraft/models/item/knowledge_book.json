@@ -33,6 +33,24 @@
         "custom_model_data": 8122
       },
       "model": "ascensionlib:item/wager_altar"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8211
+      },
+      "model": "ascensionlib:item/research_bench_idle"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8212
+      },
+      "model": "ascensionlib:item/research_bench_studying"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8213
+      },
+      "model": "ascensionlib:item/research_bench_ready"
     }
   ]
 }

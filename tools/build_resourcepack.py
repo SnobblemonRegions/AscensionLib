@@ -193,6 +193,17 @@ def main():
         write(PACK / 'assets/minecraft/textures/gui/sprites/boss_bar' / name, pixel_art.png_bytes(grid))
     # the mod's own icon (shown by mod menus and launchers): the Ascension Sigil at 128x128 on the dark tablet colour
     write(ICON, pixel_art.png_bytes(pixel_art.mod_icon()))
+    # the placed Research Bench's three states (tools/bench_art.py): animated screen and glow textures in child models of the Bench's model.
+    # Last on the Bench's base item: model numbers match as "at least", so the highest numbers go at the end (ItemModelOverrides, the same order)
+    for name, (frames, meta) in bench_art.animated().items():
+        write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(bench_art.strip(frames)))
+        mcmeta = PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta'
+        if meta: write(mcmeta, json.dumps(meta, indent=2) + '\n')
+        else: mcmeta.unlink(missing_ok=True)
+    for i, state in enumerate(bench_art.STATES):
+        write(PACK / f'assets/{NS}/models/item/research_bench_{state}.json', json.dumps(bench_art.state_model(NS, state), indent=1) + '\n')
+        overrides.setdefault(DESIGN['bench']['base'].split(':', 1)[1], []).append(
+            {'predicate': {'custom_model_data': bench_art.STATE_FIRST_MODEL + i}, 'model': f'{NS}:item/research_bench_{state}'})
     # each base item's model gains the overrides; the base items are all plain generated items, so the override file is the whole model
     for base, entries in overrides.items():
         model = {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'minecraft:item/{base}'}, 'overrides': entries}

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.0+fabric (2026-12-10)
+
+### Added
+- The placed Research Bench animates with its state (servers with the resource pack):
+  - **Empty:** the readout is on standby with a blinking cursor, the emitter is dim and the gauge rests.
+  - **Studying:** the progress bars flicker under a sweeping scan line, the gauge needle swings, the tumblestone core pulses amber
+    against the cyan ring, and the Pokemon bobs gently as it turns.
+  - **Ready:** a check mark blinks on the readout, the needle is pinned high and the core glows a calm green.
+  These are animated textures in three child models of the Blockbench model (model numbers 8211-8213 on the Bench's base item).
+
+### Fixed
+- Z-fighting on the Research Bench: the octagonal lid, dome, emitter and capsule rings are built from overlapping cubes whose tops
+  and bottoms share a plane, and their faces showed different shades of the swatch, so they flickered. Those faces now all show
+  one flat colour, so whichever wins draws the same pixels, and the 16 faces buried inside the centre squares are culled.
+  `tools/model_zfight.py` checks a model for this, including cubes turned 45 degrees, and reports only overlaps that can show.
+
 ## 1.7.1+fabric (2026-12-10)
 
 ### Changed

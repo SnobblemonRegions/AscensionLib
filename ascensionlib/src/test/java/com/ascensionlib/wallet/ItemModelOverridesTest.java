@@ -42,8 +42,8 @@ class ItemModelOverridesTest {
         required.values().forEach(list -> list.forEach(e -> assertTrue(numbers.add(e.getAsJsonObject().getAsJsonObject("predicate").get("custom_model_data").getAsInt()),
                 "a custom model number is used twice")));
         // the Dex, the Research Journal, the Research Bench, the Reclaimer, the Wager Altar and the capture tickets, the dome panels, and every
-        // material with its voucher
-        int expected = 5 + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
+        // material with its voucher, and the placed Bench's state models
+        int expected = 5 + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + ItemModelOverrides.BENCH_STATES.size() + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
         assertEquals(expected, numbers.size());
         assertTrue(numbers.contains(CurrencyItems.dex().model()));
         assertTrue(numbers.contains(CurrencyItems.journal().model()));
