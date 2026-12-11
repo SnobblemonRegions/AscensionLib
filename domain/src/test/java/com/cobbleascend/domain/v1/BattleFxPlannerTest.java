@@ -185,4 +185,56 @@ class BattleFxPlannerTest {
             assertFalse(rules.affixes().stream().anyMatch(a -> a.id().equals(effect.affixId())), "no ordinary affix is called " + effect.affixId());
         }
     }
+
+    // ---- stars ---------------------------------------------------------------------------------------------------
+
+    private static final StarRules STARS = StarRules.defaults();
+
+    private static StarLayout fullRule() {
+        return StarLayout.EMPTY.with(StarSocket.WHEN, Star.plain("on_knockout")).with(StarSocket.THEN, Star.plain("set_rain"))
+                .with(StarSocket.TWIST, Star.plain("echo")).with(StarSocket.CROWN, new Star("second_fire", Corruption.ASCENDED, "second_fire_ascended"));
+    }
+
+    @Test void aCompleteRuleSendsOneEffectPerWorkingStarWithTheCorruptedVersionsId() {
+        var effects = STARS.battleEffects(10, fullRule());
+        assertEquals(List.of("star_on_knockout", "star_set_rain", "star_echo", "star_second_fire_ascended"),
+                effects.stream().map(BattleFx.Effect::affixId).toList());
+        for (var effect : effects) assertEquals(1, effect.percent());
+    }
+
+    @Test void aHalfBuiltRuleAndAClosedSocketSendNothingOrLess() {
+        assertTrue(STARS.battleEffects(1, StarLayout.EMPTY.with(StarSocket.WHEN, Star.plain("on_knockout"))).isEmpty(), "a When alone is no rule");
+        assertEquals(2, STARS.battleEffects(1, fullRule()).size(), "rank 1 has not opened Twist or Crown");
+        var husk = fullRule().with(StarSocket.THEN, new Star("set_rain", Corruption.DESTROYED, null));
+        assertTrue(STARS.battleEffects(10, husk).isEmpty(), "a destroyed Then leaves no rule");
+    }
+
+    @Test void starEffectsGoFirstAheadOfImprintsAndTheProfile() {
+        var actors = List.of(new Actor(Kind.PLAYER, List.of(mine)));
+        var plan = BattleFxPlanner.plan(actors, false, false, true, null, id -> Optional.of(snapshot("p")), BattleFxPlannerTest::none);
+        var withBoth = BattleFxPlanner.withStars(BattleFxPlanner.withImprints(plan, actors, id -> imprintEffects()), actors, id -> STARS.battleEffects(10, fullRule()));
+        var list = withBoth.get("mine");
+        assertEquals("star_on_knockout", list.get(0).affixId());
+        assertEquals("imprint_tidebound", list.get(4).affixId());
+        assertEquals(plan.get("mine"), list.subList(6, list.size()), "the profile's effects follow, unchanged");
+    }
+
+    @Test void onlyAPlayersPokemonHoldsStars() {
+        var actors = List.of(new Actor(Kind.PLAYER, List.of(mine)), new Actor(Kind.WILD, List.of(wildOne)), new Actor(Kind.NPC, List.of(boss)));
+        assertEquals(java.util.Set.of("mine"), BattleFxPlanner.withStars(java.util.Map.of(), actors, id -> STARS.battleEffects(10, fullRule())).keySet());
+    }
+
+    @Test void aFullTeamWithImprintsAndStarsStillFitsOneField() {
+        var team = new java.util.ArrayList<Combatant>();
+        for (int i = 0; i < 6; i++) team.add(mon("mine" + i));
+        var actors = List.of(new Actor(Kind.PLAYER, team), new Actor(Kind.WILD, List.of(wildOne)));
+        var plan = BattleFxPlanner.plan(actors, false, false, true, null, id -> Optional.of(snapshot("p")), id -> Optional.of(snapshot("w")));
+        var four = List.of(new BattleFx.Effect("imprint_tidebound", 20, null), new BattleFx.Effect("imprint_last_stand", 20, null),
+                new BattleFx.Effect("imprint_second_wind", 30, null), new BattleFx.Effect("imprint_pivot_guard", 30, null));
+        var withImprints = BattleFxPlanner.withImprints(plan, actors, id -> four);
+        var payload = BattleFx.payload(BattleFxPlanner.withStars(withImprints, actors, id -> STARS.battleEffects(10, fullRule())), rules.base());
+        assertNotNull(payload);
+        assertTrue(payload.contains("\"i\":\"star_set_rain\",\"p\":1"), payload);
+        assertTrue(payload.length() <= BattleFx.MAX_PAYLOAD_CHARS, "six Pokemon with four Imprints and four stars each: " + payload.length() + " chars");
+    }
 }

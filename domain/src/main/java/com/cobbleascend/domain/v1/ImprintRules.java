@@ -134,6 +134,15 @@ public final class ImprintRules {
         return Math.min(ImprintDefinition.TIERS, 1 + prestigeRank / ranksPerTier);
     }
 
+    /** The lowest prestige rank whose tier ceiling reaches {@code tier} (1 to 5): what a page says to explain a tier that is still closed. */
+    public int rankForTier(int tier) {
+        if (tier < 1 || tier > ImprintDefinition.TIERS) throw new IllegalArgumentException("Tier outside 1-5: " + tier);
+        return tier == 1 ? 1 : (tier - 1) * ranksPerTier;
+    }
+
+    /** The prestige ranks at which each Imprint slot opens, in slot order. */
+    public List<Integer> slotUnlockRanks() { return slotUnlockRanks; }
+
     /** The cost of one reroll in Imprint Shards: a fixed amount per tier of the ceiling, multiplied when one Imprint is locked. */
     public long rerollCost(int prestigeRank, boolean lockingOne) {
         long base = (long) rerollCostPerTier * tierCeiling(prestigeRank);

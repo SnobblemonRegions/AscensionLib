@@ -1859,6 +1859,112 @@ test('I11. a hostile Imprint payload never stops a battle, and a Pokemon with fo
   assert.strictEqual(parsed.byUuid.get(U1).filter(e => e.i.startsWith('imprint_')).length, 4, 'Imprints go first, so the limit never cuts them');
 });
 
+
+// ================================ Stars (Season Design Bible, "Stars") ===============================================
+
+const STAR_CATALOG = path.resolve(__dirname, '../../design/star-catalog.json');
+/** A rule on one Pokemon in the wire form the planner sends: one star_ effect per working star. */
+const STAR = (uuid, ...ids) => ({v: 1, mons: {[uuid]: ids.map(id => ({id: 'star_' + id, pct: 1}))}});
+const logHas = (b, re) => b.lines.some(l => re.test(l));
+const STAR_FOE = (moves = ['splash'], level = 100, hp = '') => pack('Snorlax', U2, 'immunity', moves, level, hp);
+
+test('S1. every star and variant in the catalog has a handler (so a new star cannot silently do nothing)', async () => {
+  const catalog = JSON.parse(fs.readFileSync(STAR_CATALOG, 'utf8'));
+  const ids = catalog.stars.flatMap(star => ['star_' + star.id, ...star.variants.map(v => 'star_' + v.id)]);
+  assert.deepStrictEqual(ids.filter(id => !fx.HANDLED.has(id)), []);
+  assert.ok(fx.MAX_EFFECTS >= 19, 'room for four stars next to everything else');
+});
+
+test('S2. a rule needs both a When and a Then: a When alone does nothing', async () => {
+  const teams = [pack('Blastoise', U1, 'torrent', ['splash'], 50), STAR_FOE()];
+  const b = await battle({teams, moves: ['move 1', 'move 1'], turns: 2, fx: STAR(U1, 'on_low_hp')});
+  assert.ok(!logHas(b, /constellation/), 'nothing lit up');
+});
+
+/** A holder just above half HP and a foe that hits it gently, so the first tackle crosses the line without a faint. */
+const LOW_TEAMS = (extra = []) => [[pack('Blastoise', U1, 'torrent', ['splash'], 50, '80'), ...extra].join(']'), pack('Snorlax', U2, 'immunity', ['tackle'], 40)];
+const lights = b => b.lines.filter(l => /constellation lights up/.test(l)).length;
+
+test('S3. on_low_hp + heal_small: dropping below half HP heals 8% once, and only once', async () => {
+  const plain = await battle({teams: LOW_TEAMS(), moves: ['move 1', 'move 1'], turns: 3});
+  const starred = await battle({teams: LOW_TEAMS(), moves: ['move 1', 'move 1'], turns: 3, fx: STAR(U1, 'on_low_hp', 'heal_small')});
+  assert.strictEqual(lights(starred), 1, 'once per battle without a Crown');
+  assert.strictEqual(mon(starred, 0).hp - mon(plain, 0).hp, Math.floor(mon(starred, 0).maxhp * 0.08), 'one 8% heal and nothing else');
+});
+
+test('S4. on_knockout + speed_up: scoring a knockout raises Speed one stage', async () => {
+  const teams = [pack('Machamp', U1, 'guts', ['brickbreak', 'splash'], 100), pack('Magikarp', U2, 'swiftswim', ['splash'], 5)];
+  const b = await battle({teams, moves: ['move 1', 'move 1'], turns: 1, fx: STAR(U1, 'on_knockout', 'speed_up')});
+  assert.ok(mon(b, 1).hp === 0 || mon(b, 1).fainted, 'the foe fainted');
+  assert.strictEqual(mon(b, 0).boosts.spe, 1);
+});
+
+test('S5. a corrupted trigger reads differently: warped on_knockout fires for any knockout, not only mine', async () => {
+  // the foe is a 1-HP Magikarp that knocks itself out with recoil: no killer, so the plain star stays dark
+  const teams = [pack('Blastoise', U1, 'torrent', ['splash'], 100), pack('Magikarp', U2, 'swiftswim', ['doubleedge'], 5, '1')];
+  const base = await battle({teams, moves: ['move 1', 'move 1'], turns: 1, fx: STAR(U1, 'on_knockout', 'speed_up')});
+  const warped = await battle({teams, moves: ['move 1', 'move 1'], turns: 1, fx: STAR(U1, 'on_knockout_warped', 'speed_up')});
+  assert.strictEqual(lights(base), 0, 'the holder scored nothing');
+  assert.strictEqual(lights(warped), 1, 'a warped star fires for any knockout');
+});
+
+test('S6. set_rain sets rain; its inverted version clears it', async () => {
+  const rainy = (starIds, foeMoves) => battle({
+    teams: [pack('Blastoise', U1, 'torrent', ['raindance', 'splash'], 50, '80'), pack('Snorlax', U2, 'immunity', ['splash', 'tackle'], 50)],
+    moves: turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 2', 'move ' + foeMoves]), turns: 3, fx: STAR(U1, ...starIds)});
+  const set = await battle({teams: LOW_TEAMS(), moves: ['move 1', 'move 1'], turns: 2, fx: STAR(U1, 'on_low_hp', 'set_rain')});
+  assert.strictEqual(set.battle.field.weather, 'raindance');
+  const cleared = await rainy(['on_low_hp', 'set_rain_inverted'], 2);
+  assert.strictEqual(lights(cleared), 1, 'it fired');
+  assert.strictEqual(cleared.battle.field.weather, '', 'the rain is gone');
+});
+
+test('S7. a warped Then trades a drawback for strength: speed_up_warped is +2 Speed and -1 Defense', async () => {
+  const teams = [pack('Machamp', U1, 'guts', ['brickbreak', 'splash'], 100), pack('Magikarp', U2, 'swiftswim', ['splash'], 5)];
+  const b = await battle({teams, moves: ['move 1', 'move 1'], turns: 1, fx: STAR(U1, 'on_knockout', 'speed_up_warped')});
+  assert.strictEqual(mon(b, 0).boosts.spe, 2);
+  assert.strictEqual(mon(b, 0).boosts.def, -1);
+});
+
+test('S8. echo: the effect happens again at the end of the next turn', async () => {
+  const once = await battle({teams: LOW_TEAMS(), moves: ['move 1', 'move 1'], turns: 3, fx: STAR(U1, 'on_low_hp', 'speed_up')});
+  const echoed = await battle({teams: LOW_TEAMS(), moves: ['move 1', 'move 1'], turns: 3, fx: STAR(U1, 'on_low_hp', 'speed_up', 'echo')});
+  assert.strictEqual(mon(once, 0).boosts.spe, 1);
+  assert.strictEqual(mon(echoed, 0).boosts.spe, 2, 'once now, once at the end of the next turn');
+  assert.ok(logHas(echoed, /constellation echoes/), 'the log says so');
+});
+
+test('S8b. pass_on: the next teammate to switch in inherits the effect', async () => {
+  const teams = LOW_TEAMS([pack('Charizard', '33333333-3333-3333-3333-333333333333', 'blaze', ['splash'], 50)]);
+  const b = await battle({teams, moves: turn => (turn === 0 ? ['move 1', 'move 1'] : ['switch 2', 'move 1']), turns: 2,
+    fx: STAR(U1, 'on_low_hp', 'speed_up', 'pass_on')});
+  assert.strictEqual(b.battle.sides[0].active[0].name, 'Charizard', 'the teammate is in');
+  assert.strictEqual(b.battle.sides[0].active[0].boosts.spe, 1, 'and it inherited the Speed boost');
+  assert.ok(logHas(b, /inherits the star/), 'the log says so');
+});
+
+test('S8c. second_fire: a rule fires once per battle, and a Crown lets it fire again', async () => {
+  const teams = [[pack('Charizard', '33333333-3333-3333-3333-333333333333', 'blaze', ['splash'], 50), pack('Blastoise', U1, 'torrent', ['splash'], 50)].join(']'),
+    pack('Snorlax', U2, 'immunity', ['splash'], 50)];
+  const dance = () => ['switch 2', 'move 1'];   // every turn swaps the two teammates: the holder enters on turns 1 and 3
+  const plain = await battle({teams, moves: dance, turns: 3, fx: STAR(U1, 'on_switch_in', 'speed_up')});
+  const crowned = await battle({teams, moves: dance, turns: 3, fx: STAR(U1, 'on_switch_in', 'speed_up', 'second_fire')});
+  assert.strictEqual(lights(plain), 1, 'once per battle');
+  assert.strictEqual(lights(crowned), 2, 'the Crown allows a second');
+});
+
+test('S9. a hostile star payload never stops a battle', async () => {
+  for (const bad of [{v: 1, mons: {[U1]: [{id: 'star_on_knockout', pct: 'x'}, {id: 'star_nonsense', pct: 1}, null]}},
+                     {v: 1, mons: {[U1]: [{id: 'star_on_knockout_ascended', pct: 1}, {id: 'star_set_rain_warped', pct: 1}, {id: 'star_pass_on_inverted', pct: 1}, {id: 'star_second_fire_warped', pct: 1}]}}]) {
+    const b = await battle({teams: TEAMS(), moves: ['move 3', 'move 1'], turns: 3, fx: bad});
+    assert.ok(b.lines.some(l => l.startsWith('|switch|')), 'the battle started for ' + JSON.stringify(bad));
+  }
+  const parsed = fx.parse({dex: {types: {get: name => ({exists: true, name})}}}, {v: 1, mons: {[U1]: [
+    ...['star_on_knockout', 'star_set_rain', 'star_echo', 'star_second_fire'].map(i => ({i, p: 1})),
+    ...Array.from({length: 20}, () => ({i: 'overwhelming_force', p: 5}))]}});
+  assert.strictEqual(parsed.byUuid.get(U1).filter(e => e.i.startsWith('star_')).length, 4, 'stars go first, so the limit never cuts them');
+});
+
 (async () => {
   baseline = await battle({teams: TEAMS(), moves: ['move 3', 'move 1']});          // before the module is installed
   fx.install({Battle});

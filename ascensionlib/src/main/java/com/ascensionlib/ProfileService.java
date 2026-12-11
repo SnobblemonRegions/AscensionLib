@@ -319,6 +319,14 @@ public final class ProfileService {
      * never prestiged, nothing to lock, an unknown slot, or too few shards. Returns the Imprints as they now stand.
      */
     public List<ImprintSlot> rerollImprints(ServerPlayer player, Pokemon pokemon, String lockedSlotId) {
+        return rerollImprints(player, pokemon, lockedSlotId, UUID.randomUUID(), store.wallet(player.getUUID()).revision());
+    }
+
+    /**
+     * As above for a page's confirm: {@code operationId} is the page's own, so a repeated click replays the first result instead of charging again, and
+     * {@code walletRevision} is the one the player was shown, so a balance that changed since is refused.
+     */
+    public List<ImprintSlot> rerollImprints(ServerPlayer player, Pokemon pokemon, String lockedSlotId, UUID operationId, long walletRevision) {
         if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !owns(player, pokemon))
             throw new IllegalArgumentException("That Pokemon is not yours");
         if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
@@ -330,7 +338,7 @@ public final class ProfileService {
         UUID id = pokemon.getUuid();
         long price = imprintRules.rerollCost(rank, lockedSlotId != null);
         try {
-            var outcome = store.rerollImprints(UUID.randomUUID(), player.getUUID(), id, rank, lockedSlotId, store.wallet(player.getUUID()).revision());
+            var outcome = store.rerollImprints(operationId, player.getUUID(), id, rank, lockedSlotId, walletRevision);
             try {
                 project(pokemon, outcome.profile());
             } catch (RuntimeException exception) {
@@ -346,6 +354,110 @@ public final class ProfileService {
             }
         }
         return store.imprints(id);
+    }
+
+    // ---- stars: crafted stars set in constellation sockets (Season Design Bible, "Stars") ---------------------------------------
+
+    public StarRules starRules() { return store.starRules(); }
+
+    /** The stars set in this Pokemon's sockets. */
+    public StarLayout starsOf(UUID pokemonId) { return store.stars(pokemonId); }
+
+    /** The rule this Pokemon's stars make at its prestige rank, if both When and Then are filled with working stars. */
+    public java.util.Optional<StarRules.ActiveRule> starRuleOf(Pokemon pokemon) {
+        return store.starRules().activeRule(PrestigeRank.of(pokemon), store.stars(pokemon.getUuid()));
+    }
+
+    /** The checks every star change shares: the player's own Pokemon, not on loan, not in a battle, with a profile and at least one prestige. */
+    private int starTarget(ServerPlayer player, Pokemon pokemon) {
+        if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !owns(player, pokemon))
+            throw new IllegalArgumentException("That Pokemon is not yours");
+        if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
+        if (com.cobblemon.mod.common.battles.BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null)
+            throw new IllegalStateException("Not during a battle");
+        if (reconcile(pokemon).isEmpty()) throw new IllegalStateException("That Pokemon has no ascension profile");
+        int rank = PrestigeRank.of(pokemon);
+        if (rank < 1) throw new IllegalStateException("That Pokemon has never prestiged, so it has no star sockets");
+        return rank;
+    }
+
+    private StarLayout finishStarChange(Pokemon pokemon, ProfileV1 committed, String what) {
+        try {
+            project(pokemon, committed);
+        } catch (RuntimeException exception) {
+            LOG.error("Star {} committed but {} could not be projected now; the next reconcile does it", what, pokemon.getUuid(), exception);
+        }
+        return store.stars(pokemon.getUuid());
+    }
+
+    private static RuntimeException starRefusal(CraftException exception) {
+        return switch (exception.reason()) {
+            case STAR_ITEM_SPENT, STAR_SOCKET_CLOSED, STAR_SOCKET_FILLED, STAR_SOCKET_EMPTY, STAR_ALREADY_CORRUPTED, STAR_DESTROYED, STAR_WRONG_SOCKET ->
+                    new IllegalStateException(exception.getMessage());
+            case UNKNOWN_STAR -> new IllegalArgumentException(exception.getMessage());
+            default -> exception;
+        };
+    }
+
+    /**
+     * Sets a star into the socket its kind fits on a Pokemon of the player's. The caller has already taken the star item from the player and
+     * gives it back on any exception, because a refusal changes nothing. {@code operationId} is the caller's own, so a repeat replays the first result.
+     */
+    public StarLayout placeStar(ServerPlayer player, Pokemon pokemon, Star star, UUID operationId) {
+        int rank = starTarget(player, pokemon);
+        try {
+            var outcome = store.placeStar(operationId, pokemon.getUuid(), rank, star);
+            return finishStarChange(pokemon, outcome.profile(), "placement");
+        } catch (CraftException exception) {
+            throw starRefusal(exception);
+        }
+    }
+
+    /** Pries the star out of a socket. The star is destroyed and nothing is returned. */
+    public StarLayout pryStar(ServerPlayer player, Pokemon pokemon, StarSocket socket, UUID operationId) {
+        starTarget(player, pokemon);
+        try {
+            var outcome = store.pryStar(operationId, pokemon.getUuid(), socket);
+            return finishStarChange(pokemon, outcome.profile(), "prying");
+        } catch (CraftException exception) {
+            throw starRefusal(exception);
+        }
+    }
+
+    /** Records a new star item in the ledger and returns its item id. The caller hands the player the item. */
+    public UUID mintStarItem(String starId, UUID operationId) {
+        try {
+            store.mintStarItem(operationId, starId);
+        } catch (CraftException exception) {
+            throw starRefusal(exception);
+        }
+        return com.cobbleascend.store.ProgressionStore.starItemId(operationId);
+    }
+
+    /**
+     * Sets the star a ledger row stands for into its socket and marks the row used, in one store transaction. The caller removes the item from the
+     * inventory only after this returns: a refusal changes nothing, and a copy of an item is refused because its row is already used.
+     */
+    public StarLayout placeStarItem(ServerPlayer player, Pokemon pokemon, UUID itemId, UUID operationId) {
+        int rank = starTarget(player, pokemon);
+        try {
+            var outcome = store.placeStarItem(operationId, itemId, pokemon.getUuid(), rank);
+            return finishStarChange(pokemon, outcome.profile(), "placement");
+        } catch (CraftException exception) {
+            throw starRefusal(exception);
+        }
+    }
+
+    /** Corrupts the star in a socket, once, for one Voidglass from the player's wallet. Read the outcome from the returned layout. */
+    public StarLayout corruptStar(ServerPlayer player, Pokemon pokemon, StarSocket socket, UUID operationId) {
+        int rank = starTarget(player, pokemon);
+        try {
+            var outcome = store.corruptStar(operationId, player.getUUID(), pokemon.getUuid(), rank, socket);
+            return finishStarChange(pokemon, outcome.profile(), "corruption");
+        } catch (CraftException exception) {
+            if (exception.reason() == CraftException.Reason.INSUFFICIENT_FUNDS) throw new IllegalStateException("Corrupting a star takes 1 Voidglass");
+            throw starRefusal(exception);
+        }
     }
 
     private interface ProfileFactory { ProfileV1 create(UUID pokemonId, int level, List<String> types); }

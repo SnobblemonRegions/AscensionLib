@@ -77,6 +77,17 @@ class ImprintRulesTest {
     }
 
     @Test
+    void rankForTierIsTheFirstRankWhoseCeilingReachesIt() {
+        for (int tier = 1; tier <= 5; tier++) {
+            int rank = rules.rankForTier(tier);
+            assertTrue(rules.tierCeiling(rank) >= tier, "tier " + tier + " is open at rank " + rank);
+            assertTrue(rules.tierCeiling(rank - 1) < tier, "and not one rank earlier");
+        }
+        assertThrows(IllegalArgumentException.class, () -> rules.rankForTier(6));
+        assertEquals(List.of(1, 3, 6, 10), rules.slotUnlockRanks());
+    }
+
+    @Test
     void rerollCostIsTwoPerTierAndLockingDoublesIt() {
         assertEquals(2, rules.rerollCost(1, false));
         assertEquals(4, rules.rerollCost(3, false));

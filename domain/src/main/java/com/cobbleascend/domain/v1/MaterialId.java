@@ -47,7 +47,13 @@ public enum MaterialId {
      * Rerolls a prestiged Pokemon's Imprints (docs/IMPRINTS-DESIGN.md): two per tier of the Pokemon's tier ceiling, doubled to lock one Imprint. Earned
      * from CobbleTowers Charters once those exist; until then granted by an operator. Tradable like the other loot currencies.
      */
-    IMPRINT_SHARD("imprint_shard");
+    IMPRINT_SHARD("imprint_shard"),
+    /**
+     * Corrupts one star set in a constellation socket (docs/STARS-DESIGN.md): the star is warped, inverted, ascended or destroyed. Spent one per
+     * corruption inside the corruption's own transaction. Dropped by celestial bosses once meteor events exist; until then granted by an operator.
+     * Tradable like the other loot currencies.
+     */
+    VOIDGLASS("voidglass");
 
     private final String id;
     MaterialId(String id) { this.id = id; }

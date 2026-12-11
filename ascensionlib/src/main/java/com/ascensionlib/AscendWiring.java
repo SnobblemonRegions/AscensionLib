@@ -6,6 +6,7 @@ import com.cobbleascend.domain.v1.ImprintSlot;
 import com.cobbleascend.domain.v1.MaterialId;
 import com.cobbleascend.domain.v1.Origin;
 import com.cobbleascend.domain.v1.ProfileV1;
+import com.cobbleascend.domain.v1.StarSocket;
 import com.cobbleascend.domain.v1.RankedRules;
 import com.ascensionlib.battle.ProfileZones;
 import com.ascensionlib.telemetry.BalanceLog;
@@ -324,6 +325,8 @@ final class AscendWiring {
                                                 .then(Commands.argument("imprint", IntegerArgumentType.integer(1, ImprintRules.MAX_SLOTS))
                                                         .executes(ctx -> imprintReroll(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot"),
                                                                 IntegerArgumentType.getInteger(ctx, "imprint"))))))))
+                // /ascend star: the stars set in a prestiged Pokemon's constellation sockets, and the rule they make.
+                .then(Commands.literal("star").executes(ctx -> starInfo(ctx.getSource())))
                 .then(Commands.literal("dex").executes(ctx -> dex(ctx.getSource())))
                 // /ascend research [family <species> | drive <species>]: the player's Field Research (docs/FIELD-RESEARCH-DESIGN.md).
                 .then(com.ascensionlib.research.ResearchCommands.player())
@@ -344,6 +347,34 @@ final class AscendWiring {
                                         .executes(ctx -> scoutUse(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "enemy"))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
                         .then(com.ascensionlib.research.ResearchCommands.admin())
+                        // /ascend admin star give <star> | place|pry|corrupt <slot> ...: hand yourself a star item, or set, pry out or corrupt a star on a party Pokemon directly.
+                        .then(Commands.literal("star")
+                                .then(Commands.literal("give")
+                                        .then(Commands.argument("star", StringArgumentType.word())
+                                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                        service().starRules().stars().stream().map(com.cobbleascend.domain.v1.StarDefinition::id), builder))
+                                                .executes(ctx -> starGive(ctx.getSource(), StringArgumentType.getString(ctx, "star")))))
+                                .then(Commands.literal("place")
+                                        .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
+                                                .then(Commands.argument("star", StringArgumentType.word())
+                                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                                service().starRules().stars().stream().map(com.cobbleascend.domain.v1.StarDefinition::id), builder))
+                                                        .executes(ctx -> starPlace(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot"),
+                                                                StringArgumentType.getString(ctx, "star"))))))
+                                .then(Commands.literal("pry")
+                                        .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
+                                                .then(Commands.argument("socket", StringArgumentType.word())
+                                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                                Stream.of(StarSocket.values()).map(StarSocket::id), builder))
+                                                        .executes(ctx -> starSocketChange(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot"),
+                                                                StringArgumentType.getString(ctx, "socket"), false)))))
+                                .then(Commands.literal("corrupt")
+                                        .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
+                                                .then(Commands.argument("socket", StringArgumentType.word())
+                                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                                Stream.of(StarSocket.values()).map(StarSocket::id), builder))
+                                                        .executes(ctx -> starSocketChange(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot"),
+                                                                StringArgumentType.getString(ctx, "socket"), true))))))
                         .then(com.ascensionlib.stats.StatsCommand.node(com.ascensionlib.stats.AscStats::sink))
                         .then(Commands.literal("inspect")
                                 .executes(ctx -> inspect(ctx.getSource(), 1))
@@ -604,6 +635,120 @@ final class AscendWiring {
         } catch (RuntimeException exception) {
             LOG.error("Imprint reroll failed for {}", pokemon.getUuid(), exception);
             source.sendFailure(Component.literal("The Imprints could not be rerolled right now. You were not charged."));
+            return 0;
+        }
+    }
+
+    private void listStars(CommandSourceStack source, String indent, Pokemon pokemon, ProfileService service) {
+        var rules = service.starRules();
+        int rank = PrestigeRank.of(pokemon);
+        var layout = service.starsOf(pokemon.getUuid());
+        for (var socket : StarSocket.values()) {
+            var star = layout.get(socket);
+            String line;
+            if (!rules.socketOpen(rank, socket)) line = socket.id() + ": opens at prestige rank " + rules.rankForSocket(socket);
+            else if (star == null) line = socket.id() + ": empty";
+            else if (star.isDestroyed()) line = socket.id() + ": " + rules.star(star.definitionId()).name() + " (destroyed)";
+            else line = socket.id() + ": " + rules.star(star.definitionId()).name() + (star.isCorrupted() ? " (" + star.corruption().id() + ")" : "");
+            String text = indent + line;
+            source.sendSuccess(() -> Component.literal(text), false);
+        }
+        var rule = rules.activeRule(rank, layout);
+        String sentence = indent + (rule.isPresent() ? rule.get().sentence() : "No rule yet: it needs a star in both When and Then.");
+        source.sendSuccess(() -> Component.literal(sentence), false);
+    }
+
+    private int starInfo(CommandSourceStack source) throws CommandSyntaxException {
+        if (!ready(source)) return 0;
+        var service = service();
+        var player = source.getPlayerOrException();
+        var party = Cobblemon.INSTANCE.getStorage().getParty(player);
+        boolean any = false;
+        for (int slot = 1; slot <= 6; slot++) {
+            var pokemon = party.get(slot - 1);
+            if (pokemon == null || PrestigeRank.of(pokemon) < 1) continue;
+            any = true;
+            try {
+                service.reconcile(pokemon);
+            } catch (RuntimeException exception) {
+                LOG.warn("Reconcile failed for {} while listing stars", pokemon.getUuid(), exception);
+            }
+            String header = "[Star] " + slot + ". " + pokemon.getDisplayName(false).getString() + ": prestige rank " + PrestigeRank.of(pokemon);
+            source.sendSuccess(() -> Component.literal(header), false);
+            listStars(source, "      ", pokemon, service);
+        }
+        if (!any) source.sendSuccess(() -> Component.literal("[Star] None of your party has prestiged yet. A prestiged Pokemon gets star sockets."), false);
+        return 1;
+    }
+
+    private int starGive(CommandSourceStack source, String starId) throws CommandSyntaxException {
+        if (!ready(source)) return 0;
+        var service = service();
+        var player = source.getPlayerOrException();
+        try {
+            var definition = service.starRules().star(starId);
+            var itemId = service.mintStarItem(starId, UUID.randomUUID());
+            var stack = com.ascensionlib.constellation.StarItems.create(itemId, definition);
+            if (!player.getInventory().add(stack)) player.drop(stack, false);
+            LOG.info("Admin {} minted star item {} ({})", player.getUUID(), itemId, starId);
+            source.sendSuccess(() -> Component.literal("[Star] You were given the " + definition.name() + " Star."), false);
+            return 1;
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            source.sendFailure(Component.literal("Not given: " + exception.getMessage()));
+            return 0;
+        } catch (RuntimeException exception) {
+            LOG.error("Star item mint failed", exception);
+            source.sendFailure(Component.literal("The star could not be made right now."));
+            return 0;
+        }
+    }
+
+    private int starPlace(CommandSourceStack source, int slot, String starId) throws CommandSyntaxException {
+        if (!ready(source)) return 0;
+        var service = service();
+        var player = source.getPlayerOrException();
+        var pokemon = Cobblemon.INSTANCE.getStorage().getParty(player).get(slot - 1);
+        if (pokemon == null) {
+            source.sendFailure(Component.literal("That party slot is empty."));
+            return 0;
+        }
+        try {
+            service.placeStar(player, pokemon, com.cobbleascend.domain.v1.Star.plain(starId), UUID.randomUUID());
+            LOG.info("Admin {} set star {} on Pokemon {}", player.getUUID(), starId, pokemon.getUuid());
+            listStars(source, "  ", pokemon, service);
+            return 1;
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            source.sendFailure(Component.literal("Not set: " + exception.getMessage()));
+            return 0;
+        } catch (RuntimeException exception) {
+            LOG.error("Star placement failed for {}", pokemon.getUuid(), exception);
+            source.sendFailure(Component.literal("The star could not be set right now."));
+            return 0;
+        }
+    }
+
+    private int starSocketChange(CommandSourceStack source, int slot, String socketId, boolean corrupt) throws CommandSyntaxException {
+        if (!ready(source)) return 0;
+        var service = service();
+        var player = source.getPlayerOrException();
+        var pokemon = Cobblemon.INSTANCE.getStorage().getParty(player).get(slot - 1);
+        if (pokemon == null) {
+            source.sendFailure(Component.literal("That party slot is empty."));
+            return 0;
+        }
+        try {
+            var socket = StarSocket.parse(socketId);
+            if (corrupt) service.corruptStar(player, pokemon, socket, UUID.randomUUID());
+            else service.pryStar(player, pokemon, socket, UUID.randomUUID());
+            LOG.info("Admin {} {} the {} star of Pokemon {}", player.getUUID(), corrupt ? "corrupted" : "pried out", socketId, pokemon.getUuid());
+            listStars(source, "  ", pokemon, service);
+            return 1;
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            source.sendFailure(Component.literal("Not changed: " + exception.getMessage()));
+            return 0;
+        } catch (RuntimeException exception) {
+            LOG.error("Star change failed for {}", pokemon.getUuid(), exception);
+            source.sendFailure(Component.literal("The star could not be changed right now."));
             return 0;
         }
     }

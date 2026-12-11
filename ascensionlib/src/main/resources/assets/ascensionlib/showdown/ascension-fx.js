@@ -25,7 +25,7 @@
 //   * Every hook is wrapped in try/catch and falls back to the native value.
 
 const MAX_MONS = 32;
-const MAX_EFFECTS = 15;   // 6 slots, a Unique and a Haunting, with room for a Transcendent's rider, the rarity aura and four Imprints
+const MAX_EFFECTS = 19;   // 6 slots, a Unique and a Haunting, with room for a Transcendent's rider, the rarity aura, four Imprints and four stars
 const HP_HIGH = 0.8;
 const HP_LOW = 0.35;
 const DEFAULT_CAPS = {out: 100, inc: 50, heal: 50, res: 100};
@@ -201,13 +201,141 @@ const YULE_MECHANICS = new Set(['hearthglow', 'cocoa_warmth', 'jingle', 'pepperm
 const HEARTH_DIVISOR = 16;    // Hearthglow restores 1/16 of max HP at the end of a turn below half HP
 const SNOW_WEATHERS = new Set(['snow', 'snowscape', 'hail']);
 
+// ===================================================================================================================
+// Stars (Season Design Bible, "Stars: sockets, meteors and corruption"): the crafted stars in a prestiged Pokemon's constellation sockets make one rule,
+// "When <trigger>, <effect>, <twist>, <crown>". The payload carries one effect per working star, as star_<id> (or star_<id>_<warped|inverted|ascended>
+// after a corruption). A rule needs a When and a Then; Twist and Crown only add to it. Without a Crown a rule fires once per battle.
+//
+// Everything here is table-driven and bounded: a trigger is a predicate over a few event kinds (a KO, a switch, an HP threshold crossed), an effect is a
+// small function over the holder and its foe, and the whole engine fires at most STAR_MAX_FIRES times in a battle. Every hook fails open.
+// ===================================================================================================================
+
+const STAR_PREFIX = 'star_';
+const STAR_MAX_FIRES = 40;      // all rules together in one battle
+const STAR_MAX_DEPTH = 2;       // an effect that causes another trigger may chain this far, no further
+const STAR_VARIANTS = ['warped', 'inverted', 'ascended'];
+const STAR_THRESHOLDS = [0.5, 0.75];
+const STAR_ASCENDED_FIRES = 12;   // an ascended Second Fire fires every time it can, up to this many
+
+const foeOf = mon => {
+  for (const side of mon.battle.sides) {
+    if (side && side !== mon.side) for (const other of side.active) if (other && other.hp > 0) return other;
+  }
+  return null;
+};
+const alliesOf = mon => mon.side.active.filter(other => other && other !== mon && other.hp > 0);
+const crossed = (ev, threshold) => ev.type === 'low' && ev.threshold === threshold;
+
+const STAR_WHEN = {
+  on_knockout: {
+    base: (h, ev) => ev.type === 'ko' && ev.killer === h,
+    warped: (h, ev) => ev.type === 'ko',
+    inverted: (h, ev) => ev.type === 'ko' && ev.victim !== h && ev.victim.side === h.side,
+    ascended: (h, ev) => ev.type === 'ko' && !!ev.killer,
+  },
+  on_switch_in: {
+    base: (h, ev) => ev.type === 'in' && ev.mon === h,
+    warped: (h, ev) => (ev.type === 'in' || ev.type === 'out') && ev.mon === h,
+    inverted: (h, ev) => ev.type === 'in' && ev.mon.side !== h.side,
+    ascended: (h, ev) => ev.type === 'in',
+  },
+  on_low_hp: {
+    base: (h, ev) => crossed(ev, 0.5) && ev.mon === h,
+    warped: (h, ev) => crossed(ev, 0.75) && ev.mon === h,
+    inverted: (h, ev) => crossed(ev, 0.5) && ev.mon.side !== h.side,
+    ascended: (h, ev) => crossed(ev, 0.5),
+  },
+};
+
+/** Effects: (api, actor, foe) where api is {battle, stage, heal, hurt, eternalRain}. They act on `actor`, the Pokemon the effect is for. */
+const STAR_THEN = {
+  set_rain: {
+    base: (api, actor) => { api.battle.field.setWeather('raindance', actor); },
+    warped: (api, actor) => { api.battle.field.setWeather('primordialsea', actor); api.hurt(actor, 10); },
+    inverted: (api) => { api.battle.field.clearWeather(); },
+    ascended: (api, actor) => {
+      if (api.battle.field.setWeather('raindance', actor) || api.battle.field.weather === 'raindance') {
+        api.battle.field.weatherState.duration = 0;   // no countdown: it lasts until the holder leaves
+        api.eternalRain.add(actor);
+      }
+    },
+  },
+  speed_up: {
+    base: (api, actor) => { api.stage(actor, 'spe', 1); },
+    warped: (api, actor) => { api.stage(actor, 'spe', 2); api.stage(actor, 'def', -1); },
+    inverted: (api, actor, foe) => { if (foe) api.stage(foe, 'spe', -1); },
+    ascended: (api, actor) => { for (const mon of [actor, ...alliesOf(actor)]) api.stage(mon, 'spe', 1); },
+  },
+  wipe_boosts: {
+    base: (api, actor, foe) => { if (foe) api.clear(foe, () => true); },
+    warped: (api, actor, foe) => { for (const mon of [actor, foe]) if (mon) api.clear(mon, () => true); },
+    inverted: (api, actor) => { api.clear(actor, stage => stage < 0); },
+    ascended: (api, actor, foe) => { if (foe) api.flip(foe); },
+  },
+  heal_small: {
+    base: (api, actor) => { api.heal(actor, 8); },
+    warped: (api, actor) => { api.heal(actor, 16); api.stage(actor, 'def', -1); },
+    inverted: (api, actor, foe) => { if (foe) api.hurt(foe, 8, actor); },
+    ascended: (api, actor) => { api.heal(actor, 8); for (const mon of alliesOf(actor)) api.heal(mon, 4); },
+  },
+};
+
+/** Twists: how the Then reaches beyond one use. Each returns the plan for one firing: {self, inherit, foeInherits, echoes: [{in, cost}], every}. */
+const STAR_TWIST = {
+  pass_on: {
+    base: () => ({self: true, inherit: 1, echoes: []}),
+    warped: () => ({self: true, inherit: 1, foeInherits: true, echoes: []}),
+    inverted: () => ({self: false, inherit: 1, echoes: []}),
+    ascended: () => ({self: true, inherit: 6, echoes: []}),
+  },
+  echo: {
+    base: () => ({self: true, echoes: [{in: 1, cost: 0}]}),
+    warped: () => ({self: true, echoes: [{in: 1, cost: 10}, {in: 2, cost: 10}]}),
+    inverted: () => ({self: false, echoes: [{in: 1, cost: 0}]}),
+    ascended: () => ({self: true, echoes: [], every: true}),
+  },
+};
+
+/** Crowns: how often the rule fires, and what a repeat costs or does. */
+const STAR_CROWN = {
+  second_fire: {
+    base: {limit: 2},
+    warped: {limit: 3, repeatCost: 20},
+    inverted: {limit: 1, forFoe: true},
+    ascended: {limit: STAR_ASCENDED_FIRES},
+  },
+};
+
+const STAR_TABLES = {when: STAR_WHEN, then: STAR_THEN, twist: STAR_TWIST, crown: STAR_CROWN};
+const STAR_IDS = new Set();
+for (const table of Object.values(STAR_TABLES)) {
+  for (const key of Object.keys(table)) {
+    STAR_IDS.add(STAR_PREFIX + key);
+    for (const variant of STAR_VARIANTS) STAR_IDS.add(STAR_PREFIX + key + '_' + variant);
+  }
+}
+
+/** star_set_rain_warped -> {socket: 'then', key: 'set_rain', variant: 'warped'}; null for anything that is not a known star. */
+function starParts(id) {
+  if (typeof id !== 'string' || !STAR_IDS.has(id)) return null;
+  const name = id.slice(STAR_PREFIX.length);
+  for (const variant of STAR_VARIANTS) {
+    if (name.endsWith('_' + variant)) return starLookup(name.slice(0, -variant.length - 1), variant);
+  }
+  return starLookup(name, 'base');
+}
+function starLookup(key, variant) {
+  for (const [socket, table] of Object.entries(STAR_TABLES)) if (Object.prototype.hasOwnProperty.call(table, key)) return {socket, key, variant};
+  return null;
+}
+
 // Imprints (docs/IMPRINTS-DESIGN.md). The damage ones are rows of OUTGOING and INCOMING above; the one that heals has its own hook below.
 const IMPRINT_LOW = 1 / 3;                    // Last Stand: at or below one third of max HP
 const SECOND_WIND = 'imprint_second_wind';    // once per battle, at or below half HP, recover the rolled percent of max HP at the end of a turn
 const IMPRINT_MECHANICS = new Set([SECOND_WIND]);
 
 const HANDLED = new Set([...Object.keys(OUTGOING), ...Object.keys(INCOMING), ...Object.keys(HEALING),
-  ...Object.keys(POTENCY), RENDING, ...Object.keys(UNIQUES), ...MECHANICS, ...HAUNT_MECHANICS, ...YULE_MECHANICS, ...IMPRINT_MECHANICS, AURA]);
+  ...Object.keys(POTENCY), RENDING, ...Object.keys(UNIQUES), ...MECHANICS, ...HAUNT_MECHANICS, ...YULE_MECHANICS, ...IMPRINT_MECHANICS, ...STAR_IDS, AURA]);
 for (const id of INTERNAL) HANDLED.delete(id);   // only a validated transcendent may create these
 
 function clamp(value, low, high, fallback) {
@@ -534,6 +662,7 @@ function apply(battle, payload) {
   applyHauntings(battle, byUuid, of, has);
   applyYuletides(battle, byUuid, has);
   applyImprints(battle, byUuid, caps, has);
+  applyStars(battle, byUuid);
   transcend = applyTranscendents({battle, byUuid, weatherNow, rawHeal, shared});
   return byUuid.size;
 }
@@ -1516,6 +1645,196 @@ function applyImprints(battle, byUuid, caps, has) {
     }
     return result;
   };
+}
+
+// ===================================================================================================================
+// Stars: the engine. Its tables and ids are defined with the other handlers above, so HANDLED can list them.
+// ===================================================================================================================
+
+function applyStars(battle, byUuid) {
+  // The rule of each holder: its four stars, found by socket. A rule without both a When and a Then does nothing.
+  const rules = new Map();
+  for (const side of battle.sides) {
+    if (!side) continue;
+    for (const holder of side.pokemon) {
+      const parts = (byUuid.get(holder.uuid) || []).map(fx => starParts(fx.i)).filter(Boolean);
+      const pick = socket => parts.find(p => p.socket === socket) || null;
+      const when = pick('when'), then = pick('then');
+      if (when && then) rules.set(holder, {when, then, twist: pick('twist'), crown: pick('crown')});
+    }
+  }
+  if (!rules.size) return;
+
+  let fires = 0;
+  let depth = 0;
+  const used = new Map();        // holder -> how many times its rule has fired this battle
+  const inherits = [];           // {side, then, left, source}: a teammate who switches in later gets the effect too
+  const echoes = [];             // {holder, then, dueTurn, cost, every}
+  const eternalRain = new Set(); // holders whose rain lasts while they stay in
+
+  const api = {
+    battle, eternalRain,
+    stage(mon, stat, delta) {
+      const before = mon.boosts[stat] || 0;
+      const after = Math.max(-6, Math.min(6, before + delta));
+      if (after === before) return;
+      mon.boosts[stat] = after;
+      battle.add(after > before ? '-boost' : '-unboost', mon, stat, Math.abs(after - before));
+    },
+    clear(mon, which) {
+      for (const stat of Object.keys(mon.boosts)) if (mon.boosts[stat] && which(mon.boosts[stat])) mon.boosts[stat] = 0;
+      battle.add('-clearboost', mon);
+    },
+    flip(mon) {
+      for (const stat of Object.keys(mon.boosts)) if (mon.boosts[stat] > 0) mon.boosts[stat] = -mon.boosts[stat];
+      battle.add('-invertboost', mon);
+    },
+    heal(mon, percent) {
+      if (mon.hp > 0 && mon.heal(Math.max(1, Math.floor(mon.maxhp * percent / 100)))) battle.add('-heal', mon, mon.getHealth);
+    },
+    hurt(mon, percent, source) {
+      if (mon.hp > 0) battle.directDamage(Math.max(1, Math.floor(mon.maxhp * percent / 100)), mon, source || mon, {id: 'constellation', effectType: 'Status', name: 'Constellation'});
+    },
+  };
+
+  const thenOf = rule => (STAR_THEN[rule.then.key] || {})[rule.then.variant];
+  const runThen = (rule, actor) => {
+    const fn = thenOf(rule);
+    if (!fn || !actor || !(actor.hp > 0)) return;
+    fn(api, actor, foeOf(actor));
+  };
+
+  const fire = (holder, rule) => {
+    const crown = rule.crown ? STAR_CROWN[rule.crown.key][rule.crown.variant] : {limit: 1};
+    const count = used.get(holder) || 0;
+    if (count >= crown.limit || fires >= STAR_MAX_FIRES) return;
+    used.set(holder, count + 1);
+    fires++;
+    note(battle, `${holder.name}'s constellation lights up!`);
+    if (count > 0 && crown.repeatCost) api.hurt(holder, crown.repeatCost);
+    if (!(holder.hp > 0)) return;
+    const plan = rule.twist ? STAR_TWIST[rule.twist.key][rule.twist.variant]() : {self: true, echoes: []};
+    if (plan.self) runThen(rule, holder);
+    if (crown.forFoe && count === 0) runThen(rule, foeOf(holder));
+    if (plan.inherit) {
+      inherits.push({side: holder.side, rule, left: plan.inherit, source: holder});
+      if (plan.foeInherits) {
+        const foe = foeOf(holder);
+        if (foe) inherits.push({side: foe.side, rule, left: 1, source: holder});
+      }
+    }
+    for (const echo of plan.echoes || []) echoes.push({holder, rule, dueTurn: battle.turn + echo.in, cost: echo.cost, every: false});
+    if (plan.every) echoes.push({holder, rule, dueTurn: battle.turn + 1, cost: 0, every: true, ran: 0});
+  };
+
+  const dispatch = ev => {
+    if (depth >= STAR_MAX_DEPTH) return;
+    depth++;
+    try {
+      // A teammate arriving later inherits what an earlier firing left for their side.
+      if (ev.type === 'in') {
+        for (const entry of inherits) {
+          if (entry.left > 0 && entry.side === ev.mon.side && entry.source !== ev.mon && ev.mon.hp > 0) {
+            entry.left--;
+            note(battle, `${ev.mon.name} inherits the star's effect!`);
+            try { runThen(entry.rule, ev.mon); } catch (err) { /* fail open */ }
+          }
+        }
+      }
+      for (const [holder, rule] of rules) {
+        try {
+          const matches = STAR_WHEN[rule.when.key][rule.when.variant];
+          const alive = holder.hp > 0 && (holder.isActive || (ev.type === 'out' && ev.mon === holder));
+          if (alive && matches(holder, ev)) fire(holder, rule);
+        } catch (err) { /* fail open */ }
+      }
+      if (ev.type === 'out' || ev.type === 'ko') {
+        const gone = ev.type === 'out' ? ev.mon : ev.victim;
+        if (gone && eternalRain.delete(gone) && battle.field.weather === 'raindance') battle.field.clearWeather();
+      }
+    } finally {
+      depth--;
+    }
+  };
+
+  // ---- the events ----
+  const actions = battle.actions;
+  if (actions && typeof actions.switchIn === 'function') {
+    const rawSwitchIn = actions.switchIn;
+    actions.switchIn = function (pokemon, pos) {
+      let leaving = null;
+      try {
+        const old = pokemon && pokemon.side && pokemon.side.active[pos];
+        if (old && old.hp > 0 && battle.turn > 0) leaving = old;
+      } catch (err) { /* fail open */ }
+      if (leaving) { try { dispatch({type: 'out', mon: leaving}); } catch (err) { /* fail open */ } }
+      const result = rawSwitchIn.apply(this, arguments);
+      try { if (result && pokemon.isActive && battle.turn > 0) dispatch({type: 'in', mon: pokemon}); } catch (err) { /* fail open */ }
+      return result;
+    };
+  }
+  const rawFaint = battle.faintMessages;
+  if (typeof rawFaint === 'function') {
+    battle.faintMessages = function () {
+      const kos = [];
+      try {
+        for (const entry of this.faintQueue) {
+          if (!entry || !entry.target) continue;
+          const direct = entry.source && entry.effect && entry.effect.effectType === 'Move' && entry.source !== entry.target;
+          kos.push({victim: entry.target, killer: direct ? entry.source : null});
+        }
+      } catch (err) { /* fail open */ }
+      const result = rawFaint.apply(this, arguments);
+      for (const ko of kos) { try { dispatch({type: 'ko', victim: ko.victim, killer: ko.killer && ko.killer.hp > 0 ? ko.killer : null}); } catch (err) { /* fail open */ } }
+      return result;
+    };
+  }
+  // HP thresholds: after every action and every end of turn, compare each active Pokemon's HP with where it was.
+  const last = new Map();
+  const poll = () => {
+    for (const side of battle.sides) {
+      if (!side) continue;
+      for (const mon of side.active) {
+        if (!mon || !(mon.maxhp > 0)) continue;
+        const now = mon.hp / mon.maxhp;
+        const before = last.has(mon) ? last.get(mon) : 1;
+        last.set(mon, now);
+        if (!(mon.hp > 0)) continue;
+        for (const threshold of STAR_THRESHOLDS) {
+          if (before >= threshold && now < threshold) { try { dispatch({type: 'low', mon, threshold}); } catch (err) { /* fail open */ } }
+        }
+      }
+    }
+  };
+  if (typeof battle.runAction === 'function') {
+    const rawRun = battle.runAction;
+    battle.runAction = function () {
+      const result = rawRun.apply(this, arguments);
+      try { poll(); } catch (err) { /* fail open */ }
+      return result;
+    };
+  }
+  // End of turn: poll, then run the echoes that are due.
+  if (typeof battle.residualEvent === 'function') {
+    const rawResidual = battle.residualEvent;
+    battle.residualEvent = function (eventid) {
+      const result = rawResidual.apply(this, arguments);
+      if (eventid !== 'Residual') return result;
+      try { poll(); } catch (err) { /* fail open */ }
+      for (const echo of echoes.slice()) {
+        try {
+          const holder = echo.holder;
+          if (!(holder.hp > 0) || !holder.isActive) { if (echo.every) echoes.splice(echoes.indexOf(echo), 1); continue; }
+          if (battle.turn < echo.dueTurn || fires >= STAR_MAX_FIRES) continue;
+          if (echo.cost) api.hurt(holder, echo.cost);
+          if (holder.hp > 0) { fires++; note(battle, `${holder.name}'s constellation echoes!`); runThen(echo.rule, holder); }
+          if (echo.every && ++echo.ran < 10) echo.dueTurn = battle.turn + 1;
+          else echoes.splice(echoes.indexOf(echo), 1);
+        } catch (err) { /* fail open */ }
+      }
+      return result;
+    };
+  }
 }
 
 // ===================================================================================================================
@@ -2667,7 +2986,7 @@ function install(sim) {
   };
 }
 
-module.exports = {install, apply, parse, HANDLED, MAX_MONS, MAX_EFFECTS};
+module.exports = {install, apply, parse, HANDLED, MAX_MONS, MAX_EFFECTS, STAR_IDS};
 
 // Loaded by Showdown (through CobbleRaids' extension loader): install against the simulator beside this file. The tests
 // set the flag and call install() themselves against a simulator they loaded.

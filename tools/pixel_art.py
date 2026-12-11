@@ -880,6 +880,33 @@ def imprint_shard():
     return c
 
 
+VOID_VIOLET = ramp('120a24', '2a1650', '5a35a8', '9b78ff', 'e6dcff')
+VOID_GLASS = ramp('07050f', '15102a', '2a2150', '463a7e', '7a6cc0')
+
+
+def voidglass():
+    c = Canvas()
+    # Voidglass: a shard of near-black glass, lit from the upper left, with one violet fracture running through it that glows from inside.
+    top, ul, ll, foot, lr, ur = (17, 2), (9, 11), (10, 23), (15, 30), (23, 21), (24, 10)
+    c.poly([top, ul, (16, 13), ur], VOID_GLASS[4])                                      # the lit top facet
+    c.poly([ul, (16, 13), (15, 30), ll], VOID_GLASS[3])                                 # left face
+    c.poly([(16, 13), ur, lr, (15, 30)], VOID_GLASS[1])                                 # right face, in shade
+    c.poly([(15, 22), lr, foot], VOID_GLASS[0])                                         # the shaded foot
+    for y in range(13, 25):                                                             # a thin rim light down the left edge
+        c.set(10, y, VOID_GLASS[4])
+    # the fracture: a jagged violet seam, bright at its heart, with a faint halo either side
+    seam = [(19, 6), (18, 9), (16, 12), (17, 15), (15, 18), (16, 21), (14, 24), (14, 27)]
+    for (x, y) in seam:
+        c.set(x, y, VOID_VIOLET[3]); c.set(x, y + 1, VOID_VIOLET[3])
+        c.set(x - 1, y, VOID_VIOLET[1]); c.set(x + 1, y, VOID_VIOLET[1])
+    for (x, y) in ((16, 12), (17, 15), (15, 18)):
+        c.set(x, y, VOID_VIOLET[4]); c.set(x, y + 1, VOID_VIOLET[4])
+    # two violet motes drifting off the glass, as single dots
+    c.set(27, 8, VOID_VIOLET[3]); c.set(28, 9, VOID_VIOLET[2]); c.set(5, 22, VOID_VIOLET[2])
+    c.outline()
+    return c
+
+
 ICONS = {
     'resonance_dust': resonance_dust,
     'facet': facet,
@@ -906,6 +933,7 @@ ICONS = {
     'capture_ticket_epic': lambda: capture_ticket('epic'),
     'capture_ticket_legendary': lambda: capture_ticket('legendary'),
     'imprint_shard': imprint_shard,
+    'voidglass': voidglass,
 }
 
 
