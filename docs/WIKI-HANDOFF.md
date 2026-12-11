@@ -158,6 +158,8 @@ Materials live in your wallet, which is saved with the world. Loot that drops as
 | Floor Serum | Uncommon | Arm it at a Research Bench for a family you have researched to level 2: your next wild catch of that family gets one chosen stat raised to at least 20. | Tradable |
 | Focus Serum | Rare | Arm it at a Research Bench for a family you have researched to level 3: your next wild catch of that family gets two chosen stats raised to at least 25. | Tradable |
 | Prime Serum | Epic | Arm it at a Research Bench for a family you have researched to level 4: your next wild catch of that family gets a chosen stat and one random stat set to 31. | Tradable |
+| Imprint Shard | Epic | A sliver of prestige, spent to reroll a Pokemon's Imprints. Two per tier of its ceiling; locking one doubles it. | Tradable |
+| Voidglass | Epic | Black glass with a violet fracture. Spent to corrupt a star in a constellation: it warps, inverts, ascends or is destroyed. | Tradable |
 
 Take currency out as items to trade it, then redeem the items with Deposit. A 3% fee, rounded up, is paid on top of a withdrawal. Tower Marks are bound to you and can never be taken out.
 

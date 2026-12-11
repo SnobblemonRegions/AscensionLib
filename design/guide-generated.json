@@ -551,6 +551,18 @@
        "Epic",
        "Arm it at a Research Bench for a family you have researched to level 4: your next wild catch of that family gets a chosen stat and one random stat set to 31.",
        "Tradable"
+      ],
+      [
+       "Imprint Shard",
+       "Epic",
+       "A sliver of prestige, spent to reroll a Pokemon's Imprints. Two per tier of its ceiling; locking one doubles it.",
+       "Tradable"
+      ],
+      [
+       "Voidglass",
+       "Epic",
+       "Black glass with a violet fracture. Spent to corrupt a star in a constellation: it warps, inverts, ascends or is destroyed.",
+       "Tradable"
       ]
      ]
     },
