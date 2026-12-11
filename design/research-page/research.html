@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Research</title>
+<meta name="color-scheme" content="light">
+<link rel="stylesheet" href="research.css">
+</head>
+<body>
+<div class="frame lab" id="lab">
+  <header class="head">
+    <img class="jicon" src="icons/research_journal.png" alt="" width="32" height="32">
+    <h1>Field Research</h1>
+    <div class="chips" id="chips"></div>
+    <button class="x shut" id="close" title="Close" aria-label="Close"><svg viewBox="0 0 8 8" width="14" height="14" aria-hidden="true"><path d="M1 0h1v1h1v1h2V1h1V0h1v1h1v1H7v1H6v2h1v1h1v1H7v1H6V7H5V6H3v1H2v1H1V7H0V6h1V5h1V3H1V2H0V1h1z" fill="currentColor"/></svg></button>
+  </header>
+
+  <section class="shelf" aria-label="Your research families">
+    <div class="hero" id="hero">
+      <div class="jar" id="heroJar">
+        <div class="lid" id="heroLid"></div>
+        <div class="stream" id="stream"></div>
+        <div class="glass" id="heroGlass">
+          <div class="liquid" id="liquid"></div>
+          <div class="bubbles" id="bubbles"><i></i><i></i><i></i></div>
+          <div class="critter" id="critter"></div>
+          <div class="shine"></div>
+        </div>
+        <div class="ticks" id="ticks"></div>
+      </div>
+      <div class="string"></div>
+      <article class="tag" id="tag">
+        <span class="hole"></span>
+        <div class="tagtop"><h2 id="famName"></h2><span class="lvl" id="famLevel"></span><span class="gain" id="famGain" hidden></span></div>
+        <p class="poured" id="famPoured"></p>
+        <div class="rows" id="famRows"></div>
+        <div class="next"><span class="k">Next</span><span id="famNext"></span></div>
+      </article>
+    </div>
+    <div class="plank top"></div>
+    <div class="row" id="shelfRow"></div>
+    <div class="plank low"></div>
+    <div class="shelfnav" id="shelfNav" hidden>
+      <button class="pg" id="prev" aria-label="Previous shelf"><svg viewBox="0 0 6 8" width="9" height="12" aria-hidden="true"><path d="M4 0h2v8H4V7H3V6H2V5H1V3h1V2h1V1h1z" fill="currentColor"/></svg></button>
+      <span id="pageNo"></span>
+      <button class="pg" id="next" aria-label="Next shelf"><svg viewBox="0 0 6 8" width="9" height="12" aria-hidden="true"><path d="M0 0h2v1h1v1h1v1h1v2H4v1H3v1H2v1H0z" fill="currentColor"/></svg></button>
+    </div>
+    <p class="caption" id="caption">Fed by the Bench, raids and Laboratories. Click a jar to read it.</p>
+  </section>
+
+  <aside class="kit">
+    <div class="bench" id="bench">
+      <div class="benchhead"><span class="k plate">Bench</span><span class="sub">study</span><span class="lamp" id="lamp"></span><span class="lampword" id="lampWord"></span></div>
+      <div class="window" id="benchWindow"></div>
+      <span class="foot l"></span><span class="foot r"></span>
+    </div>
+
+    <div class="rack">
+      <div class="rackhead"><span class="k plate">Serum rack</span><span class="sub" id="refill"></span><span class="armed" id="armed" hidden></span></div>
+      <div class="vials" id="vials"></div>
+      <div class="plank rackplank"></div>
+      <div class="vlabels" id="vlabels"></div>
+    </div>
+
+    <div class="cooler">
+      <div class="coolhead"><span class="k plate">Sample cooler</span><span class="sub">catch cap 25%</span><span class="handle"></span></div>
+      <div class="frost" id="frost"></div>
+    </div>
+  </aside>
+
+  <p class="notice" id="notice" role="status"></p>
+</div>
+<script src="ui.js"></script>
+<script src="research.js"></script>
+</body>
+</html>

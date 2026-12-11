@@ -26,10 +26,17 @@ public final class ItemModelOverrides {
     public static final String DOME_BASE = "ender_eye";
     public static final int DOME_FIRST_MODEL = 8201;
     public static final int DOME_VARIANTS = 4;
+    /**
+     * The placed Research Bench's states (research/BenchDisplays.Lamp, in order): child models of the Bench's model with animated screen and
+     * glow textures (tools/bench_art.py STATE_FIRST_MODEL, STATES). On the Bench's base item, after every lower number: model numbers match
+     * as "at least", so the last match wins and the highest numbers go last.
+     */
+    public static final int BENCH_STATE_FIRST_MODEL = 8211;
+    public static final java.util.List<String> BENCH_STATES = java.util.List.of("idle", "studying", "ready");
 
     private ItemModelOverrides() {}
 
-    /** The overrides AscensionLib needs, by base item name (without the namespace): every material, its voucher form when tradable, and the Dex. */
+    /** The overrides AscensionLib needs, by base item name (without the namespace): every material, its voucher form when tradable, the Dex and the Research Journal. */
     public static Map<String, JsonArray> required() {
         var byBase = new LinkedHashMap<String, JsonArray>();
         for (var spec : CurrencyItems.all().values()) {
@@ -39,8 +46,20 @@ public final class ItemModelOverrides {
         }
         var dex = CurrencyItems.dex();
         byBase.computeIfAbsent(baseName(dex.baseItem()), k -> new JsonArray()).add(entry(dex.model(), "ascension_dex"));
+        var journal = CurrencyItems.journal();
+        byBase.computeIfAbsent(baseName(journal.baseItem()), k -> new JsonArray()).add(entry(journal.model(), "research_journal"));
+        var bench = CurrencyItems.bench();
+        byBase.computeIfAbsent(baseName(bench.baseItem()), k -> new JsonArray()).add(entry(bench.model(), "research_bench"));
+        var reclaimer = CurrencyItems.reclaimer();
+        byBase.computeIfAbsent(baseName(reclaimer.baseItem()), k -> new JsonArray()).add(entry(reclaimer.model(), "reclaimer"));
+        var altar = CurrencyItems.altar();
+        byBase.computeIfAbsent(baseName(altar.baseItem()), k -> new JsonArray()).add(entry(altar.model(), "wager_altar"));
+        CurrencyItems.tickets().forEach((floor, ticket) -> byBase.computeIfAbsent(baseName(ticket.baseItem()), k -> new JsonArray())
+                .add(entry(ticket.model(), "capture_ticket_" + floor.name().toLowerCase(java.util.Locale.ROOT))));
         var dome = byBase.computeIfAbsent(DOME_BASE, k -> new JsonArray());
         for (int variant = 0; variant < DOME_VARIANTS; variant++) dome.add(entry(DOME_FIRST_MODEL + variant, "world_event_dome_" + variant));
+        var states = byBase.computeIfAbsent(baseName(bench.baseItem()), k -> new JsonArray());
+        for (int i = 0; i < BENCH_STATES.size(); i++) states.add(entry(BENCH_STATE_FIRST_MODEL + i, "research_bench_" + BENCH_STATES.get(i)));
         return byBase;
     }
 

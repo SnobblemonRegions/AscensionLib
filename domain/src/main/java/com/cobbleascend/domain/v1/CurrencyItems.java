@@ -37,7 +37,12 @@ public final class CurrencyItems {
     public record Rarity(String id, String label, int color) {}
 
     private static final Map<MaterialId, Spec> SPECS = load();
-    private static final DexSpec DEX = loadDex();
+    private static final DexSpec DEX = loadTool("dex");
+    private static final DexSpec JOURNAL = loadTool("journal");
+    private static final DexSpec BENCH = loadTool("bench");
+    private static final DexSpec RECLAIMER = loadTool("reclaimer");
+    private static final DexSpec ALTAR = loadTool("altar");
+    private static final Map<com.cobbleascend.domain.Rarity, DexSpec> TICKETS = loadTickets();
     private static final Map<String, Rarity> RARITIES = loadRarities();
 
     private CurrencyItems() {}
@@ -59,6 +64,36 @@ public final class CurrencyItems {
 
     public static DexSpec dex() {
         return DEX;
+    }
+
+    /** The Research Journal: a tool like the Dex (same shape), opening the Field Research page. */
+    public static DexSpec journal() {
+        return JOURNAL;
+    }
+
+    /** The Research Bench: a tool item that places the Bench (the block and its displays live in the library). */
+    public static DexSpec bench() {
+        return BENCH;
+    }
+
+    /** The Reclaimer: a tool item that places the Reclaimer station (docs/RECLAIMER-AND-ALTAR.md). */
+    public static DexSpec reclaimer() {
+        return RECLAIMER;
+    }
+
+    /** The Wager Altar: a tool item that places the altar station. */
+    public static DexSpec altar() {
+        return ALTAR;
+    }
+
+    /** The capture ticket of a floor (Rare, Epic or Legendary), or null for any other rarity: there is no ticket for it. */
+    public static DexSpec ticket(com.cobbleascend.domain.Rarity floor) {
+        return TICKETS.get(floor);
+    }
+
+    /** Every capture ticket, lowest floor first. */
+    public static Map<com.cobbleascend.domain.Rarity, DexSpec> tickets() {
+        return TICKETS;
     }
 
     public static Map<MaterialId, Spec> all() {
@@ -87,16 +122,36 @@ public final class CurrencyItems {
         return java.util.Collections.unmodifiableMap(out);
     }
 
-    private static DexSpec loadDex() {
+    /** A tool item (not a currency) from the top-level object {@code key} of currency-items.json: the Dex, the Research Journal. */
+    private static DexSpec loadTool(String key) {
         var stream = CurrencyItems.class.getResourceAsStream("/cobbleascend/currency-items.json");
         if (stream == null) throw new IllegalStateException("currency-items.json is missing from the jar");
-        var dex = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("dex");
-        if (dex == null) throw new IllegalStateException("No dex item in currency-items.json");
+        var dex = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject(key);
+        if (dex == null) throw new IllegalStateException("No " + key + " item in currency-items.json");
         var lore = new java.util.ArrayList<String>();
         dex.getAsJsonArray("lore").forEach(line -> lore.add(line.getAsString()));
         return new DexSpec(dex.get("base").getAsString(), dex.get("model").getAsInt(), dex.get("name").getAsString(),
                 Integer.parseInt(dex.get("color").getAsString().substring(1), 16), List.copyOf(lore),
                 dex.get("rarity").getAsString(), dex.get("kind").getAsString());
+    }
+
+    /** The capture tickets from {@code capture_tickets}: one entry per floor, sharing one lore template where {floor} names the floor. */
+    private static Map<com.cobbleascend.domain.Rarity, DexSpec> loadTickets() {
+        var stream = CurrencyItems.class.getResourceAsStream("/cobbleascend/currency-items.json");
+        if (stream == null) throw new IllegalStateException("currency-items.json is missing from the jar");
+        var tickets = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("capture_tickets");
+        if (tickets == null) throw new IllegalStateException("No capture_tickets in currency-items.json");
+        var out = new EnumMap<com.cobbleascend.domain.Rarity, DexSpec>(com.cobbleascend.domain.Rarity.class);
+        for (var floor : com.cobbleascend.domain.Rarity.values()) {
+            var t = tickets.getAsJsonObject(floor.name().toLowerCase(java.util.Locale.ROOT));
+            if (t == null) continue;
+            String word = floor.displayName();                                     // Awakened, not Legendary
+            var lore = new java.util.ArrayList<String>();
+            tickets.getAsJsonArray("lore").forEach(line -> lore.add(line.getAsString().replace("{floor}", word)));
+            out.put(floor, new DexSpec(t.get("base").getAsString(), t.get("model").getAsInt(), t.get("name").getAsString(),
+                    Integer.parseInt(t.get("color").getAsString().substring(1), 16), List.copyOf(lore), t.get("rarity").getAsString(), t.get("kind").getAsString()));
+        }
+        return java.util.Collections.unmodifiableMap(out);
     }
 
     private static Map<MaterialId, Spec> load() {

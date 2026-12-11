@@ -1,5 +1,96 @@
 # Changelog
 
+## 1.8.0+fabric (2026-12-10)
+
+### Added
+- The placed Research Bench animates with its state (servers with the resource pack):
+  - **Empty:** the readout is on standby with a blinking cursor, the emitter is dim and the gauge rests.
+  - **Studying:** the progress bars flicker under a sweeping scan line, the gauge needle swings, the tumblestone core pulses amber
+    against the cyan ring, and the Pokemon bobs gently as it turns.
+  - **Ready:** a check mark blinks on the readout, the needle is pinned high and the core glows a calm green.
+  These are animated textures in three child models of the Blockbench model (model numbers 8211-8213 on the Bench's base item).
+
+### Fixed
+- Z-fighting on the Research Bench: the octagonal lid, dome, emitter and capsule rings are built from overlapping cubes whose tops
+  and bottoms share a plane, and their faces showed different shades of the swatch, so they flickered. Those faces now all show
+  one flat colour, so whichever wins draws the same pixels, and the 16 faces buried inside the centre squares are culled.
+  `tools/model_zfight.py` checks a model for this, including cubes turned 45 degrees, and reports only overlaps that can show.
+
+## 1.7.1+fabric (2026-12-10)
+
+### Changed
+- The Research Bench's model is now made in Blockbench: `art/blockbench/research_bench.bbmodel` is the source (85 cubes in named groups), and
+  its Java export is what the pack ships. The lid and the emitter are octagons that match the capsule, the pressure gauge moved onto the
+  housing's side, and the housing shows a lit seam, vent slits and rivets. To change the model, edit the .bbmodel and export it over
+  `art/blockbench/research_bench.json` (see `tools/bench_art.py`).
+
+## 1.7.0+fabric (2026-12-10)
+
+### Changed
+- The Research Bench has a real 3D model on servers with the resource pack: a field-lab containment pod with a riveted steel housing, a console
+  with a green readout and buttons, a copper deck, a glowing tumblestone emitter, an octagonal glass capsule (the studied Pokemon turns inside it),
+  a pressure gauge and the status lamp in its own cage. The Bench item shows the same model. Servers without the pack keep the old look.
+
+## 1.6.1+fabric (2026-12-10)
+
+### Fixed
+- The top capture ticket is the Awakened Capture Ticket, as the rarity is called everywhere else; the Wishing Shrine and the ticket's own text said
+  Legendary. Tickets already in an inventory keep their old name until used.
+
+## 1.6.0+fabric (2026-12-10)
+
+### Changed
+- Wishing Shrine prizes: Scouters are gone. A small wish pays a random amount of Resonance Dust (Bronze 500-3,000, Silver 800-5,000, Gold
+  2,000-10,000). Big wishes can pay Rare Candies, an Ability Capsule or an Ability Patch besides capture tickets, and a great wish can pay a Master Ball. The Respec Hourglass is no longer a prize.
+
+## 1.5.1+fabric (2026-12-10)
+
+### Fixed
+- The Wishing Shrine says "2,000 Resonance Dust", not "Resonance Dusts".
+
+## 1.5.0+fabric (2026-12-10)
+
+### Changed
+- The Wager Altar is now Jirachi's Wishing Shrine. Your offering (Bronze, Silver or Gold) and a wish turn three paper wish tags; three Wishing Stars grant the great wish, three Comet Shards a bright wish, three Crescent Moons a small one. The odds and prizes are the same as before and still shown on the page before you wish. The win sound and the server-wide announcement for a great wish now wait until the tags stop, so they never give the result away. Needs SnobblemonServer 2.32.0 for the new page.
+- Raids pay more the harder they are. A Starter win was paying almost what a Legendary did, so Starters were the best farm. For a full share: Starter 60 Resonance Dust, a 25% Core chance and 1.5 Facets; Powerhouse 110, 40% and 2.5; Legendary 170, 65% and 4; Mythical 240, 90% and 5. The first raid win of the day still pays double.
+- A Unique Catalyst now takes 40 Unique Fragments instead of 100, so Uniques and Fusion are within reach. Fragments still come from Tower bosses and Abandoned Laboratories.
+- The Reclaimer is now the Professor's Request Desk, and looks the part. On servers with Polymer's resource pack it is a modelled field desk: a corkboard of request cards pinned up in the tier colours, a clipboard form, the FILED stamp, a green banker's lamp, a Poke Ball and two books, in vanilla wood that sits naturally beside your builds. The item shows the same desk in your inventory. Without the pack it is built from vanilla blocks in the same layout. Desks already placed change on their own.
+- New recipe: paper, a book and a lantern over three spruce slabs, on two dark oak logs. Desk items you already have keep working.
+- Abandoned Laboratories have a new look: the Meridian Research Annex. Each wing has its own colour, the hub and core lab carry a Poke Ball floor emblem, copper bulbs and glowing screens light the rooms, and every room has its own set piece (a broken specimen tank, a server floor, bunks and lockers, storage racks, the Resonance pod). Signs left by the staff tell what happened, and parts of the ceiling have caved in. Only newly generated labs get the new rooms.
+
+### Fixed
+- The auction guard no longer reports and backs up the same listing over and over. It now only acts on a copy that is really in the seller's party or PC, and reports a copy it cannot remove once per server run.
+
+## 1.4.0+fabric (2026-12-09)
+
+### New
+- The Reclaimer: craft one (iron, a hopper, a composter and redstone) and place it. It is the professor's request board: three daily requests and a weekly one ask for Pokemon ("2 of the Pidgey family, level 20 or higher, caught in a Great Ball"). Hand in Pokemon that fit to fill a request for Resonance Dust, research, Cobblemon candies and, from Hard requests up, capture tickets. Harder requests pay more. Your own catches count in full, traded Pokemon half. Swap a request you do not like for dust (the price doubles each time that day). Filling requests raises your rank with the professor, from Field Assistant to Professor's Partner: higher ranks get harder, better-paid requests and a fourth daily one. A shiny, upgraded, promoted, fused or Unique Pokemon asks you to confirm twice. Handed-in Pokemon are gone for good.
+- The Wager Altar: craft one (gold blocks, an enchanting table and obsidian), place it, and stake surplus materials on Bronze, Silver or Gold. The odds and every prize are on its page before you stake: Scouters, Respec items, capture tickets and, on servers with CobbleDollars, CobbleDollars.
+- Capture tickets (Rare, Epic and Legendary) from the Altar: right-click one to arm it. Your next wild catch below its rarity is raised to it and the ticket is used; a catch that is already that rare keeps the ticket. Never on raid bosses, eggs or gifts.
+- Both pages need SnobblemonServer 2.31.0.
+- A Transcendent's inspect page now shows the exact power it grants (Core, Clutch, Twist, Rider, Drawback), the same words the Fuser showed before the bond. Needs SnobblemonServer 2.31.0 for the card.
+
+## 1.3.0+fabric (2026-12-09)
+
+### New
+- The Boss Dossier: once a family reaches research level 2, click one of its bosses in the Research Journal's Sample cooler to open its case file. It shows what hits the boss hard, what it shrugs off and what does nothing, plus the moves, ability, nature, held item and level it fought with the last time a raid against it was won on your server.
+- Research Beacons: once a species is fully researched (family level 4 and 100% boss research), craft a Beacon (250 Resonance Dust and 2 Facets) and light it to call that species' raid boss for one attempt. Fully researched friends nearby can join; joining uses their Beacon for the day. Win and every winner gets a Boss Sample, and the boss can be caught. One Beacon a day. `/ascend research beacon`.
+- The Bench page has a Beacon tab on its arming desk. Pick a line to see its raid species: light a Beacon for a fully researched one straight from the page, or see what any other still needs. You can craft a Beacon there too. The lobby still runs in chat. Needs the matching SnobblemonServer page.
+- For mod makers: `AscensionResearch.raidCatchChance` lets CobbleRaids raise the raid catch chance with a player's boss research (up to 25%). The request is in `docs/COBBLERAIDS-CATCH-HOOK-REQUEST.md`.
+- For mod makers: `AscensionResearch.familyLevel` and `fullyResearched` tell another mod how far a player has researched a species. CobbleTowers requests in `docs/COBBLETOWERS-REQUESTS.md`.
+
+### Fixed
+- The Research Journal no longer promises serum recipes to lines serums never work on (legendaries, mythicals, Ditto), and its level-4 line now names the Research Beacon.
+
+## 1.2.0+fabric (2026-12-08)
+
+### New
+- Field Research: research Pokémon families by winning raids, searching Abandoned Laboratories and studying Pokémon. Each family fills a 200-point meter with four levels.
+- The Research Journal shows your specimen shelf: a jar per family, your study, your serums and your Boss Samples. You get one with your first research, or with `/ascend research journal`.
+- Serums: craft Floor, Focus and Prime Serums once a family is researched, arm one for a family, and your next wild catch of that family gets better IVs (Floor: one stat at least 20; Focus: two stats at least 25; Prime: one chosen stat and one random stat at 31). `/ascend research serums`, `craft`, `arm` and `disarm`. Serums never work on legendaries, mythicals, Ultra Beasts, Ditto, raid catches, gifts or eggs.
+- The Research Bench: craft one (three glass, copper / tumblestone / copper, three iron) and place it anywhere. Right-click it to put a Pokémon from your party in its capsule for a Quick (20 min), Standard (8 h) or Boss Analysis study, collect the research when the lamp turns green, and craft and arm serums at its serum bench. The studied Pokémon turns slowly inside the glass for everyone to see. Sneak and right-click with an empty hand to pick your Bench up again (up to 4 placed per player). Your study is yours, not the Bench's: it carries on if the Bench is moved.
+- The Bench page tells you which Bench your study is in, and why the study buttons are greyed out while one is running (one study at a time).
+
 ## 1.1.4+fabric (2026-12-05)
 
 ### New

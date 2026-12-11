@@ -37,6 +37,13 @@ public enum MaterialId {
      */
     TINSEL("tinsel"),
     /**
+     * Field Research serums (docs/FIELD-RESEARCH-DESIGN.md): crafted at the Research Bench, tradable as vouchers (owner decision 8), but only a
+     * player with the serum's research level on a family can arm one for it ({@link Serums}). Ids match {@link Serums.Kind#id}: never rename.
+     */
+    FLOOR_SERUM("floor_serum"),
+    FOCUS_SERUM("focus_serum"),
+    PRIME_SERUM("prime_serum"),
+    /**
      * Rerolls a prestiged Pokemon's Imprints (docs/IMPRINTS-DESIGN.md): two per tier of the Pokemon's tier ceiling, doubled to lock one Imprint. Earned
      * from CobbleTowers Charters once those exist; until then granted by an operator. Tradable like the other loot currencies.
      */

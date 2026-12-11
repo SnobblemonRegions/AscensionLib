@@ -6,13 +6,13 @@
   "overrides": [
     {
       "predicate": {
-        "custom_model_data": 8116
+        "custom_model_data": 8126
       },
       "model": "ascensionlib:item/imprint_shard"
     },
     {
       "predicate": {
-        "custom_model_data": 9116
+        "custom_model_data": 9126
       },
       "model": "ascensionlib:item/imprint_shard_voucher"
     }

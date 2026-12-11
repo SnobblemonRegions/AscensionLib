@@ -97,7 +97,7 @@ Attunement is earned only by Pokémon that fought: 3 for each victory over a Tow
 
 **At a glance:** A Catalyst and 1 Tower Mark install one; One Unique per Pokémon; Fuse two at a Project Fusion Fuser; A Transcendent's power is permanent.
 
-A Unique is one powerful ability with a real drawback. It needs a Unique Catalyst, which you assemble from 100 Unique Fragments, and 1 Tower Mark. A Pokémon holds one Unique; installing a different one replaces it.
+A Unique is one powerful ability with a real drawback. It needs a Unique Catalyst, which you assemble from 40 Unique Fragments, and 1 Tower Mark. A Pokémon holds one Unique; installing a different one replaces it.
 
 | Unique | Benefit | Drawback |
 |---|---|---|
@@ -155,6 +155,9 @@ Materials live in your wallet, which is saved with the world. Loot that drops as
 | Unbinding Prism | Awakened | Swaps a Pokemon's Unique for another, with no Catalyst and no Tower Mark. | Tradable |
 | Spooky Essence | Epic | Halloween 2026. Spent with /ascend haunt to give a Pokemon a random Haunting. Earned from the World Boss; trade it freely. It works after the event ends. | Tradable |
 | Tinsel | Epic | Snobblemas 2026. Spent on a Pokemon to give it a random Yuletide affix. Earned in Tinselpeak; trade it freely. It works after the event ends. | Tradable |
+| Floor Serum | Uncommon | Arm it at a Research Bench for a family you have researched to level 2: your next wild catch of that family gets one chosen stat raised to at least 20. | Tradable |
+| Focus Serum | Rare | Arm it at a Research Bench for a family you have researched to level 3: your next wild catch of that family gets two chosen stats raised to at least 25. | Tradable |
+| Prime Serum | Epic | Arm it at a Research Bench for a family you have researched to level 4: your next wild catch of that family gets a chosen stat and one random stat set to 31. | Tradable |
 
 Take currency out as items to trade it, then redeem the items with Deposit. A 3% fee, rounded up, is paid on top of a withdrawal. Tower Marks are bound to you and can never be taken out.
 

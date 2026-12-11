@@ -46,7 +46,7 @@ if RESPEC:
 GOALS = {
     'Mythic promotion (Common to Mythic)': dict(dust=770, facets=37, cores=7, attunement=90),
     'one Fusion (host Mythic + donor)': dict(dust=600, facets=30, cores=10, marks=5, attunement=150, catalyst=1),
-    'one Catalyst (100 fragments)': dict(fragments=100),
+    'one Catalyst (40 fragments)': dict(fragments=40),
     'perfect one rank V slot (typical band width 8)': dict(dust=520),
     'one Overreach attempt': dict(dust=60, facets=2, marks=1),
 }
@@ -133,7 +133,7 @@ def main():
     print('\nHours of Tower play (one completion = 1 hour) to reach a goal, at the mean payout:')
     for name, cost in GOALS.items():
         print(f'  {name}: {hours_to(cost, mean):.1f} h' + (f"  (attunement alone: {cost['attunement'] / ATTUNEMENT_PER_RUN:.0f} h)" if 'attunement' in cost else ''))
-    print(f"  one Catalyst from fragments plus crown catalysts: {100 / mean['fragments']:.1f} h from fragments alone; crown catalysts add {mean['catalysts']:.2f} per hour")
+    print(f"  one Catalyst from fragments plus crown catalysts: {40 / mean['fragments']:.1f} h from fragments alone; crown catalysts add {mean['catalysts']:.2f} per hour")
 
     print('\nIncome per hour of play, to check the Tower stays the best place to earn (dust / facets / cores):')
     print(f"  Tower completion (mean): {mean['dust']:.0f} / {mean['facets']:.1f} / {mean['cores']:.2f}   plus {mean['marks']:.1f} Marks, {mean['fragments']:.0f} fragments")

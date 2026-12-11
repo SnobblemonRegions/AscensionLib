@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:generic",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:knowledge_book",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_data": {
+                  "ascensionlib": {
+                    "research_journal": true
+                  }
+                },
+                "minecraft:custom_model_data": 8119,
+                "minecraft:custom_name": "{\"text\":\"Research Journal\",\"color\":\"#ff8a5c\",\"italic\":false}",
+                "minecraft:lore": [
+                  "[\"\",{\"text\":\"RARE\",\"color\":\"#38ccef\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Tool\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
+                  "{\"text\":\"Right-click to open your Field Research:\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"families, the Bench and your serums.\",\"color\":\"gray\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

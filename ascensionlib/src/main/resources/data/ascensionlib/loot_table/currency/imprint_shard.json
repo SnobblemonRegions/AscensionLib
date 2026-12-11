@@ -16,7 +16,7 @@
                     "material": "imprint_shard"
                   }
                 },
-                "minecraft:custom_model_data": 8116,
+                "minecraft:custom_model_data": 8126,
                 "minecraft:custom_name": "{\"text\":\"Imprint Shard\",\"color\":\"#7fd6d0\",\"italic\":false}",
                 "minecraft:lore": [
                   "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Currency\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",

@@ -3,6 +3,8 @@ package com.cobbleascend.sim;
 import com.cobbleascend.domain.Rarity;
 import com.cobbleascend.domain.Rules;
 import com.cobbleascend.domain.v1.MaterialId;
+import com.cobbleascend.domain.v1.ProfessorRequests;
+import com.cobbleascend.domain.v1.ProfessorRequests.Period;
 import com.cobbleascend.domain.v1.RaidRewardBands;
 import com.cobbleascend.domain.v1.RankedRules;
 import com.cobbleascend.domain.v1.ThreatAdvice;
@@ -51,10 +53,36 @@ public final class Simulation {
          * Wager Altar, the largest tier they can cover, up to {@code wagerPlaysPerDay} plays a play day.
          */
         public boolean recycle = false, gamble = false;
+        /**
+         * The Professor's Requests (replacing the R1 dust trade-in): the chance a player who plays that day fills a daily request of each tier (Easy to
+         * Master), the chance per week of filling the weekly one, the chance they reroll an Expert or Master request, and the dust they keep back from
+         * rerolls. Assumptions about effort, not rules.
+         */
+        public double[] requestFill = {0.9, 0.75, 0.5, 0.3, 0.15}, weeklyFill = {0.95, 0.85, 0.65, 0.45, 0.3};
+        public double requestRerollChance = 0.3;
+        public long requestRerollReserve = 3000;
         public double recycleParticipation = 0.8, gambleParticipation = 0.4;
         public int wagerReserve = 5000, wagerPlaysPerDay = 3;
         /** Facets, Cores and Apex Shards a gambler keeps back for the promotions still ahead of them. */
-        public int wagerReserveFacets = 100, wagerReserveCores = 20, wagerReserveApex = 40;    }
+        public int wagerReserveFacets = 100, wagerReserveCores = 20, wagerReserveApex = 40;
+        /**
+         * Field Research ({@link ResearchSink}, docs/FIELD-RESEARCH-DESIGN.md), off by default. Players in the {@code researchParticipation} share
+         * research a synthetic dex of {@code researchFamilies} three-stage families ({@code raidFamilies} of them with a raid boss): one overnight
+         * Bench study a play day, {@code benchJobsPerHour} quick studies or analyses an hour of play, {@code labsPerWeek} Laboratories, and a
+         * serum for {@code serumUsesPerDay} wild catches a play day, keeping the reserves for promotions.
+         */
+        public boolean research = false;
+        public double researchParticipation = 0.6, benchJobsPerHour = 1.5, labsPerWeek = 0.7;
+        public int researchFamilies = 60, raidFamilies = 40, serumUsesPerDay = 3;
+        public int researchReserveDust = 1500, researchReserveFacets = 30, researchReserveMarks = 5;
+        /** Sim-only: every research grant scaled to this percent (at least 1 point), to size the provisional numbers before the owner picks. */
+        public int researchGrantPercent = 100;
+        /**
+         * Research Beacons (owner, 2026-12-08): on a play day a player with a fully researched raid species crafts and lights one with this chance
+         * (at most one a day, the domain's rule), and wins it with {@code beaconWinRate}: a win pays one Boss Sample of the species.
+         */
+        public double beaconUseChance = 0.5, beaconWinRate = 0.7;
+    }
 
     private final long seed;
     private final int days;
@@ -68,6 +96,8 @@ public final class Simulation {
     /** A stream of its own for the sink prototypes, so switching them on never changes the base economy's rolls. */
     private final Random sinkRandom;
     public final Sinks.Stats sinks = new Sinks.Stats();
+    /** Field Research, when switched on; null otherwise. */
+    final ResearchSink research;
     private int encounters;
     /** Day of each player's last tower / raid, for the "both in the last week" figure. */
     private final Map<UUID, int[]> lastActivity = new java.util.HashMap<>();
@@ -101,6 +131,9 @@ public final class Simulation {
             player.reclaimer = sinkRandom.nextDouble() < model.recycleParticipation;
             player.gambler = sinkRandom.nextDouble() < model.gambleParticipation;
         }
+        // Field Research draws from a stream of its own too, so switching it on leaves every roll above unchanged.
+        research = model.research ? new ResearchSink(model, seed) : null;
+        if (research != null) for (SimPlayer player : players) research.enrol(player);
     }
 
     public List<SimPlayer> players() { return players; }
@@ -112,11 +145,16 @@ public final class Simulation {
     /** Whether either sink prototype was switched on for this run. */
     public boolean sinksOn() { return model.recycle || model.gamble; }
 
+    /** Whether the Field Research prototype was switched on. */
+    public boolean researchOn() { return research != null; }
+
     public long seed() { return seed; }
 
     /** Runs every day. Returns this for chaining. */
     public Simulation run() {
         for (int day = 0; day < days; day++) runDay(day);
+        if (research != null) research.finish();
+        if (model.recycle) for (SimPlayer player : players) if (player.reclaimer) sinks.finalRanks[ProfessorRequests.rankOf(player.standing)]++;
         return this;
     }
 
@@ -126,11 +164,13 @@ public final class Simulation {
             player.coreRollsToday = 0;
             player.apexPayoutsToday = 0;
             player.playedToday = false;
+            player.sessionMinutes = 0;
             if (random.nextInt(7) >= player.archetype.daysPerWeek) continue;
             player.playedToday = true;
             // Ecology: wild captures on a play day.
             for (int c = 0; c < model.wildCapturesPerDay; c++) player.offer(ranked.base().rollRarity(random));
             double minutes = player.archetype.hoursPerDay * 60 * (0.75 + random.nextDouble() * 0.5);
+            player.sessionMinutes = minutes;
             double towerMinutes = minutes * player.archetype.towerShare;
             for (double t = model.towerMinutes; t <= towerMinutes; t += model.towerMinutes) tower(player, day);
             int raids = (int) ((minutes - towerMinutes) / model.raidMinutes);
@@ -148,26 +188,62 @@ public final class Simulation {
             raid(group, day);
         }
         for (SimPlayer player : players) {
-            reclaim(player, day);
+            requests(player, day);
             promote(player, day);
+            // Serums after promotions: a player spends on their team first, then on serums above a reserve.
+            if (research != null) research.day(player, day, player.sessionMinutes, ledger);
             wager(player, day);
         }
     }
 
-    /** R1: today's unwanted Pokemon become dust by rarity (the first 20 in full, then a quarter); everyone else's are simply let go. */
-    private void reclaim(SimPlayer player, int day) {
-        if (model.recycle && player.reclaimer) {
-            int count = 0;
-            for (Rarity rarity : player.unwanted) {
-                long dust = Sinks.RECLAIM_DUST[rarity.ordinal()];
-                if (count++ >= Sinks.RECLAIM_FULL_PER_DAY) dust = Math.max(1, dust * Sinks.RECLAIM_REDUCED_PERCENT / 100);
-                ledger.mint(player, day, Map.of(MaterialId.RESONANCE_DUST, dust));
-                sinks.reclaimed++;
-                sinks.reclaimedDust += dust;
-                sinks.reclaimers.add(player.id);
+    /**
+     * The Professor's Requests at the Reclaimer (docs/PROFESSOR-REQUESTS.md): a playing participant tries each daily request on their board and, once a
+     * week, the weekly one, filling each with the chance its tier's effort allows. An Expert or Master request is sometimes rerolled for dust first,
+     * which buys a second try. The real reward table pays ({@link ProfessorRequests#reward}): dust enters the ledger, research, candies and tickets
+     * are counted.
+     */
+    private void requests(SimPlayer player, int day) {
+        player.unwanted.clear();
+        if (!model.recycle || !player.reclaimer || !player.playedToday) return;
+        sinks.reclaimers.add(player.id);
+        int rank = ProfessorRequests.rankOf(player.standing);
+        int rerolls = 0;
+        for (int slot = 0; slot < ProfessorRequests.dailySlots(rank); slot++) {
+            var tier = ProfessorRequests.targetTier(Period.DAILY, slot, rank);
+            double chance = model.requestFill[tier.ordinal()];
+            if (tier.ordinal() >= ProfessorRequests.Tier.EXPERT.ordinal() && sinkRandom.nextDouble() < model.requestRerollChance) {
+                long cost = ProfessorRequests.rerollCost(Period.DAILY, rerolls);
+                if (player.wallet.getOrDefault(MaterialId.RESONANCE_DUST, 0L) - model.requestRerollReserve >= cost) {
+                    ledger.burn(player, day, MaterialId.RESONANCE_DUST, cost);
+                    sinks.rerollDust += cost;
+                    sinks.rerolls++;
+                    rerolls++;
+                    chance = 1 - (1 - chance) * (1 - chance);
+                }
+            }
+            if (sinkRandom.nextDouble() < chance) fill(player, day, tier, Period.DAILY, 1, slot);
+        }
+        long week = Math.floorDiv(day, 7);
+        if (player.weeklyTried != week) {
+            player.weeklyTried = week;
+            var tier = ProfessorRequests.targetTier(Period.WEEKLY, 0, rank);
+            if (sinkRandom.nextDouble() < model.weeklyFill[tier.ordinal()]) {
+                fill(player, day, tier, Period.WEEKLY, 4, 9);
+                sinks.weeklyFilled++;
             }
         }
-        player.unwanted.clear();
+    }
+
+    private void fill(SimPlayer player, int day, ProfessorRequests.Tier tier, Period period, int count, int slot) {
+        var request = new ProfessorRequests.Request(count, "", "", "normal", 0, "", false, "", Rarity.COMMON, tier.minPoints);
+        var reward = ProfessorRequests.reward(request, period, count, 0, "sim|" + day + "|" + slot, player.id);
+        ledger.mint(player, day, Map.of(MaterialId.RESONANCE_DUST, reward.dust()));
+        sinks.requestDust += reward.dust();
+        sinks.requestResearch += reward.research();
+        for (var c : reward.candies()) sinks.candies += c.count();
+        for (var t : reward.tickets()) sinks.ticketsByFloor[t.ordinal()]++;
+        sinks.filledByTier[tier.ordinal()]++;
+        player.standing += ProfessorRequests.standing(request, period);
     }
 
     /**
@@ -265,6 +341,7 @@ public final class Simulation {
             var pay = RaidRewardBands.pay(encounter, player.id, tier, share, n, capped, settings.reducedPercent(), player.apexPayoutsToday == 1);
             ledger.mint(player, day, pay.materials());
             player.attune(pay.attunement());
+            if (research != null && tier != RaidRewardBands.Tier.WORLD_BOSS) research.raidWon(player, com.cobbleascend.domain.v1.FieldResearch.RaidTier.valueOf(tier.name()));
             // Ecology: a caught raid boss, never below the tier's rarity floor (CobbleRaids CaptureRarityFloor).
             if (random.nextDouble() < model.raidCatchChance) {
                 Rarity floor = switch (tier) { case STARTER -> Rarity.UNCOMMON; case POWERHOUSE, LEGENDARY -> Rarity.RARE; default -> Rarity.EPIC; };

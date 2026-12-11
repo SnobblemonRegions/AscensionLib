@@ -1,0 +1,138 @@
+<!doctype html>
+<!-- A look at a Minecraft element model without a game client (tools/desk_art.py): orthographic views with vanilla's face shading, the model's
+     own UVs, back faces culled and faces drawn far to near. A vanilla oak block stands beside it on grass for scale. Serve a folder holding the
+     model JSON, its own textures and vanilla/<name>.png (taken from a Minecraft client jar), then open
+     desk_preview.html?model=professor_desk.json -->
+<meta charset="utf-8">
+<title>model preview</title>
+<style>
+  body { margin: 0; background: #8fb7e0; font: 12px monospace; color: #1d2a4a; }
+  .row { display: flex; gap: 8px; padding: 8px; flex-wrap: wrap; align-items: flex-end; }
+  figure { margin: 0; background: linear-gradient(#a9cdf0, #d9ecfb); border: 2px solid #1d2a4a; }
+  figcaption { padding: 2px 6px; background: #1d2a4a; color: #fdfbf4; }
+  canvas { display: block; image-rendering: pixelated; }
+</style>
+<div class="row" id="views"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const modelUrl = q.get('model') || 'professor_desk.json';
+const SHADE = { up: 1.0, down: 0.5, north: 0.8, south: 0.8, east: 0.6, west: 0.6 };
+const images = {};
+
+function texUrl(id) {
+  const [ns, path] = id.includes(':') ? id.split(':') : ['minecraft', id];
+  const file = path.split('/').pop() + '.png';
+  return ns === 'minecraft' ? 'vanilla/' + file : file;
+}
+function load(url) {
+  if (!images[url]) images[url] = new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
+  return images[url];
+}
+function rotate(p, rot) {
+  if (!rot) return p;
+  const a = rot.angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), o = rot.origin;
+  let [x, y, z] = [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
+  if (rot.axis === 'y') [x, z] = [x * c + z * s, -x * s + z * c];
+  if (rot.axis === 'x') [y, z] = [y * c - z * s, y * s + z * c];
+  if (rot.axis === 'z') [x, y] = [x * c - y * s, x * s + y * c];
+  return [x + o[0], y + o[1], z + o[2]];
+}
+// the three corners a face's UV square maps to: top-left (u0,v0), top-right (u1,v0), bottom-left (u0,v1), as Minecraft lays faces out
+function corners(f, a, b) {
+  const [x1, y1, z1] = a, [x2, y2, z2] = b;
+  return {
+    north: [[x2, y2, z1], [x1, y2, z1], [x2, y1, z1]], south: [[x1, y2, z2], [x2, y2, z2], [x1, y1, z2]],
+    east: [[x2, y2, z2], [x2, y2, z1], [x2, y1, z2]], west: [[x1, y2, z1], [x1, y2, z2], [x1, y1, z1]],
+    up: [[x1, y2, z1], [x2, y2, z1], [x1, y2, z2]], down: [[x1, y1, z2], [x2, y1, z2], [x1, y1, z1]],
+  }[f];
+}
+function defaultUv(f, a, b) {
+  const [x1, y1, z1] = a, [x2, y2, z2] = b;
+  return { north: [16 - x2, 16 - y2, 16 - x1, 16 - y1], south: [x1, 16 - y2, x2, 16 - y1], east: [16 - z2, 16 - y2, 16 - z1, 16 - y1],
+    west: [z1, 16 - y2, z2, 16 - y1], up: [x1, z1, x2, z2], down: [x1, 16 - z2, x2, 16 - z1] }[f];
+}
+function camera(yaw, pitch) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return (p) => {
+    const x = p[0] - 8, y = p[1] - 8, z = p[2] - 8;
+    const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;          // turn round the vertical
+    const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;          // then tilt to look down
+    return [x1, -y2, z2];
+  };
+}
+async function faces(model, offset = [0, 0, 0]) {
+  const tex = model.textures || {};
+  const resolve = (k) => { let t = k; for (let i = 0; i < 5 && t && t.startsWith('#'); i++) t = tex[t.slice(1)]; return t; };
+  const out = [];
+  for (const el of model.elements) {
+    const a = el.from.map((v, i) => v + offset[i]), b = el.to.map((v, i) => v + offset[i]);
+    const rot = el.rotation ? { ...el.rotation, origin: el.rotation.origin.map((v, i) => v + offset[i]) } : null;
+    for (const [f, face] of Object.entries(el.faces || {})) {
+      const id = resolve(face.texture);
+      if (!id) continue;
+      out.push({ f, uv: face.uv || defaultUv(f, el.from, el.to), img: await load(texUrl(id)),
+                 pts: corners(f, a, b).map((p) => rotate(p, rot)) });
+    }
+  }
+  return out;
+}
+function draw(ctx, list, cam, scale, cx, cy) {
+  const drawn = list.map((d) => {
+    const [p0, p1, p2] = d.pts.map(cam);
+    const ux = [p1[0] - p0[0], p1[1] - p0[1]], vx = [p2[0] - p0[0], p2[1] - p0[1]];
+    const cross = ux[0] * vx[1] - ux[1] * vx[0];                 // facing the viewer when the corners wind clockwise on screen
+    const depth = (p0[2] + p1[2] + p2[2] + (p1[2] + p2[2] - p0[2])) / 4;
+    return { ...d, p0, ux, vx, cross, depth };
+  }).filter((d) => d.cross > 1e-6).sort((a, b) => a.depth - b.depth);
+  for (const d of drawn) {
+    if (!d.img) continue;
+    const [u0, v0, u1, v1] = d.uv, k = d.img.width / 16;
+    ctx.setTransform(d.ux[0] * scale, d.ux[1] * scale, d.vx[0] * scale, d.vx[1] * scale, cx + d.p0[0] * scale, cy + d.p0[1] * scale);
+    const pad = 0.012;                                            // a hair of overlap so faces meet without seams
+    ctx.drawImage(d.img, Math.min(u0, u1) * k, Math.min(v0, v1) * k, Math.max(0.01, Math.abs(u1 - u0)) * k, Math.max(0.01, Math.abs(v1 - v0)) * k,
+                  -pad, -pad, 1 + 2 * pad, 1 + 2 * pad);
+    if (d.tint) {                                                 // the game colours grass_block_top: multiply a plains green over it
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#79c05a'; ctx.fillRect(-pad, -pad, 1 + 2 * pad, 1 + 2 * pad);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.fillStyle = `rgba(0,0,0,${1 - SHADE[d.f]})`;
+    ctx.fillRect(-pad, -pad, 1 + 2 * pad, 1 + 2 * pad);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+function cube(texture, from, to) {
+  const f = (t) => ({ texture: t });
+  return { from, to, faces: { north: f(texture), south: f(texture), east: f(texture), west: f(texture), up: f(texture), down: f(texture) } };
+}
+async function view(model, title, yaw, pitch, scale, w, h, withScene, gui) {
+  const fig = document.createElement('figure'), cap = document.createElement('figcaption'), cv = document.createElement('canvas');
+  cv.width = w; cv.height = h; cap.textContent = title; fig.append(cv, cap); document.getElementById('views').append(fig);
+  const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+  let list = await faces(model);
+  if (withScene) {
+    const ground = { textures: { g: 'minecraft:block/grass_block_top', o: 'minecraft:block/oak_planks' }, elements: [] };
+    for (let gx = -2; gx <= 2; gx++) for (let gz = -1; gz <= 1; gz++) {
+      const g = cube('#g', [gx * 16, -16, gz * 16], [gx * 16 + 16, 0, gz * 16 + 16]);
+      g.faces = { up: { texture: '#g' } };
+      ground.elements.push(g);
+    }
+    ground.elements.push(cube('#o', [16, 0, 0], [32, 16, 16]));
+    list = list.concat(await faces(ground));
+    // grass tint, as the game colours grass_block_top
+    list.forEach((d) => { if (d.img && d.img.src.includes('grass')) d.tint = true; });
+  }
+  if (gui) {                                                      // an inventory slot: 16 units across, the model's gui scale and drop
+    ctx.strokeStyle = '#8b8b8b'; ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+    draw(ctx, list, camera(yaw * Math.PI / 180, pitch * Math.PI / 180), (w / 16) * gui.scale, w / 2, h / 2 - gui.dy * (w / 16));
+  } else draw(ctx, list, camera(yaw * Math.PI / 180, pitch * Math.PI / 180), scale, w / 2, h * (withScene ? 0.62 : 0.6));
+}
+(async () => {
+  const model = await (await fetch(modelUrl)).json();
+  await view(model, 'beside a vanilla block, front left', -32, 24, 12, 620, 480, true);
+  await view(model, 'front', 0, 12, 13, 360, 480, false);
+  await view(model, 'front right, from above', 38, 38, 13, 420, 480, false);
+  const g = (model.display || {}).gui || { rotation: [30, 45, 0], translation: [0, 0, 0], scale: [1, 1, 1] };
+  await view(model, 'inventory slot', g.rotation[1], g.rotation[0], 0, 128, 128, false, { scale: g.scale[0], dy: g.translation[1] });
+  document.title = 'ready';
+})();
+</script>

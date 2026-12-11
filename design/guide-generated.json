@@ -317,7 +317,7 @@
    "blocks": [
     {
      "type": "p",
-     "text": "A Unique is one powerful ability with a real drawback. It needs a Unique Catalyst, which you assemble from 100 Unique Fragments, and 1 Tower Mark. A Pokémon holds one Unique; installing a different one replaces it."
+     "text": "A Unique is one powerful ability with a real drawback. It needs a Unique Catalyst, which you assemble from 40 Unique Fragments, and 1 Tower Mark. A Pokémon holds one Unique; installing a different one replaces it."
     },
     {
      "type": "table",
@@ -532,6 +532,24 @@
        "Tinsel",
        "Epic",
        "Snobblemas 2026. Spent on a Pokemon to give it a random Yuletide affix. Earned in Tinselpeak; trade it freely. It works after the event ends.",
+       "Tradable"
+      ],
+      [
+       "Floor Serum",
+       "Uncommon",
+       "Arm it at a Research Bench for a family you have researched to level 2: your next wild catch of that family gets one chosen stat raised to at least 20.",
+       "Tradable"
+      ],
+      [
+       "Focus Serum",
+       "Rare",
+       "Arm it at a Research Bench for a family you have researched to level 3: your next wild catch of that family gets two chosen stats raised to at least 25.",
+       "Tradable"
+      ],
+      [
+       "Prime Serum",
+       "Epic",
+       "Arm it at a Research Bench for a family you have researched to level 4: your next wild catch of that family gets a chosen stat and one random stat set to 31.",
        "Tradable"
       ]
      ]

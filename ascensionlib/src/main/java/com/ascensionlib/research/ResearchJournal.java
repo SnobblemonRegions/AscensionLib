@@ -1,0 +1,100 @@
+package com.ascensionlib.research;
+
+import com.ascensionlib.net.RateLimit;
+import com.cobbleascend.domain.v1.CurrencyItems;
+import java.util.ArrayList;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.world.item.component.ItemLore;
+
+/**
+ * The Research Journal: right-click to open the Field Research page ({@link ResearchWeb}). Built like the AscensionDex: a vanilla knowledge book
+ * carrying our tag and a custom model number (design/currency-items.json, {@code "journal"}), so there is nothing to register and a player without
+ * the resource pack still holds a working, plainly named book. It only opens a read-only page, so it can be handed out freely.
+ */
+public final class ResearchJournal {
+    /** The key inside the library's custom data tag (never rename: it is the item's identity in every inventory). */
+    static final String KEY = "research_journal";
+
+    private ResearchJournal() {}
+
+    /** Hooks the right click. Called once at startup. */
+    public static void install() {
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            var stack = player.getItemInHand(hand);
+            if (!isJournal(stack)) return InteractionResultHolder.pass(stack);
+            // Handled on both sides so the client plays no vanilla use of the book; only the server opens the page.
+            if (player instanceof ServerPlayer server) {
+                if (RateLimit.allow(server.getUUID(), "journal.use", 3, 1)) ResearchWeb.open(server);
+                keep(server, hand, stack.copy());
+            }
+            return InteractionResultHolder.sidedSuccess(stack, world.isClientSide());
+        });
+    }
+
+    /** Vanilla spends a knowledge book when a survival player uses it; put it back one tick later and resync (as {@code DexItem.keep} does). */
+    private static void keep(ServerPlayer player, InteractionHand hand, ItemStack before) {
+        var server = player.getServer();
+        if (server == null) return;
+        server.execute(() -> {
+            if (player.hasDisconnected()) return;
+            if (player.getItemInHand(hand).isEmpty() && !carries(player)) player.setItemInHand(hand, before);
+            player.inventoryMenu.sendAllDataToRemote();
+            player.containerMenu.sendAllDataToRemote();
+        });
+    }
+
+    public static ItemStack create() {
+        var spec = CurrencyItems.journal();
+        var stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(spec.baseItem())), 1);
+        var inner = new CompoundTag();
+        inner.putBoolean(KEY, true);
+        var tag = new CompoundTag();
+        tag.put(CurrencyItems.TAG, inner);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(spec.model()));
+        var plain = Style.EMPTY.withItalic(false);
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(spec.name()).withStyle(plain.withColor(TextColor.fromRgb(spec.color()))));
+        var lore = new ArrayList<Component>();
+        lore.add(com.ascensionlib.wallet.WalletItems.rarityLine(spec.rarity(), spec.kind()));
+        for (var line : spec.lore()) lore.add(Component.literal(line).withStyle(plain.withColor(net.minecraft.ChatFormatting.GRAY)));
+        stack.set(DataComponents.LORE, new ItemLore(lore));
+        stack.set(DataComponents.MAX_STACK_SIZE, 1);
+        return stack;
+    }
+
+    /** Our tag on the base item the Journal uses. */
+    public static boolean isJournal(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        var data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return false;
+        var root = data.copyTag();
+        if (!root.contains(CurrencyItems.TAG, Tag.TAG_COMPOUND) || !root.getCompound(CurrencyItems.TAG).getBoolean(KEY)) return false;
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(CurrencyItems.journal().baseItem());
+    }
+
+    /** Gives the player one, dropping it at their feet when the inventory is full. */
+    public static void give(ServerPlayer player) {
+        var stack = create();
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
+    }
+
+    public static boolean carries(ServerPlayer player) {
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) if (isJournal(inventory.getItem(slot))) return true;
+        return false;
+    }
+}
