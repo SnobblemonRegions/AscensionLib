@@ -71,7 +71,7 @@ public final class ScoutEncounters {
     }
 
     /** Drops the cached enemy tiers, so the next declaration reads the override file again ({@code /ascend admin reload}). */
-    public static synchronized void reloadTiers() { tiers = null; }
+    public static synchronized void reloadTiers() { tiers = null; THREAT_ENEMIES.clear(); }
 
     /** The enemy tiers in force: {@code config/ascensionlib-enemy-tiers.json} when present and valid, else the shipped ones. */
     private static EnemyTiers tiers() {
@@ -97,6 +97,39 @@ public final class ScoutEncounters {
         server = null;
         ACTIVE.clear();
         ARMED.clear();
+        THREAT_ENEMIES.clear();
+    }
+
+    /** Threat enemies rated for real-time fights, by "key|band"; a few hundred at most (one per enemy of a live dive). */
+    private static final Map<String, com.cobbleascend.domain.v1.CombatSnapshot> THREAT_ENEMIES = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, com.cobbleascend.domain.v1.CombatSnapshot> eldest) { return size() > 512; }
+    };
+
+    /**
+     * An enemy rated at a Threat band without a battle: the same tiers and generator as {@link #declareEnemy}, for a mod that fights
+     * in real time (see {@link com.ascensionlib.AscensionCombatFx#effectsAtThreat}). The same key and band always give the same enemy.
+     *
+     * @param key   a stable id for this enemy (its Pokemon's UUID)
+     * @param band  1..7, {@code threat_1} to {@code threat_7}
+     * @param types the species' types, lower case
+     * @return the rating, or empty without a running world or for a bad band
+     */
+    public static synchronized java.util.Optional<com.cobbleascend.domain.v1.CombatSnapshot> threatEnemy(String key, int band, List<String> types) {
+        var service = AscensionApi.service();
+        if (service.isEmpty() || key == null || key.isBlank() || band < 1 || band > 7) return java.util.Optional.empty();
+        String id = key + "|" + band;
+        var known = THREAT_ENEMIES.get(id);
+        if (known != null) return java.util.Optional.of(known);
+        try {
+            var all = tiers();
+            var spec = new EnemySpec(all.resolve("threat_" + band, true), false, null);
+            var snapshot = new EnemyGenerator(service.get().rules(), all.uniqueExclusions()).generate("threat|" + key, band, spec, types);
+            THREAT_ENEMIES.put(id, snapshot);
+            return java.util.Optional.of(snapshot);
+        } catch (RuntimeException exception) {
+            LOG.warn("Could not rate a Threat {} enemy {}: {}", band, key, exception.toString());
+            return java.util.Optional.empty();
+        }
     }
 
     /** See {@link com.ascensionlib.AscensionEncounters#declareEnemy}. */

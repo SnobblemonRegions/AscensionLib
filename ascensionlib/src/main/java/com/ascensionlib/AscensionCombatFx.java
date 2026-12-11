@@ -44,6 +44,46 @@ public final class AscensionCombatFx {
         return out;
     }
 
+    /**
+     * As {@link #effectsOf}, for a dungeon Pokemon rated at a Threat band instead of a zone tier: the enemy a declared
+     * {@code threat_N} encounter enemy would be (its rarity mix, rank credits and, at band 7, a Unique), with no battle. The same
+     * Pokemon always gets the same rating. Works whether or not {@code threat.enabled} is on; a caller that follows that setting asks
+     * {@link AscensionEncounters#threatEnabled()}. A player's Pokemon still uses its committed profile.
+     *
+     * @param pokemon a {@code com.cobblemon.mod.common.pokemon.Pokemon}
+     * @param band    1..7 ({@code threat_1} to {@code threat_7}); anything else gives no effects
+     * @return the effects as {@code affixId|percent|type}, empty when it has none, no running world, or {@code pokemon} is not a Pokemon
+     */
+    public static List<String> effectsAtThreat(Object pokemon, int band) {
+        var out = new ArrayList<String>();
+        if (!(pokemon instanceof Pokemon p) || band < 1 || band > 7) return out;
+        var service = AscensionApi.service();
+        if (service.isEmpty()) return out;
+        Optional<CombatSnapshot> snapshot;
+        if (p.isPlayerOwned()) {
+            snapshot = service.get().snapshot(p.getUuid());
+        } else {
+            var types = new ArrayList<String>();
+            types.add(p.getPrimaryType().getName().toLowerCase(java.util.Locale.ROOT));
+            if (p.getSecondaryType() != null) types.add(p.getSecondaryType().getName().toLowerCase(java.util.Locale.ROOT));
+            snapshot = com.ascensionlib.scout.ScoutEncounters.threatEnemy(p.getUuid().toString(), band, types);
+        }
+        if (snapshot.isEmpty()) return out;
+        for (var effect : BattleFx.effectsOf(snapshot.get())) {
+            out.add(effect.affixId() + "|" + effect.percent() + "|" + (effect.type() == null ? "" : effect.type().toLowerCase(java.util.Locale.ROOT)));
+        }
+        return out;
+    }
+
+    /** The rarity a dungeon Pokemon has at a Threat band ({@link #effectsAtThreat}), such as {@code EPIC}; empty when it cannot be rated. */
+    public static String rarityAtThreat(Object pokemon, int band) {
+        if (!(pokemon instanceof Pokemon p) || p.isPlayerOwned() || band < 1 || band > 7) return "";
+        var types = new ArrayList<String>();
+        types.add(p.getPrimaryType().getName().toLowerCase(java.util.Locale.ROOT));
+        if (p.getSecondaryType() != null) types.add(p.getSecondaryType().getName().toLowerCase(java.util.Locale.ROOT));
+        return com.ascensionlib.scout.ScoutEncounters.threatEnemy(p.getUuid().toString(), band, types).map(s -> s.rarity().name()).orElse("");
+    }
+
     /** The per-channel ceilings, in percent: {@code [outgoingDamage, incomingReduction, healing]}. */
     public static int[] caps() {
         var rules = AscensionApi.rules();

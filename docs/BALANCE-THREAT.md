@@ -74,6 +74,8 @@ All are static methods looked up by reflection, as today; each caller falls back
 | `AscensionEncounters.recommendedThreat(Collection<UUID>)` | Towers door | 1-6 from the party's mean rarity; advice, never a lock |
 | `AscensionEncounters.threatBands()` | Towers door | JSON array of the bands 1-6: enemy rarity mix, rank credits (and the boss's), Uniques, and a Silver completion's dust, facets, Core % and Apex Shards. Read from the tiers in force, so an owner's override shows; `[]` when it cannot say |
 | `AscensionEncounters.declareEnemy(..., "threat_N", ...)` | Towers, Raids | Threat tier IDs are ordinary tier IDs |
+| `AscensionCombatFx.effectsAtThreat(Object pokemon, int band)` | Dungeons (real time) | The affixes a dungeon Pokemon has as a `threat_N` enemy (1-7), without a battle; same generator and tiers as `declareEnemy`, seeded by the Pokemon's UUID, so it never changes. Works with `threat.enabled` off too |
+| `AscensionCombatFx.rarityAtThreat(Object pokemon, int band)` | Dungeons | That enemy's rarity name, for display |
 | `AscensionRewards.settleTowerBoss(..., int threat)` | Towers | Same mini chest; records the band |
 | `AscensionRewards.settleTowerCompletion(..., int threat)` | Towers | Threat chest when on, the old chest when off |
 | `AscensionRewards.towerCompletionExtras(..., int threat)` | Towers | Must match the settle call's form, so the armor and tickets agree |

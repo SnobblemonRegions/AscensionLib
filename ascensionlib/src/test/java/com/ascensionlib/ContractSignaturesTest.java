@@ -51,6 +51,8 @@ class ContractSignaturesTest {
 
     @Test void combatFxContractMatchesWhatDungeonsLooksUp() throws Exception {
         assertContract(AscensionCombatFx.class, "effectsOf", java.util.List.class, Object.class, int.class);
+        assertContract(AscensionCombatFx.class, "effectsAtThreat", java.util.List.class, Object.class, int.class);
+        assertContract(AscensionCombatFx.class, "rarityAtThreat", String.class, Object.class, int.class);
         assertContract(AscensionCombatFx.class, "caps", int[].class);
     }
 
