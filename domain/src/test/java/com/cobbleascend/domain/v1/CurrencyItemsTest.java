@@ -17,6 +17,8 @@ class CurrencyItemsTest {
             "minecraft:popped_chorus_fruit", "minecraft:rabbit_hide", "minecraft:turtle_scute",
             // Voidglass: a crafting ingredient only (wind charges); no right-click use, not fuel, not a brewing ingredient.
             "minecraft:breeze_rod",
+            // Star Core: only a crafting ingredient (arrows, flint and steel); no right-click use, not fuel, not a brewing ingredient.
+            "minecraft:flint",
             "minecraft:quartz");
 
     @Test void everyItemHasARarityThatExistsAndTheTiersAreOrderedByValue() {

@@ -907,6 +907,31 @@ def voidglass():
     return c
 
 
+STAR_EMBER = ramp('3a1204', '8a3a0a', 'd9822a', 'ffc34d', 'fff2c4')
+STAR_ROCK = ramp('0d0a0c', '211a1c', '3a2e30', '5a4a48', '8a766c')
+
+
+def star_core():
+    c = Canvas()
+    # Star Core: a scorched, cracked shell of fallen rock with the molten heart of the star glowing through it, lit from the upper left.
+    shell = [(16, 3), (24, 7), (28, 15), (26, 24), (18, 29), (9, 26), (4, 17), (8, 8)]
+    c.poly(shell, STAR_ROCK[2])
+    c.poly([(16, 3), (8, 8), (4, 17), (12, 14), (16, 9)], STAR_ROCK[4])                 # the lit upper-left plates
+    c.poly([(4, 17), (9, 26), (18, 29), (14, 21), (11, 17)], STAR_ROCK[1])              # the shaded underside
+    c.poly([(18, 29), (26, 24), (28, 15), (21, 20)], STAR_ROCK[0])
+    # the molten heart showing through a split in the shell
+    c.disc(16, 16, 6, STAR_EMBER[1])
+    c.disc(16, 16, 5, STAR_EMBER[2])
+    c.disc(15, 15, 3, STAR_EMBER[3])
+    c.disc(14, 14, 1, STAR_EMBER[4])
+    for (x, y) in ((16, 9), (17, 10), (22, 12), (23, 13), (21, 22), (20, 23), (10, 21), (11, 22)):   # cracks leaking light
+        c.set(x, y, STAR_EMBER[2]); c.set(x + 1, y, STAR_EMBER[1])
+    # sparks thrown off the core
+    c.set(27, 5, STAR_EMBER[3]); c.set(28, 4, STAR_EMBER[4]); c.set(5, 5, STAR_EMBER[2]); c.set(29, 27, STAR_EMBER[2])
+    c.outline()
+    return c
+
+
 ICONS = {
     'resonance_dust': resonance_dust,
     'facet': facet,
@@ -934,6 +959,7 @@ ICONS = {
     'capture_ticket_legendary': lambda: capture_ticket('legendary'),
     'imprint_shard': imprint_shard,
     'voidglass': voidglass,
+    'star_core': star_core,
 }
 
 

@@ -325,6 +325,19 @@
         "to corrupt a star in a constellation:",
         "it warps, inverts, ascends or is destroyed."
       ]
+    },
+    "star_core": {
+      "base": "minecraft:flint",
+      "model": 8128,
+      "name": "Star Core",
+      "color": "#ffd36b",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "The ember heart of a fallen star, taken from a",
+        "celestial boss. The season's material for",
+        "crafting stars to set in a constellation."
+      ]
     }
   },
   "rarities": {
