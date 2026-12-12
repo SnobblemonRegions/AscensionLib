@@ -1204,7 +1204,7 @@ public final class ProgressionStore implements AutoCloseable {
         return run(operationId, "STAR_CRAFT|" + playerId + "|" + starId + "|" + taken, () -> {
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             for (var entry : taken.entrySet()) {
-                var batch = voucher(entry.getKey()).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
+                var batch = loadVoucher(entry.getKey()).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
                 if (batch.material() != MaterialId.STAR_CORE)
                     throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "That voucher is not Star Cores");
                 if (batch.outstanding() < entry.getValue())
@@ -1410,14 +1410,15 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
-    public synchronized Optional<Voucher> voucher(UUID batchId) {
-        return read(() -> {
-            try (var statement = db.prepareStatement(
-                    "SELECT batch_id, player_id, material_id, minted, outstanding, delivered, created_at FROM vouchers WHERE batch_id = ?")) {
-                statement.setString(1, batchId.toString());
-                try (var rows = statement.executeQuery()) { return rows.next() ? Optional.of(readVoucher(rows)) : Optional.<Voucher>empty(); }
-            }
-        });
+    public synchronized Optional<Voucher> voucher(UUID batchId) { return read(() -> loadVoucher(batchId)); }
+
+    /** For use inside an operation: {@link #voucher} commits, which would keep whatever the operation had written so far. */
+    private Optional<Voucher> loadVoucher(UUID batchId) throws SQLException {
+        try (var statement = db.prepareStatement(
+                "SELECT batch_id, player_id, material_id, minted, outstanding, delivered, created_at FROM vouchers WHERE batch_id = ?")) {
+            statement.setString(1, batchId.toString());
+            try (var rows = statement.executeQuery()) { return rows.next() ? Optional.of(readVoucher(rows)) : Optional.<Voucher>empty(); }
+        }
     }
 
     private Voucher readVoucher(java.sql.ResultSet rows) throws SQLException {

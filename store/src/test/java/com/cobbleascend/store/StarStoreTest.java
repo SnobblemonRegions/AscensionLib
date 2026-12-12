@@ -245,6 +245,19 @@ class StarStoreTest {
         assertEquals(4L, outstanding(store, second));
     }
 
+    /** Batches are taken in id order, so the refusal is put on the later one: the earlier has already been debited inside the transaction. */
+    @Test void aCraftRefusedOnItsSecondBatchGivesTheFirstOneBack() {
+        var store = stocked();
+        var one = voucher(store, MaterialId.STAR_CORE, 2);
+        var two = voucher(store, MaterialId.STAR_CORE, 2);
+        var taken = one.compareTo(two) < 0 ? one : two;
+        var refused = taken.equals(one) ? two : one;
+        assertEquals(Reason.INSUFFICIENT_FUNDS, assertThrows(CraftException.class,
+                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "on_knockout", Map.of(taken, 1L, refused, 3L))).reason());
+        assertEquals(2L, outstanding(store, taken), "a refused craft costs nothing");
+        assertEquals(2L, outstanding(store, refused));
+    }
+
     @Test void duplicatedForeignOrShortVouchersCraftNothingAndCostNothing() {
         var store = stocked();
         var good = voucher(store, MaterialId.STAR_CORE, 2);
