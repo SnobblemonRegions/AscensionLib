@@ -2,6 +2,7 @@ package com.ascensionlib.battle;
 
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.AscensionLib;
+import com.ascensionlib.PrestigeRank;
 import com.ascensionlib.scout.ScoutEncounters;
 import com.cobbleascend.domain.v1.BattleFx;
 import com.cobbleascend.domain.v1.BattleFxPlanner;
@@ -88,6 +89,16 @@ public final class AscensionBattles {
             // A Haunting acts wherever the ranked effects act: never in PvP, and only in a raid, an armed encounter or a profile zone.
             if (!battle.isPvP() && (raid || profileZone || armed != null)) {
                 plan = BattleFxPlanner.withHauntings(plan, actors, pokemonId -> service.get().hauntingOf(pokemonId));
+                // Imprints follow the same rule. A player's Pokemon only; the store is read once per Pokemon, and an id this build does not know is skipped.
+                var imprintRules = service.get().imprintRules();
+                plan = BattleFxPlanner.withImprints(plan, actors, pokemonId -> service.get().imprintsOf(pokemonId).stream()
+                        .map(slot -> imprintRules.battleEffect(slot)).flatMap(java.util.Optional::stream).toList());
+                // Stars go last so they come first in a Pokemon's list. A Pokemon's rule needs both a When and a Then star; a half-built one sends nothing.
+                var starRules = service.get().starRules();
+                plan = BattleFxPlanner.withStars(plan, actors, pokemonId -> {
+                    var owned = ownedByUuid.get(pokemonId);
+                    return owned == null ? java.util.List.of() : starRules.battleEffects(PrestigeRank.of(owned), service.get().starsOf(pokemonId));
+                });
             }
             String payload = BattleFx.payload(plan, rules.base());
             if (payload == null) return Map.of();

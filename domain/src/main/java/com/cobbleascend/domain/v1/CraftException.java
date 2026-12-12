@@ -7,7 +7,30 @@ public final class CraftException extends IllegalArgumentException {
         MAX_RARITY, UNKNOWN_UNIQUE, UNIQUE_PRESENT, NO_UNIQUE, SAME_UNIQUE, INVALID_LEVEL,
         INSUFFICIENT_FUNDS, WALLET_OVERFLOW, INVALID_AMOUNT, UNKNOWN_SPECIES,
         FUSION_SAME_POKEMON, FUSION_HOST_RARITY, FUSION_HOST_RANKS, FUSION_DONOR_RARITY, ALREADY_TRANSCENDENT,
-        NOT_MAX_RANK, AT_BAND_MAX, NOT_AT_BAND_MAX, SLOT_SEALED, RESPEC_SEALED, NOTHING_TO_RESPEC
+        NOT_MAX_RANK, AT_BAND_MAX, NOT_AT_BAND_MAX, SLOT_SEALED, RESPEC_SEALED, NOTHING_TO_RESPEC,
+        /** Imprints: the Pokemon has no prestige rank yet, so no Imprint slot is unlocked. */
+        NO_IMPRINT_SLOT,
+        /** Imprints: a lock was asked for but there is no other Imprint to lock. */
+        NOTHING_TO_LOCK,
+        /** Imprints: every Imprint family is already taken by the Pokemon's other Imprints. */
+        NO_ELIGIBLE_IMPRINT,
+        /** Imprints: the prestige rank unlocks no new slot, or the slot it unlocks is already filled. */
+        NOTHING_TO_GRANT,
+        /** Stars: the socket is not open at this prestige rank. */
+        STAR_ITEM_SPENT,
+        STAR_SOCKET_CLOSED,
+        /** Stars: the star belongs in a different socket. */
+        STAR_WRONG_SOCKET,
+        /** Stars: the socket already holds a working star. */
+        STAR_SOCKET_FILLED,
+        /** Stars: the socket holds no star. */
+        STAR_SOCKET_EMPTY,
+        /** Stars: a star can be corrupted once, and this one already has been. */
+        STAR_ALREADY_CORRUPTED,
+        /** Stars: a destroyed star cannot be used, set or corrupted. */
+        STAR_DESTROYED,
+        /** Stars: no star of this kind exists in the catalog. */
+        UNKNOWN_STAR
     }
 
     private final Reason reason;

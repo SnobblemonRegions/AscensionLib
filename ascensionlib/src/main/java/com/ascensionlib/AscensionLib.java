@@ -56,6 +56,7 @@ public final class AscensionLib implements ModInitializer {
             com.ascensionlib.scout.InspectWeb.forget(id);
             com.ascensionlib.scout.ScoutEncounters.endWild(id);
             com.ascensionlib.craft.CraftNet.forget(id);
+            com.ascensionlib.constellation.ConstellationNet.forget(id);
             com.ascensionlib.fusion.FusionWeb.forget(id);
             com.ascensionlib.fusion.TranscendReveal.forget(id);
             if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(com.ascensionlib.compat.ProjectFusionGuard.MOD_ID))

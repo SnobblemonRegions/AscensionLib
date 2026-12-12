@@ -42,7 +42,23 @@ public enum MaterialId {
      */
     FLOOR_SERUM("floor_serum"),
     FOCUS_SERUM("focus_serum"),
-    PRIME_SERUM("prime_serum");
+    PRIME_SERUM("prime_serum"),
+    /**
+     * Rerolls a prestiged Pokemon's Imprints (docs/IMPRINTS-DESIGN.md): two per tier of the Pokemon's tier ceiling, doubled to lock one Imprint. Earned
+     * from CobbleTowers Charters once those exist; until then granted by an operator. Tradable like the other loot currencies.
+     */
+    IMPRINT_SHARD("imprint_shard"),
+    /**
+     * Corrupts one star set in a constellation socket (docs/STARS-DESIGN.md): the star is warped, inverted, ascended or destroyed. Spent one per
+     * corruption inside the corruption's own transaction. Dropped by celestial bosses once meteor events exist; until then granted by an operator.
+     * Tradable like the other loot currencies.
+     */
+    VOIDGLASS("voidglass"),
+    /**
+     * The core of a fallen star, dropped by a meteor's celestial boss ({@link MeteorRewards}); the season material that crafting a star will spend
+     * (docs/STARS-DESIGN.md). Until players can craft stars, an operator grants it. Tradable like the other loot currencies.
+     */
+    STAR_CORE("star_core");
 
     private final String id;
     MaterialId(String id) { this.id = id; }

@@ -10,5 +10,9 @@ public enum Kind {
     /** The Reclaimer and the Wager Altar (docs/RECLAIMER-AND-ALTAR.md). */
     RECLAIM, ALTAR,
     /** The Professor's Requests at the Reclaimer (docs/PROFESSOR-REQUESTS.md): a turn-in, a reroll. */
-    PROFESSOR_TURN_IN, PROFESSOR_REROLL
+    PROFESSOR_TURN_IN, PROFESSOR_REROLL,
+    /** Imprints (docs/IMPRINTS-DESIGN.md): the free Imprint a prestige grants, and a paid reroll of a Pokemon's Imprints. */
+    GRANT_IMPRINT, REROLL_IMPRINTS,
+    /** Stars (Season Design Bible): set a crafted star in a socket, pry one out (it is destroyed), corrupt one with a Voidglass. */
+    PLACE_STAR, PRY_STAR, CORRUPT_STAR, MINT_STAR, CRAFT_STAR
 }

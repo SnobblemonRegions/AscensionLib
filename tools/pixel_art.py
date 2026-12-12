@@ -851,6 +851,87 @@ def capture_ticket(floor):
     return c
 
 
+IMPRINT_TEAL = ramp('0f3a42', '1f6f78', '3fb0ad', '7fd6d0', 'e6fffb')
+
+
+def imprint_shard():
+    c = Canvas()
+    # Imprint Shard: a long teal crystal sliver, lit from the top left, with three gold dots pressed into its face like a tiny constellation
+    # (the mark a prestige leaves). Facets: a bright top, a light left face, a darker right face and a shaded foot, split along the ridge.
+    top, ul, ll, foot, lr, ur = (16, 2), (9, 10), (9, 22), (16, 30), (23, 22), (23, 10)
+    c.poly([top, ul, (16, 12), ur], IMPRINT_TEAL[4])                                    # the lit top facet
+    c.poly([ul, (16, 12), (16, 30), ll], IMPRINT_TEAL[3])                               # left face
+    c.poly([(16, 12), ur, lr, (16, 30)], IMPRINT_TEAL[1])                               # right face, in shade
+    c.poly([(16, 22), lr, foot], IMPRINT_TEAL[0])                                       # the shaded foot
+    for y in range(13, 26):                                                             # a thin rim light down the left edge
+        c.set(10, y, IMPRINT_TEAL[4])
+    for y in range(13, 22):                                                             # the ridge catches a little light
+        c.set(16, y, IMPRINT_TEAL[2])
+    for i in range(5):                                                                  # a soft diagonal glint across the left face
+        c.set(12 + i // 2, 15 + i, IMPRINT_TEAL[4])
+    # the constellation: three gold dots joined by a faint line
+    for (x, y) in ((12, 20), (15, 16), (19, 21)):                                      # each dot is a lit 2x2 gold bead
+        c.set(x, y, GOLD[4]); c.set(x + 1, y, GOLD[3]); c.set(x, y + 1, GOLD[3]); c.set(x + 1, y + 1, GOLD[2])
+    c.set(14, 19, IMPRINT_TEAL[4]); c.set(14, 18, IMPRINT_TEAL[2])                      # the faint lines joining them
+    c.set(17, 18, IMPRINT_TEAL[4]); c.set(18, 19, IMPRINT_TEAL[2]); c.set(18, 20, IMPRINT_TEAL[2])
+    # two small bright chips floating off the crystal, as single dots (no plus-shaped sparkle)
+    c.set(26, 6, IMPRINT_TEAL[4]); c.set(27, 7, IMPRINT_TEAL[3]); c.set(5, 24, IMPRINT_TEAL[3])
+    c.outline()
+    return c
+
+
+VOID_VIOLET = ramp('120a24', '2a1650', '5a35a8', '9b78ff', 'e6dcff')
+VOID_GLASS = ramp('07050f', '15102a', '2a2150', '463a7e', '7a6cc0')
+
+
+def voidglass():
+    c = Canvas()
+    # Voidglass: a shard of near-black glass, lit from the upper left, with one violet fracture running through it that glows from inside.
+    top, ul, ll, foot, lr, ur = (17, 2), (9, 11), (10, 23), (15, 30), (23, 21), (24, 10)
+    c.poly([top, ul, (16, 13), ur], VOID_GLASS[4])                                      # the lit top facet
+    c.poly([ul, (16, 13), (15, 30), ll], VOID_GLASS[3])                                 # left face
+    c.poly([(16, 13), ur, lr, (15, 30)], VOID_GLASS[1])                                 # right face, in shade
+    c.poly([(15, 22), lr, foot], VOID_GLASS[0])                                         # the shaded foot
+    for y in range(13, 25):                                                             # a thin rim light down the left edge
+        c.set(10, y, VOID_GLASS[4])
+    # the fracture: a jagged violet seam, bright at its heart, with a faint halo either side
+    seam = [(19, 6), (18, 9), (16, 12), (17, 15), (15, 18), (16, 21), (14, 24), (14, 27)]
+    for (x, y) in seam:
+        c.set(x, y, VOID_VIOLET[3]); c.set(x, y + 1, VOID_VIOLET[3])
+        c.set(x - 1, y, VOID_VIOLET[1]); c.set(x + 1, y, VOID_VIOLET[1])
+    for (x, y) in ((16, 12), (17, 15), (15, 18)):
+        c.set(x, y, VOID_VIOLET[4]); c.set(x, y + 1, VOID_VIOLET[4])
+    # two violet motes drifting off the glass, as single dots
+    c.set(27, 8, VOID_VIOLET[3]); c.set(28, 9, VOID_VIOLET[2]); c.set(5, 22, VOID_VIOLET[2])
+    c.outline()
+    return c
+
+
+STAR_EMBER = ramp('3a1204', '8a3a0a', 'd9822a', 'ffc34d', 'fff2c4')
+STAR_ROCK = ramp('0d0a0c', '211a1c', '3a2e30', '5a4a48', '8a766c')
+
+
+def star_core():
+    c = Canvas()
+    # Star Core: a scorched, cracked shell of fallen rock with the molten heart of the star glowing through it, lit from the upper left.
+    shell = [(16, 3), (24, 7), (28, 15), (26, 24), (18, 29), (9, 26), (4, 17), (8, 8)]
+    c.poly(shell, STAR_ROCK[2])
+    c.poly([(16, 3), (8, 8), (4, 17), (12, 14), (16, 9)], STAR_ROCK[4])                 # the lit upper-left plates
+    c.poly([(4, 17), (9, 26), (18, 29), (14, 21), (11, 17)], STAR_ROCK[1])              # the shaded underside
+    c.poly([(18, 29), (26, 24), (28, 15), (21, 20)], STAR_ROCK[0])
+    # the molten heart showing through a split in the shell
+    c.disc(16, 16, 6, STAR_EMBER[1])
+    c.disc(16, 16, 5, STAR_EMBER[2])
+    c.disc(15, 15, 3, STAR_EMBER[3])
+    c.disc(14, 14, 1, STAR_EMBER[4])
+    for (x, y) in ((16, 9), (17, 10), (22, 12), (23, 13), (21, 22), (20, 23), (10, 21), (11, 22)):   # cracks leaking light
+        c.set(x, y, STAR_EMBER[2]); c.set(x + 1, y, STAR_EMBER[1])
+    # sparks thrown off the core
+    c.set(27, 5, STAR_EMBER[3]); c.set(28, 4, STAR_EMBER[4]); c.set(5, 5, STAR_EMBER[2]); c.set(29, 27, STAR_EMBER[2])
+    c.outline()
+    return c
+
+
 ICONS = {
     'resonance_dust': resonance_dust,
     'facet': facet,
@@ -876,6 +957,9 @@ ICONS = {
     'capture_ticket_rare': lambda: capture_ticket('rare'),
     'capture_ticket_epic': lambda: capture_ticket('epic'),
     'capture_ticket_legendary': lambda: capture_ticket('legendary'),
+    'imprint_shard': imprint_shard,
+    'voidglass': voidglass,
+    'star_core': star_core,
 }
 
 

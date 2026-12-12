@@ -17,5 +17,6 @@ public final class ScoutNet {
         com.ascensionlib.web.GuideWeb.register();
         com.ascensionlib.craft.CraftNet.register();
         com.ascensionlib.fusion.FusionNet.register();
+        com.ascensionlib.constellation.ConstellationNet.register();
     }
 }

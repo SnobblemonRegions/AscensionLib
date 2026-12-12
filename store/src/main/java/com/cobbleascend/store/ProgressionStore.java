@@ -80,6 +80,8 @@ public final class ProgressionStore implements AutoCloseable {
     private final ProfileV1Codec codec;
     private final Connection db;
     private byte[] wildSecret;
+    private final ImprintRules imprintRules = ImprintRules.defaults();
+    private final StarRules starRules = StarRules.defaults();
 
     private ProgressionStore(Path file, RankedRules rules, UUID authorityId, Options options, Connection db) {
         this.file = file;
@@ -253,6 +255,11 @@ public final class ProgressionStore implements AutoCloseable {
             createAltarTable();
             // The Professor's Requests: extra tables with no version bump, like the ones above.
             createProfessorTables();
+            // Imprints: likewise an extra table with no version bump; an older build never reads it.
+            createImprintsTable();
+            // Stars: the crafted stars set in a Pokemon's constellation sockets; likewise an extra table with no version bump.
+            createStarsTable();
+            createStarItemsTable();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -394,6 +401,57 @@ public final class ProgressionStore implements AutoCloseable {
                         fuse_operation_id TEXT NOT NULL,
                         price TEXT NOT NULL,
                         bonded_at INTEGER NOT NULL) STRICT""");
+        }
+    }
+
+    private void createImprintsTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS imprints(
+                        pokemon_id TEXT NOT NULL,
+                        slot_id TEXT NOT NULL,
+                        imprint_id TEXT NOT NULL,
+                        tier INTEGER NOT NULL CHECK(tier BETWEEN 1 AND 5),
+                        rolled_value INTEGER NOT NULL CHECK(rolled_value BETWEEN 0 AND 100),
+                        definition_version INTEGER NOT NULL CHECK(definition_version >= 1),
+                        pity_misses INTEGER NOT NULL CHECK(pity_misses >= 0),
+                        operation_id TEXT NOT NULL,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY(pokemon_id, slot_id)) STRICT""");
+        }
+    }
+
+    private void createStarsTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS stars(
+                        pokemon_id TEXT NOT NULL,
+                        socket TEXT NOT NULL CHECK(socket IN ('when', 'then', 'twist', 'crown')),
+                        star_id TEXT NOT NULL,
+                        corruption TEXT CHECK(corruption IS NULL OR corruption IN ('warped', 'inverted', 'ascended', 'destroyed')),
+                        variant_id TEXT,
+                        definition_version INTEGER NOT NULL CHECK(definition_version >= 1),
+                        operation_id TEXT NOT NULL,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY(pokemon_id, socket)) STRICT""");
+        }
+    }
+
+    /**
+     * The ledger of star items. A star in a player's inventory is only an item; this row is what makes it real, so a copy of the item (a dupe, a
+     * restored backup) finds the row already used and does nothing. Same idea as a voucher's batch.
+     */
+    private void createStarItemsTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS star_items(
+                        item_id TEXT PRIMARY KEY,
+                        star_id TEXT NOT NULL,
+                        state TEXT NOT NULL CHECK(state IN ('minted', 'used')),
+                        used_on TEXT,
+                        minted_operation TEXT NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        used_at INTEGER) STRICT""");
         }
     }
 
@@ -864,6 +922,385 @@ public final class ProgressionStore implements AutoCloseable {
             updateProfile(next, profile.revision());
             saveWallet(playerId, before, after);
             return new Fresh(Kind.HAUNT, playerId, pokemonId, next, after, cost, 0).moved(cost, Map.of(), drawn.id());
+        });
+    }
+
+    // ---- imprints: prestige traits, several per Pokemon (docs/IMPRINTS-DESIGN.md) ---------------------------------------
+
+    /** Mixed into the seed so an Imprint roll never shares a draw with a Haunting or any other roll made under the same operation ID. */
+    private static final long IMPRINT_SEED_SALT = 0x1F3D5B79A2C4E680L;
+
+    /** The Imprints this Pokemon holds, by slot. Empty before its first prestige. */
+    public synchronized List<ImprintSlot> imprints(UUID pokemonId) {
+        return read(() -> loadImprints(pokemonId));
+    }
+
+    /** Every Pokemon that holds Imprints, for the battle payload and the guide: one small query. */
+    public synchronized Map<UUID, List<ImprintSlot>> imprintedPokemon() {
+        return read(() -> {
+            var out = new LinkedHashMap<UUID, List<ImprintSlot>>();
+            try (var statement = db.createStatement(); var rows = statement.executeQuery(
+                    "SELECT pokemon_id, slot_id, imprint_id, tier, rolled_value, definition_version, pity_misses FROM imprints ORDER BY pokemon_id, slot_id")) {
+                while (rows.next()) {
+                    out.computeIfAbsent(UUID.fromString(rows.getString(1)), id -> new ArrayList<>()).add(imprintOf(rows, 2));
+                }
+            }
+            return out;
+        });
+    }
+
+    private static ImprintSlot imprintOf(ResultSet rows, int first) throws SQLException {
+        return new ImprintSlot(rows.getString(first), rows.getString(first + 1), rows.getInt(first + 2), rows.getInt(first + 3),
+                rows.getInt(first + 4), rows.getInt(first + 5));
+    }
+
+    private List<ImprintSlot> loadImprints(UUID pokemonId) throws SQLException {
+        var out = new ArrayList<ImprintSlot>();
+        try (var statement = db.prepareStatement("SELECT pokemon_id, slot_id, imprint_id, tier, rolled_value, definition_version, pity_misses"
+                + " FROM imprints WHERE pokemon_id = ? ORDER BY slot_id")) {
+            statement.setString(1, pokemonId.toString());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) out.add(imprintOf(rows, 2));
+            }
+        }
+        return out;
+    }
+
+    /** Replaces every Imprint row of a Pokemon with {@code slots}, inside the caller's transaction. */
+    private void saveImprints(UUID pokemonId, List<ImprintSlot> slots, UUID operationId) throws SQLException {
+        try (var delete = db.prepareStatement("DELETE FROM imprints WHERE pokemon_id = ?")) {
+            delete.setString(1, pokemonId.toString());
+            delete.executeUpdate();
+        }
+        try (var insert = db.prepareStatement("INSERT INTO imprints(pokemon_id, slot_id, imprint_id, tier, rolled_value, definition_version,"
+                + " pity_misses, operation_id, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            for (var slot : slots) {
+                insert.setString(1, pokemonId.toString());
+                insert.setString(2, slot.slotId());
+                insert.setString(3, slot.imprintId());
+                insert.setInt(4, slot.tier());
+                insert.setInt(5, slot.rolledValue());
+                insert.setInt(6, slot.definitionVersion());
+                insert.setInt(7, slot.pityMisses());
+                insert.setString(8, operationId.toString());
+                insert.setLong(9, options.clock().millis());
+                insert.executeUpdate();
+            }
+        }
+    }
+
+    private static RandomGenerator imprintRandom(UUID operationId, UUID pokemonId) {
+        return new SplittableRandom(Hauntings.seed(operationId, pokemonId) ^ IMPRINT_SEED_SALT);
+    }
+
+    /**
+     * The free Imprint a prestige grants when it unlocks a new slot (ranks 1, 3, 6 and 10), rolled at that rank's tier ceiling. Server-driven: no
+     * player or wallet. In one transaction: the Pokemon must have a profile, the Imprint is drawn from a seed made of the operation ID and the
+     * Pokemon (so a retry lands on the same one) and recorded, and the profile revision advances so every cache of it refreshes. A rank that unlocks
+     * nothing, or whose slot is already filled (a second operation for the same prestige), is refused with {@code NOTHING_TO_GRANT} and changes nothing.
+     * The caller passes the prestige rank it just read from the Pokemon; the operation does not know where it comes from.
+     */
+    public synchronized Outcome grantImprint(UUID operationId, UUID pokemonId, int newPrestigeRank) {
+        Objects.requireNonNull(pokemonId);
+        return run(operationId, "IMPRINT_GRANT|" + pokemonId + "|" + newPrestigeRank, () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var held = loadImprints(pokemonId);
+            var granted = imprintRules.grantOnPrestige(newPrestigeRank, held, imprintRandom(operationId, pokemonId)).orElseThrow(
+                    () -> new CraftException(CraftException.Reason.NOTHING_TO_GRANT, "Prestige rank " + newPrestigeRank + " grants no new Imprint"));
+            var next = new ArrayList<>(held);
+            next.add(granted);
+            next.sort(Comparator.comparingInt(ImprintSlot::index));
+            imprintRules.validate(newPrestigeRank, next);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveImprints(pokemonId, next, operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            return new Fresh(Kind.GRANT_IMPRINT, null, pokemonId, bumped, null, Map.of(), 0).moved(Map.of(), Map.of(),
+                    granted.imprintId() + " tier " + granted.tier());
+        });
+    }
+
+    /**
+     * Rerolls every Imprint of a Pokemon except an optionally locked one, for Imprint Shards: two per tier of its ceiling, doubled to lock one. In one
+     * transaction: the Pokemon must have a profile and Imprints, the wallet revision the caller saw must still hold, the shards are debited, the new
+     * Imprints are drawn from a seed made of the operation ID and the Pokemon (a retry lands on the same set) and recorded, and the profile revision
+     * advances. A refusal (no Imprint, nothing to lock, too few shards) changes nothing and costs nothing. Craft locks and ownership are checked by the
+     * caller; read the result with {@link #imprints}.
+     *
+     * @param lockedSlotId the one slot to keep as it is, or null
+     */
+    public synchronized Outcome rerollImprints(UUID operationId, UUID playerId, UUID pokemonId, int prestigeRank, String lockedSlotId,
+                                               long expectedWalletRevision) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(pokemonId);
+        String fingerprint = "IMPRINT_REROLL|" + playerId + "|" + pokemonId + "|" + prestigeRank + "|" + (lockedSlotId == null ? "" : lockedSlotId)
+                + "|" + expectedWalletRevision;
+        return run(operationId, fingerprint, () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var before = loadWallet(playerId);
+            if (expectedWalletRevision != CraftRequest.ANY_REVISION && before.revision() != expectedWalletRevision)
+                throw new StoreException(Code.STALE_WALLET, "Wallet changed since it was shown");
+            var rolled = imprintRules.reroll(prestigeRank, loadImprints(pokemonId), lockedSlotId, imprintRandom(operationId, pokemonId));
+            imprintRules.validate(prestigeRank, rolled.slots());
+            var cost = Map.of(MaterialId.IMPRINT_SHARD, rolled.cost());
+            var after = before.debit(cost);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveImprints(pokemonId, rolled.slots(), operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            saveWallet(playerId, before, after);
+            return new Fresh(Kind.REROLL_IMPRINTS, playerId, pokemonId, bumped, after, cost, 0).moved(cost, Map.of(),
+                    rolled.pitySlots().isEmpty() ? "" : "pity " + String.join(",", rolled.pitySlots()));
+        });
+    }
+
+    // ---- stars: crafted stars set in a Pokemon's constellation sockets (Season Design Bible, "Stars") ----------------------
+
+    /** Mixed into the seed so a corruption never shares a draw with an Imprint roll or a Haunting made under the same operation ID. */
+    private static final long STAR_SEED_SALT = 0x6B8E1D3F57A92C04L;
+
+    /** The seed source a caller uses to corrupt a star that is still an item, so a retried operation lands on the same outcome. */
+    public static RandomGenerator starRandom(UUID operationId, UUID subjectId) {
+        return new SplittableRandom(Hauntings.seed(operationId, subjectId) ^ STAR_SEED_SALT);
+    }
+
+    public StarRules starRules() { return starRules; }
+
+    /** The stars set in this Pokemon's sockets. Empty before it has any. */
+    public synchronized StarLayout stars(UUID pokemonId) {
+        return read(() -> loadStars(pokemonId));
+    }
+
+    /** Every Pokemon that has stars set, for the battle payload and the guide: one small query. */
+    public synchronized Map<UUID, StarLayout> starredPokemon() {
+        return read(() -> {
+            var grouped = new LinkedHashMap<UUID, Map<StarSocket, Star>>();
+            try (var statement = db.createStatement(); var rows = statement.executeQuery(
+                    "SELECT pokemon_id, socket, star_id, corruption, variant_id FROM stars ORDER BY pokemon_id, socket")) {
+                while (rows.next()) {
+                    grouped.computeIfAbsent(UUID.fromString(rows.getString(1)), id -> new EnumMap<>(StarSocket.class))
+                            .put(StarSocket.parse(rows.getString(2)), starOf(rows, 3));
+                }
+            }
+            var out = new LinkedHashMap<UUID, StarLayout>();
+            grouped.forEach((id, map) -> out.put(id, new StarLayout(map)));
+            return out;
+        });
+    }
+
+    private static Star starOf(ResultSet rows, int first) throws SQLException {
+        String corruption = rows.getString(first + 1);
+        return new Star(rows.getString(first), corruption == null ? null : Corruption.valueOf(corruption.toUpperCase(java.util.Locale.ROOT)),
+                rows.getString(first + 2));
+    }
+
+    private StarLayout loadStars(UUID pokemonId) throws SQLException {
+        var map = new EnumMap<StarSocket, Star>(StarSocket.class);
+        try (var statement = db.prepareStatement("SELECT socket, star_id, corruption, variant_id FROM stars WHERE pokemon_id = ?")) {
+            statement.setString(1, pokemonId.toString());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) map.put(StarSocket.parse(rows.getString(1)), starOf(rows, 2));
+            }
+        }
+        return new StarLayout(map);
+    }
+
+    /** Replaces every star row of a Pokemon with {@code layout}, inside the caller's transaction. */
+    private void saveStars(UUID pokemonId, StarLayout layout, UUID operationId) throws SQLException {
+        try (var delete = db.prepareStatement("DELETE FROM stars WHERE pokemon_id = ?")) {
+            delete.setString(1, pokemonId.toString());
+            delete.executeUpdate();
+        }
+        try (var insert = db.prepareStatement("INSERT INTO stars(pokemon_id, socket, star_id, corruption, variant_id, definition_version,"
+                + " operation_id, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)")) {
+            for (var entry : layout.stars().entrySet()) {
+                insert.setString(1, pokemonId.toString());
+                insert.setString(2, entry.getKey().id());
+                insert.setString(3, entry.getValue().definitionId());
+                insert.setString(4, entry.getValue().corruption() == null ? null : entry.getValue().corruption().id());
+                insert.setString(5, entry.getValue().variantId());
+                insert.setInt(6, starRules.catalogVersion());
+                insert.setString(7, operationId.toString());
+                insert.setLong(8, options.clock().millis());
+                insert.executeUpdate();
+            }
+        }
+    }
+
+    /**
+     * Sets a star into the socket its kind fits. Server-driven for the item it came from: the caller has already taken the star item from the
+     * player. In one transaction: the Pokemon must have a profile, the socket must be open at {@code prestigeRank} and free of a working star,
+     * and the profile revision advances. A refusal changes nothing, so the caller gives the item back.
+     */
+    public synchronized Outcome placeStar(UUID operationId, UUID pokemonId, int prestigeRank, Star star) {
+        Objects.requireNonNull(pokemonId);
+        Objects.requireNonNull(star);
+        String fingerprint = "STAR_PLACE|" + pokemonId + "|" + prestigeRank + "|" + star.definitionId() + "|" + star.corruption() + "|" + star.variantId();
+        return run(operationId, fingerprint, () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var next = starRules.place(prestigeRank, loadStars(pokemonId), star);
+            starRules.validate(prestigeRank, next);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveStars(pokemonId, next, operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            return new Fresh(Kind.PLACE_STAR, null, pokemonId, bumped, null, Map.of(), 0).moved(Map.of(), Map.of(), star.definitionId());
+        });
+    }
+
+    /** Pries the star out of a socket. The star is destroyed: nothing comes back, and the socket is empty. */
+    public synchronized Outcome pryStar(UUID operationId, UUID pokemonId, StarSocket socket) {
+        Objects.requireNonNull(pokemonId);
+        Objects.requireNonNull(socket);
+        return run(operationId, "STAR_PRY|" + pokemonId + "|" + socket.id(), () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var held = loadStars(pokemonId);
+            var next = starRules.pry(held, socket);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveStars(pokemonId, next, operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            return new Fresh(Kind.PRY_STAR, null, pokemonId, bumped, null, Map.of(), 0).moved(Map.of(), Map.of(), held.get(socket).definitionId());
+        });
+    }
+
+    /** The id of the star item a mint with this operation ID makes, so the caller (and a replay) knows it without asking the store. */
+    public static UUID starItemId(UUID operationId) {
+        return UUID.nameUUIDFromBytes(("star_item|" + operationId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Records a new star item in the ledger: one unused row for {@link #starItemId}. The caller then hands the player the item; a crash in between
+     * leaves an unclaimed row that nobody holds and that harms nothing. Idempotent per operation ID.
+     */
+    public synchronized Outcome mintStarItem(UUID operationId, String starId) {
+        Objects.requireNonNull(starId);
+        starRules.star(starId);                                                    // an unknown star is refused before anything is written
+        return run(operationId, "STAR_MINT|" + starId, () -> {
+            try (var insert = db.prepareStatement("INSERT INTO star_items(item_id, star_id, state, minted_operation, created_at) VALUES(?, ?, 'minted', ?, ?)")) {
+                insert.setString(1, starItemId(operationId).toString());
+                insert.setString(2, starId);
+                insert.setString(3, operationId.toString());
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
+            return new Fresh(Kind.MINT_STAR, null, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), starId);
+        });
+    }
+
+    /**
+     * Crafts a star at the crafting table. The cores are the voucher items in the grid, so they come out of those batches and not out of the
+     * wallet: {@code batches} is how many units each batch gives up, and together they must be exactly the star's cost. A batch that is unknown,
+     * is not Star Cores or has too few units outstanding (a duplicated or already deposited stack) refuses the whole craft. The star's ledger row
+     * for {@link #starItemId} is written in the same transaction. Idempotent per operation ID.
+     */
+    public synchronized Outcome craftStarItem(UUID operationId, UUID playerId, String starId, Map<UUID, Long> batches) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(starId);
+        long cores = starRules.craftCores(starId);                                 // an unknown star is refused before anything is written
+        var taken = new TreeMap<>(batches);
+        if (taken.values().stream().anyMatch(units -> units < 1) || taken.values().stream().mapToLong(Long::longValue).sum() != cores)
+            throw new CraftException(CraftException.Reason.INVALID_AMOUNT, "That star takes " + cores + " Star Cores");
+        return run(operationId, "STAR_CRAFT|" + playerId + "|" + starId + "|" + taken, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            for (var entry : taken.entrySet()) {
+                var batch = voucher(entry.getKey()).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
+                if (batch.material() != MaterialId.STAR_CORE)
+                    throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "That voucher is not Star Cores");
+                if (batch.outstanding() < entry.getValue())
+                    throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "Those Star Cores were already used");
+                try (var update = db.prepareStatement("UPDATE vouchers SET outstanding = outstanding - ? WHERE batch_id = ?")) {
+                    update.setLong(1, entry.getValue());
+                    update.setString(2, entry.getKey().toString());
+                    update.executeUpdate();
+                }
+            }
+            try (var insert = db.prepareStatement("INSERT INTO star_items(item_id, star_id, state, minted_operation, created_at) VALUES(?, ?, 'minted', ?, ?)")) {
+                insert.setString(1, starItemId(operationId).toString());
+                insert.setString(2, starId);
+                insert.setString(3, operationId.toString());
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
+            var spent = Map.of(MaterialId.STAR_CORE, cores);
+            return new Fresh(Kind.CRAFT_STAR, playerId, null, null, loadWallet(playerId), spent, 0).moved(spent, Map.of(), starId);
+        });
+    }
+
+    /** The star a ledger row stands for, or empty when the item id is unknown or already used (an unknown id is a forgery or a copy). */
+    public synchronized java.util.Optional<String> unusedStarItem(UUID itemId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT star_id FROM star_items WHERE item_id = ? AND state = 'minted'")) {
+                statement.setString(1, itemId.toString());
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() ? java.util.Optional.of(rows.getString(1)) : java.util.Optional.<String>empty();
+                }
+            }
+        });
+    }
+
+    /**
+     * Sets the star a ledger row stands for into its socket, and marks the row used, in one transaction. A refusal (socket closed or filled, the
+     * Pokemon not prestiged) changes nothing and leaves the row unused, so the caller keeps the item. A row that is unknown or already used is refused
+     * with STAR_ITEM_SPENT: that is how a duplicated item is stopped. The caller removes the item from the inventory after this returns.
+     */
+    public synchronized Outcome placeStarItem(UUID operationId, UUID itemId, UUID pokemonId, int prestigeRank) {
+        Objects.requireNonNull(itemId);
+        Objects.requireNonNull(pokemonId);
+        return run(operationId, "STAR_PLACE_ITEM|" + itemId + "|" + pokemonId + "|" + prestigeRank, () -> {
+            String starId;
+            try (var statement = db.prepareStatement("SELECT star_id FROM star_items WHERE item_id = ? AND state = 'minted'")) {
+                statement.setString(1, itemId.toString());
+                try (var rows = statement.executeQuery()) {
+                    if (!rows.next()) throw new CraftException(CraftException.Reason.STAR_ITEM_SPENT, "This star item was already used or is not real");
+                    starId = rows.getString(1);
+                }
+            }
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var star = Star.plain(starId);
+            var next = starRules.place(prestigeRank, loadStars(pokemonId), star);
+            starRules.validate(prestigeRank, next);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveStars(pokemonId, next, operationId);
+            try (var used = db.prepareStatement("UPDATE star_items SET state = 'used', used_on = ?, used_at = ? WHERE item_id = ? AND state = 'minted'")) {
+                used.setString(1, pokemonId.toString());
+                used.setLong(2, options.clock().millis());
+                used.setString(3, itemId.toString());
+                if (used.executeUpdate() != 1) throw new CraftException(CraftException.Reason.STAR_ITEM_SPENT, "This star item was already used");
+            }
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            return new Fresh(Kind.PLACE_STAR, null, pokemonId, bumped, null, Map.of(), 0).moved(Map.of(), Map.of(), starId);
+        });
+    }
+
+    /**
+     * Corrupts the star set in a socket, once, for one Voidglass from the player's wallet. In one transaction the Voidglass is debited (too few
+     * refuses and costs nothing), the outcome is drawn from a seed made of the operation ID and the Pokemon (a retry lands on the same result) and
+     * recorded; a destroyed star stays in the socket as a husk. Read the result with {@link #stars}.
+     */
+    public synchronized Outcome corruptStar(UUID operationId, UUID playerId, UUID pokemonId, int prestigeRank, StarSocket socket) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(pokemonId);
+        Objects.requireNonNull(socket);
+        return run(operationId, "STAR_CORRUPT|" + playerId + "|" + pokemonId + "|" + socket.id(), () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var held = loadStars(pokemonId);
+            var star = held.get(socket);
+            if (star == null) throw new CraftException(CraftException.Reason.STAR_SOCKET_EMPTY, "The " + socket.id() + " socket is empty");
+            var result = starRules.corrupt(star, starRandom(operationId, pokemonId));
+            var next = held.with(socket, result.star());
+            starRules.validate(prestigeRank, next);
+            var before = loadWallet(playerId);
+            var cost = Map.of(MaterialId.VOIDGLASS, 1L);
+            var after = before.debit(cost);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveStars(pokemonId, next, operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            saveWallet(playerId, before, after);
+            return new Fresh(Kind.CORRUPT_STAR, playerId, pokemonId, bumped, after, cost, 0).moved(cost, Map.of(),
+                    star.definitionId() + " " + result.outcome().id());
         });
     }
 

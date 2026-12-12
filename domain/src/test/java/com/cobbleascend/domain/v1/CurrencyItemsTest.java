@@ -14,7 +14,12 @@ class CurrencyItemsTest {
             "minecraft:firework_star",
             // The serums (Field Research): only ever crafting ingredients; no right-click use, not furnace fuel, not a brewing ingredient (dragon's
             // breath was ruled out: Cobblemon brews it into an Ability Capsule, so a serum voucher could have been turned into one).
-            "minecraft:popped_chorus_fruit", "minecraft:rabbit_hide", "minecraft:turtle_scute");
+            "minecraft:popped_chorus_fruit", "minecraft:rabbit_hide", "minecraft:turtle_scute",
+            // Voidglass: a crafting ingredient only (wind charges); no right-click use, not fuel, not a brewing ingredient.
+            "minecraft:breeze_rod",
+            // Star Core: only a crafting ingredient (arrows, flint and steel); no right-click use, not fuel, not a brewing ingredient.
+            "minecraft:flint",
+            "minecraft:quartz");
 
     @Test void everyItemHasARarityThatExistsAndTheTiersAreOrderedByValue() {
         for (var spec : CurrencyItems.all().values()) {

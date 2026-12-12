@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/breeze_rod"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 8127
+      },
+      "model": "ascensionlib:item/voidglass"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 9127
+      },
+      "model": "ascensionlib:item/voidglass_voucher"
+    }
+  ]
+}

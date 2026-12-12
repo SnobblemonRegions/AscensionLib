@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": 1,
+  "status": "first pass: wording and odds are placeholders to tune on the rig; see the Season Design Bible, Stars section",
+  "rules": {
+    "socketUnlockRanks": [1, 1, 6, 10],
+    "corruptionWeights": { "warped": 40, "inverted": 25, "ascended": 10, "destroyed": 25 },
+    "craftCost": {"when": 4, "then": 4, "twist": 8, "crown": 8},
+    "craftItems": {"on_knockout": "minecraft:iron_sword", "on_switch_in": "minecraft:ender_pearl", "on_low_hp": "minecraft:glowstone_dust",
+      "set_rain": "cobblemon:water_stone", "speed_up": "minecraft:sugar", "wipe_boosts": "minecraft:feather", "heal_small": "minecraft:golden_apple",
+      "pass_on": "minecraft:lead", "echo": "minecraft:amethyst_shard", "second_fire": "minecraft:nether_star"}
+  },
+  "stars": [
+    {
+      "id": "on_knockout", "name": "Knockout", "socket": "when", "family": "tempo", "phrase": "I score a knockout",
+      "variants": [
+        { "id": "on_knockout_warped", "kind": "warped", "phrase": "any Pokemon on the field is knocked out, mine included" },
+        { "id": "on_knockout_inverted", "kind": "inverted", "phrase": "one of my teammates is knocked out" },
+        { "id": "on_knockout_ascended", "kind": "ascended", "phrase": "anyone scores a knockout" }
+      ]
+    },
+    {
+      "id": "on_switch_in", "name": "Arrival", "socket": "when", "family": "pivot", "phrase": "I switch in",
+      "variants": [
+        { "id": "on_switch_in_warped", "kind": "warped", "phrase": "I switch in or out" },
+        { "id": "on_switch_in_inverted", "kind": "inverted", "phrase": "the foe switches in" },
+        { "id": "on_switch_in_ascended", "kind": "ascended", "phrase": "any Pokemon switches in" }
+      ]
+    },
+    {
+      "id": "on_low_hp", "name": "Last Light", "socket": "when", "family": "recovery", "phrase": "I drop below half HP",
+      "variants": [
+        { "id": "on_low_hp_warped", "kind": "warped", "phrase": "I drop below three quarters of my HP" },
+        { "id": "on_low_hp_inverted", "kind": "inverted", "phrase": "the foe drops below half HP" },
+        { "id": "on_low_hp_ascended", "kind": "ascended", "phrase": "anyone drops below half HP" }
+      ]
+    },
+    {
+      "id": "set_rain", "name": "Rainfall", "socket": "then", "family": "weather", "phrase": "it starts raining",
+      "variants": [
+        { "id": "set_rain_warped", "kind": "warped", "phrase": "it starts raining hard, and I lose 10% of my HP" },
+        { "id": "set_rain_inverted", "kind": "inverted", "phrase": "the weather clears" },
+        { "id": "set_rain_ascended", "kind": "ascended", "phrase": "it rains until I leave the field" }
+      ]
+    },
+    {
+      "id": "speed_up", "name": "Quickening", "socket": "then", "family": "tempo", "phrase": "I gain a Speed boost",
+      "variants": [
+        { "id": "speed_up_warped", "kind": "warped", "phrase": "I gain two Speed boosts and lose a Defense boost" },
+        { "id": "speed_up_inverted", "kind": "inverted", "phrase": "the foe loses a Speed boost" },
+        { "id": "speed_up_ascended", "kind": "ascended", "phrase": "my whole team gains a Speed boost" }
+      ]
+    },
+    {
+      "id": "wipe_boosts", "name": "Clear Skies", "socket": "then", "family": "pivot", "phrase": "the foe's stat boosts are wiped",
+      "variants": [
+        { "id": "wipe_boosts_warped", "kind": "warped", "phrase": "every stat boost on the field is wiped, mine too" },
+        { "id": "wipe_boosts_inverted", "kind": "inverted", "phrase": "my own stat drops are wiped" },
+        { "id": "wipe_boosts_ascended", "kind": "ascended", "phrase": "the foe's stat boosts become drops" }
+      ]
+    },
+    {
+      "id": "heal_small", "name": "Second Wind", "socket": "then", "family": "recovery", "phrase": "I recover 8% of my HP",
+      "variants": [
+        { "id": "heal_small_warped", "kind": "warped", "phrase": "I recover 16% of my HP and lose a Defense boost" },
+        { "id": "heal_small_inverted", "kind": "inverted", "phrase": "the foe loses 8% of its HP" },
+        { "id": "heal_small_ascended", "kind": "ascended", "phrase": "I recover 8% of my HP and my team recovers 4%" }
+      ]
+    },
+    {
+      "id": "pass_on", "name": "Handed Down", "socket": "twist", "family": "pivot", "phrase": "and my next teammate inherits it",
+      "variants": [
+        { "id": "pass_on_warped", "kind": "warped", "phrase": "and my next teammate inherits it, and so does the foe's" },
+        { "id": "pass_on_inverted", "kind": "inverted", "phrase": "but only my next teammate gets it, not me" },
+        { "id": "pass_on_ascended", "kind": "ascended", "phrase": "and every teammate inherits it" }
+      ]
+    },
+    {
+      "id": "echo", "name": "Echo", "socket": "twist", "family": "tempo", "phrase": "and it happens again next turn",
+      "variants": [
+        { "id": "echo_warped", "kind": "warped", "phrase": "and it happens twice more, costing me 10% of my HP each time" },
+        { "id": "echo_inverted", "kind": "inverted", "phrase": "but it happens a turn late instead" },
+        { "id": "echo_ascended", "kind": "ascended", "phrase": "and it happens every turn while I stay in" }
+      ]
+    },
+    {
+      "id": "second_fire", "name": "Second Fire", "socket": "crown", "family": "tempo", "phrase": "and it can fire a second time in a battle",
+      "variants": [
+        { "id": "second_fire_warped", "kind": "warped", "phrase": "and it can fire three times, costing me 20% of my HP after the first" },
+        { "id": "second_fire_inverted", "kind": "inverted", "phrase": "and it fires once more, for the foe" },
+        { "id": "second_fire_ascended", "kind": "ascended", "phrase": "and it fires every time it can" }
+      ]
+    }
+  ]
+}
