@@ -186,15 +186,15 @@ class StarStoreTest {
         assertEquals(Optional.of("on_knockout"), store.unusedStarItem(item));
         assertTrue(store.mintStarItem(mintOp, "on_knockout").replayed(), "a replayed mint makes no second row");
 
-        store.placeStarItem(UUID.randomUUID(), item, pokemon, 1);
+        store.placeStarItem(UUID.randomUUID(), PLAYER, item, pokemon, 1);
         assertEquals(Star.plain("on_knockout"), store.stars(pokemon).get(StarSocket.WHEN));
         assertTrue(store.unusedStarItem(item).isEmpty(), "the row is used");
 
         store.pryStar(UUID.randomUUID(), pokemon, StarSocket.WHEN);
-        var copy = assertThrows(CraftException.class, () -> store.placeStarItem(UUID.randomUUID(), item, pokemon, 1));
+        var copy = assertThrows(CraftException.class, () -> store.placeStarItem(UUID.randomUUID(), PLAYER, item, pokemon, 1));
         assertEquals(Reason.STAR_ITEM_SPENT, copy.reason(), "a copy of a used item does nothing");
         assertTrue(store.stars(pokemon).isEmpty());
-        var forged = assertThrows(CraftException.class, () -> store.placeStarItem(UUID.randomUUID(), UUID.randomUUID(), pokemon, 1));
+        var forged = assertThrows(CraftException.class, () -> store.placeStarItem(UUID.randomUUID(), PLAYER, UUID.randomUUID(), pokemon, 1));
         assertEquals(Reason.STAR_ITEM_SPENT, forged.reason());
     }
 
@@ -204,7 +204,7 @@ class StarStoreTest {
         store.mintStarItem(mintOp, "set_rain");
         var item = ProgressionStore.starItemId(mintOp);
         store.placeStar(UUID.randomUUID(), pokemon, 1, Star.plain("set_rain"));
-        var refused = assertThrows(CraftException.class, () -> store.placeStarItem(UUID.randomUUID(), item, pokemon, 1));
+        var refused = assertThrows(CraftException.class, () -> store.placeStarItem(UUID.randomUUID(), PLAYER, item, pokemon, 1));
         assertEquals(Reason.STAR_SOCKET_FILLED, refused.reason());
         assertEquals(Optional.of("set_rain"), store.unusedStarItem(item), "the item is still good");
         assertThrows(CraftException.class, () -> store.mintStarItem(UUID.randomUUID(), "nope"));
@@ -228,7 +228,7 @@ class StarStoreTest {
         var batch = voucher(store, MaterialId.STAR_CORE, 6);
         long inWallet = store.wallet(PLAYER).balance(MaterialId.STAR_CORE);
         var op = UUID.randomUUID();
-        assertEquals(Kind.CRAFT_STAR, store.craftStarItem(op, PLAYER, "on_knockout", Map.of(batch, 4L)).kind());
+        assertEquals(Kind.CRAFT_STAR, store.craftStarItem(op, PLAYER, "Carson", "on_knockout", Map.of(batch, 4L)).kind());
         assertEquals(2L, outstanding(store, batch));
         assertEquals(inWallet, store.wallet(PLAYER).balance(MaterialId.STAR_CORE));
         assertEquals(Optional.of("on_knockout"), store.unusedStarItem(ProgressionStore.starItemId(op)));
@@ -239,8 +239,8 @@ class StarStoreTest {
         var first = voucher(store, MaterialId.STAR_CORE, 3);
         var second = voucher(store, MaterialId.STAR_CORE, 5);
         var op = UUID.randomUUID();
-        store.craftStarItem(op, PLAYER, "on_knockout", Map.of(first, 3L, second, 1L));
-        assertTrue(store.craftStarItem(op, PLAYER, "on_knockout", Map.of(first, 3L, second, 1L)).replayed());
+        store.craftStarItem(op, PLAYER, "Carson", "on_knockout", Map.of(first, 3L, second, 1L));
+        assertTrue(store.craftStarItem(op, PLAYER, "Carson", "on_knockout", Map.of(first, 3L, second, 1L)).replayed());
         assertEquals(0L, outstanding(store, first));
         assertEquals(4L, outstanding(store, second));
     }
@@ -253,7 +253,7 @@ class StarStoreTest {
         var taken = one.compareTo(two) < 0 ? one : two;
         var refused = taken.equals(one) ? two : one;
         assertEquals(Reason.INSUFFICIENT_FUNDS, assertThrows(CraftException.class,
-                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "on_knockout", Map.of(taken, 1L, refused, 3L))).reason());
+                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "Carson", "on_knockout", Map.of(taken, 1L, refused, 3L))).reason());
         assertEquals(2L, outstanding(store, taken), "a refused craft costs nothing");
         assertEquals(2L, outstanding(store, refused));
     }
@@ -266,17 +266,54 @@ class StarStoreTest {
         // a duplicated stack claims more than the batch holds, after a good batch in the same craft
         var more = voucher(store, MaterialId.STAR_CORE, 3);
         assertEquals(Reason.INSUFFICIENT_FUNDS, assertThrows(CraftException.class,
-                () -> store.craftStarItem(op, PLAYER, "on_knockout", Map.of(good, 3L, more, 1L))).reason());
+                () -> store.craftStarItem(op, PLAYER, "Carson", "on_knockout", Map.of(good, 3L, more, 1L))).reason());
         // a cheap voucher whose item was forged to look like a core
         assertEquals(Reason.INSUFFICIENT_FUNDS, assertThrows(CraftException.class,
-                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "on_knockout", Map.of(dust, 4L))).reason());
+                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "Carson", "on_knockout", Map.of(dust, 4L))).reason());
         assertEquals(Code.UNKNOWN_VOUCHER, assertThrows(StoreException.class,
-                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "on_knockout", Map.of(UUID.randomUUID(), 4L))).code());
+                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "Carson", "on_knockout", Map.of(UUID.randomUUID(), 4L))).code());
         assertEquals(Reason.INVALID_AMOUNT, assertThrows(CraftException.class,
-                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "on_knockout", Map.of(more, 3L))).reason());
+                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "Carson", "on_knockout", Map.of(more, 3L))).reason());
         assertEquals(2L, outstanding(store, good));
         assertEquals(3L, outstanding(store, more));
         assertEquals(9L, outstanding(store, dust));
         assertEquals(Optional.empty(), store.unusedStarItem(ProgressionStore.starItemId(op)));
+    }
+
+    private static final UUID OTHER = UUID.fromString("0b0b0b0b-1111-4222-8333-444455556666");
+
+    @Test void craftingPutsTheStarInTheCraftersBookAndOnlyTheFirstCrafterIsFirst() {
+        var store = stocked();
+        var cores = voucher(store, MaterialId.STAR_CORE, 8);
+        assertEquals(Set.of(), store.starBook(PLAYER));
+        store.craftStarItem(UUID.randomUUID(), PLAYER, "Carson", "on_knockout", Map.of(cores, 4L));
+        store.craftStarItem(UUID.randomUUID(), OTHER, "Robin", "on_knockout", Map.of(cores, 4L));     // vouchers are bearer items
+        assertEquals(Set.of("on_knockout"), store.starBook(PLAYER));
+        assertEquals(Set.of("on_knockout"), store.starBook(OTHER));
+        assertEquals(new ProgressionStore.FirstFound(PLAYER, "Carson"), store.starFirsts().get("on_knockout"));
+        store.close();
+        var reopened = open(Faults.NONE);
+        assertEquals(Set.of("on_knockout"), reopened.starBook(PLAYER));
+        assertEquals("Carson", reopened.starFirsts().get("on_knockout").playerName());
+    }
+
+    @Test void settingAStarFillsTheBookButNobodyIsFirstUntilOneIsCrafted() {
+        var store = stocked();
+        var mint = UUID.randomUUID();
+        store.mintStarItem(mint, "on_knockout");
+        store.placeStarItem(UUID.randomUUID(), PLAYER, ProgressionStore.starItemId(mint), pokemon, 1);
+        assertEquals(Set.of("on_knockout"), store.starBook(PLAYER));
+        assertEquals(Map.of(), store.starFirsts());
+    }
+
+    @Test void aRefusedCraftOrPlacementFindsNothing() {
+        var store = stocked();
+        var cores = voucher(store, MaterialId.STAR_CORE, 2);
+        assertThrows(CraftException.class, () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "Carson", "on_knockout", Map.of(cores, 4L)));
+        var mint = UUID.randomUUID();
+        store.mintStarItem(mint, "echo");     // a Twist star: its socket is closed at rank 1
+        assertThrows(CraftException.class, () -> store.placeStarItem(UUID.randomUUID(), PLAYER, ProgressionStore.starItemId(mint), pokemon, 1));
+        assertEquals(Set.of(), store.starBook(PLAYER));
+        assertEquals(Map.of(), store.starFirsts());
     }
 }

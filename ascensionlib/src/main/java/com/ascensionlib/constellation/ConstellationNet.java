@@ -120,14 +120,19 @@ public final class ConstellationNet {
         var odds = new ArrayList<ConstellationPayloads.Odd>();
         rules.corruptionOdds().forEach((outcome, chance) -> odds.add(new ConstellationPayloads.Odd(outcome.id(), Math.round(chance * 10) / 10.0)));
         long voidglass = service.store().wallet(player.getUUID()).balance(MaterialId.VOIDGLASS);
+        var book = service.store().starBook(player.getUUID());
+        var firsts = service.store().starFirsts();
         var recipes = new ArrayList<ConstellationPayloads.Recipe>();
-        for (var star : rules.stars())
+        for (var star : rules.stars()) {
+            if (!book.contains(star.id())) continue;          // a recipe the player has not found never leaves the server
+            var first = firsts.get(star.id());
             recipes.add(new ConstellationPayloads.Recipe(star.id(), star.name(), star.family(), star.socket().id(), star.phrase(),
-                    rules.craftCores(star.id()), rules.craftItem(star.id())));
+                    rules.craftCores(star.id()), rules.craftItem(star.id()), first == null ? "" : first.playerName()));
+        }
         return new ConstellationPayloads.View(pokemon.getUuid().toString(), pokemon.getDisplayName(false).getString(),
                 pokemon.getSpecies().getResourceIdentifier().toString(), new ArrayList<>(pokemon.getAspects()), pokemon.getLevel(), rank, sockets,
                 rule.isPresent(), rule.map(r -> r.sentence()).orElse(""), items, voidglass, odds, message, recipes,
-                service.store().wallet(player.getUUID()).balance(MaterialId.STAR_CORE));
+                service.store().wallet(player.getUUID()).balance(MaterialId.STAR_CORE), rules.stars().size());
     }
 
     /** The changes the page can ask for. Each is one store transaction, bounded in rate, and re-checked here whatever the page says. */

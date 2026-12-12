@@ -34,7 +34,7 @@ The 23 built-in effects the sheet leans on (taunt, encore, substitute, leech see
 |--:|---|---|---|:-:|
 | 0 | Land the crafting-table and drag work | Commit and push to AscensionLib PR 39 and SnobbleGUIOverhaul PR 71 | Both PRs hold it | S |
 | 1 | Engine as data (**built**) | The ten stars rebuilt as data, `ext-ascensionlib-stars.js`, triggers read from the log, bosses recognised from the raid format | Existing star tests pass unchanged; a table-driven star test runs in singles and raid format | L |
-| 2 | Secrets and discovery | "Unknown star" preview, discovery record, "first found by", Recipes sheet showing only what you have found | A modified client learns nothing about an unfound star | M |
+| 2 | Secrets and discovery (**built**) | "Unknown star" preview, discovery record, "first found by", Recipes sheet showing only what you have found | A modified client learns nothing about an unfound star | M |
 | 3 | Batch A: 40 stars | Damage, status and stat triggers; boosts, weather, terrain, status effects | 160 behaviours tested | L |
 | 4 | Batch B: 31 stars | Move-kind triggers; field effects, hazards, substitute, taunt and the like | 124 behaviours tested | L |
 | 5 | Batch C: 19 stars | Effects that change the rules of a battle, and the five new Crowns | 76 behaviours tested | L |
@@ -42,6 +42,8 @@ The 23 built-in effects the sheet leans on (taunt, encore, substitute, leech see
 | 7 | Balance and play test | Rare-item gating, power tuning, rig session | Your in-game pass | M |
 
 Each batch adds catalog entries, behaviour and tests together, so every batch can be played when it lands.
+
+**Before batch A:** the Recipes sheet holds ten cards. With more than ten stars a player could find more than it shows, so it needs paging, or the star book (phase 6) comes first.
 
 ### Which star is in which batch
 
@@ -72,6 +74,7 @@ Crown: Undying, Sovereign, Chorus, Dragon's Due, Perpetual.
 |---|---|
 | Reading recipes from the preview item | No name, effect, family colour or star id on an unfound preview |
 | Reading recipes from the page data | The server leaves unfound stars' items and effects out |
+| Reading recipes from the public repository | **Open:** the catalog and these documents list every recipe |
 | Trying every item for free | **Accepted:** it shows which items are recipes, not what they make |
 | Two players finding one star at once | "First found by" is written inside the craft's own transaction |
 | Stars setting each other off forever | The existing limits stay (40 firings a battle, chains two deep) |

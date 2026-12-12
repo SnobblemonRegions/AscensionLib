@@ -44,7 +44,7 @@ Pokemon, so a retried operation lands on the same result.
 
 Stars are crafted at a vanilla crafting table: the star's own item in the middle, Star Core vouchers around it (withdraw them from
 the AscensionDex Wallet tab; a withdrawal takes the usual fee). The result slot shows a preview;
-clicking it crafts. Nothing is a registered recipe, so auto-crafters cannot make stars. Costs and items are in `design/star-catalog.json`
+clicking it crafts. Until the star is in the player's book the preview reads "Unknown Star" (see Discovery). Nothing is a registered recipe, so auto-crafters cannot make stars. Costs and items are in `design/star-catalog.json`
 (`rules.craftCost`, `rules.craftItems`), first-pass values to tune:
 
 | Socket | Cores | Shape | Stars and their middle item |
@@ -61,6 +61,19 @@ The design asks for Imprint Shards as well as a core; a grid has no room for the
 - The cores come out of their voucher batches, checked in the store: a duplicated stack, or a cheap voucher forged to look like a core, is refused
   and nothing is consumed.
 - The preview cannot be picked up by any click; a click with nowhere to put the star (full cursor, full inventory) does nothing.
+
+## Discovery
+
+Recipes are secrets. A player's **star book** (`star_book` table) holds the stars they have crafted or set, and only those recipes are shown to
+them. `star_firsts` keeps who crafted each star first; setting one never counts. Both are written inside the craft's or placement's own
+transaction. The crafter is told in chat when a star is new to their book or has never been made before.
+
+- The crafting preview of an unfound star carries no name, effect, family colour or star id.
+- The page is sent only the recipes in the player's book, plus how many stars exist. Its Recipes sheet shows a card per found star (with who
+  made it first), a card counting what is left, and, for an empty book, how to find one. It holds ten cards.
+- A star's name and effect still show where the player already holds it: a star item, or a socket on their Pokemon (a traded one included).
+- **Accepted:** trying items at a table shows which of them make *a* star, not which star. Craft cost shows the socket kind.
+- **Not covered:** the catalog is in the public repository, so a player who reads it knows every recipe.
 
 ## In battle (`ext-ascensionlib-stars.js`)
 

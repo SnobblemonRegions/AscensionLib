@@ -37,6 +37,8 @@ import org.slf4j.LoggerFactory;
  * writes the star's ledger row in one store transaction, then consumes the grid and hands the star over. Nothing is registered as a recipe, so no
  * auto-crafter can make one.
  *
+ * <p>Recipes are secrets: until the star is in the player's book, the preview names nothing about it (no name, effect, family colour or id).
+ *
  * <p>All calls are on the server thread.
  */
 public final class StarCrafting {
@@ -54,7 +56,8 @@ public final class StarCrafting {
         if (service == null) return;
         var definition = match(service, grid.getItems()).orElse(null);
         if (definition == null) return;
-        var preview = preview(definition, service.starRules().craftCores(definition.id()));
+        boolean found = service.store().starBook(player.getUUID()).contains(definition.id());
+        var preview = preview(found ? definition : null, service.starRules().craftCores(definition.id()));
         result.setItem(0, preview);
         menu.setRemoteSlot(0, preview);
         player.connection.send(new ClientboundContainerSetSlotPacket(menu.containerId, menu.incrementStateId(), 0, preview));
@@ -91,6 +94,9 @@ public final class StarCrafting {
             used.add(GRID_FIRST + i);
             WalletItems.parse(cells.get(i)).ifPresent(core -> batches.merge(core.batch(), 1L, Long::sum));
         }
+        // read before the craft writes them, so the player can be told what is new
+        boolean newToBook = !service.store().starBook(player.getUUID()).contains(definition.id());
+        boolean firstEver = !service.store().starFirsts().containsKey(definition.id());
         UUID itemId;
         try {
             itemId = service.craftStar(player, definition.id(), batches, UUID.randomUUID());
@@ -108,6 +114,8 @@ public final class StarCrafting {
         else if (toKey) inventory.setItem(button, star);
         else if (!inventory.add(star)) player.drop(star, false);
         LOG.info("Player {} crafted star item {} ({}) at a crafting table", player.getUUID(), itemId, definition.id());
+        if (firstEver) player.sendSystemMessage(Component.literal("[Star] You are the first to make the " + definition.name() + " Star."));
+        else if (newToBook) player.sendSystemMessage(Component.literal("[Star] The " + definition.name() + " Star is now in your star book."));
     }
 
     private static Optional<StarDefinition> match(ProfileService service, List<ItemStack> grid) {
@@ -124,16 +132,19 @@ public final class StarCrafting {
         return stack.getComponentsPatch().isEmpty() ? BuiltInRegistries.ITEM.getKey(stack.getItem()).toString() : "#other";
     }
 
+    /** The stand-in shown in the result slot; {@code definition} is null for a star the player has not found. */
     private static ItemStack preview(StarDefinition definition, int cores) {
         var stack = new ItemStack(Items.NETHER_STAR);
         var tag = new CompoundTag();
-        tag.putString(PREVIEW_KEY, definition.id());
+        tag.putBoolean(PREVIEW_KEY, true);          // a marker only: item data reaches the client
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         var plain = Style.EMPTY.withItalic(false);
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(definition.name() + " Star")
-                .withStyle(plain.withColor(TextColor.fromRgb(StarItems.familyColor(definition.family())))));
+        var name = definition == null ? Component.literal("Unknown Star").withStyle(plain.withColor(net.minecraft.ChatFormatting.GRAY))
+                : Component.literal(definition.name() + " Star").withStyle(plain.withColor(TextColor.fromRgb(StarItems.familyColor(definition.family()))));
+        stack.set(DataComponents.CUSTOM_NAME, name);
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal(definition.phrase()).withStyle(plain.withColor(net.minecraft.ChatFormatting.WHITE)),
+                Component.literal(definition == null ? "Not in your star book yet." : definition.phrase())
+                        .withStyle(plain.withColor(net.minecraft.ChatFormatting.WHITE)),
                 Component.literal("Click to craft. Uses " + cores + " Star Cores.").withStyle(plain.withColor(net.minecraft.ChatFormatting.YELLOW)))));
         return stack;
     }

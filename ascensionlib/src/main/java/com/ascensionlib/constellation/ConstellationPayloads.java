@@ -26,19 +26,23 @@ public final class ConstellationPayloads {
     /** A star item the player carries: what the page lets them drag into the socket it fits ({@code socket}). */
     public record Item(String itemId, String starId, String name, String family, String socket, String phrase) {}
 
-    /** How a star is crafted at a crafting table: {@code item} in the middle and {@code cores} Star Core vouchers around it. */
-    public record Recipe(String starId, String name, String family, String socket, String phrase, int cores, String item) {}
+    /**
+     * How a star is crafted at a crafting table: {@code item} in the middle and {@code cores} Star Core vouchers around it. {@code firstBy} is
+     * the name of the first player to make it, empty when nobody has crafted it yet.
+     */
+    public record Recipe(String starId, String name, String family, String socket, String phrase, int cores, String item, String firstBy) {}
 
     /** One corruption outcome and its chance in percent, so the page can show the exact odds before anything is spent. */
     public record Odd(String outcome, double percent) {}
 
     /**
      * Server to page. {@code rank} 0 means the Pokemon has never prestiged. {@code sentence} is the rule the working stars make, empty when
-     * {@code hasRule} is false (a rule needs a star in both When and Then).
+     * {@code hasRule} is false (a rule needs a star in both When and Then). {@code recipes} holds only the stars in this player's book, of
+     * {@code starCount} in the catalog: the rest are secrets and are not sent.
      */
     public record View(String pokemonId, String name, String speciesId, List<String> aspects, int level, int rank, List<Socket> sockets,
                        boolean hasRule, String sentence, List<Item> items, long voidglass, List<Odd> odds, String message,
-                       List<Recipe> recipes, long starCores) {}
+                       List<Recipe> recipes, long starCores, int starCount) {}
 
     /**
      * Server to page: how a confirmed change ended. {@code kind} is pry, place or corrupt; {@code socket} and {@code starName} say which star;

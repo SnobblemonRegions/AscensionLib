@@ -430,7 +430,7 @@ public final class ProfileService {
      */
     public UUID craftStar(ServerPlayer player, String starId, java.util.Map<UUID, Long> batches, UUID operationId) {
         try {
-            store.craftStarItem(operationId, player.getUUID(), starId, batches);
+            store.craftStarItem(operationId, player.getUUID(), player.getGameProfile().getName(), starId, batches);
         } catch (CraftException exception) {
             throw starRefusal(exception);
         }
@@ -454,7 +454,7 @@ public final class ProfileService {
     public StarLayout placeStarItem(ServerPlayer player, Pokemon pokemon, UUID itemId, UUID operationId) {
         int rank = starTarget(player, pokemon);
         try {
-            var outcome = store.placeStarItem(operationId, itemId, pokemon.getUuid(), rank);
+            var outcome = store.placeStarItem(operationId, player.getUUID(), itemId, pokemon.getUuid(), rank);
             return finishStarChange(pokemon, outcome.profile(), "placement");
         } catch (CraftException exception) {
             throw starRefusal(exception);

@@ -260,6 +260,7 @@ public final class ProgressionStore implements AutoCloseable {
             // Stars: the crafted stars set in a Pokemon's constellation sockets; likewise an extra table with no version bump.
             createStarsTable();
             createStarItemsTable();
+            createStarBookTables();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -452,6 +453,24 @@ public final class ProgressionStore implements AutoCloseable {
                         minted_operation TEXT NOT NULL,
                         created_at INTEGER NOT NULL,
                         used_at INTEGER) STRICT""");
+        }
+    }
+
+    /** What each player has found, and who made each star first. A recipe is shown only to a player whose book holds its star. */
+    private void createStarBookTables() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS star_book(
+                        player_id TEXT NOT NULL,
+                        star_id TEXT NOT NULL,
+                        found_at INTEGER NOT NULL,
+                        PRIMARY KEY(player_id, star_id)) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS star_firsts(
+                        star_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        player_name TEXT NOT NULL,
+                        found_at INTEGER NOT NULL) STRICT""");
         }
     }
 
@@ -1194,8 +1213,9 @@ public final class ProgressionStore implements AutoCloseable {
      * is not Star Cores or has too few units outstanding (a duplicated or already deposited stack) refuses the whole craft. The star's ledger row
      * for {@link #starItemId} is written in the same transaction. Idempotent per operation ID.
      */
-    public synchronized Outcome craftStarItem(UUID operationId, UUID playerId, String starId, Map<UUID, Long> batches) {
+    public synchronized Outcome craftStarItem(UUID operationId, UUID playerId, String playerName, String starId, Map<UUID, Long> batches) {
         Objects.requireNonNull(playerId);
+        Objects.requireNonNull(playerName);
         Objects.requireNonNull(starId);
         long cores = starRules.craftCores(starId);                                 // an unknown star is refused before anything is written
         var taken = new TreeMap<>(batches);
@@ -1222,8 +1242,54 @@ public final class ProgressionStore implements AutoCloseable {
                 insert.setLong(4, options.clock().millis());
                 insert.executeUpdate();
             }
+            writeStarBook(playerId, starId);
+            try (var first = db.prepareStatement("INSERT OR IGNORE INTO star_firsts(star_id, player_id, player_name, found_at) VALUES(?, ?, ?, ?)")) {
+                first.setString(1, starId);
+                first.setString(2, playerId.toString());
+                first.setString(3, playerName);
+                first.setLong(4, options.clock().millis());
+                first.executeUpdate();
+            }
             var spent = Map.of(MaterialId.STAR_CORE, cores);
             return new Fresh(Kind.CRAFT_STAR, playerId, null, null, loadWallet(playerId), spent, 0).moved(spent, Map.of(), starId);
+        });
+    }
+
+    /** Adds a star to a player's book. Only for use inside an operation, so the finding commits with what earned it. */
+    private void writeStarBook(UUID playerId, String starId) throws SQLException {
+        try (var insert = db.prepareStatement("INSERT OR IGNORE INTO star_book(player_id, star_id, found_at) VALUES(?, ?, ?)")) {
+            insert.setString(1, playerId.toString());
+            insert.setString(2, starId);
+            insert.setLong(3, options.clock().millis());
+            insert.executeUpdate();
+        }
+    }
+
+    /** The stars in a player's book: the ones they have crafted or set. */
+    public synchronized Set<String> starBook(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT star_id FROM star_book WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                var found = new java.util.HashSet<String>();
+                try (var rows = statement.executeQuery()) { while (rows.next()) found.add(rows.getString(1)); }
+                return Set.copyOf(found);
+            }
+        });
+    }
+
+    /** Who made a star first. The name is kept as it was then. */
+    public record FirstFound(UUID playerId, String playerName) {}
+
+    /** The first crafter of every star anyone has made, by star id. */
+    public synchronized Map<String, FirstFound> starFirsts() {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT star_id, player_id, player_name FROM star_firsts")) {
+                var firsts = new java.util.HashMap<String, FirstFound>();
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) firsts.put(rows.getString(1), new FirstFound(UUID.fromString(rows.getString(2)), rows.getString(3)));
+                }
+                return Map.copyOf(firsts);
+            }
         });
     }
 
@@ -1244,10 +1310,11 @@ public final class ProgressionStore implements AutoCloseable {
      * Pokemon not prestiged) changes nothing and leaves the row unused, so the caller keeps the item. A row that is unknown or already used is refused
      * with STAR_ITEM_SPENT: that is how a duplicated item is stopped. The caller removes the item from the inventory after this returns.
      */
-    public synchronized Outcome placeStarItem(UUID operationId, UUID itemId, UUID pokemonId, int prestigeRank) {
+    public synchronized Outcome placeStarItem(UUID operationId, UUID playerId, UUID itemId, UUID pokemonId, int prestigeRank) {
+        Objects.requireNonNull(playerId);
         Objects.requireNonNull(itemId);
         Objects.requireNonNull(pokemonId);
-        return run(operationId, "STAR_PLACE_ITEM|" + itemId + "|" + pokemonId + "|" + prestigeRank, () -> {
+        return run(operationId, "STAR_PLACE_ITEM|" + playerId + "|" + itemId + "|" + pokemonId + "|" + prestigeRank, () -> {
             String starId;
             try (var statement = db.prepareStatement("SELECT star_id FROM star_items WHERE item_id = ? AND state = 'minted'")) {
                 statement.setString(1, itemId.toString());
@@ -1268,6 +1335,7 @@ public final class ProgressionStore implements AutoCloseable {
                 used.setString(3, itemId.toString());
                 if (used.executeUpdate() != 1) throw new CraftException(CraftException.Reason.STAR_ITEM_SPENT, "This star item was already used");
             }
+            writeStarBook(playerId, starId);                                        // setting one is finding it, though never a first
             var bumped = profile.bumped();
             updateProfile(bumped, profile.revision());
             return new Fresh(Kind.PLACE_STAR, null, pokemonId, bumped, null, Map.of(), 0).moved(Map.of(), Map.of(), starId);
