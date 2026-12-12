@@ -26,6 +26,44 @@ class StarRulesTest {
     }
 
     @Test
+    void aStarCostsFourOrEightCoresByTheSocketItFits() {
+        assertEquals(4, rules.craftCores("on_knockout"));
+        assertEquals(4, rules.craftCores("set_rain"));
+        assertEquals(8, rules.craftCores("pass_on"));
+        assertEquals(8, rules.craftCores("second_fire"));
+        assertEquals(CraftException.Reason.UNKNOWN_STAR, reasonOf(() -> rules.craftCores("nope")));
+    }
+
+    private static List<String> grid(String middle, Integer... cores) {
+        var cells = new ArrayList<>(Collections.nCopies(9, ""));
+        for (int i : cores) cells.set(i, StarRules.CORE_CELL);
+        cells.set(4, middle);
+        return cells;
+    }
+
+    @Test
+    void theMiddleItemPicksTheStarAndTheCoresMakeItsShape() {
+        assertEquals(Optional.of("on_knockout"), rules.matchRecipe(grid("minecraft:iron_sword", 1, 3, 5, 7)));
+        assertEquals(Optional.of("pass_on"), rules.matchRecipe(grid("minecraft:lead", 0, 1, 2, 3, 5, 6, 7, 8)));
+        for (var star : rules.stars()) {
+            var cells = StarRules.coreCells(rules.craftCores(star.id())).toArray(Integer[]::new);
+            assertEquals(Optional.of(star.id()), rules.matchRecipe(grid(rules.craftItem(star.id()), cells)), star.id());
+        }
+    }
+
+    @Test
+    void aWrongShapeAStrayItemOrNoMiddleItemMakesNothing() {
+        assertEquals(Optional.empty(), rules.matchRecipe(grid("minecraft:iron_sword", 1, 3, 5)));                  // a core short
+        assertEquals(Optional.empty(), rules.matchRecipe(grid("minecraft:iron_sword", 0, 1, 2, 3, 5, 6, 7, 8)));   // the ring is for eight
+        assertEquals(Optional.empty(), rules.matchRecipe(grid("minecraft:lead", 1, 3, 5, 7)));
+        assertEquals(Optional.empty(), rules.matchRecipe(grid("minecraft:flint", 1, 3, 5, 7)));
+        assertEquals(Optional.empty(), rules.matchRecipe(grid("", 1, 3, 5, 7)));
+        var stray = new ArrayList<>(grid("minecraft:sugar", 1, 3, 5, 7));
+        stray.set(0, "minecraft:dirt");
+        assertEquals(Optional.empty(), rules.matchRecipe(stray));
+    }
+
+    @Test
     void everyStarHasAWrittenVersionOfEveryKindOfCorruption() {
         for (var star : rules.stars())
             for (var kind : Corruption.CHANGES) assertFalse(star.variantsOf(kind).isEmpty(), star.id() + " " + kind);
@@ -43,16 +81,16 @@ class StarRulesTest {
         var all = new ArrayList<>(rules.stars());
         var noCrown = all.stream().filter(s -> s.socket() != StarSocket.CROWN).toList();
         var weights = Map.of(Corruption.WARPED, 1, Corruption.INVERTED, 1, Corruption.ASCENDED, 1, Corruption.DESTROYED, 1);
-        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, noCrown, List.of(1, 1, 6, 10), weights));
+        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, noCrown, List.of(1, 1, 6, 10), weights, rules.craftCoresBySocket(), rules.craftItems()));
         var twice = new ArrayList<>(all);
         twice.add(all.get(0));
-        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, twice, List.of(1, 1, 6, 10), weights));
+        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, twice, List.of(1, 1, 6, 10), weights, rules.craftCoresBySocket(), rules.craftItems()));
     }
 
     @Test
     void theFirstPrestigeMustOpenBothWhenAndThen() {
         var weights = Map.of(Corruption.WARPED, 1, Corruption.INVERTED, 1, Corruption.ASCENDED, 1, Corruption.DESTROYED, 1);
-        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, List.copyOf(rules.stars()), List.of(1, 3, 6, 10), weights));
+        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, List.copyOf(rules.stars()), List.of(1, 3, 6, 10), weights, rules.craftCoresBySocket(), rules.craftItems()));
     }
 
     @Test

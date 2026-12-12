@@ -424,6 +424,19 @@ public final class ProfileService {
         }
     }
 
+    /**
+     * Crafts one star from the Star Core voucher units taken from a crafting grid ({@code batches}: batch id to units) and returns the new item's
+     * id. Refusals change nothing. {@link com.ascensionlib.constellation.StarCrafting} consumes the grid and hands the item over.
+     */
+    public UUID craftStar(ServerPlayer player, String starId, java.util.Map<UUID, Long> batches, UUID operationId) {
+        try {
+            store.craftStarItem(operationId, player.getUUID(), starId, batches);
+        } catch (CraftException exception) {
+            throw starRefusal(exception);
+        }
+        return com.cobbleascend.store.ProgressionStore.starItemId(operationId);
+    }
+
     /** Records a new star item in the ledger and returns its item id. The caller hands the player the item. */
     public UUID mintStarItem(String starId, UUID operationId) {
         try {

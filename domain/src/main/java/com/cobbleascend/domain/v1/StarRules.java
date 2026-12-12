@@ -20,6 +20,11 @@ public final class StarRules {
     private final Map<String, StarDefinition> stars;
     private final List<Integer> socketUnlockRanks;
     private final Map<Corruption, Integer> corruptionWeights;
+    private final Map<StarSocket, Integer> craftCores;
+    private final Map<String, String> craftItems;
+
+    /** A Star Core in a crafting grid, as {@link #matchRecipe} reads it; an empty cell is "" and a plain item is its id. */
+    public static final String CORE_CELL = "#core";
 
     /** What a corruption did: the star as it is now, and the outcome. */
     public record Corrupted(Star star, Corruption outcome) {}
@@ -30,7 +35,8 @@ public final class StarRules {
      */
     public record ActiveRule(String whenId, String thenId, String twistId, String crownId, String sentence) {}
 
-    public StarRules(int catalogVersion, List<StarDefinition> definitions, List<Integer> socketUnlockRanks, Map<Corruption, Integer> corruptionWeights) {
+    public StarRules(int catalogVersion, List<StarDefinition> definitions, List<Integer> socketUnlockRanks, Map<Corruption, Integer> corruptionWeights,
+                     Map<StarSocket, Integer> craftCores, Map<String, String> craftItems) {
         if (catalogVersion < 1) throw new IllegalArgumentException("Invalid catalog version");
         this.catalogVersion = catalogVersion;
         var map = new LinkedHashMap<String, StarDefinition>();
@@ -58,6 +64,15 @@ public final class StarRules {
             weights.put(outcome, weight);
         }
         this.corruptionWeights = Collections.unmodifiableMap(weights);
+        for (var socket : StarSocket.values()) {
+            Integer cores = craftCores.get(socket);
+            if (cores == null || (cores != 4 && cores != 8))
+                throw new IllegalArgumentException("A star takes 4 or 8 cores, the two shapes a crafting grid has room for: " + socket.id());
+        }
+        this.craftCores = Collections.unmodifiableMap(new EnumMap<>(craftCores));
+        if (!craftItems.keySet().equals(map.keySet())) throw new IllegalArgumentException("Every star needs its own item for the middle of the grid");
+        if (new HashSet<>(craftItems.values()).size() != craftItems.size()) throw new IllegalArgumentException("Two stars share a crafting item");
+        this.craftItems = Map.copyOf(craftItems);
     }
 
     public static StarRules defaults() { return parse(resource("star-catalog.json")); }
@@ -66,13 +81,19 @@ public final class StarRules {
         Json.keys(catalog, Set.of("schemaVersion", "catalogVersion", "rules", "stars"), Set.of("status"));
         if (Json.integer(catalog.get("schemaVersion")) != 1) throw new IllegalArgumentException("Unknown star catalog schema");
         var rules = Json.object(catalog.get("rules"));
-        Json.keys(rules, Set.of("socketUnlockRanks", "corruptionWeights"), Set.of());
+        Json.keys(rules, Set.of("socketUnlockRanks", "corruptionWeights", "craftCost", "craftItems"), Set.of());
         var ranks = new ArrayList<Integer>();
         for (var item : Json.array(rules.get("socketUnlockRanks"))) ranks.add(Json.integer(item));
         var weightsJson = Json.object(rules.get("corruptionWeights"));
         Json.keys(weightsJson, Set.of("warped", "inverted", "ascended", "destroyed"), Set.of());
         var weights = new EnumMap<Corruption, Integer>(Corruption.class);
         for (var outcome : Corruption.values()) weights.put(outcome, Json.integer(weightsJson.get(outcome.id())));
+        var costsJson = Json.object(rules.get("craftCost"));
+        Json.keys(costsJson, Set.of("when", "then", "twist", "crown"), Set.of());
+        var costs = new EnumMap<StarSocket, Integer>(StarSocket.class);
+        for (var socket : StarSocket.values()) costs.put(socket, Json.integer(costsJson.get(socket.id())));
+        var items = new LinkedHashMap<String, String>();
+        for (var entry : Json.object(rules.get("craftItems")).entrySet()) items.put(entry.getKey(), Json.string(entry.getValue()));
         var definitions = new ArrayList<StarDefinition>();
         for (var element : Json.array(catalog.get("stars"))) {
             var entry = Json.object(element);
@@ -87,7 +108,7 @@ public final class StarRules {
             definitions.add(new StarDefinition(Json.string(entry.get("id")), Json.string(entry.get("name")),
                     StarSocket.parse(Json.string(entry.get("socket"))), Json.string(entry.get("family")), Json.string(entry.get("phrase")), variants));
         }
-        return new StarRules(Json.integer(catalog.get("catalogVersion")), definitions, ranks, weights);
+        return new StarRules(Json.integer(catalog.get("catalogVersion")), definitions, ranks, weights, costs, items);
     }
 
     private static Corruption kind(String id) {
@@ -113,6 +134,36 @@ public final class StarRules {
         var result = stars.get(id);
         if (result == null) throw new CraftException(CraftException.Reason.UNKNOWN_STAR, "Unknown star: " + id);
         return result;
+    }
+
+    public Map<StarSocket, Integer> craftCoresBySocket() { return craftCores; }
+    public Map<String, String> craftItems() { return craftItems; }
+
+    /** How many Star Cores this star takes. */
+    public int craftCores(String starId) { return craftCores.get(star(starId).socket()); }
+
+    /** The item that goes in the middle of the grid for this star. */
+    public String craftItem(String starId) {
+        star(starId);
+        return craftItems.get(starId);
+    }
+
+    /** Which of the nine grid cells (row by row, the middle is 4) hold cores: a plus for 4, the whole ring for 8. */
+    public static List<Integer> coreCells(int cores) { return cores == 4 ? List.of(1, 3, 5, 7) : List.of(0, 1, 2, 3, 5, 6, 7, 8); }
+
+    /** The star a 3x3 crafting grid makes: its item in the middle, cores in exactly its shape and nothing anywhere else. */
+    public Optional<String> matchRecipe(List<String> grid) {
+        if (grid.size() != 9) return Optional.empty();
+        for (var entry : craftItems.entrySet()) {
+            if (!entry.getValue().equals(grid.get(4))) continue;
+            var cells = coreCells(craftCores(entry.getKey()));
+            for (int i = 0; i < 9; i++) {
+                if (i == 4) continue;
+                if (!grid.get(i).equals(cells.contains(i) ? CORE_CELL : "")) return Optional.empty();
+            }
+            return Optional.of(entry.getKey());
+        }
+        return Optional.empty();
     }
 
     // ---- sockets -------------------------------------------------------------------------------------------------

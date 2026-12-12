@@ -1,8 +1,8 @@
 # Stars: sockets, crafted stars and corruption (domain, store, commands and battle effects built)
 
 Status (2026-12-11): the domain rules, a first-pass catalog, the store, the `/ascend star` commands and the in-battle engine are built and unit-tested;
-the engine is tested against the real Showdown simulator. **Not built:** meteor events and the celestial bosses that drop cores, a way for players to craft stars (admins mint them for now)
-showing sockets, and trading. The numbers and wording in `design/star-catalog.json` are placeholders to tune on the rig.
+the engine is tested against the real Showdown simulator. **Not built:** 
+a star trading screen (star items trade like any item). The numbers and wording in `design/star-catalog.json` are placeholders to tune on the rig.
 Source design: the Snobblemon Season Design Bible (Claude Doc), section "Stars: sockets, meteors and corruption". Stars replace the random-roll
 Imprints as the season's build layer; Imprints stay in the code until the owner decides to remove them.
 
@@ -37,8 +37,30 @@ Pokemon, so a retried operation lands on the same result.
 - `stars` table keyed by Pokemon and socket (extra table, no schema version bump). Operations `placeStar`, `pryStar`, `corruptStar` (kinds
   `PLACE_STAR`, `PRY_STAR`, `CORRUPT_STAR`), each one transaction under an operation ID, crash-safe like the Imprint operations.
 - **Voidglass** is a wallet material (`MaterialId.VOIDGLASS`, tradable as vouchers like the others, base item breeze rod, own art). `corruptStar` debits one inside the corruption's own transaction, so a refusal costs nothing and a crash cannot lose or duplicate it.
-- **Star items** are Nether Stars carrying `ascensionlib_star: {item, star}`. The store's `star_items` ledger is what makes one real: `placeStarItem` sets the star and marks the row used in one transaction, so a copied item finds the row used and is refused (`STAR_ITEM_SPENT`). The item leaves the inventory only after the store commits. A star item is tradable until set; it cannot be right-clicked, only used from the Constellation page. Admins mint one with `/ascend admin star give <star>`.
+- **Star items** are Nether Stars carrying `ascensionlib_star: {item, star}`. The store's `star_items` ledger is what makes one real: `placeStarItem` sets the star and marks the row used in one transaction, so a copied item finds the row used and is refused (`STAR_ITEM_SPENT`). The item leaves the inventory only after the store commits. A star item is tradable until set; it cannot be right-clicked, only used from the Constellation page. Players craft one (below); admins mint one with `/ascend admin star give <star>`.
 - `/ascend star` shows a party's sockets and rule. `/ascend admin star give <star>` and `place|pry|corrupt <slot> ...` are op-only, for testing.
+
+## Crafting
+
+Stars are crafted at a vanilla crafting table: the star's own item in the middle, Star Core vouchers around it (withdraw them from
+the AscensionDex Wallet tab; a withdrawal takes the usual fee). The result slot shows a preview;
+clicking it crafts. Nothing is a registered recipe, so auto-crafters cannot make stars. Costs and items are in `design/star-catalog.json`
+(`rules.craftCost`, `rules.craftItems`), first-pass values to tune:
+
+| Socket | Cores | Shape | Stars and their middle item |
+|---|---|---|---|
+| When | 4 | plus | Knockout: iron sword. Arrival: ender pearl. Last Light: glowstone dust |
+| Then | 4 | plus | Rainfall: water stone. Quickening: sugar. Clear Skies: feather. Second Wind: golden apple |
+| Twist | 8 | ring | Handed Down: lead. Echo: amethyst shard |
+| Crown | 8 | ring | Second Fire: nether star |
+
+The design asks for Imprint Shards as well as a core; a grid has no room for them beside the cores and nothing awards them, so they are left out.
+
+- Only an unmodified item counts as the middle item. An enchanted, damaged or renamed item, or another mod item on the same base (a crafted
+  star is a Nether Star), is never eaten.
+- The cores come out of their voucher batches, checked in the store: a duplicated stack, or a cheap voucher forged to look like a core, is refused
+  and nothing is consumed.
+- The preview cannot be picked up by any click; a click with nowhere to put the star (full cursor, full inventory) does nothing.
 
 ## In battle (`ascension-fx.js`, "Stars")
 

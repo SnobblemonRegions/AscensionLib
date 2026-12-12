@@ -4,7 +4,11 @@
   "status": "first pass: wording and odds are placeholders to tune on the rig; see the Season Design Bible, Stars section",
   "rules": {
     "socketUnlockRanks": [1, 1, 6, 10],
-    "corruptionWeights": { "warped": 40, "inverted": 25, "ascended": 10, "destroyed": 25 }
+    "corruptionWeights": { "warped": 40, "inverted": 25, "ascended": 10, "destroyed": 25 },
+    "craftCost": {"when": 4, "then": 4, "twist": 8, "crown": 8},
+    "craftItems": {"on_knockout": "minecraft:iron_sword", "on_switch_in": "minecraft:ender_pearl", "on_low_hp": "minecraft:glowstone_dust",
+      "set_rain": "cobblemon:water_stone", "speed_up": "minecraft:sugar", "wipe_boosts": "minecraft:feather", "heal_small": "minecraft:golden_apple",
+      "pass_on": "minecraft:lead", "echo": "minecraft:amethyst_shard", "second_fire": "minecraft:nether_star"}
   },
   "stars": [
     {

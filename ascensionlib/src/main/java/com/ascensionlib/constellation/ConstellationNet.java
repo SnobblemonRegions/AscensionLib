@@ -120,12 +120,17 @@ public final class ConstellationNet {
         var odds = new ArrayList<ConstellationPayloads.Odd>();
         rules.corruptionOdds().forEach((outcome, chance) -> odds.add(new ConstellationPayloads.Odd(outcome.id(), Math.round(chance * 10) / 10.0)));
         long voidglass = service.store().wallet(player.getUUID()).balance(MaterialId.VOIDGLASS);
+        var recipes = new ArrayList<ConstellationPayloads.Recipe>();
+        for (var star : rules.stars())
+            recipes.add(new ConstellationPayloads.Recipe(star.id(), star.name(), star.family(), star.socket().id(), star.phrase(),
+                    rules.craftCores(star.id()), rules.craftItem(star.id())));
         return new ConstellationPayloads.View(pokemon.getUuid().toString(), pokemon.getDisplayName(false).getString(),
                 pokemon.getSpecies().getResourceIdentifier().toString(), new ArrayList<>(pokemon.getAspects()), pokemon.getLevel(), rank, sockets,
-                rule.isPresent(), rule.map(r -> r.sentence()).orElse(""), items, voidglass, odds, message);
+                rule.isPresent(), rule.map(r -> r.sentence()).orElse(""), items, voidglass, odds, message, recipes,
+                service.store().wallet(player.getUUID()).balance(MaterialId.STAR_CORE));
     }
 
-    /** The three changes the page can ask for. Each is one store transaction, bounded in rate, and re-checked here whatever the page says. */
+    /** The changes the page can ask for. Each is one store transaction, bounded in rate, and re-checked here whatever the page says. */
     private static void change(ServerPlayer player, String kind, String operationId, String pokemonId, String socketId, String itemId) {
         // Every distinct operation id is a store transaction (an fsync): bound how fast one player can submit them.
         if (!RateLimit.allow(player.getUUID(), "constellation.change", 4, 2)) { fail(player, kind, operationId, "Too many requests. Wait a moment."); return; }

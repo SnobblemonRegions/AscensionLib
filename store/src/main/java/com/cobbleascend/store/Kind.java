@@ -14,5 +14,5 @@ public enum Kind {
     /** Imprints (docs/IMPRINTS-DESIGN.md): the free Imprint a prestige grants, and a paid reroll of a Pokemon's Imprints. */
     GRANT_IMPRINT, REROLL_IMPRINTS,
     /** Stars (Season Design Bible): set a crafted star in a socket, pry one out (it is destroyed), corrupt one with a Voidglass. */
-    PLACE_STAR, PRY_STAR, CORRUPT_STAR, MINT_STAR
+    PLACE_STAR, PRY_STAR, CORRUPT_STAR, MINT_STAR, CRAFT_STAR
 }

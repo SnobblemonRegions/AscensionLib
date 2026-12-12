@@ -209,4 +209,61 @@ class StarStoreTest {
         assertEquals(Optional.of("set_rain"), store.unusedStarItem(item), "the item is still good");
         assertThrows(CraftException.class, () -> store.mintStarItem(UUID.randomUUID(), "nope"));
     }
+
+    // ---- crafting ----
+
+    /** Cores as they reach the crafting grid: granted, then withdrawn as one voucher batch. */
+    private UUID voucher(ProgressionStore store, MaterialId material, long amount) {
+        store.grant(UUID.randomUUID(), PLAYER, Map.of(material, amount * 2), "test");
+        var op = UUID.randomUUID();
+        store.mintVoucher(op, PLAYER, material, amount, store.wallet(PLAYER).revision());
+        return store.undeliveredVouchers(PLAYER).stream().filter(v -> v.material() == material && v.outstanding() == amount)
+                .reduce((first, last) -> last).map(v -> { store.markVoucherDelivered(v.batchId()); return v.batchId(); }).orElseThrow();
+    }
+
+    private long outstanding(ProgressionStore store, UUID batch) { return store.voucher(batch).orElseThrow().outstanding(); }
+
+    @Test void craftingAStarTakesTheCoresFromTheVouchersAndLeavesTheWalletAlone() {
+        var store = stocked();
+        var batch = voucher(store, MaterialId.STAR_CORE, 6);
+        long inWallet = store.wallet(PLAYER).balance(MaterialId.STAR_CORE);
+        var op = UUID.randomUUID();
+        assertEquals(Kind.CRAFT_STAR, store.craftStarItem(op, PLAYER, "on_knockout", Map.of(batch, 4L)).kind());
+        assertEquals(2L, outstanding(store, batch));
+        assertEquals(inWallet, store.wallet(PLAYER).balance(MaterialId.STAR_CORE));
+        assertEquals(Optional.of("on_knockout"), store.unusedStarItem(ProgressionStore.starItemId(op)));
+    }
+
+    @Test void coresFromTwoBatchesMakeOneStarAndAReplayTakesThemOnce() {
+        var store = stocked();
+        var first = voucher(store, MaterialId.STAR_CORE, 3);
+        var second = voucher(store, MaterialId.STAR_CORE, 5);
+        var op = UUID.randomUUID();
+        store.craftStarItem(op, PLAYER, "on_knockout", Map.of(first, 3L, second, 1L));
+        assertTrue(store.craftStarItem(op, PLAYER, "on_knockout", Map.of(first, 3L, second, 1L)).replayed());
+        assertEquals(0L, outstanding(store, first));
+        assertEquals(4L, outstanding(store, second));
+    }
+
+    @Test void duplicatedForeignOrShortVouchersCraftNothingAndCostNothing() {
+        var store = stocked();
+        var good = voucher(store, MaterialId.STAR_CORE, 2);
+        var dust = voucher(store, MaterialId.RESONANCE_DUST, 9);
+        var op = UUID.randomUUID();
+        // a duplicated stack claims more than the batch holds, after a good batch in the same craft
+        var more = voucher(store, MaterialId.STAR_CORE, 3);
+        assertEquals(Reason.INSUFFICIENT_FUNDS, assertThrows(CraftException.class,
+                () -> store.craftStarItem(op, PLAYER, "on_knockout", Map.of(good, 3L, more, 1L))).reason());
+        // a cheap voucher whose item was forged to look like a core
+        assertEquals(Reason.INSUFFICIENT_FUNDS, assertThrows(CraftException.class,
+                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "on_knockout", Map.of(dust, 4L))).reason());
+        assertEquals(Code.UNKNOWN_VOUCHER, assertThrows(StoreException.class,
+                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "on_knockout", Map.of(UUID.randomUUID(), 4L))).code());
+        assertEquals(Reason.INVALID_AMOUNT, assertThrows(CraftException.class,
+                () -> store.craftStarItem(UUID.randomUUID(), PLAYER, "on_knockout", Map.of(more, 3L))).reason());
+        assertEquals(2L, outstanding(store, good));
+        assertEquals(3L, outstanding(store, more));
+        assertEquals(9L, outstanding(store, dust));
+        assertEquals(Optional.empty(), store.unusedStarItem(ProgressionStore.starItemId(op)));
+    }
 }

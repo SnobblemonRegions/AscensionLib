@@ -23,8 +23,11 @@ public final class ConstellationPayloads {
      */
     public record Socket(String socket, int index, boolean open, int unlockRank, String state, String starId, String name, String family, String phrase) {}
 
-    /** A star item the player carries: what the page offers to set. {@code socket} is the socket it fits. */
+    /** A star item the player carries: what the page lets them drag into the socket it fits ({@code socket}). */
     public record Item(String itemId, String starId, String name, String family, String socket, String phrase) {}
+
+    /** How a star is crafted at a crafting table: {@code item} in the middle and {@code cores} Star Core vouchers around it. */
+    public record Recipe(String starId, String name, String family, String socket, String phrase, int cores, String item) {}
 
     /** One corruption outcome and its chance in percent, so the page can show the exact odds before anything is spent. */
     public record Odd(String outcome, double percent) {}
@@ -34,7 +37,8 @@ public final class ConstellationPayloads {
      * {@code hasRule} is false (a rule needs a star in both When and Then).
      */
     public record View(String pokemonId, String name, String speciesId, List<String> aspects, int level, int rank, List<Socket> sockets,
-                       boolean hasRule, String sentence, List<Item> items, long voidglass, List<Odd> odds, String message) {}
+                       boolean hasRule, String sentence, List<Item> items, long voidglass, List<Odd> odds, String message,
+                       List<Recipe> recipes, long starCores) {}
 
     /**
      * Server to page: how a confirmed change ended. {@code kind} is pry, place or corrupt; {@code socket} and {@code starName} say which star;

@@ -1188,6 +1188,45 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    /**
+     * Crafts a star at the crafting table. The cores are the voucher items in the grid, so they come out of those batches and not out of the
+     * wallet: {@code batches} is how many units each batch gives up, and together they must be exactly the star's cost. A batch that is unknown,
+     * is not Star Cores or has too few units outstanding (a duplicated or already deposited stack) refuses the whole craft. The star's ledger row
+     * for {@link #starItemId} is written in the same transaction. Idempotent per operation ID.
+     */
+    public synchronized Outcome craftStarItem(UUID operationId, UUID playerId, String starId, Map<UUID, Long> batches) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(starId);
+        long cores = starRules.craftCores(starId);                                 // an unknown star is refused before anything is written
+        var taken = new TreeMap<>(batches);
+        if (taken.values().stream().anyMatch(units -> units < 1) || taken.values().stream().mapToLong(Long::longValue).sum() != cores)
+            throw new CraftException(CraftException.Reason.INVALID_AMOUNT, "That star takes " + cores + " Star Cores");
+        return run(operationId, "STAR_CRAFT|" + playerId + "|" + starId + "|" + taken, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            for (var entry : taken.entrySet()) {
+                var batch = voucher(entry.getKey()).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
+                if (batch.material() != MaterialId.STAR_CORE)
+                    throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "That voucher is not Star Cores");
+                if (batch.outstanding() < entry.getValue())
+                    throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "Those Star Cores were already used");
+                try (var update = db.prepareStatement("UPDATE vouchers SET outstanding = outstanding - ? WHERE batch_id = ?")) {
+                    update.setLong(1, entry.getValue());
+                    update.setString(2, entry.getKey().toString());
+                    update.executeUpdate();
+                }
+            }
+            try (var insert = db.prepareStatement("INSERT INTO star_items(item_id, star_id, state, minted_operation, created_at) VALUES(?, ?, 'minted', ?, ?)")) {
+                insert.setString(1, starItemId(operationId).toString());
+                insert.setString(2, starId);
+                insert.setString(3, operationId.toString());
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
+            var spent = Map.of(MaterialId.STAR_CORE, cores);
+            return new Fresh(Kind.CRAFT_STAR, playerId, null, null, loadWallet(playerId), spent, 0).moved(spent, Map.of(), starId);
+        });
+    }
+
     /** The star a ledger row stands for, or empty when the item id is unknown or already used (an unknown id is a forgery or a copy). */
     public synchronized java.util.Optional<String> unusedStarItem(UUID itemId) {
         return read(() -> {
