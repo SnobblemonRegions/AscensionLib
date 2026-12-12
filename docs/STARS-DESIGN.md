@@ -62,14 +62,19 @@ The design asks for Imprint Shards as well as a core; a grid has no room for the
   and nothing is consumed.
 - The preview cannot be picked up by any click; a click with nowhere to put the star (full cursor, full inventory) does nothing.
 
-## In battle (`ascension-fx.js`, "Stars")
+## In battle (`ext-ascensionlib-stars.js`)
 
-The payload carries one `star_<id>` effect (value 1) per working star, ahead of Imprints and the profile's effects. The module keeps a table per
-socket, each with a base, warped, inverted and ascended version. A rule fires **once per battle** unless a Crown allows more. At most 40 firings
-happen in a battle, an effect that causes another trigger chains at most two deep, and every hook fails open.
+The payload carries one `star_<id>` effect (value 1) per working star, ahead of Imprints and the profile's effects. It carries ids only: what a
+star does is the `behaviour` of its catalog entry, one for the base star and one for each corrupted version. `tools/build_stars.py` checks each
+against what the engine understands and writes it into the module (`--check` in CI). A rule fires **once per battle** unless a Crown allows more.
+At most 40 firings happen in a battle, an effect that causes another trigger chains at most two deep, and every hook fails open.
 
-Triggers read three events: a knockout (a move's kill, or any faint for the warped version), a switch after the battle starts, and HP crossing a
-threshold (half, or three quarters for the warped version), polled after every action and at the end of every turn.
+Triggers come from two places. Knockouts, faints, switches, HP thresholds and the turn count are read from the battle's own actions. Everything
+else (super effective, resisted and critical hits, misses, statuses, stat changes, healing, items, weather, terrain, moves) is read from the
+battle log, noted as it is written and handled after the action, because the log says "critical hit" before the damage lands.
+
+In a raid every side but the last is a player and the last is the boss. A star's "foe" is the boss (or, for the boss, a player), its "allies" and
+"team" include the other players, and a boss shrugs off sleep, freeze and paralysis from a star.
 
 Known limits (singles): "a teammate is knocked out" and "anyone scores a knockout" cannot differ from the base star while the holder is alone on the
 field; they matter in doubles. An ascended speed-up reaches only active allies.

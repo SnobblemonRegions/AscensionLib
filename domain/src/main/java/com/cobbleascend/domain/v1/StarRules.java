@@ -97,11 +97,12 @@ public final class StarRules {
         var definitions = new ArrayList<StarDefinition>();
         for (var element : Json.array(catalog.get("stars"))) {
             var entry = Json.object(element);
-            Json.keys(entry, Set.of("id", "name", "socket", "family", "phrase", "variants"), Set.of());
+            Json.keys(entry, Set.of("id", "name", "socket", "family", "phrase", "variants"), Set.of("behaviour"));
             var variants = new ArrayList<StarDefinition.StarVariant>();
             for (var v : Json.array(entry.get("variants"))) {
                 var variant = Json.object(v);
-                Json.keys(variant, Set.of("id", "kind", "phrase"), Set.of());
+                // "behaviour" is what the star does in battle: tools/build_stars.py checks it and builds the battle module from it.
+                Json.keys(variant, Set.of("id", "kind", "phrase"), Set.of("behaviour"));
                 variants.add(new StarDefinition.StarVariant(Json.string(variant.get("id")), kind(Json.string(variant.get("kind"))),
                         Json.string(variant.get("phrase"))));
             }
