@@ -1457,6 +1457,31 @@ test('A41. raid: a boss\'s own stat raises flipped by a star stop at two stages 
   }
 });
 
+test('A42. raid: a rule handed down your own bench cannot pile a stat past two stages', () => {
+  // one player's six, sent in one a turn; the first five carry the star and the sixth carries none. The lead is already out, so
+  // its "I switch in" never comes. In singles the hand-downs add up; in a raid they stop at +2 and only the arrival's own star adds to that.
+  const ids = [HOLDER, BENCH, id(5), id(6), id(7), id(8)];
+  // Lingering's parting gift counts toward the same two stages: it lands first, and the hand-downs fill only what is left
+  const plain = [['singles', [1, 2, 3, 4, 4]], ['raid', [1, 2, 3, 3, 2]]];
+  for (const [hand, cases] of [[['chorus'], plain], [['pass_on_ascended'], plain], [['relay_ascended'], plain],
+    [['lingering', 'chorus'], [['singles', [1, 3, 4, 5, 5]], ['raid', [1, 3, 3, 3, 2]]]]]) {
+    for (const [format, wanted] of cases) {
+      const team = ids.map((uuid, i) => pack(i ? 'Pikachu' : 'Blastoise', uuid, EVERY)).join(']');
+      const rule = Object.fromEntries(ids.slice(0, 5).map(uuid => [uuid, ['on_switch_in', 'attack_up', ...hand]]));
+      const battle = start(format, [team, pack('Snorlax', FOE, EVERY)], rule);
+      const [me, them] = battle.sides;
+      const seen = wanted.map(() => {
+        const next = me.pokemon.findIndex(mon => !mon.isActive && !mon.previouslySwitchedIn);
+        if (format === 'raid') them.clearChoice();   // the boss picks first: the last player's choice commits the turn
+        battle.choose('p2', 'move splash');
+        battle.choose('p1', 'switch ' + (next + 1));
+        return me.active[0].boosts.atk;
+      });
+      assert.deepStrictEqual(seen, wanted, `${hand.join(' + ')} in ${format}`);
+    }
+  }
+});
+
 // ================================ batch C: the five new Crowns =====================================================
 
 const last = s => s.battle.sides[s.battle.sides.length - 1].active[0];

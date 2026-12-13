@@ -22,9 +22,9 @@ const STAR_PREFIX = 'star_';
 const BOSS_REPRISAL = 2;
 const BOSS_TOLL = 10;           // % of HP, per strength, paid for a drawback the shared boss cannot take
 const BOSS_TOLL_MOST = 25;
-// A raid stacks one star per player, so what piles up has a limit. These bound stars only, never the battle's own moves.
+// A party brings a star per Pokemon, so what piles up in a raid has a limit. These bound stars only, never the battle's own moves.
 const BOSS_DROP_FLOOR = -2;       // stars never push a boss stat below this, however many raiders try
-const TEAM_GIFT_CEILING = 2;      // nor raise another raider's stat above this
+const TEAM_GIFT_CEILING = 2;      // nor does another Pokemon's star raise a stat above this
 const BOSS_PP_KEPT = 0.5;         // nor drain a boss move below this share of its PP
 const BOSS_SPILL = 6;             // % HP: a drop or drain that is at its limit hits instead, so no star is wasted
 const STAR_MAX_FIRES = 40;      // all rules together in one battle
@@ -801,7 +801,7 @@ function apply(battle, byUuid, note) {
         return false;
       };
     },
-    awaitArrival(side, ops, source, times = 1) { pending.push({side, ops, source, times}); },
+    awaitArrival(side, ops, source, times = 1, parting = false) { pending.push({side, ops, source, times, parting}); },
     standing(holder, ops, times) {
       const key = JSON.stringify(ops);
       if (!standing.some(entry => entry.holder === holder && entry.key === key)) standing.push({holder, ops, times, key});
@@ -907,7 +907,7 @@ function apply(battle, byUuid, note) {
       if (api.parting === mon) {
         if (delta && mon.side.pokemon.some(other => other !== mon && other.hp > 0 && !other.fainted)) {
           note(battle, `${mon.name} leaves a star's parting gift for whoever comes next!`);
-          api.awaitArrival(mon.side, [{op: 'stage', to: 'self', stat, by: delta}], mon);
+          api.awaitArrival(mon.side, [{op: 'stage', to: 'self', stat, by: delta}], mon, 1, true);
         }
         return;
       }
@@ -971,10 +971,11 @@ function apply(battle, byUuid, note) {
     note(battle, `${mon.name} cannot be worn down further, so it takes a hit instead!`);
     api.hurt(mon, BOSS_SPILL, api.actor);
   };
-  /** Whether a stat raise comes from another raider's star (a chorus, or a "my whole team" effect). */
+  /** Whether a stat raise comes from another Pokemon's star: a chorus or "my whole team" effect, or a rule handed down the bench.
+   *  A raid puts one player in each battle, so the bench is where a star stacks. */
   const gifted = mon => {
     const giver = api.giver || api.actor;
-    return isRaid(battle) && !isBoss(mon) && !!giver && !isBoss(giver) && giver.side !== mon.side;
+    return isRaid(battle) && !isBoss(mon) && !!giver && !isBoss(giver) && giver !== mon;
   };
 
   /** What the boss could not be given, the owner pays for: a drawback stays a drawback. It never knocks anyone out. */
@@ -1264,18 +1265,26 @@ function apply(battle, byUuid, note) {
         for (const entry of escorts) {
           try { if (entry.holder !== ev.mon && entry.holder.side === ev.mon.side) runOps(entry.ops, ev.mon); } catch (err) { fault(err); }
         }
+        // A stat left as a parting gift lands before the hand-downs, so those only fill what the raid limit still allows. Anything
+        // else left waiting (Relay's own extra, say) lands after them.
+        const receive = parting => {
+          for (const entry of pending.slice()) {
+            if (entry.side !== ev.mon.side || entry.source === ev.mon || entry.parting !== parting) continue;
+            pending.splice(pending.indexOf(entry), 1);
+            try { runOps(entry.ops, ev.mon, entry.times); } catch (err) { fault(err); }
+          }
+        };
+        receive(true);
         for (const entry of inherits) {
           if (entry.left > 0 && entry.side === ev.mon.side && entry.source !== ev.mon) {
             entry.left--;
             note(battle, `${ev.mon.name} inherits the star's effect!`);
-            try { runThen(entry.rule, ev.mon); } catch (err) { fault(err); }
+            const giving = api.giver;
+            api.giver = entry.source;   // the arrival runs the rule, but it is still the other Pokemon's gift
+            try { runThen(entry.rule, ev.mon); } catch (err) { fault(err); } finally { api.giver = giving; }
           }
         }
-        for (const entry of pending.slice()) {
-          if (entry.side !== ev.mon.side || entry.source === ev.mon) continue;
-          pending.splice(pending.indexOf(entry), 1);
-          try { runOps(entry.ops, ev.mon, entry.times); } catch (err) { fault(err); }
-        }
+        receive(false);
         for (const entry of standing) {
           try { if (isFoe(entry.holder, ev.mon)) runOps(entry.ops, ev.mon, entry.times); } catch (err) { fault(err); }
         }

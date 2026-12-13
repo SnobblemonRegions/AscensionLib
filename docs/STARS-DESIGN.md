@@ -93,7 +93,8 @@ to halve lands half the time instead. Chance (Coin Flip, halves) uses the battle
 A star leaving the field acts just before it goes; "until I leave" cannot apply to it then, so the weather or terrain runs its usual
 length. When a knocked-out holder's rule fires, only what outlives it happens.
 
-Raids have rules of their own, because several players share one boss:
+Raids have rules of their own. In CobbleRaids each player fights their own copy of the boss and only the HP pool is shared; the
+engine also handles several players in one battle, and some rules below are written for that case:
 
 - **What a boss shrugs off leaves something else.** It cannot be put to sleep, frozen, trapped or made to repeat a move, and nothing
   is laid on its side of the field, so those stars lower one of its stats instead. The card's sentence says which.
@@ -109,9 +110,10 @@ Raids have rules of their own, because several players share one boss:
   was: their Pokemon, their side of the field. It gives the boss no screen, wall, substitute, tailwind, brace, thorns, softened or
   sharpened hit, and its Leech Seed does not take (it would drink a raider into the shared pool).
 - **Thorns and a last trick count double against a boss** (inverted Brace), because a raid's pool is many Pokemon deep.
-- **What piles up has a limit,** because a raid brings one star per player. The limits bind stars only, never the battle's own moves:
+- **What piles up has a limit,** because a party brings a star per Pokemon. The limits bind stars only, never the battle's own moves:
   - stars never push a boss stat below two stages down;
-  - another raider's star (a Chorus, or "my whole team") never raises your stat past two stages up, though your own still does;
+  - another Pokemon's star (a Chorus, an ascended Pass On or Relay handed down your bench, or "my whole team") never raises your stat
+    past two stages up, though your own still does;
   - stars never drain a boss move below half its PP.
   A drop or drain that is already at its limit hits the boss for 6% HP instead, so no star is wasted.
 - **A boss keeps its types.** A new Water or Ghost type would wall off other players' moves, so Soak and Haunt lower its Special Defense.
