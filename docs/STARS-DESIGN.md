@@ -1,6 +1,6 @@
 # Stars: sockets, crafted stars and corruption (domain, store, commands and battle effects built)
 
-Status (2026-12-12): fifty stars are in the catalog (the first ten and batch A). The domain rules, a first-pass catalog, the store, the `/ascend star` commands and the in-battle engine are built and unit-tested;
+Status (2026-12-12): eighty-one stars are in the catalog (the first ten, batch A and batch B). The domain rules, a first-pass catalog, the store, the `/ascend star` commands and the in-battle engine are built and unit-tested;
 the engine is tested against the real Showdown simulator. **Not built:** 
 a star trading screen (star items trade like any item). The numbers and wording in `design/star-catalog.json` are placeholders to tune on the rig.
 Source design: the Snobblemon Season Design Bible (Claude Doc), section "Stars: sockets, meteors and corruption". Stars replace the random-roll
@@ -89,6 +89,14 @@ to halve lands half the time instead. Chance (Coin Flip, halves) uses the battle
 
 A star leaving the field acts just before it goes; "until I leave" cannot apply to it then, so the weather or terrain runs its usual
 length. When a knocked-out holder's rule fires, only what outlives it happens.
+
+Raids have rules of their own, because several players share one boss:
+
+- **What a boss shrugs off leaves something else.** It cannot be put to sleep, frozen, trapped or made to repeat a move, and nothing
+  is laid on its side of the field, so those stars lower one of its stats instead. The card's sentence says which.
+- **Walls do not stack.** Every player is an ally, so one Reflect or Light Screen already covers the raid, and a second is not added.
+  Of the custom walls (Iron Wall and Smoked Glass, warped and inverted), only the strongest of each kind counts.
+- **A mirrored rule never shields the boss.** Mirror can hand the boss a stat boost, but no screen, wall, substitute or tailwind.
 
 Triggers come from two places. Knockouts, faints, switches, HP thresholds and the turn count are read from the battle's own actions. Everything
 else (super effective, resisted and critical hits, misses, statuses, stat changes, healing, items, weather, terrain, moves) is read from the

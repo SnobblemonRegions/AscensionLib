@@ -26,7 +26,7 @@ EVENTS = {
     'ko', 'faint', 'in', 'out', 'low', 'turn_end',
     # read from its log
     'took_super', 'dealt_super', 'took_resisted', 'dealt_resisted', 'took_crit', 'dealt_crit', 'miss', 'dodged', 'status', 'confused',
-    'raised', 'lowered', 'healed', 'item_used', 'weather', 'weather_end', 'terrain', 'terrain_end', 'hit', 'move',
+    'raised', 'lowered', 'healed', 'item_used', 'item_lost', 'weather', 'weather_end', 'terrain', 'terrain_end', 'hit', 'move',
     'cured', 'raise_tried', 'failed', 'blocked', 'heal_tried',
     # worked out by the engine rather than read from the log
     'start', 'stayed', 'stripped', 'team',
@@ -57,7 +57,8 @@ def check_when(when, where):
 
 
 def check_clause(when, where):
-    keys(when, ['on', 'who'], ['at', 'turn', 'every', 'notEvery', 'from', 'turns', 'arrived', 'statused', 'left', 'first', 'boss', 'move'], where)
+    keys(when, ['on', 'who'], ['at', 'turn', 'every', 'notEvery', 'from', 'turns', 'arrived', 'statused', 'left', 'first', 'boss', 'move',
+                          'by', 'taken', 'dealt', 'while'], where)
     need(isinstance(when['on'], list) and when['on'] and set(when['on']) <= EVENTS, f'{where}: unknown event in {when["on"]}')
     need(when['who'] in ('me', 'ally', 'foe', 'any'), f'{where}: unknown "who" {when["who"]!r}')
     need(when['who'] == 'any' or not set(when['on']) & NO_SUBJECT, f'{where}: {when["on"]} has no subject, so "who" must be "any"')
@@ -75,25 +76,42 @@ def check_clause(when, where):
             need(when[field] is True and when['on'] == [event], f'{where}: "{field}" is true, and only goes with "{event}"')
     if 'boss' in when:
         need(isinstance(when['boss'], bool) and not set(when['on']) & NO_SUBJECT, f'{where}: "boss" is true or false, of a subject')
+    for field in ('by', 'taken', 'dealt'):
+        if field in when:
+            need(when['on'] == ['hit'], f'{where}: "{field}" only goes with "hit"')
+    if 'by' in when:
+        need(when['by'] in ('me', 'ally', 'foe'), f'{where}: unknown "by" {when["by"]!r}')
+    for field in ('taken', 'dealt'):
+        if field in when:
+            number(when[field], 1, 5, where)
+    if 'while' in when:
+        need(when['while'] in ('weather', 'terrain') and when['on'] == ['in'], f'{where}: "while" is weather or terrain, of a switch in')
     if 'move' in when:
-        keys(when['move'], [], ['category', 'priority', 'own', 'contact'], where)
+        keys(when['move'], [], ['category', 'priority', 'own', 'theirs', 'contact'], where)
         need(set(when['on']) <= {'move', 'hit'}, f'{where}: "move" only goes with "move" or "hit"')
 
 
 SHAPES = {
     'weather': (['id'], ['whileIn', 'long']), 'terrain': (['id'], ['whileIn', 'long']),
     'clearWeather': ([], []), 'clearTerrain': ([], []),
-    'stage': (['to', 'stat', 'by'], []), 'clearBoosts': (['to'], ['only']), 'flipBoosts': (['to'], []),
+    'stage': (['to', 'stat', 'by'], []), 'clearBoosts': (['to'], ['only', 'stat']), 'flipBoosts': (['to'], []),
     'heal': (['to', 'pct'], []), 'hurt': (['to', 'pct'], []), 'drain': (['from', 'pct'], []),
-    'status': (['to', 'id'], ['twice', 'andNext', 'resisted']), 'cure': (['to'], ['id', 'twice']), 'pass': (['to'], []),
+    'status': (['to', 'id'], ['twice', 'andNext', 'resisted', 'hold']), 'cure': (['to'], ['id', 'twice']), 'pass': (['to'], []),
+    'volatile': (['to', 'id'], ['turns', 'twice', 'resisted']), 'unvolatile': (['to', 'ids'], []),
+    'side': (['on', 'id'], ['long', 'whileIn', 'twice', 'resisted']), 'clearSide': (['on', 'what'], ['move', 'twice']),
+    'room': ([], ['long', 'whileIn']), 'clearRoom': ([], []), 'damage': (['on', 'category', 'factor', 'turns'], ['whileIn']),
+    'tick': (['to'], ['heal', 'hurt', 'follow']), 'arrivals': (['ops'], []), 'nextArrival': (['ops'], []),
+    'hazardBlock': (['turns'], []), 'substitute': (['cost'], ['sturdy']), 'crit': (['to', 'by'], []), 'trapImmune': ([], []),
 }
+VOLATILES = ('leechseed', 'taunt', 'encore', 'torment', 'trapped', 'confusion', 'mustrecharge', 'substitute', 'partiallytrapped')
+SIDES = ('tailwind', 'reflect', 'lightscreen', 'luckychant', 'stealthrock', 'spikes', 'stickyweb')
 STATUSES = ('brn', 'psn', 'tox', 'par', 'slp', 'frz')
 IDS = {
     'weather': ('raindance', 'sunnyday', 'sandstorm', 'snow', 'primordialsea'),
     'terrain': ('electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain'),
     'status': STATUSES, 'cure': STATUSES,
 }
-TWICE = {'status': ('hurt', 'tox'), 'cure': ('guard',)}
+TWICE = {'status': ('hurt', 'tox', 'hold', 'longer'), 'cure': ('guard',), 'volatile': ('drain',), 'side': ('spikes',), 'clearSide': ('move',)}
 
 
 def check_then(ops, where):
@@ -106,9 +124,12 @@ def check_then(ops, where):
             need(op['to'] in TARGETS, f'{where}: unknown target {op["to"]!r}')
         if 'from' in op:
             need(op['from'] in ('self', 'foe'), f'{where}: a drain is from self or foe')
-        if op['op'] == 'stage':
+        if 'stat' in op:
             need(op['stat'] in STATS, f'{where}: unknown stat {op["stat"]!r}')
+        if op['op'] == 'stage':
             number(op['by'], -3, 3, where)
+        if op['op'] == 'crit':
+            number(op['by'], 1, 3, where)
         if 'pct' in op:
             number(op['pct'], 1, 50, where)
         if 'long' in op:
@@ -116,7 +137,26 @@ def check_then(ops, where):
         if 'only' in op:
             need(op['only'] in ('drops', 'raises'), f'{where}: "only" is drops or raises')
         if 'id' in op:
-            need(op['id'] in IDS[op['op']], f'{where}: unknown {op["op"]} {op["id"]!r}')
+            need(op['id'] in {**IDS, 'volatile': VOLATILES, 'side': SIDES}[op['op']], f'{where}: unknown {op["op"]} {op["id"]!r}')
+        if 'ids' in op:
+            need(op['ids'] and set(op['ids']) <= set(VOLATILES), f'{where}: unknown condition in {op["ids"]}')
+        if 'on' in op:
+            need(op['on'] in ('mine', 'foes') or (op['on'] == 'both' and op['op'] == 'clearSide'), f'{where}: unknown side {op["on"]!r}')
+        if 'what' in op:
+            need(op['what'] in ('hazards', 'screens'), f'{where}: "what" is hazards or screens')
+        if 'turns' in op:
+            number(op['turns'], 0 if op['op'] == 'volatile' else 1, 8, where)
+        if 'ops' in op:
+            check_then(op['ops'], where)
+        if op['op'] == 'tick':
+            need(('heal' in op) != ('hurt' in op), f'{where}: a tick heals or hurts')
+            number(op.get('heal', op.get('hurt')), 1, 25, where)
+        if op['op'] == 'damage':
+            need(op['category'] in ('Physical', 'Special') and isinstance(op['factor'], float) and 0.25 <= op['factor'] <= 2, f'{where}: bad damage change')
+        if op['op'] == 'substitute':
+            number(op['cost'], 0, 50, where)
+        if 'sturdy' in op:
+            number(op['sturdy'], 2, 3, where)
         if 'twice' in op:
             need(op['twice'] in TWICE[op['op']], f'{where}: unknown "twice" {op["twice"]!r}')
         if 'resisted' in op:
@@ -128,7 +168,27 @@ def strength(value, where):
 
 
 def check_twist(twist, where):
-    keys(twist, ['self'], ['times', 'cost', 'foe', 'coin', 'after', 'next', 'arrivals', 'inherit', 'foeInherits', 'echoes', 'every'], where)
+    keys(twist, ['self'], ['times', 'cost', 'foe', 'coin', 'after', 'next', 'arrivals', 'inherit', 'foeInherits', 'echoes', 'every',
+                           'limit', 'ramp', 'linger', 'boost', 'prelude'], where)
+    if 'limit' in twist:
+        number(twist['limit'], 2, 6, where)
+    if 'ramp' in twist:
+        need('limit' in twist and len(twist['ramp']) == twist['limit'], f'{where}: one strength for each time it can fire')
+        for value in twist['ramp']:
+            strength(value, where)
+    if 'linger' in twist:
+        keys(twist['linger'], ['on'], ['every', 'cost'], where)
+        need(twist['linger']['on'] and set(twist['linger']['on']) <= {'in', 'out'}, f'{where}: it lingers on "in" or "out"')
+        if 'cost' in twist['linger']:
+            number(twist['linger']['cost'], 1, 50, where)
+    if 'boost' in twist:
+        keys(twist['boost'], ['when', 'times'], ['at'], where)
+        need(twist['boost']['when'] in ('below', 'above', 'less'), f'{where}: boosted below, above or with less HP')
+        need((twist['boost']['when'] == 'less') != ('at' in twist['boost']), f'{where}: "below" and "above" need "at", and only they')
+        strength(twist['boost']['times'], where)
+    if 'prelude' in twist:
+        keys(twist['prelude'], [], ['start', 'foe', 'faint', 'arrivals'], where)
+        need(twist['prelude'] and all(v is True for v in twist['prelude'].values()), f'{where}: a prelude names what it adds')
     for field in ('times', 'foe'):
         if field in twist:
             strength(twist[field], where)

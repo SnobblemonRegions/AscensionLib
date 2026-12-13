@@ -6,9 +6,11 @@
 //
 // What each star does is DATA, generated from design/star-catalog.json by tools/build_stars.py; this file is the engine that reads it:
 //   When  a clause, or a list of clauses any of which will do:
-//         {on: [event], who: me|ally|foe|any, at?, turn?, every?, notEvery?, from?, turns?, arrived?, statused?, left?, first?, boss?, move?}
-//   Then  [{op, to?, ...}]
-//   Twist {self, times?, cost?, foe?, coin?, after?, next?, arrivals?, inherit?, foeInherits?, echoes?: [{in, times?, cost?}], every?}
+//         {on: [event], who: me|ally|foe|any, at?, turn?, every?, notEvery?, from?, turns?, arrived?, statused?, left?, first?, boss?, move?,
+//          by?, taken?, dealt?, while?}
+//   Then  [{op, to?, ...}]. An op a boss shrugs off can carry `resisted`, the ops that happen to the boss instead.
+//   Twist {self, times?, cost?, foe?, coin?, after?, next?, arrivals?, inherit?, foeInherits?, echoes?: [{in, times?, cost?}], every?,
+//          limit?, ramp?, linger?: {on, every?, cost?}, boost?: {when, at?, times}, prelude?: {start?, foe?, faint?, arrivals?}}
 //   Crown {limit, repeatCost?, forFoe?}
 // An effect runs at a strength: 1 as written, 2 or 3 multiplies its amounts and durations, 0.5 halves them. An effect with no amount to halve
 // (a status, a cure, clearing something, a boost of one stage) lands half the time instead.
@@ -23,6 +25,10 @@ const STAR_MAX_EVERY = 10;      // how many turns running an "every turn" twist 
 const STAR_MAX_QUEUE = 100;     // events handled after one action
 const STAR_VARIANTS = ['warped', 'inverted', 'ascended'];
 const HARD_STATUSES = new Set(['slp', 'frz', 'par']);   // a raid boss shrugs these off: they would decide the fight
+const BOSS_VOLATILES = new Set(['encore', 'trapped']);  // and these: one would lock its move, and it never switches anyway
+const HAZARDS = ['stealthrock', 'spikes', 'toxicspikes', 'stickyweb'];
+const SCREENS = ['reflect', 'lightscreen', 'auroraveil', 'tailwind'];
+const TEAM_SCREENS = ['reflect', 'lightscreen'];   // in a raid every player is an ally, so one of these already covers them all
 /** Events the engine reads straight from the battle's own actions; every other one is read from its log. */
 const ACTION_EVENTS = new Set(['ko', 'faint', 'in', 'out', 'low', 'turn_end', 'start', 'stayed', 'stripped', 'team']);
 const BOOSTABLE = ['atk', 'def', 'spa', 'spd', 'spe'];   // what "my best stat" chooses between
@@ -82,6 +88,37 @@ const STARS = {
   blood_price: {"socket":"twist","base":{"self":true,"cost":15,"times":2},"warped":{"self":true,"cost":30,"times":3},"inverted":{"self":true,"times":0.5,"after":[{"op":"heal","to":"self","pct":8}]},"ascended":{"self":true,"cost":5,"times":2}},
   aftercare: {"socket":"twist","base":{"self":true,"after":[{"op":"heal","to":"self","pct":6}]},"warped":{"self":true,"after":[{"op":"heal","to":"self","pct":12},{"op":"stage","to":"self","stat":"def","by":-1}]},"inverted":{"self":true,"next":[{"op":"heal","to":"self","pct":6}]},"ascended":{"self":true,"after":[{"op":"heal","to":"team","pct":6}]}},
   backlash: {"socket":"twist","base":{"self":true,"after":[{"op":"hurt","to":"foe","pct":6}]},"warped":{"self":true,"after":[{"op":"hurt","to":"foe","pct":12},{"op":"hurt","to":"self","pct":12}]},"inverted":{"self":true,"after":[{"op":"hurt","to":"self","pct":6},{"op":"stage","to":"self","stat":"atk","by":1}]},"ascended":{"self":true,"after":[{"op":"hurt","to":"foe","pct":6}],"arrivals":[{"op":"hurt","to":"self","pct":6}]}},
+  on_contact: {"socket":"when","base":{"on":["hit"],"who":"me","move":{"contact":true}},"warped":{"on":["hit"],"who":"me"},"inverted":{"on":["hit"],"who":"foe","by":"me","move":{"contact":true}},"ascended":{"on":["hit"],"who":"any","move":{"contact":true}}},
+  on_priority: {"socket":"when","base":{"on":["move"],"who":"me","move":{"priority":true}},"warped":[{"on":["move"],"who":"me","move":{"priority":true}},{"on":["move"],"who":"me","move":{"category":"Status"}}],"inverted":{"on":["move"],"who":"foe","move":{"priority":true}},"ascended":{"on":["move"],"who":"any","move":{"priority":true}}},
+  on_status_move: {"socket":"when","base":{"on":["move"],"who":"me","move":{"category":"Status"}},"warped":[{"on":["move"],"who":"me","move":{"category":"Status"}},{"on":["dealt_resisted"],"who":"me"}],"inverted":{"on":["move"],"who":"foe","move":{"category":"Status"}},"ascended":{"on":["move"],"who":"any","move":{"category":"Status"}}},
+  on_own_type: {"socket":"when","base":{"on":["move"],"who":"me","move":{"own":true}},"warped":[{"on":["move"],"who":"me","move":{"own":true}},{"on":["move"],"who":"me","move":{"theirs":true}}],"inverted":{"on":["move"],"who":"me","move":{"own":false}},"ascended":{"on":["move"],"who":"any","move":{"own":true}}},
+  on_weather: {"socket":"when","base":{"on":["weather"],"who":"any"},"warped":{"on":["weather","terrain"],"who":"any"},"inverted":{"on":["weather_end"],"who":"any"},"ascended":[{"on":["weather"],"who":"any"},{"on":["in"],"who":"me","while":"weather"}]},
+  on_terrain: {"socket":"when","base":{"on":["terrain"],"who":"any"},"warped":{"on":["terrain","terrain_end"],"who":"any"},"inverted":{"on":["terrain_end"],"who":"any"},"ascended":[{"on":["terrain"],"who":"any"},{"on":["in"],"who":"me","while":"terrain"}]},
+  on_item_used: {"socket":"when","base":{"on":["item_used"],"who":"me"},"warped":{"on":["item_used","item_lost"],"who":"me"},"inverted":{"on":["item_used","item_lost"],"who":"foe"},"ascended":{"on":["item_used","item_lost"],"who":"any"}},
+  on_grudge: {"socket":"when","base":{"on":["hit"],"who":"me","taken":2},"warped":{"on":["hit"],"who":"me","taken":1},"inverted":{"on":["hit"],"who":"foe","by":"me","dealt":2},"ascended":{"on":["hit"],"who":"any","taken":2}},
+  on_roots: {"socket":"when","base":{"on":["stayed"],"who":"me","turns":3},"warped":{"on":["stayed"],"who":"me","turns":2},"inverted":{"on":["stayed"],"who":"foe","turns":3},"ascended":{"on":["stayed"],"who":"any","turns":3}},
+  focus_up: {"socket":"then","base":[{"op":"crit","to":"self","by":1}],"warped":[{"op":"crit","to":"self","by":2},{"op":"crit","to":"foe","by":2}],"inverted":[{"op":"side","on":"mine","id":"luckychant"}],"ascended":[{"op":"crit","to":"party","by":1}]},
+  snare: {"socket":"then","base":[{"op":"stage","to":"foe","stat":"spe","by":-1}],"warped":[{"op":"stage","to":"foe","stat":"spe","by":-2},{"op":"stage","to":"self","stat":"spe","by":-1}],"inverted":[{"op":"clearBoosts","to":"self","only":"drops","stat":"spe"}],"ascended":[{"op":"stage","to":"foe","stat":"spe","by":-1},{"op":"arrivals","ops":[{"op":"stage","to":"self","stat":"spe","by":-1}]}]},
+  leech_seed: {"socket":"then","base":[{"op":"volatile","to":"foe","id":"leechseed","twice":"drain"}],"warped":[{"op":"volatile","to":"foe","id":"leechseed"},{"op":"volatile","to":"self","id":"leechseed"}],"inverted":[{"op":"unvolatile","to":"self","ids":["leechseed","partiallytrapped"]}],"ascended":[{"op":"volatile","to":"foe","id":"leechseed"},{"op":"nextArrival","ops":[{"op":"volatile","to":"self","id":"leechseed"}]}]},
+  regrowth: {"socket":"then","base":[{"op":"tick","to":"self","heal":6}],"warped":[{"op":"tick","to":"self","heal":12},{"op":"volatile","to":"self","id":"trapped","turns":0}],"inverted":[{"op":"tick","to":"foe","hurt":6}],"ascended":[{"op":"tick","to":"self","heal":6,"follow":true}]},
+  slumber: {"socket":"then","base":[{"op":"status","to":"foe","id":"slp","twice":"longer","resisted":[{"op":"stage","to":"foe","stat":"atk","by":-1}]}],"warped":[{"op":"status","to":"foe","id":"slp","resisted":[{"op":"stage","to":"foe","stat":"atk","by":-1}]},{"op":"status","to":"self","id":"slp"}],"inverted":[{"op":"cure","to":"self"},{"op":"status","to":"self","id":"slp"},{"op":"heal","to":"self","pct":50}],"ascended":[{"op":"status","to":"foe","id":"slp","resisted":[{"op":"stage","to":"foe","stat":"atk","by":-1}]},{"op":"stage","to":"foe","stat":"def","by":-1}]},
+  deep_freeze: {"socket":"then","base":[{"op":"status","to":"foe","id":"frz","twice":"hold","resisted":[{"op":"stage","to":"foe","stat":"spa","by":-1}]}],"warped":[{"op":"status","to":"foe","id":"frz","hold":true,"resisted":[{"op":"stage","to":"foe","stat":"spa","by":-1}]},{"op":"hurt","to":"self","pct":20}],"inverted":[{"op":"stage","to":"self","stat":"def","by":2},{"op":"volatile","to":"self","id":"mustrecharge"}],"ascended":[{"op":"status","to":"foe","id":"frz","hold":true,"resisted":[{"op":"stage","to":"foe","stat":"spa","by":-1}]}]},
+  daze: {"socket":"then","base":[{"op":"volatile","to":"foe","id":"confusion"}],"warped":[{"op":"volatile","to":"foe","id":"confusion"},{"op":"volatile","to":"self","id":"confusion"}],"inverted":[{"op":"unvolatile","to":"self","ids":["confusion"]},{"op":"stage","to":"self","stat":"atk","by":1}],"ascended":[{"op":"volatile","to":"foe","id":"confusion"},{"op":"nextArrival","ops":[{"op":"volatile","to":"self","id":"confusion"}]}]},
+  jeer: {"socket":"then","base":[{"op":"volatile","to":"foe","id":"taunt"}],"warped":[{"op":"volatile","to":"foe","id":"taunt"},{"op":"volatile","to":"self","id":"taunt"}],"inverted":[{"op":"unvolatile","to":"self","ids":["taunt","encore"]}],"ascended":[{"op":"volatile","to":"foe","id":"taunt","turns":0}]},
+  encore: {"socket":"then","base":[{"op":"volatile","to":"foe","id":"encore","resisted":[{"op":"stage","to":"foe","stat":"spe","by":-1}]}],"warped":[{"op":"volatile","to":"foe","id":"encore","resisted":[{"op":"stage","to":"foe","stat":"spe","by":-1}]},{"op":"volatile","to":"self","id":"encore"}],"inverted":[{"op":"volatile","to":"foe","id":"torment"}],"ascended":[{"op":"volatile","to":"foe","id":"encore","turns":0,"resisted":[{"op":"stage","to":"foe","stat":"spe","by":-1}]}]},
+  shackle: {"socket":"then","base":[{"op":"volatile","to":"foe","id":"trapped","turns":4,"resisted":[{"op":"stage","to":"foe","stat":"spe","by":-1}]}],"warped":[{"op":"volatile","to":"foe","id":"trapped","turns":4,"resisted":[{"op":"stage","to":"foe","stat":"spe","by":-1}]},{"op":"volatile","to":"self","id":"trapped","turns":4}],"inverted":[{"op":"trapImmune"},{"op":"stage","to":"self","stat":"spe","by":1}],"ascended":[{"op":"volatile","to":"foe","id":"trapped","turns":0},{"op":"tick","to":"foe","hurt":6}]},
+  tailwind: {"socket":"then","base":[{"op":"side","on":"mine","id":"tailwind"}],"warped":[{"op":"side","on":"mine","id":"tailwind","long":2},{"op":"hurt","to":"self","pct":10}],"inverted":[{"op":"clearSide","on":"foes","what":"screens"}],"ascended":[{"op":"side","on":"mine","id":"tailwind","whileIn":true}]},
+  slow_room: {"socket":"then","base":[{"op":"room"}],"warped":[{"op":"room","long":2},{"op":"hurt","to":"self","pct":10}],"inverted":[{"op":"clearRoom"}],"ascended":[{"op":"room","whileIn":true}]},
+  iron_wall: {"socket":"then","base":[{"op":"side","on":"mine","id":"reflect"}],"warped":[{"op":"damage","on":"mine","category":"Physical","factor":0.4,"turns":5},{"op":"damage","on":"mine","category":"Special","factor":1.25,"turns":5}],"inverted":[{"op":"damage","on":"foes","category":"Physical","factor":1.33,"turns":5}],"ascended":[{"op":"side","on":"mine","id":"reflect","whileIn":true}]},
+  smoked_glass: {"socket":"then","base":[{"op":"side","on":"mine","id":"lightscreen"}],"warped":[{"op":"damage","on":"mine","category":"Special","factor":0.4,"turns":5},{"op":"damage","on":"mine","category":"Physical","factor":1.25,"turns":5}],"inverted":[{"op":"damage","on":"foes","category":"Special","factor":1.33,"turns":5}],"ascended":[{"op":"side","on":"mine","id":"lightscreen","whileIn":true}]},
+  rockfall: {"socket":"then","base":[{"op":"side","on":"foes","id":"stealthrock","twice":"spikes","resisted":[{"op":"stage","to":"foe","stat":"def","by":-1}]}],"warped":[{"op":"side","on":"foes","id":"stealthrock","resisted":[{"op":"stage","to":"foe","stat":"def","by":-1}]},{"op":"side","on":"mine","id":"stealthrock"}],"inverted":[{"op":"side","on":"foes","id":"stickyweb","resisted":[{"op":"stage","to":"foe","stat":"spe","by":-1}]}],"ascended":[{"op":"side","on":"foes","id":"stealthrock","resisted":[{"op":"stage","to":"foe","stat":"def","by":-1}]},{"op":"side","on":"foes","id":"spikes"}]},
+  sweep: {"socket":"then","base":[{"op":"clearSide","on":"mine","what":"hazards","twice":"move"}],"warped":[{"op":"clearSide","on":"both","what":"hazards"}],"inverted":[{"op":"clearSide","on":"mine","what":"hazards","move":true}],"ascended":[{"op":"clearSide","on":"mine","what":"hazards"},{"op":"hazardBlock","turns":5}]},
+  decoy: {"socket":"then","base":[{"op":"substitute","cost":25}],"warped":[{"op":"substitute","cost":35,"sturdy":2}],"inverted":[{"op":"unvolatile","to":"foe","ids":["substitute"]}],"ascended":[{"op":"substitute","cost":0}]},
+  gathering: {"socket":"twist","base":{"self":true,"limit":3,"ramp":[1,2,3]},"warped":{"self":true,"limit":3,"ramp":[1,3,3],"cost":10},"inverted":{"self":true,"limit":3,"ramp":[2,1,0.5]},"ascended":{"self":true,"limit":3,"ramp":[2,3,3]}},
+  lingering: {"socket":"twist","base":{"self":true,"linger":{"on":["out"]}},"warped":{"self":true,"linger":{"on":["out"],"every":true,"cost":10}},"inverted":{"self":true,"linger":{"on":["in"]}},"ascended":{"self":true,"linger":{"on":["in","out"],"every":true}}},
+  mirror: {"socket":"twist","base":{"self":true,"foe":1},"warped":{"self":true,"times":2,"foe":2},"inverted":{"self":false,"foe":1},"ascended":{"self":true,"foe":0.5}},
+  desperation: {"socket":"twist","base":{"self":true,"boost":{"when":"below","at":0.5,"times":2}},"warped":{"self":true,"boost":{"when":"below","at":0.25,"times":3}},"inverted":{"self":true,"boost":{"when":"above","at":0.5,"times":2}},"ascended":{"self":true,"boost":{"when":"less","times":2}}},
+  prelude: {"socket":"twist","base":{"self":true,"prelude":{"start":true}},"warped":{"self":true,"prelude":{"start":true,"foe":true}},"inverted":{"self":true,"prelude":{"faint":true}},"ascended":{"self":true,"prelude":{"start":true,"arrivals":true}}},
 };
 // END GENERATED STARS
 
@@ -144,6 +181,10 @@ function clauseMatches(when, holder, ev) {
   if (when.first && !ev.first) return false;
   if (when.boss !== undefined && !(ev.mon && isBoss(ev.mon) === when.boss)) return false;
   if (when.left !== undefined && !(ev.left <= when.left)) return false;
+  if (when.by !== undefined && !WHO[when.by](holder, ev.other)) return false;
+  if (when.taken !== undefined && !(ev.taken >= when.taken)) return false;
+  if (when.dealt !== undefined && !(ev.dealt >= when.dealt)) return false;
+  if (when.while !== undefined && !holder.battle.field[when.while]) return false;
   for (const [field, wanted] of Object.entries(when.move || {})) if (!ev.move || ev.move[field] !== wanted) return false;
   return true;
 }
@@ -154,9 +195,9 @@ const matches = (when, holder, ev) => clausesOf(when).some(clause => clauseMatch
 const isMon = value => !!value && typeof value === 'object' && !!value.side && value.maxhp !== undefined;
 const HIT_TAGS = {'-supereffective': 'super', '-resisted': 'resisted', '-crit': 'crit'};
 
-function moveFacts(mon, move) {
+function moveFacts(mon, move, against) {
   return {category: move.category, priority: move.priority > 0, type: move.type, contact: !!(move.flags && move.flags.contact),
-    own: !!(mon && mon.hasType && mon.hasType(move.type))};
+    own: !!(mon && mon.hasType && mon.hasType(move.type)), theirs: !!(against && against.hasType && against.hasType(move.type))};
 }
 
 /** The star events one log line stands for. `parts` is what battle.add was given, so Pokemon arrive as objects. */
@@ -202,7 +243,12 @@ function eventsOf(battle, parts) {
       return [{type: 'blocked', mon, other: user}];
     }
     case '-heal': return mon ? [{type: 'healed', mon}] : [];
-    case '-enditem': return mon ? [{type: 'item_used', mon}] : [];
+    case '-enditem': {
+      if (!mon) return [];
+      // knocked off, burnt up or eaten by someone else says so; anything else is the holder using it
+      const taken = parts.some(p => typeof p === 'string' && /^\[from\] (move:|stealeat)/.test(p));
+      return [{type: taken ? 'item_lost' : 'item_used', mon}];
+    }
     case '-weather':
       if (parts.includes('[upkeep]')) return [];
       return [{type: String(first) === 'none' ? 'weather_end' : 'weather', mon: null}];
@@ -213,7 +259,7 @@ function eventsOf(battle, parts) {
       const user = battle.activePokemon;
       const move = battle.activeMove;
       if (!mon || !move || !user || user === mon || parts.some(p => typeof p === 'string' && p.startsWith('[from]'))) return [];
-      return [{type: 'hit', mon, other: user, move: moveFacts(user, move)}];
+      return [{type: 'hit', mon, other: user, move: moveFacts(user, move, mon)}];
     }
     default: return [];
   }
@@ -242,7 +288,7 @@ function observe(battle, emit) {
       const [, user, name] = parts;
       if (isMon(user)) {
         const move = this.activeMove && this.activeMove.name === String(name) ? this.activeMove : this.dex.moves.get(String(name));
-        emit({type: 'move', mon: user, move: moveFacts(user, move)});
+        emit({type: 'move', mon: user, move: moveFacts(user, move, foeOf(user))});
       }
     } catch (err) { fault(err); }
     return result;
@@ -263,9 +309,22 @@ const targets = (to, actor, foe) => {
   return [actor];
 };
 
+/** The sides that fight beside this Pokemon, its own included ('mine'), or against it ('foes'). */
+/**
+ * A rule handed to a raid boss (Mirror and its kin) never shields or hastens it: the boss is shared, so one player's drawback
+ * would be a way to stall everyone else's raid.
+ */
+const shieldsBoss = (op, actor) => isRaid(actor.battle) && isBoss(actor)
+  && (op.op === 'substitute' || (op.op === 'damage' && op.on === 'mine') || (op.op === 'side' && !HAZARDS.includes(op.id)));
+const sidesOf = (mon, whose) => mon.battle.sides.filter(side => side && side.pokemon.length && isFoe(mon, side.pokemon[0]) === (whose === 'foes'));
+const isBossSide = side => !!side.pokemon.length && isBoss(side.pokemon[0]);
 const bestStat = mon => BOOSTABLE.reduce((best, stat) => (mon.storedStats[stat] > mon.storedStats[best] ? stat : best), BOOSTABLE[0]);
 /** False when an effect with no amount to halve misses its half chance. */
 const lands = (api, times) => times >= 1 || hooks.coin(api.battle);
+
+const longer = (turns, times) => Math.max(1, Math.round(turns * times));
+/** What a boss shrugged off can leave something else behind: in these, "foe" is the one that resisted. */
+const instead = (api, op, actor, mon, times) => { for (const other of op.resisted || []) OPS[other.op](api, other, actor, mon, times); };
 
 /** Weather and terrain share their rules: a duration that strength stretches, or one that lasts while the actor stays in. */
 function cover(api, kind, op, actor, times) {
@@ -295,7 +354,7 @@ const OPS = {
   clearBoosts: (api, op, actor, foe, times) => {
     if (!lands(api, times)) return;
     const which = op.only === 'drops' ? stage => stage < 0 : op.only === 'raises' ? stage => stage > 0 : () => true;
-    for (const mon of targets(op.to, actor, foe)) api.clear(mon, which);
+    for (const mon of targets(op.to, actor, foe)) api.clear(mon, which, op.stat);
   },
   flipBoosts: (api, op, actor, foe, times) => { if (lands(api, times)) for (const mon of targets(op.to, actor, foe)) api.flip(mon); },
   heal: (api, op, actor, foe, times) => { for (const mon of targets(op.to, actor, foe)) api.heal(mon, op.pct * times); },
@@ -312,8 +371,11 @@ const OPS = {
     if (!lands(api, times)) return;
     const id = times >= 2 && op.twice === 'tox' ? 'tox' : op.id;
     for (const mon of targets(op.to, actor, foe)) {
-      // what a boss shrugs off can leave something else behind: in these, "foe" is the one that resisted
-      if (!api.afflict(mon, id, actor)) for (const other of op.resisted || []) OPS[other.op](api, other, actor, mon, times);
+      if (!api.afflict(mon, id, actor)) instead(api, op, actor, mon, times);
+      else if (mon.status === id) {
+        if (id === 'frz' && (op.hold || (times >= 2 && op.twice === 'hold'))) mon.statusState.starHold = 1;
+        if (id === 'slp' && times >= 2 && op.twice === 'longer') mon.statusState.time += 2;
+      }
       if (times >= 2 && op.twice === 'hurt') api.hurt(mon, 6, actor);
       if (op.andNext) api.awaitArrival(mon.side, [{op: 'status', to: 'self', id}], mon);
     }
@@ -333,6 +395,83 @@ const OPS = {
     actor.cureStatus();
     api.afflict(to, id, actor);
   },
+  /** A condition the simulator keeps on a Pokemon: a seed, a trap, a taunt. `turns: 0` lasts until it leaves. */
+  volatile: (api, op, actor, foe, times) => {
+    if (!lands(api, times)) return;
+    for (const mon of targets(op.to, actor, foe)) {
+      // what is put on the actor itself (a seed it shares) comes from the foe
+      const source = mon === actor ? foe || actor : actor;
+      const turns = op.turns === undefined ? undefined : op.turns && longer(op.turns, times);
+      if (!api.attach(mon, op.id, source, turns, times)) instead(api, op, actor, mon, times);
+      else if (times >= 2 && op.twice === 'drain' && mon.volatiles[op.id]) api.tick(mon, {kind: 'drain', pct: 12, into: source, needs: op.id});
+    }
+  },
+  unvolatile: (api, op, actor, foe, times) => {
+    if (!lands(api, times)) return;
+    for (const mon of targets(op.to, actor, foe)) for (const id of op.ids) api.detach(mon, id);
+  },
+  side: (api, op, actor, foe, times) => {
+    if (!lands(api, times)) return;
+    let sides = sidesOf(actor, op.on);
+    if (isRaid(actor.battle) && TEAM_SCREENS.includes(op.id)) {
+      if (sides.some(side => side.sideConditions[op.id])) return;   // a second one would cut the damage again
+      sides = [actor.side];
+    }
+    for (const side of sides) {
+      // a boss never switches in, so nothing waiting on its side would ever touch it
+      if (op.resisted && isBossSide(side)) { for (const mon of side.active) if (mon && mon.hp > 0) instead(api, op, actor, mon, times); continue; }
+      if (isBossSide(side) && HAZARDS.includes(op.id)) continue;
+      api.cover(side, op, actor, times);
+      if (times >= 2 && op.twice === 'spikes') side.addSideCondition('spikes', actor);
+    }
+  },
+  clearSide: (api, op, actor, foe, times) => {
+    if (!lands(api, times)) return;
+    const ids = op.what === 'hazards' ? HAZARDS : SCREENS;
+    const carry = op.move || (times >= 2 && op.twice === 'move');
+    for (const whose of op.on === 'both' ? ['mine', 'foes'] : [op.on]) {
+      for (const side of sidesOf(actor, whose)) {
+        for (const id of ids) {
+          const state = side.sideConditions[id];
+          if (!state) continue;
+          const layers = state.layers || 1;
+          const name = api.battle.dex.conditions.get(id).name;
+          side.removeSideCondition(id);
+          if (op.what === 'hazards') api.battle.add('-sideend', side, name);
+          if (!carry) continue;
+          for (const other of sidesOf(actor, whose === 'mine' ? 'foes' : 'mine'))
+            if (!isBossSide(other)) for (let i = 0; i < layers; i++) other.addSideCondition(id, actor);
+        }
+      }
+    }
+  },
+  room: (api, op, actor, foe, times) => { if (lands(api, times)) api.twist(op, actor, times); },
+  clearRoom: (api, op, actor, foe, times) => { if (lands(api, times)) api.battle.field.removePseudoWeather('trickroom'); },
+  damage: (api, op, actor, foe, times) => { if (lands(api, times)) api.ward(op, actor, times); },
+  tick: (api, op, actor, foe, times) => {
+    for (const mon of targets(op.to, actor, foe)) {
+      const kind = op.heal ? 'heal' : 'hurt';
+      api.tick(mon, {kind, pct: (op.heal || op.hurt) * times, follow: !!op.follow, into: actor});
+      api.note(kind === 'heal' ? `${mon.name} will recover a little every turn.` : `${mon.name} is being worn down.`);
+    }
+  },
+  arrivals: (api, op, actor, foe, times) => api.standing(actor, op.ops, times),
+  nextArrival: (api, op, actor, foe, times) => { if (foe) api.awaitArrival(foe.side, op.ops, foe, times); },
+  hazardBlock: (api, op, actor, foe, times) => { for (const side of sidesOf(actor, 'mine')) api.shield(side, longer(op.turns, times)); },
+  substitute: (api, op, actor, foe, times) => {
+    if (!lands(api, times) || !(actor.hp > 0) || actor.volatiles.substitute) return;
+    if (op.cost) {
+      if (actor.hp <= Math.floor(actor.maxhp * op.cost / 100)) { api.note(`${actor.name} has too little HP for a substitute.`); return; }
+      api.hurt(actor, op.cost);
+    }
+    if (actor.addVolatile('substitute', actor)) actor.volatiles.substitute.hp *= Math.max(op.sturdy || 1, times);
+  },
+  crit: (api, op, actor, foe, times) => {
+    let by = op.by * times;
+    if (by < 1) by = lands(api, times) ? op.by : 0;
+    if (by) for (const mon of targets(op.to, actor, foe)) api.sharpen(mon, Math.trunc(by), op.to === 'party');
+  },
+  trapImmune: (api, op, actor, foe, times) => { if (lands(api, times)) for (const mon of partyOf(actor)) api.slip(mon); },
 };
 
 // ---- the engine ------------------------------------------------------------------------------------------------------
@@ -359,9 +498,16 @@ function apply(battle, byUuid, note) {
   const used = new Map();        // holder -> how many times its rule has fired this battle
   const inherits = [];           // {side, rule, left, source}: a teammate who switches in later gets the effect too
   const echoes = [];             // {holder, rule, dueTurn, cost, times, every}
-  const pending = [];            // {side, ops, source}: waiting for the next Pokemon to arrive on that side
-  const standing = [];           // {holder, ops}: done to every foe that arrives for the rest of the battle
-  const lasting = new Map();     // holder -> {weather?, terrain?} that lasts while it stays in
+  const pending = [];            // {side, ops, source, times}: waiting for the next Pokemon to arrive on that side
+  const standing = [];           // {holder, ops, times}: done to every foe that arrives for the rest of the battle
+  const lasting = new Map();     // holder -> {weather?, terrain?, room?, sides?} that lasts while it stays in
+  const wards = [];              // {key, sides, category, factor, until, holder}: damage taken more or less for a while
+  const ticks = [];              // {mon, kind, pct, follow?, into?, needs?}: something done at every turn's end
+  const crits = new Map();       // Pokemon -> {by, keep}: extra critical-hit stages
+  const lingers = new Map();     // holder -> the rule that happens again when it moves in or out
+  const openers = new Set();     // holders whose "as the battle begins" is still owed
+  const dealt = new Map();       // Pokemon -> hits it has landed on a foe
+  const taken = new Map();       // Pokemon -> hits a foe has landed on it
   const queue = [];              // {ev, depth, only?}: triggers handled after the action that raised them
   const turns = new Map();       // mon -> turn ends it has seen since it arrived
   const arrived = new Set();     // mons that came in after the battle began
@@ -396,7 +542,94 @@ function apply(battle, byUuid, note) {
         return false;
       };
     },
-    awaitArrival(side, ops, source) { pending.push({side, ops, source}); },
+    awaitArrival(side, ops, source, times = 1) { pending.push({side, ops, source, times}); },
+    standing(holder, ops, times) {
+      const key = JSON.stringify(ops);
+      if (!standing.some(entry => entry.holder === holder && entry.key === key)) standing.push({holder, ops, times, key});
+    },
+    /** False when the target is too mighty for it; true when it took hold, or there was nothing for it to do. */
+    attach(mon, id, source, turns, times) {
+      if (!mon || !(mon.hp > 0)) return true;
+      if (isBoss(mon) && BOSS_VOLATILES.has(id)) { note(battle, `${mon.name} is too mighty for that!`); return false; }
+      if (id === 'encore' && !mon.lastMove) return false;   // nothing to repeat yet
+      if (id === 'leechseed' && mon.hasType('Grass')) { note(battle, `${mon.name} cannot be seeded!`); return true; }
+      if (id === 'trapped' && !mon.runStatusImmunity('trapped')) { note(battle, `${mon.name} slips any trap!`); return true; }
+      if (!mon.addVolatile(id, source)) return true;   // already there, or nothing to work on (an encore before any move)
+      const state = mon.volatiles[id];
+      if (!state) return true;
+      if (turns !== undefined) state.duration = turns;
+      else if (times >= 2 && state.duration > 0) state.duration *= times;
+      if (id === 'confusion' && times >= 2) state.time += 2;
+      return true;
+    },
+    detach(mon, id) {
+      if (!mon || !mon.volatiles[id]) return;
+      mon.removeVolatile(id);
+      if (id === 'leechseed') battle.add('-end', mon, 'Leech Seed');
+    },
+    cover(side, op, actor, times) {
+      const added = side.addSideCondition(op.id, actor);
+      const state = side.sideConditions[op.id];
+      if (!state) return;
+      if (op.whileIn && actor.hp > 0 && api.parting !== actor) {
+        state.duration = 0;
+        const held = Object.assign(lasting.get(actor) || {}, {});
+        held.sides = [...(held.sides || []), {side, id: op.id}];
+        lasting.set(actor, held);
+      } else if (added && state.duration > 0) {
+        state.duration = longer(state.duration * (op.long || 1), times);
+      }
+    },
+    twist(op, actor, times) {
+      const field = battle.field;
+      // the move would undo a room already twisted, so one is only ever added or stretched
+      if (!field.pseudoWeather.trickroom) field.addPseudoWeather('trickroom', actor);
+      const state = field.pseudoWeather.trickroom;
+      if (!state) return;
+      if (op.whileIn && actor.hp > 0 && api.parting !== actor) {
+        state.duration = 0;
+        lasting.set(actor, Object.assign(lasting.get(actor) || {}, {room: true}));
+      } else if (state.duration > 0) {
+        state.duration = Math.max(state.duration, longer(5 * (op.long || 1), times));
+      }
+    },
+    ward(op, actor, times) {
+      const sides = sidesOf(actor, op.on);
+      const holder = op.whileIn ? actor : null;
+      const key = `${actor.uuid}:${op.on}:${op.category}`;
+      const at = wards.findIndex(ward => ward.key === key);
+      if (at >= 0) wards.splice(at, 1);
+      wards.push({key, sides, holder, category: op.category, factor: op.factor, until: holder ? Infinity : battle.turn + longer(op.turns, times)});
+      const kind = op.category.toLowerCase();
+      note(battle, op.factor < 1 ? `${sides[0].name}'s side is hardened against ${kind} moves!` : `${sides[0].name}'s side is laid open to ${kind} moves!`);
+    },
+    tick(mon, entry) {
+      if (!mon) return;
+      const at = ticks.findIndex(other => other.mon === mon && other.kind === entry.kind);
+      if (at >= 0) ticks.splice(at, 1);
+      ticks.push(Object.assign({mon}, entry));
+    },
+    shield(side, turns) {
+      note(battle, `No hazards can be laid on ${side.name}'s side for a while.`);
+      const guarded = side.starShieldUntil !== undefined;
+      side.starShieldUntil = battle.turn + turns;
+      if (guarded) return;
+      const raw = side.addSideCondition;
+      side.addSideCondition = function (status) {
+        const id = typeof status === 'string' ? battle.dex.conditions.get(status).id : status.id;
+        if (HAZARDS.includes(id) && battle.turn <= this.starShieldUntil) return false;
+        return raw.apply(this, arguments);
+      };
+    },
+    sharpen(mon, by, keep) {
+      crits.set(mon, {by, keep});
+      note(battle, `${mon.name}'s critical hits come easier!`);
+    },
+    slip(mon) {
+      this.detach(mon, 'trapped');
+      this.detach(mon, 'partiallytrapped');
+      mon.tryTrap = () => false;
+    },
     stage(mon, stat, delta) {
       // A stat change on someone leaving would vanish as they go, so whoever comes in next takes it over.
       if (api.parting === mon) {
@@ -413,8 +646,8 @@ function apply(battle, byUuid, note) {
       mon.boosts[stat] = after;
       battle.add(after > before ? '-boost' : '-unboost', mon, stat, Math.abs(after - before));
     },
-    clear(mon, which) {
-      for (const stat of Object.keys(mon.boosts)) if (mon.boosts[stat] && which(mon.boosts[stat])) mon.boosts[stat] = 0;
+    clear(mon, which, only) {
+      for (const stat of Object.keys(mon.boosts)) if ((!only || stat === only) && mon.boosts[stat] && which(mon.boosts[stat])) mon.boosts[stat] = 0;
       battle.add('-clearboost', mon);
     },
     flip(mon) {
@@ -436,29 +669,31 @@ function apply(battle, byUuid, note) {
     },
   };
 
-  const runOps = (ops, actor, times) => {
+  const runOps = (ops, actor, times = 1) => {
     if (!actor) return;
     const foe = foeOf(actor);
-    for (const op of ops) OPS[op.op](api, op, actor, foe, times);
+    for (const op of ops) if (!shieldsBoss(op, actor)) OPS[op.op](api, op, actor, foe, times);
   };
   const runThen = (rule, actor, times = 1) => runOps(dataOf(rule.then), actor, times);
 
   /** `gone`: the holder's rule fires as it leaves or is knocked out. */
   const fire = (holder, rule, gone) => {
     const crown = rule.crown ? dataOf(rule.crown) : {limit: 1};
+    const plan = rule.twist ? dataOf(rule.twist) : {self: true};
     const count = used.get(holder) || 0;
-    if (count >= crown.limit || fires >= STAR_MAX_FIRES) return;
+    if (count >= Math.max(crown.limit, plan.limit || 0) || fires >= STAR_MAX_FIRES) return;
     used.set(holder, count + 1);
     fires++;
     note(battle, `${holder.name}'s constellation lights up!`);
     if (count > 0 && crown.repeatCost) api.hurt(holder, crown.repeatCost);
     if (!gone && !(holder.hp > 0)) return;
-    const plan = rule.twist ? dataOf(rule.twist) : {self: true};
+    let scale = plan.ramp ? plan.ramp[Math.min(count, plan.ramp.length - 1)] : 1;
+    if (plan.boost && boosted(holder, plan.boost)) scale *= plan.boost.times;
     const before = api.parting;
     api.parting = gone ? holder : null;
     try {
       if (plan.cost) api.hurt(holder, plan.cost);
-      if (plan.self) runThen(rule, holder, plan.times || 1);
+      if (plan.self) runThen(rule, holder, (plan.times || 1) * scale);
       if (plan.foe) runThen(rule, foeOf(holder), plan.foe);
       if (plan.coin) {
         const heads = hooks.coin(battle);
@@ -474,7 +709,8 @@ function apply(battle, byUuid, note) {
       api.parting = before;
     }
     if (plan.next) api.awaitArrival(holder.side, plan.next, holder);
-    if (plan.arrivals && !standing.some(entry => entry.holder === holder)) standing.push({holder, ops: plan.arrivals});
+    if (plan.arrivals) api.standing(holder, plan.arrivals, 1);
+    if (plan.linger) lingers.set(holder, {rule, linger: plan.linger});
     if (plan.inherit) {
       inherits.push({side: holder.side, rule, left: plan.inherit, source: holder});
       if (plan.foeInherits) {
@@ -487,8 +723,74 @@ function apply(battle, byUuid, note) {
     if (plan.every) echoes.push({holder, rule, dueTurn: battle.turn + 1, cost: 0, times: 1, every: true, ran: 0});
   };
 
+  const boosted = (holder, boost) => {
+    const share = mon => mon.hp / mon.maxhp;
+    if (boost.when === 'below') return share(holder) < boost.at;
+    if (boost.when === 'above') return share(holder) > boost.at;
+    const foe = foeOf(holder);
+    return !!foe && share(holder) < share(foe);
+  };
+
+  /** A rule's Then happening outside its When: it spends the battle's firings, not the rule's. */
+  const again = (holder, rule, words, gone, sides = {self: true}) => {
+    if (fires >= STAR_MAX_FIRES) return;
+    fires++;
+    note(battle, `${holder.name}'s constellation ${words}`);
+    const before = api.parting;
+    api.parting = gone ? holder : null;
+    try {
+      if (sides.self) runThen(rule, holder);
+      if (sides.foe) runThen(rule, foeOf(holder));
+    } finally {
+      api.parting = before;
+    }
+  };
+
+  /** "As the battle begins", for a holder that is in: one on the bench does it the first time it arrives. */
+  const open = holder => {
+    const rule = rules.get(holder);
+    if (!openers.has(holder) || !rule || !(holder.hp > 0) || !holder.isActive) return;
+    openers.delete(holder);
+    again(holder, rule, 'opens the battle!', false, {self: true, foe: !!dataOf(rule.twist).prelude.foe});
+  };
+
+  /** What rides on a Pokemon moving: a lingering rule, an opening still owed, and the things that end when it leaves. */
+  const moved = (ev, only) => {
+    for (const [holder, rule] of rules) {
+      try {
+        if (only && !only(holder)) continue;
+        const prelude = rule.twist && dataOf(rule.twist).prelude;
+        const linger = lingers.get(holder);
+        if (ev.mon === holder && linger && linger.linger.on.includes(ev.type)) {
+          if (!linger.linger.every) lingers.delete(holder);
+          if (linger.linger.cost) api.hurt(holder, linger.linger.cost);
+          if (holder.hp > 0) again(holder, rule, 'lingers!', ev.type === 'out');
+        }
+        if (ev.type === 'in' && ev.mon === holder) open(holder);
+        if (ev.type === 'faint' && ev.mon === holder && prelude && prelude.faint) again(holder, rule, 'sounds once more!', true);
+        if (ev.type === 'in' && prelude && prelude.arrivals && isFoe(holder, ev.mon) && holder.hp > 0 && holder.isActive)
+          again(holder, rule, 'greets the newcomer!', false);
+      } catch (err) { fault(err); }
+    }
+  };
+
+  /** Whatever was only true while this Pokemon was in ends here. */
+  const gone = mon => {
+    for (let i = ticks.length - 1; i >= 0; i--) if (ticks[i].mon === mon && !ticks[i].follow) ticks.splice(i, 1);
+    for (let i = wards.length - 1; i >= 0; i--) if (wards[i].holder === mon) wards.splice(i, 1);
+    if (crits.has(mon) && !crits.get(mon).keep) crits.delete(mon);
+    const held = lasting.get(mon);
+    if (!held || !lasting.delete(mon)) return;
+    if (held.weather && battle.field.weather === held.weather) battle.field.clearWeather();
+    if (held.terrain && battle.field.terrain === held.terrain) battle.field.clearTerrain();
+    if (held.room) battle.field.removePseudoWeather('trickroom');
+    for (const {side, id} of held.sides || []) side.removeSideCondition(id);
+  };
+
   /** `only` narrows which holders may answer: a switch is heard by the one leaving at once, by everyone else once it is done. */
   const dispatch = (ev, only) => {
+    // what ends when a Pokemon leaves ends however deep the chain that sent it away
+    if (ev.type === 'out' || ev.type === 'faint') gone(ev.mon);
     if (depth >= STAR_MAX_DEPTH) return;
     depth++;
     try {
@@ -504,32 +806,33 @@ function apply(battle, byUuid, note) {
         for (const entry of pending.slice()) {
           if (entry.side !== ev.mon.side || entry.source === ev.mon) continue;
           pending.splice(pending.indexOf(entry), 1);
-          try { runOps(entry.ops, ev.mon, 1); } catch (err) { fault(err); }
+          try { runOps(entry.ops, ev.mon, entry.times); } catch (err) { fault(err); }
         }
         for (const entry of standing) {
-          try { if (isFoe(entry.holder, ev.mon)) runOps(entry.ops, ev.mon, 1); } catch (err) { fault(err); }
+          try { if (isFoe(entry.holder, ev.mon)) runOps(entry.ops, ev.mon, entry.times); } catch (err) { fault(err); }
         }
       }
+      if (ev.type === 'in' || ev.type === 'out' || ev.type === 'faint') moved(ev, only);
       if (ev.type === 'hit') {
         ev.first = !struck.has(ev.mon);
         struck.add(ev.mon);
+        if (ev.other && isFoe(ev.mon, ev.other)) {
+          taken.set(ev.mon, (taken.get(ev.mon) || 0) + 1);
+          dealt.set(ev.other, (dealt.get(ev.other) || 0) + 1);
+        }
+        ev.taken = taken.get(ev.mon) || 0;
+        ev.dealt = dealt.get(ev.other) || 0;
       }
       for (const [holder, rule] of rules) {
         try {
           if (only && !only(holder)) continue;
-          const gone = ev.mon === holder && (ev.type === 'faint' || ev.type === 'out');
-          const present = gone || (holder.hp > 0 && holder.isActive);
-          if (present && matches(dataOf(rule.when), holder, ev)) fire(holder, rule, gone);
+          const leaving = ev.mon === holder && (ev.type === 'faint' || ev.type === 'out');
+          const present = leaving || (holder.hp > 0 && holder.isActive);
+          if (present && matches(dataOf(rule.when), holder, ev)) fire(holder, rule, leaving);
         } catch (err) { fault(err); }
       }
-      // What only lasts while its holder is in ends when the holder leaves or faints.
-      if (ev.type === 'out' || ev.type === 'faint') {
-        const held = lasting.get(ev.mon);
-        if (held && lasting.delete(ev.mon)) {
-          if (held.weather && battle.field.weather === held.weather) battle.field.clearWeather();
-          if (held.terrain && battle.field.terrain === held.terrain) battle.field.clearTerrain();
-        }
-      }
+      // and anything this very event's firing put on a Pokemon that is leaving goes with it
+      if (ev.type === 'out' || ev.type === 'faint') gone(ev.mon);
     } finally {
       depth--;
     }
@@ -554,6 +857,45 @@ function apply(battle, byUuid, note) {
   if (listening.size) observe(battle, ev => { if (!quiet && listening.has(ev.type)) queue.push({ev, depth}); });
 
   const actions = battle.actions;
+  if (actions && typeof actions.modifyDamage === 'function') {
+    const rawModify = actions.modifyDamage;
+    actions.modifyDamage = function (base, pokemon, target, move) {
+      let damage = rawModify.apply(this, arguments);
+      try {
+        if (typeof damage === 'number' && damage > 0 && target) {
+          // walls do not stack: however many players hold one, the strongest of each kind is what counts
+          let less = 1, more = 1;
+          for (const ward of wards) {
+            if (battle.turn > ward.until || ward.category !== move.category || !ward.sides.includes(target.side)) continue;
+            if (ward.factor < 1) less = Math.min(less, ward.factor);
+            else more = Math.max(more, ward.factor);
+          }
+          if (less !== 1 || more !== 1) damage = Math.max(1, Math.floor(damage * less * more));
+        }
+      } catch (err) { fault(err); }
+      return damage;
+    };
+  }
+  const rawRunEvent = battle.runEvent;
+  if (typeof rawRunEvent === 'function') {
+    battle.runEvent = function (eventid, target) {
+      const result = rawRunEvent.apply(this, arguments);
+      const edge = eventid === 'ModifyCritRatio' && crits.get(target);
+      return edge && typeof result === 'number' ? result + edge.by : result;
+    };
+  }
+  // a star's ice does not give way on the first try: the thaw is a one-in-five roll made by the freeze itself
+  const rawChance = battle.randomChance;
+  if (typeof rawChance === 'function') {
+    battle.randomChance = function (numerator, denominator) {
+      const state = this.effectState;
+      if (this.effect && this.effect.id === 'frz' && state && state.starHold > 0) {
+        state.starHold--;
+        return false;
+      }
+      return rawChance.apply(this, arguments);
+    };
+  }
   if (actions && typeof actions.switchIn === 'function') {
     const rawSwitchIn = actions.switchIn;
     actions.switchIn = function (pokemon, pos) {
@@ -639,6 +981,23 @@ function apply(battle, byUuid, note) {
       const result = rawResidual.apply(this, arguments);
       if (eventid !== 'Residual') return result;
       try { poll(); } catch (err) { fault(err); }
+      for (const entry of ticks.slice()) {
+        try {
+          let mon = entry.mon;
+          if (!(mon.hp > 0) || !mon.isActive) {
+            const next = entry.follow && mon.side.active[0];
+            if (!next || !(next.hp > 0)) continue;
+            mon = entry.mon = next;
+          }
+          if (entry.needs && !mon.volatiles[entry.needs]) { ticks.splice(ticks.indexOf(entry), 1); continue; }
+          if (entry.kind === 'heal') api.heal(mon, entry.pct);
+          else if (entry.kind === 'hurt') api.hurt(mon, entry.pct, entry.into);
+          else {
+            api.hurt(mon, entry.pct, entry.into);
+            if (entry.into && entry.into.hp > 0) api.heal(entry.into, entry.pct * mon.maxhp / entry.into.maxhp);
+          }
+        } catch (err) { fault(err); }
+      }
       for (const echo of echoes.slice()) {
         try {
           const holder = echo.holder;
@@ -671,6 +1030,12 @@ function apply(battle, byUuid, note) {
     if (started || !(battle.turn >= 1)) return;
     started = true;
     safely({type: 'start', mon: null});
+    for (const [holder, rule] of rules) {
+      const prelude = rule.twist && dataOf(rule.twist).prelude;
+      if (!prelude || !prelude.start) continue;
+      openers.add(holder);
+      try { open(holder); } catch (err) { fault(err); }
+    }
     drain();
   };
   const rawNextTurn = battle.nextTurn;
