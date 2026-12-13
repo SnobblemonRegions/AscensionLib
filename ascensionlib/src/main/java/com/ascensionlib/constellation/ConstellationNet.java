@@ -9,6 +9,7 @@ import com.ascensionlib.net.RateLimit;
 import com.ascensionlib.web.WebSprites;
 import com.ascensionlib.web.WebUi;
 import com.cobbleascend.domain.v1.MaterialId;
+import com.cobbleascend.domain.v1.StarRules;
 import com.cobbleascend.domain.v1.StarSocket;
 import com.cobbleascend.store.StoreException;
 import com.cobblemon.mod.common.pokemon.Pokemon;
@@ -16,6 +17,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.chat.Component;
@@ -121,21 +123,30 @@ public final class ConstellationNet {
         var odds = new ArrayList<ConstellationPayloads.Odd>();
         rules.corruptionOdds().forEach((outcome, chance) -> odds.add(new ConstellationPayloads.Odd(outcome.id(), Math.round(chance * 10) / 10.0)));
         long voidglass = service.store().wallet(player.getUUID()).balance(MaterialId.VOIDGLASS);
-        var book = service.store().starBook(player.getUUID());
-        var firsts = service.store().starFirsts();
-        var recipes = new ArrayList<ConstellationPayloads.Recipe>();
-        for (var star : rules.stars()) {
-            if (!book.contains(star.id())) continue;          // a recipe the player has not found never leaves the server
-            var first = firsts.get(star.id());
-            recipes.add(new ConstellationPayloads.Recipe(star.name(), star.family(), star.socket().id(), rules.craftCores(star.id()),
-                    rules.craftItem(star.id()), first == null ? "" : first.playerName()));
-        }
-        var totals = new LinkedHashMap<String, Integer>();
-        for (var star : rules.stars()) totals.merge(star.socket().id(), 1, Integer::sum);
+        var firsts = new LinkedHashMap<String, String>();
+        service.store().starFirsts().forEach((id, first) -> firsts.put(id, first.playerName()));
+        var costs = new LinkedHashMap<String, Integer>();
+        rules.craftCoresBySocket().forEach((socket, cores) -> costs.put(socket.id(), cores));
         return new ConstellationPayloads.View(pokemon.getUuid().toString(), pokemon.getDisplayName(false).getString(),
                 pokemon.getSpecies().getResourceIdentifier().toString(), new ArrayList<>(pokemon.getAspects()), pokemon.getLevel(), rank, sockets,
-                rule.isPresent(), rule.map(r -> r.sentence()).orElse(""), items, voidglass, odds, message, recipes,
-                service.store().wallet(player.getUUID()).balance(MaterialId.STAR_CORE), rules.stars().size(), totals);
+                rule.isPresent(), rule.map(r -> r.sentence()).orElse(""), items, voidglass, odds, message,
+                book(rules, service.store().starBook(player.getUUID()), firsts),
+                service.store().wallet(player.getUUID()).balance(MaterialId.STAR_CORE), costs);
+    }
+
+    /**
+     * The star book for a player who has found {@code found}: every star, in catalog order. A star they have not found is its socket, its riddle
+     * and who got there first, and nothing else: its name and item are not in the data, so a changed client has nothing to read.
+     */
+    static List<ConstellationPayloads.Entry> book(StarRules rules, Set<String> found, Map<String, String> firsts) {
+        var out = new ArrayList<ConstellationPayloads.Entry>();
+        for (var star : rules.stars()) {
+            String socket = star.socket().id(), first = firsts.get(star.id());
+            out.add(found.contains(star.id())
+                    ? new ConstellationPayloads.Entry(socket, star.phrase(), star.name(), star.family(), rules.craftItem(star.id()), first)
+                    : new ConstellationPayloads.Entry(socket, rules.riddle(star.id()), null, null, null, first));
+        }
+        return out;
     }
 
     /** The changes the page can ask for. Each is one store transaction, bounded in rate, and re-checked here whatever the page says. */

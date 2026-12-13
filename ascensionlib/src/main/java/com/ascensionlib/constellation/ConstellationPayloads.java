@@ -28,23 +28,24 @@ public final class ConstellationPayloads {
     public record Item(String itemId, String starId, String name, String family, String socket, String phrase) {}
 
     /**
-     * How a star is crafted at a crafting table: {@code item} in the middle and {@code cores} Star Core vouchers around it. {@code firstBy} is
-     * the name of the first player to make it, empty when nobody has crafted it yet. Only what a recipe card draws is here: the whole book
-     * travels in one page event, and {@code ConstellationPayloadTest} holds that event under its limit.
+     * One star in the star book, which lists every star in the catalog in catalog order. For a star this player has found, {@code words} is what
+     * it does and {@code name}, {@code family} and {@code item} say how to make it again. For one they have not, {@code words} is its riddle and
+     * those three are null, so they never leave the server. {@code firstBy} is the first player to make it, null while nobody has. Nulls are
+     * not written to the page's data: the whole book travels in one page event, which {@code ConstellationPayloadTest} holds under its limit.
      */
-    public record Recipe(String name, String family, String socket, int cores, String item, String firstBy) {}
+    public record Entry(String socket, String words, String name, String family, String item, String firstBy) {}
 
     /** One corruption outcome and its chance in percent, so the page can show the exact odds before anything is spent. */
     public record Odd(String outcome, double percent) {}
 
     /**
      * Server to page. {@code rank} 0 means the Pokemon has never prestiged. {@code sentence} is the rule the working stars make, empty when
-     * {@code hasRule} is false (a rule needs a star in both When and Then). {@code recipes} holds only the stars in this player's book, of
-     * {@code starCount} in the catalog: the rest are secrets and are not sent. {@code starTotals} is that count by socket id.
+     * {@code hasRule} is false (a rule needs a star in both When and Then). {@code book} is every star as far as this player knows it, and
+     * {@code craftCores} how many Star Cores a star of each socket takes.
      */
     public record View(String pokemonId, String name, String speciesId, List<String> aspects, int level, int rank, List<Socket> sockets,
                        boolean hasRule, String sentence, List<Item> items, long voidglass, List<Odd> odds, String message,
-                       List<Recipe> recipes, long starCores, int starCount, Map<String, Integer> starTotals) {}
+                       List<Entry> book, long starCores, Map<String, Integer> craftCores) {}
 
     /**
      * Server to page: how a confirmed change ended. {@code kind} is pry, place or corrupt; {@code socket} and {@code starName} say which star;

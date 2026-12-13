@@ -38,12 +38,12 @@ The 23 built-in effects the sheet leans on (taunt, encore, substitute, leech see
 | 3 | Batch A: 40 stars (**built**) | Damage, status and stat triggers; boosts, weather, terrain, status effects | 160 behaviours tested | L |
 | 4 | Batch B: 31 stars (**built**) | Move-kind triggers; field effects, hazards, substitute, taunt and the like | 124 behaviours tested | L |
 | 5 | Batch C: 19 stars (**built**) | Effects that change the rules of a battle, and the five new Crowns | 76 behaviours tested | L |
-| 6 | Star book | 100 silhouettes with riddles, filtered by socket. Mockup for your approval first | You approve it in game | M |
+| 6 | Star book (**built**) | 100 silhouettes with riddles, filtered by socket. Mockup approved first | You approve it in game | M |
 | 7 | Balance and play test | Rare-item gating, power tuning, rig session | Your in-game pass | M |
 
 Each batch adds catalog entries, behaviour and tests together, so every batch can be played when it lands.
 
-The Recipes sheet has a tab per socket and shows ten cards to a page.
+The star book has a tab per socket and shows every star on one screen.
 
 One update to the Constellation page may carry at most 30,000 characters (`WebUi.MAX_EVENT`), and a larger one is logged and dropped.
 The recipe book is sent in full, so each card now carries only what it draws; `ConstellationPayloadTest` builds the largest possible page

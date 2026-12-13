@@ -69,9 +69,12 @@ them. `star_firsts` keeps who crafted each star first; setting one never counts.
 transaction. The crafter is told in chat when a star is new to their book or has never been made before.
 
 - The crafting preview of an unfound star carries no name, effect, family colour or star id.
-- The page is sent only the recipes in the player's book, plus how many stars exist. Its Recipes sheet shows a card per found star (with who
-  made it first), a card counting what is left, and, for an empty book, how to find one. It has a tab per socket, each with
-  how many of that socket's stars are found, and shows ten cards to a page.
+- The page is sent the whole **star book**: every star in catalog order. A found star comes with its name, what it does, its item and who made
+  it first. An unfound one comes with its socket, its **riddle** (`rules.riddles`) and, if someone has made it, their name; its own name and item
+  are not in the data, so a modified client has nothing to read.
+- The book is one screen: 100 tiles grouped by socket (found ones show their item, the rest a silhouette for their socket), a tab per socket, and a
+  panel reading the chosen star with its crafting grid. A gold mark shows the stars this player was first to make. It does not show the
+  corrupted versions.
 - A star's name and effect still show where the player already holds it: a star item, or a socket on their Pokemon (a traded one included).
 - **Accepted:** trying items at a table shows which of them make *a* star, not which star. Craft cost shows the socket kind.
 - **Not covered:** the catalog is in the public repository, so a player who reads it knows every recipe.

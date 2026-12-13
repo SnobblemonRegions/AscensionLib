@@ -143,7 +143,7 @@ All 100 are coded and marked **built**. Names, items, effects, riddles and power
 
 - **New things to watch for in battle:** turn counts, a hit taken (contact, super effective, critical), a hit landed (super effective, critical), a miss on either side, the kind of move used (priority, status, own type), a status gained, a stat raised or lowered, weather or terrain starting, HP recovered, a held item used up, being the last Pokemon. Today it watches knockouts, switching, and HP thresholds.
 - **Effects as data:** each Then becomes action, target and amount, rebuilt so the ten built stars behave exactly as now.
-- **A star book:** 100 silhouettes with riddles, discovered ones filled in, and a "first found by" credit. The current one-page Recipes sheet holds only ten.
+- **A star book:** 100 silhouettes with riddles, discovered ones filled in, and a "first found by" credit. It replaced the ten-card Recipes sheet (**built**).
 
 ## Decided
 

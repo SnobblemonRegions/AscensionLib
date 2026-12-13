@@ -81,16 +81,16 @@ class StarRulesTest {
         var all = new ArrayList<>(rules.stars());
         var noCrown = all.stream().filter(s -> s.socket() != StarSocket.CROWN).toList();
         var weights = Map.of(Corruption.WARPED, 1, Corruption.INVERTED, 1, Corruption.ASCENDED, 1, Corruption.DESTROYED, 1);
-        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, noCrown, List.of(1, 1, 6, 10), weights, rules.craftCoresBySocket(), rules.craftItems()));
+        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, noCrown, List.of(1, 1, 6, 10), weights, rules.craftCoresBySocket(), rules.craftItems(), rules.riddles()));
         var twice = new ArrayList<>(all);
         twice.add(all.get(0));
-        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, twice, List.of(1, 1, 6, 10), weights, rules.craftCoresBySocket(), rules.craftItems()));
+        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, twice, List.of(1, 1, 6, 10), weights, rules.craftCoresBySocket(), rules.craftItems(), rules.riddles()));
     }
 
     @Test
     void theFirstPrestigeMustOpenBothWhenAndThen() {
         var weights = Map.of(Corruption.WARPED, 1, Corruption.INVERTED, 1, Corruption.ASCENDED, 1, Corruption.DESTROYED, 1);
-        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, List.copyOf(rules.stars()), List.of(1, 3, 6, 10), weights, rules.craftCoresBySocket(), rules.craftItems()));
+        assertThrows(IllegalArgumentException.class, () -> new StarRules(1, List.copyOf(rules.stars()), List.of(1, 3, 6, 10), weights, rules.craftCoresBySocket(), rules.craftItems(), rules.riddles()));
     }
 
     @Test

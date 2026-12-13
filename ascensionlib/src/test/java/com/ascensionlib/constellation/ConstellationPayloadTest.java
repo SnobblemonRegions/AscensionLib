@@ -1,5 +1,7 @@
 package com.ascensionlib.constellation;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ascensionlib.web.WebUi;
@@ -7,25 +9,49 @@ import com.cobbleascend.domain.v1.StarRules;
 import com.google.gson.Gson;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class ConstellationPayloadTest {
     /** Every slot a player can carry a star in: 36 inventory, 4 armour and the off hand. */
     private static final int CARRIED = 41;
 
+    /** Nobody has found a star, and each has already been made by someone: the most an unfound entry can say. */
+    private static Map<String, String> allTaken(StarRules rules) {
+        return rules.stars().stream().collect(Collectors.toMap(s -> s.id(), s -> "A".repeat(16)));
+    }
+
     @Test
-    void aFullBookAndAnInventoryOfStarsStillFitOnePageEvent() {
+    void anUnfoundStarSendsItsRiddleAndNeverItsNameOrItem() {
         var rules = StarRules.defaults();
-        var recipes = new ArrayList<ConstellationPayloads.Recipe>();
-        var totals = new LinkedHashMap<String, Integer>();
-        for (var star : rules.stars()) {
-            recipes.add(new ConstellationPayloads.Recipe(star.name(), star.family(), star.socket().id(), rules.craftCores(star.id()),
-                    rules.craftItem(star.id()), "A".repeat(16)));
-            totals.merge(star.socket().id(), 1, Integer::sum);
-        }
+        var book = ConstellationNet.book(rules, Set.of(), Map.of());
+        assertEquals(rules.stars().size(), book.size());
+        var json = new Gson().toJson(book);
+        for (var field : List.of("\"name\"", "\"family\"", "\"item\"", "\"firstBy\""))
+            assertFalse(json.contains(field), field + " reached the page for a star nobody found");
+        for (var item : rules.craftItems().values()) assertFalse(json.contains(item), item + " reached the page");
+        var order = List.copyOf(rules.stars());
+        for (int i = 0; i < order.size(); i++) assertEquals(rules.riddle(order.get(i).id()), book.get(i).words());
+    }
+
+    @Test
+    void aFoundStarSaysWhatItDoesAndHowToMakeIt() {
+        var rules = StarRules.defaults();
+        var entry = ConstellationNet.book(rules, Set.of("on_knockout"), Map.of("on_knockout", "Ashen")).get(0);
+        assertEquals("Knockout", entry.name());
+        assertEquals("minecraft:iron_sword", entry.item());
+        assertEquals(rules.star("on_knockout").phrase(), entry.words());
+        assertEquals("Ashen", entry.firstBy());
+    }
+
+    @Test
+    void aFullOrAnEmptyBookAndAnInventoryOfStarsStillFitOnePageEvent() {
+        var rules = StarRules.defaults();
+        var everything = rules.stars().stream().map(s -> s.id()).collect(Collectors.toSet());
         var longest = rules.stars().stream().max(Comparator.comparingInt(s -> s.id().length() + s.name().length() + s.phrase().length())).orElseThrow();
         var items = new ArrayList<ConstellationPayloads.Item>();
         for (int i = 0; i < CARRIED; i++)
@@ -36,11 +62,13 @@ class ConstellationPayloadTest {
             sockets.add(new ConstellationPayloads.Socket("twist", i, true, 10, "ascended", longest.id(), longest.name(), longest.family(), longest.phrase()));
         var odds = List.of(new ConstellationPayloads.Odd("warped", 40), new ConstellationPayloads.Odd("inverted", 25),
                 new ConstellationPayloads.Odd("ascended", 10), new ConstellationPayloads.Odd("destroyed", 25));
-        var view = new ConstellationPayloads.View(UUID.randomUUID().toString(), "A".repeat(32), "cobblemon:fletchinder", List.of("shiny", "female"),
-                100, 999, sockets, true, longest.phrase().repeat(4), items, 1_000_000L, odds, "A".repeat(120), recipes, 1_000_000L,
-                rules.stars().size(), totals);
-
-        int size = new Gson().toJson(view).length();
-        assertTrue(size < WebUi.MAX_EVENT, "the page event would be dropped at " + size + " characters");
+        for (var found : List.of(everything, Set.<String>of())) {
+            var view = new ConstellationPayloads.View(UUID.randomUUID().toString(), "A".repeat(32), "cobblemon:fletchinder",
+                    List.of("shiny", "female"), 100, 999, sockets, true, longest.phrase().repeat(4), items, 1_000_000L, odds, "A".repeat(120),
+                    ConstellationNet.book(rules, found, allTaken(rules)), 1_000_000L, Map.of("when", 4, "then", 4, "twist", 8, "crown", 8));
+            int size = new Gson().toJson(view).length();
+            System.out.println("Constellation page event with " + found.size() + " stars found: " + size + " characters");
+            assertTrue(size < WebUi.MAX_EVENT, "the page event would be dropped at " + size + " characters");
+        }
     }
 }

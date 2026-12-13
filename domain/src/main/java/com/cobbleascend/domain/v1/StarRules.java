@@ -22,6 +22,7 @@ public final class StarRules {
     private final Map<Corruption, Integer> corruptionWeights;
     private final Map<StarSocket, Integer> craftCores;
     private final Map<String, String> craftItems;
+    private final Map<String, String> riddles;
 
     /** A Star Core in a crafting grid, as {@link #matchRecipe} reads it; an empty cell is "" and a plain item is its id. */
     public static final String CORE_CELL = "#core";
@@ -36,7 +37,7 @@ public final class StarRules {
     public record ActiveRule(String whenId, String thenId, String twistId, String crownId, String sentence) {}
 
     public StarRules(int catalogVersion, List<StarDefinition> definitions, List<Integer> socketUnlockRanks, Map<Corruption, Integer> corruptionWeights,
-                     Map<StarSocket, Integer> craftCores, Map<String, String> craftItems) {
+                     Map<StarSocket, Integer> craftCores, Map<String, String> craftItems, Map<String, String> riddles) {
         if (catalogVersion < 1) throw new IllegalArgumentException("Invalid catalog version");
         this.catalogVersion = catalogVersion;
         var map = new LinkedHashMap<String, StarDefinition>();
@@ -73,6 +74,9 @@ public final class StarRules {
         if (!craftItems.keySet().equals(map.keySet())) throw new IllegalArgumentException("Every star needs its own item for the middle of the grid");
         if (new HashSet<>(craftItems.values()).size() != craftItems.size()) throw new IllegalArgumentException("Two stars share a crafting item");
         this.craftItems = Map.copyOf(craftItems);
+        if (!riddles.keySet().equals(map.keySet()) || riddles.values().stream().anyMatch(String::isBlank))
+            throw new IllegalArgumentException("Every star needs a riddle for the players who have not found it");
+        this.riddles = Map.copyOf(riddles);
     }
 
     public static StarRules defaults() { return parse(resource("star-catalog.json")); }
@@ -81,7 +85,7 @@ public final class StarRules {
         Json.keys(catalog, Set.of("schemaVersion", "catalogVersion", "rules", "stars"), Set.of("status"));
         if (Json.integer(catalog.get("schemaVersion")) != 1) throw new IllegalArgumentException("Unknown star catalog schema");
         var rules = Json.object(catalog.get("rules"));
-        Json.keys(rules, Set.of("socketUnlockRanks", "corruptionWeights", "craftCost", "craftItems"), Set.of());
+        Json.keys(rules, Set.of("socketUnlockRanks", "corruptionWeights", "craftCost", "craftItems", "riddles"), Set.of());
         var ranks = new ArrayList<Integer>();
         for (var item : Json.array(rules.get("socketUnlockRanks"))) ranks.add(Json.integer(item));
         var weightsJson = Json.object(rules.get("corruptionWeights"));
@@ -94,6 +98,8 @@ public final class StarRules {
         for (var socket : StarSocket.values()) costs.put(socket, Json.integer(costsJson.get(socket.id())));
         var items = new LinkedHashMap<String, String>();
         for (var entry : Json.object(rules.get("craftItems")).entrySet()) items.put(entry.getKey(), Json.string(entry.getValue()));
+        var riddles = new LinkedHashMap<String, String>();
+        for (var entry : Json.object(rules.get("riddles")).entrySet()) riddles.put(entry.getKey(), Json.string(entry.getValue()));
         var definitions = new ArrayList<StarDefinition>();
         for (var element : Json.array(catalog.get("stars"))) {
             var entry = Json.object(element);
@@ -109,7 +115,7 @@ public final class StarRules {
             definitions.add(new StarDefinition(Json.string(entry.get("id")), Json.string(entry.get("name")),
                     StarSocket.parse(Json.string(entry.get("socket"))), Json.string(entry.get("family")), Json.string(entry.get("phrase")), variants));
         }
-        return new StarRules(Json.integer(catalog.get("catalogVersion")), definitions, ranks, weights, costs, items);
+        return new StarRules(Json.integer(catalog.get("catalogVersion")), definitions, ranks, weights, costs, items, riddles);
     }
 
     private static Corruption kind(String id) {
@@ -139,6 +145,7 @@ public final class StarRules {
 
     public Map<StarSocket, Integer> craftCoresBySocket() { return craftCores; }
     public Map<String, String> craftItems() { return craftItems; }
+    public Map<String, String> riddles() { return riddles; }
 
     /** How many Star Cores this star takes. */
     public int craftCores(String starId) { return craftCores.get(star(starId).socket()); }
@@ -147,6 +154,12 @@ public final class StarRules {
     public String craftItem(String starId) {
         star(starId);
         return craftItems.get(starId);
+    }
+
+    /** The line that points at this star's item without naming it: all a player is told before they find it. */
+    public String riddle(String starId) {
+        star(starId);
+        return riddles.get(starId);
     }
 
     /** Which of the nine grid cells (row by row, the middle is 4) hold cores: a plus for 4, the whole ring for 8. */
