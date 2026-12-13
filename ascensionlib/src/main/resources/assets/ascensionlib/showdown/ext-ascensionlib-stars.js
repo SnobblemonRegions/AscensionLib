@@ -921,7 +921,10 @@ function apply(battle, byUuid, note) {
       }
       if (delta > 0 && gifted(mon)) {
         const room = TEAM_GIFT_CEILING - (mon.boosts[stat] || 0);
-        if (room <= 0) return false;
+        if (room <= 0) {
+          note(battle, `${mon.name} cannot be boosted any higher by another Pokemon's star!`);
+          return false;
+        }
         delta = Math.min(delta, room);
       }
       const before = mon.boosts[stat] || 0;
