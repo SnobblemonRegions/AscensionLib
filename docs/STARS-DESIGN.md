@@ -1,6 +1,6 @@
 # Stars: sockets, crafted stars and corruption (domain, store, commands and battle effects built)
 
-Status (2026-12-11): the domain rules, a first-pass catalog, the store, the `/ascend star` commands and the in-battle engine are built and unit-tested;
+Status (2026-12-12): fifty stars are in the catalog (the first ten and batch A). The domain rules, a first-pass catalog, the store, the `/ascend star` commands and the in-battle engine are built and unit-tested;
 the engine is tested against the real Showdown simulator. **Not built:** 
 a star trading screen (star items trade like any item). The numbers and wording in `design/star-catalog.json` are placeholders to tune on the rig.
 Source design: the Snobblemon Season Design Bible (Claude Doc), section "Stars: sockets, meteors and corruption". Stars replace the random-roll
@@ -70,7 +70,8 @@ transaction. The crafter is told in chat when a star is new to their book or has
 
 - The crafting preview of an unfound star carries no name, effect, family colour or star id.
 - The page is sent only the recipes in the player's book, plus how many stars exist. Its Recipes sheet shows a card per found star (with who
-  made it first), a card counting what is left, and, for an empty book, how to find one. It holds ten cards.
+  made it first), a card counting what is left, and, for an empty book, how to find one. It has a tab per socket, each with
+  how many of that socket's stars are found, and shows ten cards to a page.
 - A star's name and effect still show where the player already holds it: a star item, or a socket on their Pokemon (a traded one included).
 - **Accepted:** trying items at a table shows which of them make *a* star, not which star. Craft cost shows the socket kind.
 - **Not covered:** the catalog is in the public repository, so a player who reads it knows every recipe.
@@ -82,6 +83,13 @@ star does is the `behaviour` of its catalog entry, one for the base star and one
 against what the engine understands and writes it into the module (`--check` in CI). A rule fires **once per battle** unless a Crown allows more.
 At most 40 firings happen in a battle, an effect that causes another trigger chains at most two deep, and every hook fails open.
 
+A Then runs at a strength: a Twist can run it at 2 or 3 times (amounts and durations multiply) or at half. A doubled status, cure or
+burn does what the sheet's "doubled" column says (badly poisoned, 6% HP as it lands, blocking the next status). An effect with no amount
+to halve lands half the time instead. Chance (Coin Flip, halves) uses the battle's own random generator, so a replay matches.
+
+A star leaving the field acts just before it goes; "until I leave" cannot apply to it then, so the weather or terrain runs its usual
+length. When a knocked-out holder's rule fires, only what outlives it happens.
+
 Triggers come from two places. Knockouts, faints, switches, HP thresholds and the turn count are read from the battle's own actions. Everything
 else (super effective, resisted and critical hits, misses, statuses, stat changes, healing, items, weather, terrain, moves) is read from the
 battle log, noted as it is written and handled after the action, because the log says "critical hit" before the damage lands.
@@ -89,11 +97,16 @@ battle log, noted as it is written and handled after the action, because the log
 In a raid every side but the last is a player and the last is the boss. A star's "foe" is the boss (or, for the boss, a player), its "allies" and
 "team" include the other players, and a boss shrugs off sleep, freeze and paralysis from a star.
 
+A lone boss never switches, is its team's last Pokemon from the start and resists paralysis, so some stars answer it in their own way:
+Jolt slows it instead, inverted Farewell also fires when it drops below half HP, inverted Opening Bell when it is first hit, and inverted
+and ascended Lone Star at its last quarter. A stat change on a star that is leaving the field passes to whoever comes in next.
+
 Known limits (singles): "a teammate is knocked out" and "anyone scores a knockout" cannot differ from the base star while the holder is alone on the
 field; they matter in doubles. An ascended speed-up reaches only active allies.
 
 ## Tests
 
-`StarRulesTest` (domain), `StarStoreTest` (store), `BattleFxPlannerTest` (planner and payload size), and `validation/showdown/ascension_fx_test.js`
+`validation/showdown/star_fx_test.js` runs every star and corrupted version of the catalog in the real simulator, in singles and in a
+two-player raid. `StarRulesTest` (domain), `StarStoreTest` (store), `BattleFxPlannerTest` (planner and payload size), and `validation/showdown/ascension_fx_test.js`
 tests S1 to S9, which check every catalog id has a handler and drive the real simulator:
 `node validation/showdown/ascension_fx_test.js --showdown-dir <an unbundled Showdown dir> --only S`.

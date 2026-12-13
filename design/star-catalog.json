@@ -8,7 +8,21 @@
     "craftCost": {"when": 4, "then": 4, "twist": 8, "crown": 8},
     "craftItems": {"on_knockout": "minecraft:iron_sword", "on_switch_in": "minecraft:ender_pearl", "on_low_hp": "minecraft:glowstone_dust",
       "set_rain": "cobblemon:water_stone", "speed_up": "minecraft:sugar", "wipe_boosts": "minecraft:feather", "heal_small": "minecraft:golden_apple",
-      "pass_on": "minecraft:lead", "echo": "minecraft:amethyst_shard", "second_fire": "minecraft:nether_star"}
+      "pass_on": "minecraft:lead", "echo": "minecraft:amethyst_shard", "second_fire": "minecraft:nether_star",
+      "on_switch_out": "minecraft:oak_door", "on_first_turn": "minecraft:bell", "on_third_turn": "minecraft:clock",
+      "on_fifth_turn": "minecraft:red_bed", "on_weakness_hit": "minecraft:shield", "on_weakness_found": "minecraft:spyglass",
+      "on_crit": "minecraft:rabbit_foot", "on_crit_taken": "minecraft:anvil", "on_miss": "minecraft:packed_ice",
+      "on_dodge": "minecraft:phantom_membrane", "on_status": "minecraft:spider_eye", "on_foe_status": "minecraft:fermented_spider_eye",
+      "on_stat_drop": "minecraft:wither_rose", "on_foe_raise": "minecraft:emerald", "on_stat_raise": "minecraft:powered_rail",
+      "on_heal": "minecraft:glistering_melon_slice", "on_quarter_hp": "minecraft:candle", "on_last_stand": "minecraft:soul_lantern",
+      "set_sun": "minecraft:sunflower", "set_sand": "minecraft:red_sand", "set_snow": "minecraft:snowball",
+      "set_electric": "minecraft:redstone_block", "set_grass": "minecraft:moss_block", "set_mist": "minecraft:pink_petals",
+      "set_psychic": "minecraft:end_rod", "attack_up": "minecraft:blaze_powder", "special_up": "minecraft:lapis_lazuli",
+      "defense_up": "minecraft:obsidian", "ward_up": "minecraft:prismarine_shard", "burn_foe": "minecraft:magma_block",
+      "paralyze_foe": "minecraft:copper_ingot", "poison_foe": "minecraft:poisonous_potato", "cleanse": "minecraft:honey_block",
+      "drain": "minecraft:sponge", "slow_fuse": "minecraft:repeater", "coin_flip": "minecraft:gold_nugget",
+      "sweet_finish": "minecraft:cake", "blood_price": "minecraft:nether_wart", "aftercare": "minecraft:sweet_berries",
+      "backlash": "minecraft:tnt"}
   },
   "stars": [
     {
@@ -99,6 +113,366 @@
         { "id": "second_fire_warped", "kind": "warped", "phrase": "and it can fire three times, costing me 20% of my HP after the first", "behaviour": {"limit": 3, "repeatCost": 20} },
         { "id": "second_fire_inverted", "kind": "inverted", "phrase": "and it fires once more, for the foe", "behaviour": {"limit": 1, "forFoe": true} },
         { "id": "second_fire_ascended", "kind": "ascended", "phrase": "and it fires every time it can", "behaviour": {"limit": 12} }
+      ]
+    },
+    {
+      "id": "on_switch_out", "name": "Farewell", "socket": "when", "family": "pivot", "phrase": "I switch out",
+      "behaviour": {"on": ["out"], "who": "me"},
+      "variants": [
+        { "id": "on_switch_out_warped", "kind": "warped", "phrase": "I switch out or am knocked out", "behaviour": {"on": ["out", "faint"], "who": "me"} },
+        { "id": "on_switch_out_inverted", "kind": "inverted", "phrase": "the foe switches out or drops below half HP", "behaviour": [{"on": ["out"], "who": "foe"}, {"on": ["low"], "who": "foe", "at": 0.5}] },
+        { "id": "on_switch_out_ascended", "kind": "ascended", "phrase": "any Pokemon leaves the field", "behaviour": {"on": ["out", "faint"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_first_turn", "name": "Opening Bell", "socket": "when", "family": "tempo", "phrase": "the first turn ends",
+      "behaviour": {"on": ["turn_end"], "who": "any", "turn": 1},
+      "variants": [
+        { "id": "on_first_turn_warped", "kind": "warped", "phrase": "the first turn ends, or I am first hit", "behaviour": [{"on": ["turn_end"], "who": "any", "turn": 1}, {"on": ["hit"], "who": "me", "first": true}] },
+        { "id": "on_first_turn_inverted", "kind": "inverted", "phrase": "a new foe's first turn ends, or the foe is first hit", "behaviour": [{"on": ["stayed"], "who": "foe", "turns": 1, "arrived": true}, {"on": ["hit"], "who": "foe", "first": true}] },
+        { "id": "on_first_turn_ascended", "kind": "ascended", "phrase": "the battle begins, before anyone moves", "behaviour": {"on": ["start"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_third_turn", "name": "Clockwork", "socket": "when", "family": "tempo", "phrase": "every third turn ends",
+      "behaviour": {"on": ["turn_end"], "who": "any", "every": 3},
+      "variants": [
+        { "id": "on_third_turn_warped", "kind": "warped", "phrase": "every second turn ends", "behaviour": {"on": ["turn_end"], "who": "any", "every": 2} },
+        { "id": "on_third_turn_inverted", "kind": "inverted", "phrase": "any turn ends that is not a third one", "behaviour": {"on": ["turn_end"], "who": "any", "notEvery": 3} },
+        { "id": "on_third_turn_ascended", "kind": "ascended", "phrase": "every turn from the third on ends", "behaviour": {"on": ["turn_end"], "who": "any", "from": 3} }
+      ]
+    },
+    {
+      "id": "on_fifth_turn", "name": "Long Night", "socket": "when", "family": "tempo", "phrase": "the fifth turn ends",
+      "behaviour": {"on": ["turn_end"], "who": "any", "turn": 5},
+      "variants": [
+        { "id": "on_fifth_turn_warped", "kind": "warped", "phrase": "the third turn ends, ready or not", "behaviour": {"on": ["turn_end"], "who": "any", "turn": 3} },
+        { "id": "on_fifth_turn_inverted", "kind": "inverted", "phrase": "the foe has been on the field five turns", "behaviour": {"on": ["stayed"], "who": "foe", "turns": 5} },
+        { "id": "on_fifth_turn_ascended", "kind": "ascended", "phrase": "the fifth turn or any later turn ends", "behaviour": {"on": ["turn_end"], "who": "any", "from": 5} }
+      ]
+    },
+    {
+      "id": "on_weakness_hit", "name": "Bulwark", "socket": "when", "family": "recovery", "phrase": "a super effective move hits me",
+      "behaviour": {"on": ["took_super"], "who": "me"},
+      "variants": [
+        { "id": "on_weakness_hit_warped", "kind": "warped", "phrase": "a super effective or a resisted move hits me", "behaviour": {"on": ["took_super", "took_resisted"], "who": "me"} },
+        { "id": "on_weakness_hit_inverted", "kind": "inverted", "phrase": "a move I resist hits me", "behaviour": {"on": ["took_resisted"], "who": "me"} },
+        { "id": "on_weakness_hit_ascended", "kind": "ascended", "phrase": "a super effective move hits anyone", "behaviour": {"on": ["took_super"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_weakness_found", "name": "Weak Spot", "socket": "when", "family": "tempo", "phrase": "I land a super effective move",
+      "behaviour": {"on": ["dealt_super"], "who": "me"},
+      "variants": [
+        { "id": "on_weakness_found_warped", "kind": "warped", "phrase": "I land a super effective or a resisted move", "behaviour": {"on": ["dealt_super", "dealt_resisted"], "who": "me"} },
+        { "id": "on_weakness_found_inverted", "kind": "inverted", "phrase": "I land a move the foe resists", "behaviour": {"on": ["dealt_resisted"], "who": "me"} },
+        { "id": "on_weakness_found_ascended", "kind": "ascended", "phrase": "anyone lands a super effective move", "behaviour": {"on": ["dealt_super"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_crit", "name": "Lucky Strike", "socket": "when", "family": "tempo", "phrase": "I land a critical hit",
+      "behaviour": {"on": ["dealt_crit"], "who": "me"},
+      "variants": [
+        { "id": "on_crit_warped", "kind": "warped", "phrase": "I land a critical hit or my move misses", "behaviour": {"on": ["dealt_crit", "miss"], "who": "me"} },
+        { "id": "on_crit_inverted", "kind": "inverted", "phrase": "a critical hit lands on me", "behaviour": {"on": ["took_crit"], "who": "me"} },
+        { "id": "on_crit_ascended", "kind": "ascended", "phrase": "anyone lands a critical hit", "behaviour": {"on": ["dealt_crit"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_crit_taken", "name": "Rude Awakening", "socket": "when", "family": "recovery", "phrase": "a critical hit lands on me",
+      "behaviour": {"on": ["took_crit"], "who": "me"},
+      "variants": [
+        { "id": "on_crit_taken_warped", "kind": "warped", "phrase": "a critical or a super effective hit lands on me", "behaviour": {"on": ["took_crit", "took_super"], "who": "me"} },
+        { "id": "on_crit_taken_inverted", "kind": "inverted", "phrase": "I land a critical hit", "behaviour": {"on": ["dealt_crit"], "who": "me"} },
+        { "id": "on_crit_taken_ascended", "kind": "ascended", "phrase": "a critical hit lands on anyone", "behaviour": {"on": ["took_crit"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_miss", "name": "Stumble", "socket": "when", "family": "pivot", "phrase": "my move misses",
+      "behaviour": {"on": ["miss"], "who": "me"},
+      "variants": [
+        { "id": "on_miss_warped", "kind": "warped", "phrase": "my move misses or fails", "behaviour": {"on": ["miss", "failed"], "who": "me"} },
+        { "id": "on_miss_inverted", "kind": "inverted", "phrase": "a foe's move misses", "behaviour": {"on": ["miss"], "who": "foe"} },
+        { "id": "on_miss_ascended", "kind": "ascended", "phrase": "any move misses or fails", "behaviour": {"on": ["miss", "failed"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_dodge", "name": "Near Miss", "socket": "when", "family": "pivot", "phrase": "a foe's move misses me",
+      "behaviour": {"on": ["dodged"], "who": "me"},
+      "variants": [
+        { "id": "on_dodge_warped", "kind": "warped", "phrase": "a foe's move misses or is blocked", "behaviour": {"on": ["dodged", "blocked"], "who": "me"} },
+        { "id": "on_dodge_inverted", "kind": "inverted", "phrase": "my move misses", "behaviour": {"on": ["miss"], "who": "me"} },
+        { "id": "on_dodge_ascended", "kind": "ascended", "phrase": "any move misses", "behaviour": {"on": ["miss"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_status", "name": "Afflicted", "socket": "when", "family": "recovery", "phrase": "I gain a status condition",
+      "behaviour": {"on": ["status"], "who": "me"},
+      "variants": [
+        { "id": "on_status_warped", "kind": "warped", "phrase": "I gain a status condition or become confused", "behaviour": {"on": ["status", "confused"], "who": "me"} },
+        { "id": "on_status_inverted", "kind": "inverted", "phrase": "my status condition ends", "behaviour": {"on": ["cured"], "who": "me"} },
+        { "id": "on_status_ascended", "kind": "ascended", "phrase": "anyone gains a status condition", "behaviour": {"on": ["status"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_foe_status", "name": "Contagion", "socket": "when", "family": "pivot", "phrase": "a foe gains a status condition",
+      "behaviour": {"on": ["status"], "who": "foe"},
+      "variants": [
+        { "id": "on_foe_status_warped", "kind": "warped", "phrase": "a foe or I gain a status condition", "behaviour": [{"on": ["status"], "who": "foe"}, {"on": ["status"], "who": "me"}] },
+        { "id": "on_foe_status_inverted", "kind": "inverted", "phrase": "a foe's status condition ends", "behaviour": {"on": ["cured"], "who": "foe"} },
+        { "id": "on_foe_status_ascended", "kind": "ascended", "phrase": "a foe ends a turn with a status condition", "behaviour": {"on": ["stayed"], "who": "foe", "statused": true} }
+      ]
+    },
+    {
+      "id": "on_stat_drop", "name": "Defiance", "socket": "when", "family": "recovery", "phrase": "one of my stats is lowered",
+      "behaviour": {"on": ["lowered"], "who": "me"},
+      "variants": [
+        { "id": "on_stat_drop_warped", "kind": "warped", "phrase": "my stats are lowered or the foe's are raised", "behaviour": [{"on": ["lowered"], "who": "me"}, {"on": ["raised"], "who": "foe"}] },
+        { "id": "on_stat_drop_inverted", "kind": "inverted", "phrase": "one of the foe's stats is lowered", "behaviour": {"on": ["lowered"], "who": "foe"} },
+        { "id": "on_stat_drop_ascended", "kind": "ascended", "phrase": "anyone's stat is lowered", "behaviour": {"on": ["lowered"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_foe_raise", "name": "Envy", "socket": "when", "family": "pivot", "phrase": "a foe raises a stat",
+      "behaviour": {"on": ["raised"], "who": "foe"},
+      "variants": [
+        { "id": "on_foe_raise_warped", "kind": "warped", "phrase": "a foe or I raise a stat", "behaviour": [{"on": ["raised"], "who": "foe"}, {"on": ["raised"], "who": "me"}] },
+        { "id": "on_foe_raise_inverted", "kind": "inverted", "phrase": "a foe's stat boost is removed", "behaviour": {"on": ["stripped"], "who": "foe"} },
+        { "id": "on_foe_raise_ascended", "kind": "ascended", "phrase": "a foe tries to raise a stat, even if it fails", "behaviour": {"on": ["raise_tried"], "who": "foe"} }
+      ]
+    },
+    {
+      "id": "on_stat_raise", "name": "Momentum", "socket": "when", "family": "tempo", "phrase": "one of my stats is raised",
+      "behaviour": {"on": ["raised"], "who": "me"},
+      "variants": [
+        { "id": "on_stat_raise_warped", "kind": "warped", "phrase": "one of my stats changes either way", "behaviour": {"on": ["raised", "lowered"], "who": "me"} },
+        { "id": "on_stat_raise_inverted", "kind": "inverted", "phrase": "one of my stat boosts is removed", "behaviour": {"on": ["stripped"], "who": "me"} },
+        { "id": "on_stat_raise_ascended", "kind": "ascended", "phrase": "anyone's stat is raised", "behaviour": {"on": ["raised"], "who": "any"} }
+      ]
+    },
+    {
+      "id": "on_heal", "name": "Mending Light", "socket": "when", "family": "recovery", "phrase": "I recover HP",
+      "behaviour": {"on": ["healed"], "who": "me"},
+      "variants": [
+        { "id": "on_heal_warped", "kind": "warped", "phrase": "the foe or I recover HP", "behaviour": [{"on": ["healed"], "who": "me"}, {"on": ["healed"], "who": "foe"}] },
+        { "id": "on_heal_inverted", "kind": "inverted", "phrase": "the foe recovers HP", "behaviour": {"on": ["healed"], "who": "foe"} },
+        { "id": "on_heal_ascended", "kind": "ascended", "phrase": "I recover HP, or would if I were not full", "behaviour": {"on": ["healed", "heal_tried"], "who": "me"} }
+      ]
+    },
+    {
+      "id": "on_quarter_hp", "name": "Brink", "socket": "when", "family": "recovery", "phrase": "I drop below a quarter HP",
+      "behaviour": {"on": ["low"], "who": "me", "at": 0.25},
+      "variants": [
+        { "id": "on_quarter_hp_warped", "kind": "warped", "phrase": "I drop below a third of my HP", "behaviour": {"on": ["low"], "who": "me", "at": 0.3333} },
+        { "id": "on_quarter_hp_inverted", "kind": "inverted", "phrase": "the foe drops below a quarter HP", "behaviour": {"on": ["low"], "who": "foe", "at": 0.25} },
+        { "id": "on_quarter_hp_ascended", "kind": "ascended", "phrase": "anyone drops below a quarter HP", "behaviour": {"on": ["low"], "who": "any", "at": 0.25} }
+      ]
+    },
+    {
+      "id": "on_last_stand", "name": "Lone Star", "socket": "when", "family": "pivot", "phrase": "I am my team's last Pokemon",
+      "behaviour": {"on": ["team"], "who": "me", "left": 1},
+      "variants": [
+        { "id": "on_last_stand_warped", "kind": "warped", "phrase": "my team has two or fewer Pokemon left", "behaviour": {"on": ["team"], "who": "me", "left": 2} },
+        { "id": "on_last_stand_inverted", "kind": "inverted", "phrase": "the foe is its team's last Pokemon, or a boss drops below a quarter of its HP", "behaviour": [{"on": ["team"], "who": "foe", "left": 1, "boss": false}, {"on": ["low"], "who": "foe", "at": 0.25, "boss": true}] },
+        { "id": "on_last_stand_ascended", "kind": "ascended", "phrase": "either side is down to its last Pokemon, or a boss drops below a quarter of its HP", "behaviour": [{"on": ["team"], "who": "me", "left": 1}, {"on": ["team"], "who": "foe", "left": 1, "boss": false}, {"on": ["low"], "who": "foe", "at": 0.25, "boss": true}] }
+      ]
+    },
+    {
+      "id": "set_sun", "name": "Sunfire", "socket": "then", "family": "weather", "phrase": "harsh sunlight blazes",
+      "behaviour": [{"op": "weather", "id": "sunnyday"}],
+      "variants": [
+        { "id": "set_sun_warped", "kind": "warped", "phrase": "the sun blazes twice as long, and I lose 10% of my HP", "behaviour": [{"op": "weather", "id": "sunnyday", "long": 2}, {"op": "hurt", "to": "self", "pct": 10}] },
+        { "id": "set_sun_inverted", "kind": "inverted", "phrase": "the weather clears and the foe loses a Special Attack boost", "behaviour": [{"op": "clearWeather"}, {"op": "stage", "to": "foe", "stat": "spa", "by": -1}] },
+        { "id": "set_sun_ascended", "kind": "ascended", "phrase": "the sun blazes until I leave the field", "behaviour": [{"op": "weather", "id": "sunnyday", "whileIn": true}] }
+      ]
+    },
+    {
+      "id": "set_sand", "name": "Sandstorm", "socket": "then", "family": "weather", "phrase": "a sandstorm whips up",
+      "behaviour": [{"op": "weather", "id": "sandstorm"}],
+      "variants": [
+        { "id": "set_sand_warped", "kind": "warped", "phrase": "the sand rages twice as long, and I lose a Special Defense boost", "behaviour": [{"op": "weather", "id": "sandstorm", "long": 2}, {"op": "stage", "to": "self", "stat": "spd", "by": -1}] },
+        { "id": "set_sand_inverted", "kind": "inverted", "phrase": "the weather clears and the foe loses an accuracy boost", "behaviour": [{"op": "clearWeather"}, {"op": "stage", "to": "foe", "stat": "accuracy", "by": -1}] },
+        { "id": "set_sand_ascended", "kind": "ascended", "phrase": "the sand blows until I leave the field", "behaviour": [{"op": "weather", "id": "sandstorm", "whileIn": true}] }
+      ]
+    },
+    {
+      "id": "set_snow", "name": "Snowfall", "socket": "then", "family": "weather", "phrase": "snow begins to fall",
+      "behaviour": [{"op": "weather", "id": "snow"}],
+      "variants": [
+        { "id": "set_snow_warped", "kind": "warped", "phrase": "snow falls twice as long, and I lose a Speed boost", "behaviour": [{"op": "weather", "id": "snow", "long": 2}, {"op": "stage", "to": "self", "stat": "spe", "by": -1}] },
+        { "id": "set_snow_inverted", "kind": "inverted", "phrase": "the weather clears and I recover 6% of my HP", "behaviour": [{"op": "clearWeather"}, {"op": "heal", "to": "self", "pct": 6}] },
+        { "id": "set_snow_ascended", "kind": "ascended", "phrase": "snow falls until I leave the field", "behaviour": [{"op": "weather", "id": "snow", "whileIn": true}] }
+      ]
+    },
+    {
+      "id": "set_electric", "name": "Live Wire", "socket": "then", "family": "weather", "phrase": "the ground crackles with electricity",
+      "behaviour": [{"op": "terrain", "id": "electricterrain"}],
+      "variants": [
+        { "id": "set_electric_warped", "kind": "warped", "phrase": "the ground crackles twice as long, and I lose 10% of my HP", "behaviour": [{"op": "terrain", "id": "electricterrain", "long": 2}, {"op": "hurt", "to": "self", "pct": 10}] },
+        { "id": "set_electric_inverted", "kind": "inverted", "phrase": "the terrain is swept away and the foe loses a Speed boost", "behaviour": [{"op": "clearTerrain"}, {"op": "stage", "to": "foe", "stat": "spe", "by": -1}] },
+        { "id": "set_electric_ascended", "kind": "ascended", "phrase": "the ground crackles until I leave the field", "behaviour": [{"op": "terrain", "id": "electricterrain", "whileIn": true}] }
+      ]
+    },
+    {
+      "id": "set_grass", "name": "Overgrowth", "socket": "then", "family": "weather", "phrase": "grass spreads over the field",
+      "behaviour": [{"op": "terrain", "id": "grassyterrain"}],
+      "variants": [
+        { "id": "set_grass_warped", "kind": "warped", "phrase": "grass spreads twice as long, and I lose a Defense boost", "behaviour": [{"op": "terrain", "id": "grassyterrain", "long": 2}, {"op": "stage", "to": "self", "stat": "def", "by": -1}] },
+        { "id": "set_grass_inverted", "kind": "inverted", "phrase": "the terrain is swept away and the foe loses a Defense boost", "behaviour": [{"op": "clearTerrain"}, {"op": "stage", "to": "foe", "stat": "def", "by": -1}] },
+        { "id": "set_grass_ascended", "kind": "ascended", "phrase": "the grass stays until I leave the field", "behaviour": [{"op": "terrain", "id": "grassyterrain", "whileIn": true}] }
+      ]
+    },
+    {
+      "id": "set_mist", "name": "Fairy Ring", "socket": "then", "family": "weather", "phrase": "mist settles on the field",
+      "behaviour": [{"op": "terrain", "id": "mistyterrain"}],
+      "variants": [
+        { "id": "set_mist_warped", "kind": "warped", "phrase": "mist lies twice as long, and I lose a Special Attack boost", "behaviour": [{"op": "terrain", "id": "mistyterrain", "long": 2}, {"op": "stage", "to": "self", "stat": "spa", "by": -1}] },
+        { "id": "set_mist_inverted", "kind": "inverted", "phrase": "the terrain is swept away and the foe loses a Special Defense boost", "behaviour": [{"op": "clearTerrain"}, {"op": "stage", "to": "foe", "stat": "spd", "by": -1}] },
+        { "id": "set_mist_ascended", "kind": "ascended", "phrase": "the mist stays until I leave the field", "behaviour": [{"op": "terrain", "id": "mistyterrain", "whileIn": true}] }
+      ]
+    },
+    {
+      "id": "set_psychic", "name": "Mind's Eye", "socket": "then", "family": "weather", "phrase": "the ground turns strange and psychic",
+      "behaviour": [{"op": "terrain", "id": "psychicterrain"}],
+      "variants": [
+        { "id": "set_psychic_warped", "kind": "warped", "phrase": "the ground turns psychic twice as long, and I lose a Special Defense boost", "behaviour": [{"op": "terrain", "id": "psychicterrain", "long": 2}, {"op": "stage", "to": "self", "stat": "spd", "by": -1}] },
+        { "id": "set_psychic_inverted", "kind": "inverted", "phrase": "the terrain is swept away and the foe loses a Special Attack boost", "behaviour": [{"op": "clearTerrain"}, {"op": "stage", "to": "foe", "stat": "spa", "by": -1}] },
+        { "id": "set_psychic_ascended", "kind": "ascended", "phrase": "the ground stays psychic until I leave the field", "behaviour": [{"op": "terrain", "id": "psychicterrain", "whileIn": true}] }
+      ]
+    },
+    {
+      "id": "attack_up", "name": "Might", "socket": "then", "family": "tempo", "phrase": "I gain an Attack boost",
+      "behaviour": [{"op": "stage", "to": "self", "stat": "atk", "by": 1}],
+      "variants": [
+        { "id": "attack_up_warped", "kind": "warped", "phrase": "I gain two Attack boosts and lose a Special Defense boost", "behaviour": [{"op": "stage", "to": "self", "stat": "atk", "by": 2}, {"op": "stage", "to": "self", "stat": "spd", "by": -1}] },
+        { "id": "attack_up_inverted", "kind": "inverted", "phrase": "the foe loses an Attack boost", "behaviour": [{"op": "stage", "to": "foe", "stat": "atk", "by": -1}] },
+        { "id": "attack_up_ascended", "kind": "ascended", "phrase": "my whole team gains an Attack boost", "behaviour": [{"op": "stage", "to": "team", "stat": "atk", "by": 1}] }
+      ]
+    },
+    {
+      "id": "special_up", "name": "Insight", "socket": "then", "family": "tempo", "phrase": "I gain a Special Attack boost",
+      "behaviour": [{"op": "stage", "to": "self", "stat": "spa", "by": 1}],
+      "variants": [
+        { "id": "special_up_warped", "kind": "warped", "phrase": "I gain two Special Attack boosts and lose a Defense boost", "behaviour": [{"op": "stage", "to": "self", "stat": "spa", "by": 2}, {"op": "stage", "to": "self", "stat": "def", "by": -1}] },
+        { "id": "special_up_inverted", "kind": "inverted", "phrase": "the foe loses a Special Attack boost", "behaviour": [{"op": "stage", "to": "foe", "stat": "spa", "by": -1}] },
+        { "id": "special_up_ascended", "kind": "ascended", "phrase": "my whole team gains a Special Attack boost", "behaviour": [{"op": "stage", "to": "team", "stat": "spa", "by": 1}] }
+      ]
+    },
+    {
+      "id": "defense_up", "name": "Stoneskin", "socket": "then", "family": "recovery", "phrase": "I gain a Defense boost",
+      "behaviour": [{"op": "stage", "to": "self", "stat": "def", "by": 1}],
+      "variants": [
+        { "id": "defense_up_warped", "kind": "warped", "phrase": "I gain two Defense boosts and lose a Speed boost", "behaviour": [{"op": "stage", "to": "self", "stat": "def", "by": 2}, {"op": "stage", "to": "self", "stat": "spe", "by": -1}] },
+        { "id": "defense_up_inverted", "kind": "inverted", "phrase": "the foe loses a Defense boost", "behaviour": [{"op": "stage", "to": "foe", "stat": "def", "by": -1}] },
+        { "id": "defense_up_ascended", "kind": "ascended", "phrase": "my whole team gains a Defense boost", "behaviour": [{"op": "stage", "to": "team", "stat": "def", "by": 1}] }
+      ]
+    },
+    {
+      "id": "ward_up", "name": "Ward", "socket": "then", "family": "recovery", "phrase": "I gain a Special Defense boost",
+      "behaviour": [{"op": "stage", "to": "self", "stat": "spd", "by": 1}],
+      "variants": [
+        { "id": "ward_up_warped", "kind": "warped", "phrase": "I gain two Special Defense boosts and lose an Attack boost", "behaviour": [{"op": "stage", "to": "self", "stat": "spd", "by": 2}, {"op": "stage", "to": "self", "stat": "atk", "by": -1}] },
+        { "id": "ward_up_inverted", "kind": "inverted", "phrase": "the foe loses a Special Defense boost", "behaviour": [{"op": "stage", "to": "foe", "stat": "spd", "by": -1}] },
+        { "id": "ward_up_ascended", "kind": "ascended", "phrase": "my whole team gains a Special Defense boost", "behaviour": [{"op": "stage", "to": "team", "stat": "spd", "by": 1}] }
+      ]
+    },
+    {
+      "id": "burn_foe", "name": "Scorch", "socket": "then", "family": "pivot", "phrase": "the foe is burned",
+      "behaviour": [{"op": "status", "to": "foe", "id": "brn", "twice": "hurt"}],
+      "variants": [
+        { "id": "burn_foe_warped", "kind": "warped", "phrase": "the foe is burned and loses 6%, and I lose 10%", "behaviour": [{"op": "status", "to": "foe", "id": "brn"}, {"op": "hurt", "to": "foe", "pct": 6}, {"op": "hurt", "to": "self", "pct": 10}] },
+        { "id": "burn_foe_inverted", "kind": "inverted", "phrase": "⚠ I am burned", "behaviour": [{"op": "status", "to": "self", "id": "brn"}] },
+        { "id": "burn_foe_ascended", "kind": "ascended", "phrase": "the foe is burned, and so is whoever replaces it", "behaviour": [{"op": "status", "to": "foe", "id": "brn", "andNext": true}] }
+      ]
+    },
+    {
+      "id": "paralyze_foe", "name": "Jolt", "socket": "then", "family": "pivot", "phrase": "the foe is paralyzed (a boss is slowed instead)",
+      "behaviour": [{"op": "status", "to": "foe", "id": "par", "twice": "hurt", "resisted": [{"op": "stage", "to": "foe", "stat": "spe", "by": -1}]}],
+      "variants": [
+        { "id": "paralyze_foe_warped", "kind": "warped", "phrase": "the foe is paralyzed and loses 6%, and I lose a Speed boost (a boss is slowed instead)", "behaviour": [{"op": "status", "to": "foe", "id": "par", "resisted": [{"op": "stage", "to": "foe", "stat": "spe", "by": -1}]}, {"op": "hurt", "to": "foe", "pct": 6}, {"op": "stage", "to": "self", "stat": "spe", "by": -1}] },
+        { "id": "paralyze_foe_inverted", "kind": "inverted", "phrase": "my paralysis breaks and I gain a Speed boost", "behaviour": [{"op": "cure", "to": "self", "id": "par"}, {"op": "stage", "to": "self", "stat": "spe", "by": 1}] },
+        { "id": "paralyze_foe_ascended", "kind": "ascended", "phrase": "the foe is paralyzed, and so is whoever replaces it (a boss is slowed instead)", "behaviour": [{"op": "status", "to": "foe", "id": "par", "andNext": true, "resisted": [{"op": "stage", "to": "foe", "stat": "spe", "by": -1}]}] }
+      ]
+    },
+    {
+      "id": "poison_foe", "name": "Venom", "socket": "then", "family": "pivot", "phrase": "the foe is poisoned",
+      "behaviour": [{"op": "status", "to": "foe", "id": "psn", "twice": "tox"}],
+      "variants": [
+        { "id": "poison_foe_warped", "kind": "warped", "phrase": "the foe is badly poisoned, and I am poisoned", "behaviour": [{"op": "status", "to": "foe", "id": "tox"}, {"op": "status", "to": "self", "id": "psn"}] },
+        { "id": "poison_foe_inverted", "kind": "inverted", "phrase": "⚠ I am poisoned", "behaviour": [{"op": "status", "to": "self", "id": "psn"}] },
+        { "id": "poison_foe_ascended", "kind": "ascended", "phrase": "the foe is badly poisoned, and so is whoever replaces it", "behaviour": [{"op": "status", "to": "foe", "id": "tox", "andNext": true}] }
+      ]
+    },
+    {
+      "id": "cleanse", "name": "Cleanse", "socket": "then", "family": "recovery", "phrase": "my status condition is cured",
+      "behaviour": [{"op": "cure", "to": "self", "twice": "guard"}],
+      "variants": [
+        { "id": "cleanse_warped", "kind": "warped", "phrase": "my status condition is cured, and so is the foe's", "behaviour": [{"op": "cure", "to": "self"}, {"op": "cure", "to": "foe"}] },
+        { "id": "cleanse_inverted", "kind": "inverted", "phrase": "my status condition is passed to the foe", "behaviour": [{"op": "pass", "to": "foe"}] },
+        { "id": "cleanse_ascended", "kind": "ascended", "phrase": "my whole team's status conditions are cured", "behaviour": [{"op": "cure", "to": "party"}] }
+      ]
+    },
+    {
+      "id": "drain", "name": "Drain", "socket": "then", "family": "recovery", "phrase": "I drink 6% of the foe's HP",
+      "behaviour": [{"op": "drain", "from": "foe", "pct": 6}],
+      "variants": [
+        { "id": "drain_warped", "kind": "warped", "phrase": "I drink 12% of the foe's HP and lose a Defense boost", "behaviour": [{"op": "drain", "from": "foe", "pct": 12}, {"op": "stage", "to": "self", "stat": "def", "by": -1}] },
+        { "id": "drain_inverted", "kind": "inverted", "phrase": "⚠ the foe drinks 6% of my HP", "behaviour": [{"op": "drain", "from": "self", "pct": 6}] },
+        { "id": "drain_ascended", "kind": "ascended", "phrase": "I drink 6% of the foe's HP and my team recovers 3%", "behaviour": [{"op": "drain", "from": "foe", "pct": 6}, {"op": "heal", "to": "allies", "pct": 3}] }
+      ]
+    },
+    {
+      "id": "slow_fuse", "name": "Slow Fuse", "socket": "twist", "family": "tempo", "phrase": "but it waits two turns, then happens twice",
+      "behaviour": {"self": false, "echoes": [{"in": 2, "times": 2}]},
+      "variants": [
+        { "id": "slow_fuse_warped", "kind": "warped", "phrase": "but it waits three turns, then happens three times", "behaviour": {"self": false, "echoes": [{"in": 3, "times": 3}]} },
+        { "id": "slow_fuse_inverted", "kind": "inverted", "phrase": "⚠ but the foe gets it first, and I get it twice later", "behaviour": {"self": false, "foe": 1, "echoes": [{"in": 2, "times": 2}]} },
+        { "id": "slow_fuse_ascended", "kind": "ascended", "phrase": "and it happens now, then twice more two turns later", "behaviour": {"self": true, "echoes": [{"in": 2, "times": 2}]} }
+      ]
+    },
+    {
+      "id": "coin_flip", "name": "Coin Flip", "socket": "twist", "family": "pivot", "phrase": "but a coin decides: twice or nothing",
+      "behaviour": {"self": false, "coin": {"heads": {"self": 2}, "tails": {}}},
+      "variants": [
+        { "id": "coin_flip_warped", "kind": "warped", "phrase": "but a coin decides: three times, or nothing and I lose 10%", "behaviour": {"self": false, "coin": {"heads": {"self": 3}, "tails": {"cost": 10}}} },
+        { "id": "coin_flip_inverted", "kind": "inverted", "phrase": "⚠ but a coin decides whether it lands for me or the foe", "behaviour": {"self": false, "coin": {"heads": {"self": 1}, "tails": {"foe": 1}}} },
+        { "id": "coin_flip_ascended", "kind": "ascended", "phrase": "and it happens once for certain, and a coin decides a second", "behaviour": {"self": true, "coin": {"heads": {"self": 1}, "tails": {}}} }
+      ]
+    },
+    {
+      "id": "sweet_finish", "name": "Sweet Finish", "socket": "twist", "family": "tempo", "phrase": "and I gain a boost to my best stat",
+      "behaviour": {"self": true, "after": [{"op": "stage", "to": "self", "stat": "best", "by": 1}]},
+      "variants": [
+        { "id": "sweet_finish_warped", "kind": "warped", "phrase": "and I gain two boosts to my best stat but lose a Speed boost", "behaviour": {"self": true, "after": [{"op": "stage", "to": "self", "stat": "best", "by": 2}, {"op": "stage", "to": "self", "stat": "spe", "by": -1}]} },
+        { "id": "sweet_finish_inverted", "kind": "inverted", "phrase": "and the foe loses a boost from its best stat", "behaviour": {"self": true, "after": [{"op": "stage", "to": "foe", "stat": "best", "by": -1}]} },
+        { "id": "sweet_finish_ascended", "kind": "ascended", "phrase": "and my whole team gains a boost to its best stat", "behaviour": {"self": true, "after": [{"op": "stage", "to": "team", "stat": "best", "by": 1}]} }
+      ]
+    },
+    {
+      "id": "blood_price", "name": "Blood Price", "socket": "twist", "family": "pivot", "phrase": "but I pay 15% of my HP to double it",
+      "behaviour": {"self": true, "cost": 15, "times": 2},
+      "variants": [
+        { "id": "blood_price_warped", "kind": "warped", "phrase": "but I pay 30% of my HP to triple it", "behaviour": {"self": true, "cost": 30, "times": 3} },
+        { "id": "blood_price_inverted", "kind": "inverted", "phrase": "but I recover 8% of my HP and it lands at half strength", "behaviour": {"self": true, "times": 0.5, "after": [{"op": "heal", "to": "self", "pct": 8}]} },
+        { "id": "blood_price_ascended", "kind": "ascended", "phrase": "but I pay only 5% of my HP to double it", "behaviour": {"self": true, "cost": 5, "times": 2} }
+      ]
+    },
+    {
+      "id": "aftercare", "name": "Aftercare", "socket": "twist", "family": "recovery", "phrase": "and I recover 6% of my HP afterwards",
+      "behaviour": {"self": true, "after": [{"op": "heal", "to": "self", "pct": 6}]},
+      "variants": [
+        { "id": "aftercare_warped", "kind": "warped", "phrase": "and I recover 12% of my HP but lose a Defense boost", "behaviour": {"self": true, "after": [{"op": "heal", "to": "self", "pct": 12}, {"op": "stage", "to": "self", "stat": "def", "by": -1}]} },
+        { "id": "aftercare_inverted", "kind": "inverted", "phrase": "and my next teammate recovers 6% when they arrive", "behaviour": {"self": true, "next": [{"op": "heal", "to": "self", "pct": 6}]} },
+        { "id": "aftercare_ascended", "kind": "ascended", "phrase": "and my whole team recovers 6% of its HP", "behaviour": {"self": true, "after": [{"op": "heal", "to": "team", "pct": 6}]} }
+      ]
+    },
+    {
+      "id": "backlash", "name": "Backlash", "socket": "twist", "family": "pivot", "phrase": "and the foe loses 6% of its HP",
+      "behaviour": {"self": true, "after": [{"op": "hurt", "to": "foe", "pct": 6}]},
+      "variants": [
+        { "id": "backlash_warped", "kind": "warped", "phrase": "and both of us lose 12% of our HP", "behaviour": {"self": true, "after": [{"op": "hurt", "to": "foe", "pct": 12}, {"op": "hurt", "to": "self", "pct": 12}]} },
+        { "id": "backlash_inverted", "kind": "inverted", "phrase": "but I lose 6% and gain an Attack boost", "behaviour": {"self": true, "after": [{"op": "hurt", "to": "self", "pct": 6}, {"op": "stage", "to": "self", "stat": "atk", "by": 1}]} },
+        { "id": "backlash_ascended", "kind": "ascended", "phrase": "and the foe loses 6% of its HP, as does every foe that switches in after", "behaviour": {"self": true, "after": [{"op": "hurt", "to": "foe", "pct": 6}], "arrivals": [{"op": "hurt", "to": "self", "pct": 6}]} }
       ]
     }
   ]

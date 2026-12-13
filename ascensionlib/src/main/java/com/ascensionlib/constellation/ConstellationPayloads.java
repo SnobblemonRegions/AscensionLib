@@ -1,6 +1,7 @@
 package com.ascensionlib.constellation;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * The Constellation page's data (docs/STARS-DESIGN.md). The page asks for a Pokemon's {@link View} once it has loaded and gets a fresh one after
@@ -38,11 +39,11 @@ public final class ConstellationPayloads {
     /**
      * Server to page. {@code rank} 0 means the Pokemon has never prestiged. {@code sentence} is the rule the working stars make, empty when
      * {@code hasRule} is false (a rule needs a star in both When and Then). {@code recipes} holds only the stars in this player's book, of
-     * {@code starCount} in the catalog: the rest are secrets and are not sent.
+     * {@code starCount} in the catalog: the rest are secrets and are not sent. {@code starTotals} is that count by socket id.
      */
     public record View(String pokemonId, String name, String speciesId, List<String> aspects, int level, int rank, List<Socket> sockets,
                        boolean hasRule, String sentence, List<Item> items, long voidglass, List<Odd> odds, String message,
-                       List<Recipe> recipes, long starCores, int starCount) {}
+                       List<Recipe> recipes, long starCores, int starCount, Map<String, Integer> starTotals) {}
 
     /**
      * Server to page: how a confirmed change ended. {@code kind} is pry, place or corrupt; {@code socket} and {@code starName} say which star;

@@ -19,16 +19,19 @@ BEGIN = '// BEGIN GENERATED STARS (tools/build_stars.py; do not edit by hand)\n'
 END = '// END GENERATED STARS'
 
 KINDS = ('warped', 'inverted', 'ascended')
-STATS = {'atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'}
-TARGETS = {'self', 'foe', 'team', 'allies'}
+STATS = {'atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion', 'best'}
+TARGETS = {'self', 'foe', 'team', 'allies', 'party'}
 EVENTS = {
     # read from the battle's own actions
     'ko', 'faint', 'in', 'out', 'low', 'turn_end',
     # read from its log
     'took_super', 'dealt_super', 'took_resisted', 'dealt_resisted', 'took_crit', 'dealt_crit', 'miss', 'dodged', 'status', 'confused',
     'raised', 'lowered', 'healed', 'item_used', 'weather', 'weather_end', 'terrain', 'terrain_end', 'hit', 'move',
+    'cured', 'raise_tried', 'failed', 'blocked', 'heal_tried',
+    # worked out by the engine rather than read from the log
+    'start', 'stayed', 'stripped', 'team',
 }
-NO_SUBJECT = {'turn_end', 'weather', 'weather_end', 'terrain', 'terrain_end'}   # nobody does these, so they are for "any"
+NO_SUBJECT = {'turn_end', 'start', 'weather', 'weather_end', 'terrain', 'terrain_end'}   # nobody does these, so they are for "any"
 
 
 def need(condition, message):
@@ -47,52 +50,109 @@ def keys(value, required, optional, where):
 
 
 def check_when(when, where):
-    keys(when, ['on', 'who'], ['at', 'turn', 'every', 'move'], where)
+    clauses = when if isinstance(when, list) else [when]
+    need(1 <= len(clauses) <= 3, f'{where}: one to three clauses')
+    for clause in clauses:
+        check_clause(clause, where)
+
+
+def check_clause(when, where):
+    keys(when, ['on', 'who'], ['at', 'turn', 'every', 'notEvery', 'from', 'turns', 'arrived', 'statused', 'left', 'first', 'boss', 'move'], where)
     need(isinstance(when['on'], list) and when['on'] and set(when['on']) <= EVENTS, f'{where}: unknown event in {when["on"]}')
     need(when['who'] in ('me', 'ally', 'foe', 'any'), f'{where}: unknown "who" {when["who"]!r}')
     need(when['who'] == 'any' or not set(when['on']) & NO_SUBJECT, f'{where}: {when["on"]} has no subject, so "who" must be "any"')
     need(('low' in when['on']) == ('at' in when), f'{where}: "low" needs "at", and only it')
     if 'at' in when:
-        need(when['at'] in (0.25, 0.5, 0.75), f'{where}: "at" is a quarter, a half or three quarters')
-    for field in ('turn', 'every'):
+        need(when['at'] in (0.25, 0.3333, 0.5, 0.75), f'{where}: "at" is a quarter, a third, a half or three quarters')
+    for field, event in (('turn', 'turn_end'), ('every', 'turn_end'), ('notEvery', 'turn_end'), ('from', 'turn_end'),
+                         ('turns', 'stayed'), ('left', 'team')):
         if field in when:
             number(when[field], 1, 20, where)
-            need(when['on'] == ['turn_end'], f'{where}: "{field}" only goes with "turn_end"')
+            need(when['on'] == [event], f'{where}: "{field}" only goes with "{event}"')
+    need(('team' in when['on']) == ('left' in when), f'{where}: "team" needs "left", and only it')
+    for field, event in (('arrived', 'stayed'), ('statused', 'stayed'), ('first', 'hit')):
+        if field in when:
+            need(when[field] is True and when['on'] == [event], f'{where}: "{field}" is true, and only goes with "{event}"')
+    if 'boss' in when:
+        need(isinstance(when['boss'], bool) and not set(when['on']) & NO_SUBJECT, f'{where}: "boss" is true or false, of a subject')
     if 'move' in when:
         keys(when['move'], [], ['category', 'priority', 'own', 'contact'], where)
         need(set(when['on']) <= {'move', 'hit'}, f'{where}: "move" only goes with "move" or "hit"')
 
 
+SHAPES = {
+    'weather': (['id'], ['whileIn', 'long']), 'terrain': (['id'], ['whileIn', 'long']),
+    'clearWeather': ([], []), 'clearTerrain': ([], []),
+    'stage': (['to', 'stat', 'by'], []), 'clearBoosts': (['to'], ['only']), 'flipBoosts': (['to'], []),
+    'heal': (['to', 'pct'], []), 'hurt': (['to', 'pct'], []), 'drain': (['from', 'pct'], []),
+    'status': (['to', 'id'], ['twice', 'andNext', 'resisted']), 'cure': (['to'], ['id', 'twice']), 'pass': (['to'], []),
+}
+STATUSES = ('brn', 'psn', 'tox', 'par', 'slp', 'frz')
+IDS = {
+    'weather': ('raindance', 'sunnyday', 'sandstorm', 'snow', 'primordialsea'),
+    'terrain': ('electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain'),
+    'status': STATUSES, 'cure': STATUSES,
+}
+TWICE = {'status': ('hurt', 'tox'), 'cure': ('guard',)}
+
+
 def check_then(ops, where):
     need(isinstance(ops, list) and 1 <= len(ops) <= 4, f'{where}: one to four operations')
-    shapes = {
-        'weather': (['id'], ['whileIn']), 'clearWeather': ([], []), 'stage': (['to', 'stat', 'by'], []), 'clearBoosts': (['to'], ['only']),
-        'flipBoosts': (['to'], []), 'heal': (['to', 'pct'], []), 'hurt': (['to', 'pct'], []), 'status': (['to', 'id'], []),
-    }
     for op in ops:
-        need(isinstance(op, dict) and op.get('op') in shapes, f'{where}: unknown operation {op!r}')
-        required, optional = shapes[op['op']]
+        need(isinstance(op, dict) and op.get('op') in SHAPES, f'{where}: unknown operation {op!r}')
+        required, optional = SHAPES[op['op']]
         keys(op, ['op', *required], optional, where)
         if 'to' in op:
             need(op['to'] in TARGETS, f'{where}: unknown target {op["to"]!r}')
+        if 'from' in op:
+            need(op['from'] in ('self', 'foe'), f'{where}: a drain is from self or foe')
         if op['op'] == 'stage':
             need(op['stat'] in STATS, f'{where}: unknown stat {op["stat"]!r}')
             number(op['by'], -3, 3, where)
         if 'pct' in op:
             number(op['pct'], 1, 50, where)
+        if 'long' in op:
+            number(op['long'], 2, 3, where)
         if 'only' in op:
             need(op['only'] in ('drops', 'raises'), f'{where}: "only" is drops or raises')
-        if op['op'] == 'status':
-            need(op['id'] in ('brn', 'psn', 'tox', 'par', 'slp', 'frz'), f'{where}: unknown status {op["id"]!r}')
+        if 'id' in op:
+            need(op['id'] in IDS[op['op']], f'{where}: unknown {op["op"]} {op["id"]!r}')
+        if 'twice' in op:
+            need(op['twice'] in TWICE[op['op']], f'{where}: unknown "twice" {op["twice"]!r}')
+        if 'resisted' in op:
+            check_then(op['resisted'], where)
+
+
+def strength(value, where):
+    need(value in (0.5, 1, 2, 3), f'{where}: a strength is a half, 1, 2 or 3, not {value!r}')
 
 
 def check_twist(twist, where):
-    keys(twist, ['self'], ['inherit', 'foeInherits', 'echoes', 'every'], where)
+    keys(twist, ['self'], ['times', 'cost', 'foe', 'coin', 'after', 'next', 'arrivals', 'inherit', 'foeInherits', 'echoes', 'every'], where)
+    for field in ('times', 'foe'):
+        if field in twist:
+            strength(twist[field], where)
+    if 'cost' in twist:
+        number(twist['cost'], 1, 50, where)
+    if 'coin' in twist:
+        keys(twist['coin'], ['heads', 'tails'], [], where)
+        for face in twist['coin'].values():
+            keys(face, [], ['self', 'foe', 'cost'], where)
+            for field in ('self', 'foe'):
+                if field in face:
+                    strength(face[field], where)
+            if 'cost' in face:
+                number(face['cost'], 1, 50, where)
+    for field in ('after', 'next', 'arrivals'):
+        if field in twist:
+            check_then(twist[field], where)
     if 'inherit' in twist:
         number(twist['inherit'], 1, 6, where)
     for echo in twist.get('echoes', []):
-        keys(echo, ['in'], ['cost'], where)
+        keys(echo, ['in'], ['cost', 'times'], where)
         number(echo['in'], 1, 5, where)
+        if 'times' in echo:
+            strength(echo['times'], where)
         if 'cost' in echo:
             number(echo['cost'], 1, 50, where)
 

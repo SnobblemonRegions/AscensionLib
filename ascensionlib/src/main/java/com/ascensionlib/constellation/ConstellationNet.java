@@ -13,6 +13,7 @@ import com.cobbleascend.domain.v1.StarSocket;
 import com.cobbleascend.store.StoreException;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -129,10 +130,12 @@ public final class ConstellationNet {
             recipes.add(new ConstellationPayloads.Recipe(star.id(), star.name(), star.family(), star.socket().id(), star.phrase(),
                     rules.craftCores(star.id()), rules.craftItem(star.id()), first == null ? "" : first.playerName()));
         }
+        var totals = new LinkedHashMap<String, Integer>();
+        for (var star : rules.stars()) totals.merge(star.socket().id(), 1, Integer::sum);
         return new ConstellationPayloads.View(pokemon.getUuid().toString(), pokemon.getDisplayName(false).getString(),
                 pokemon.getSpecies().getResourceIdentifier().toString(), new ArrayList<>(pokemon.getAspects()), pokemon.getLevel(), rank, sockets,
                 rule.isPresent(), rule.map(r -> r.sentence()).orElse(""), items, voidglass, odds, message, recipes,
-                service.store().wallet(player.getUUID()).balance(MaterialId.STAR_CORE), rules.stars().size());
+                service.store().wallet(player.getUUID()).balance(MaterialId.STAR_CORE), rules.stars().size(), totals);
     }
 
     /** The changes the page can ask for. Each is one store transaction, bounded in rate, and re-checked here whatever the page says. */

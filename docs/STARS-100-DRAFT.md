@@ -1,6 +1,6 @@
 # 100 stars: draft for review
 
-Nothing here is coded except the ten marked **built**. Edit freely: names, items, effects, riddles and power are all open.
+Nothing here is coded except the fifty marked **built**. Edit freely: names, items, effects, riddles and power are all open.
 
 **How a rule reads:** *When* I score a knockout, *Then* it starts raining, *Twist* and it happens again next turn, *Crown* and it can fire a second time.
 
@@ -26,63 +26,63 @@ Nothing here is coded except the ten marked **built**. Edit freely: names, items
 | 1 | Knockout **built** † | Iron Sword | I score a knockout | 2 | Two ingots, one stick and a grudge. |
 | 2 | Arrival **built** | Ender Pearl | I switch in | 3 | Throw me and arrive where I land, a little bruised. |
 | 3 | Last Light **built** | Glowstone Dust | I drop below half HP | 2 | Nether ceilings shed me when you break their light. |
-| 4 | Farewell | Oak Door | I switch out | 2 | Knock on me, walk through, and don't look back. |
-| 5 | Opening Bell | Bell | the first turn ends | 3 | Strike me and raiders glow. |
-| 6 | Clockwork | Clock | every third turn ends | 2 | I can tell you it's noon from deep underground. |
-| 7 | Long Night | Red Bed | the fifth turn ends | 1 | Restful up here, explosive down below. |
+| 4 | Farewell **built** | Oak Door | I switch out | 2 | Knock on me, walk through, and don't look back. |
+| 5 | Opening Bell **built** | Bell | the first turn ends | 3 | Strike me and raiders glow. |
+| 6 | Clockwork **built** | Clock | every third turn ends | 2 | I can tell you it's noon from deep underground. |
+| 7 | Long Night **built** | Red Bed | the fifth turn ends | 1 | Restful up here, explosive down below. |
 | 8 | Retaliation | Pufferfish | a foe touches me with a move | 2 | Poke me and I swell. |
-| 9 | Bulwark | Shield | a super effective move hits me | 2 | Raise me and arrows bounce. |
-| 10 | Weak Spot | Spyglass | I land a super effective move | 2 | Copper and a crystal bring far hills close. |
-| 11 | Lucky Strike | Rabbit's Foot | I land a critical hit | 1 | Lucky for you, less so for the one who hopped. |
-| 12 | Rude Awakening | Anvil | a critical hit lands on me | 1 | I fall hard and ring like a headache. |
-| 13 | Stumble | Packed Ice | my move misses | 1 | Walk on me and you won't stop where you meant to. |
-| 14 | Near Miss | Phantom Membrane | a foe's move misses me | 1 | Torn from a thing that hunts the sleepless; I mend wings. |
+| 9 | Bulwark **built** | Shield | a super effective move hits me | 2 | Raise me and arrows bounce. |
+| 10 | Weak Spot **built** | Spyglass | I land a super effective move | 2 | Copper and a crystal bring far hills close. |
+| 11 | Lucky Strike **built** | Rabbit's Foot | I land a critical hit | 1 | Lucky for you, less so for the one who hopped. |
+| 12 | Rude Awakening **built** | Anvil | a critical hit lands on me | 1 | I fall hard and ring like a headache. |
+| 13 | Stumble **built** | Packed Ice | my move misses | 1 | Walk on me and you won't stop where you meant to. |
+| 14 | Near Miss **built** | Phantom Membrane | a foe's move misses me | 1 | Torn from a thing that hunts the sleepless; I mend wings. |
 | 15 | Swift Strike | Arrow | I use a priority move | 2 | I arrive before you hear the string. |
-| 16 | Afflicted | Spider Eye | I gain a status condition | 2 | One of eight, and a bad snack. |
-| 17 | Contagion | Fermented Spider Eye | a foe gains a status condition | 2 | Brewers use me to turn a blessing into its opposite. |
-| 18 | Defiance | Wither Rose | one of my stats is lowered | 2 | A black bloom where something met a three-headed end. |
-| 19 | Envy | Emerald | a foe raises a stat | 2 | Villagers will trade anything for me. |
-| 20 | Momentum | Powered Rail | one of my stats is raised | 2 | I push carts when a signal wakes me. |
+| 16 | Afflicted **built** | Spider Eye | I gain a status condition | 2 | One of eight, and a bad snack. |
+| 17 | Contagion **built** | Fermented Spider Eye | a foe gains a status condition | 2 | Brewers use me to turn a blessing into its opposite. |
+| 18 | Defiance **built** | Wither Rose | one of my stats is lowered | 2 | A black bloom where something met a three-headed end. |
+| 19 | Envy **built** | Emerald | a foe raises a stat | 2 | Villagers will trade anything for me. |
+| 20 | Momentum **built** | Powered Rail | one of my stats is raised | 2 | I push carts when a signal wakes me. |
 | 21 | Storm Call | Lightning Rod | the weather changes | 2 | A copper finger that asks the sky to strike. |
 | 22 | Fertile Ground | Bone Meal | a terrain appears | 1 | Dust of the dead that makes things grow. |
-| 23 | Mending Light | Glistering Melon Slice | I recover HP | 2 | A fruit wedge gilded for the brewing stand. |
+| 23 | Mending Light **built** | Glistering Melon Slice | I recover HP | 2 | A fruit wedge gilded for the brewing stand. |
 | 24 | Last Crumb | Bowl | my held item is used up | 1 | What is left when the stew is gone. |
-| 25 | Brink | Candle | I drop below a quarter HP | 1 | I stand up to four to a block and crown a cake. |
+| 25 | Brink **built** | Candle | I drop below a quarter HP | 1 | I stand up to four to a block and crown a cake. |
 | 26 | Grudge | Diamond | a foe has hurt me twice | 2 | I glint beside the lava, far down. |
 | 27 | Roots | Oak Sapling | I have been in for three turns | 2 | The first tree you punch starts as me. |
 | 28 | Study | Book and Quill | I use a status move | 2 | A quill, a hide and blank pages. |
 | 29 | Overture | Note Block | I use a move of my own type | 3 | Punch me for a sound, tap me to raise it. |
-| 30 | Lone Star | Soul Lantern | I am my team's last Pokemon | 2 | A cold blue light that keeps piglins wary. |
+| 30 | Lone Star **built** | Soul Lantern | I am my team's last Pokemon | 2 | A cold blue light that keeps piglins wary. |
 
 ## Then (48 stars, 4 cores)
 
 | # | Star | Item | …, then … | Doubled means | Power | Riddle |
 |--:|---|---|---|---|:-:|---|
 | 31 | Rainfall **built** | Water Stone | it starts raining | lasts twice as long | 2 | Staryu and Shellder change when they touch me. |
-| 32 | Sunfire | Sunflower | harsh sunlight blazes | lasts twice as long | 2 | I face the same way all day long. |
-| 33 | Sandstorm | Red Sand | a sandstorm whips up | lasts twice as long | 2 | Badlands underfoot, and I fall if nothing holds me. |
-| 34 | Snowfall | Snowball | snow begins to fall | lasts twice as long | 2 | Throw me at a Blaze and it minds. |
-| 35 | Live Wire | Block of Redstone | the ground crackles with electricity | lasts twice as long | 2 | Nine dusts pressed into endless power. |
-| 36 | Overgrowth | Moss Block | grass spreads over the field | lasts twice as long | 2 | Sprinkle bone on me and I creep across stone. |
-| 37 | Fairy Ring | Pink Petals | mist settles on the field | lasts twice as long | 2 | Cherry groves lay me out like carpet. |
-| 38 | Mind's Eye | End Rod | the ground turns strange and psychic | lasts twice as long | 2 | A white stick of light from purple towers. |
+| 32 | Sunfire **built** | Sunflower | harsh sunlight blazes | lasts twice as long | 2 | I face the same way all day long. |
+| 33 | Sandstorm **built** | Red Sand | a sandstorm whips up | lasts twice as long | 2 | Badlands underfoot, and I fall if nothing holds me. |
+| 34 | Snowfall **built** | Snowball | snow begins to fall | lasts twice as long | 2 | Throw me at a Blaze and it minds. |
+| 35 | Live Wire **built** | Block of Redstone | the ground crackles with electricity | lasts twice as long | 2 | Nine dusts pressed into endless power. |
+| 36 | Overgrowth **built** | Moss Block | grass spreads over the field | lasts twice as long | 2 | Sprinkle bone on me and I creep across stone. |
+| 37 | Fairy Ring **built** | Pink Petals | mist settles on the field | lasts twice as long | 2 | Cherry groves lay me out like carpet. |
+| 38 | Mind's Eye **built** | End Rod | the ground turns strange and psychic | lasts twice as long | 2 | A white stick of light from purple towers. |
 | 39 | Quickening **built** | Sugar | I gain a Speed boost | two stages instead of one | 2 | Pressed from tall reeds, and horses love me. |
-| 40 | Might | Blaze Powder | I gain an Attack boost | two stages instead of one | 2 | Ground from what a fortress guard drops. |
-| 41 | Insight | Lapis Lazuli | I gain a Special Attack boost | two stages instead of one | 2 | Enchanters want me, three at most. |
-| 42 | Stoneskin | Obsidian | I gain a Defense boost | two stages instead of one | 2 | Water meets a still lava pool and leaves me. |
-| 43 | Ward | Prismarine Shard | I gain a Special Defense boost | two stages instead of one | 2 | Guardians drop me in the deep. |
+| 40 | Might **built** | Blaze Powder | I gain an Attack boost | two stages instead of one | 2 | Ground from what a fortress guard drops. |
+| 41 | Insight **built** | Lapis Lazuli | I gain a Special Attack boost | two stages instead of one | 2 | Enchanters want me, three at most. |
+| 42 | Stoneskin **built** | Obsidian | I gain a Defense boost | two stages instead of one | 2 | Water meets a still lava pool and leaves me. |
+| 43 | Ward **built** | Prismarine Shard | I gain a Special Defense boost | two stages instead of one | 2 | Guardians drop me in the deep. |
 | 44 | Focus | Target | my critical hits come easier | two stages instead of one | 1 | Strike my bullseye for the loudest signal. |
 | 45 | Thick Hide | Turtle Scute | the next super effective hit on me is weakened | covers two hits | 2 | A youngster leaves me behind as it grows up. |
 | 46 | Snare | Cobweb | the foe loses a Speed boost | two stages instead of one | 2 | Cut me with a sword, or stay a while. |
 | 47 | Second Wind **built** | Golden Apple | I recover 8% of my HP | 16% | 2 | An orchard's fruit dressed in eight bars. |
 | 48 | Thorns | Cactus | the next foe to touch me loses 12% of its HP | 24% | 2 | Hug me once. You won't twice. |
-| 49 | Drain | Sponge | I drink 6% of the foe's HP | 12% | 2 | I swallow oceans and dry out in a furnace. |
+| 49 | Drain **built** | Sponge | I drink 6% of the foe's HP | 12% | 2 | I swallow oceans and dry out in a furnace. |
 | 50 | Leech Seed | Wheat Seeds | the foe is seeded and feeds me each turn | twice as much each turn | 3 | The first gift of tall grass. |
 | 51 | Regrowth | Kelp | I recover a little HP every turn | twice as much each turn | 2 | I grow tall underwater and dry into fuel. |
-| 52 | Cleanse | Honey Block | my status condition is cured | and blocks the next status | 2 | Sticky and sweet; slide down me gently. |
-| 53 | Scorch | Magma Block | the foe is burned | and the foe loses 6% HP as it lands | 3 | Stand on me without sneaking and you'll regret it. |
-| 54 | Jolt | Copper Ingot | the foe is paralyzed | and the foe loses 6% HP as it lands | 3 | Nine of me make a block that turns green outdoors. |
-| 55 | Venom | Poisonous Potato | the foe is poisoned | badly poisoned | 2 | The one harvest nobody wants. |
+| 52 | Cleanse **built** | Honey Block | my status condition is cured | and blocks the next status | 2 | Sticky and sweet; slide down me gently. |
+| 53 | Scorch **built** | Magma Block | the foe is burned | and the foe loses 6% HP as it lands | 3 | Stand on me without sneaking and you'll regret it. |
+| 54 | Jolt **built** | Copper Ingot | the foe is paralyzed (a boss is slowed instead) | and the foe loses 6% HP as it lands | 3 | Nine of me make a block that turns green outdoors. |
+| 55 | Venom **built** | Poisonous Potato | the foe is poisoned | badly poisoned | 2 | The one harvest nobody wants. |
 | 56 | Slumber | Sniffer Egg | the foe falls asleep | lasts longer | 3 | Brushed from warm sand, I wake a gentle giant. |
 | 57 | Deep Freeze | Blue Ice | the foe freezes solid | cannot thaw on its first turn | 3 | Nine packed make the slickest of all. |
 | 58 | Daze | Chorus Fruit | the foe becomes confused | lasts longer | 2 | Eat me and you'll be somewhere else. |
@@ -113,12 +113,12 @@ Nothing here is coded except the ten marked **built**. Edit freely: names, items
 |--:|---|---|---|:-:|---|
 | 79 | Handed Down **built** | Lead | and my next teammate inherits it | 2 | I keep a llama from wandering off. |
 | 80 | Echo **built** | Amethyst Shard | and it happens again next turn | 3 | Geodes chime when you break my cluster. |
-| 81 | Slow Fuse | Redstone Repeater | but it waits two turns, then happens twice | 2 | I hold a signal back before passing it on. |
-| 82 | Coin Flip | Gold Nugget | but a coin decides: twice or nothing | 1 | Nine of me make a bar that piglins adore. |
-| 83 | Sweet Finish | Cake | and I gain a boost to my best stat | 2 | Seven slices, made to share. |
-| 84 | Blood Price | Nether Wart | but I pay 15% of my HP to double it | 2 | I ripen on soul sand and begin most potions. |
-| 85 | Aftercare | Sweet Berries | and I recover 6% of my HP afterwards | 2 | Picked from a thorny taiga bush. |
-| 86 | Backlash | TNT | and the foe loses 6% of its HP | 2 | Light me and step back. |
+| 81 | Slow Fuse **built** | Redstone Repeater | but it waits two turns, then happens twice | 2 | I hold a signal back before passing it on. |
+| 82 | Coin Flip **built** | Gold Nugget | but a coin decides: twice or nothing | 1 | Nine of me make a bar that piglins adore. |
+| 83 | Sweet Finish **built** | Cake | and I gain a boost to my best stat | 2 | Seven slices, made to share. |
+| 84 | Blood Price **built** | Nether Wart | but I pay 15% of my HP to double it | 2 | I ripen on soul sand and begin most potions. |
+| 85 | Aftercare **built** | Sweet Berries | and I recover 6% of my HP afterwards | 2 | Picked from a thorny taiga bush. |
+| 86 | Backlash **built** | TNT | and the foe loses 6% of its HP | 2 | Light me and step back. |
 | 87 | Gathering | Snow Block | and it grows stronger each time it fires | 3 | Four handfuls of winter pressed together. |
 | 88 | Lingering | Honeycomb | and it happens again as I switch out | 2 | Shears take me from the hive, and I seal copper. |
 | 89 | Mirror | Glass Pane | and the foe gets the same | 1 | Six blocks of clear make sixteen of me. |
