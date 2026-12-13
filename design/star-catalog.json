@@ -33,7 +33,8 @@
       "iron_wall": "minecraft:iron_block", "smoked_glass": "minecraft:tinted_glass", "rockfall": "minecraft:pointed_dripstone",
       "sweep": "minecraft:brush", "decoy": "minecraft:hay_block", "gathering": "minecraft:snow_block",
       "lingering": "minecraft:honeycomb", "mirror": "minecraft:glass_pane", "desperation": "minecraft:magma_cream",
-      "prelude": "minecraft:map"}
+      "prelude": "minecraft:map",
+      "thick_hide": "minecraft:turtle_scute", "thorns": "minecraft:cactus", "sap": "minecraft:sand", "pickpocket": "minecraft:shears", "nullify": "minecraft:sculk", "heist": "minecraft:hopper", "soak": "minecraft:nautilus_shell", "haunt": "minecraft:soul_soil", "brace": "minecraft:netherite_scrap", "overcharge": "minecraft:gunpowder", "true_aim": "minecraft:ender_eye", "relay": "minecraft:saddle", "ricochet": "minecraft:slime_block", "twin": "minecraft:prismarine_crystals", "undying": "minecraft:totem_of_undying", "sovereign": "minecraft:heavy_core", "chorus": "minecraft:conduit", "dragons_due": "minecraft:dragon_breath", "perpetual": "minecraft:recovery_compass"}
   },
   "stars": [
     {
@@ -763,6 +764,177 @@
         { "id": "prelude_warped", "kind": "warped", "phrase": "and it happens as the battle begins, for both sides", "behaviour": {"self": true, "prelude": {"start": true, "foe": true}} },
         { "id": "prelude_inverted", "kind": "inverted", "phrase": "and it happens again as I am knocked out", "behaviour": {"self": true, "prelude": {"faint": true}} },
         { "id": "prelude_ascended", "kind": "ascended", "phrase": "and it happens as the battle begins and as each new foe arrives", "behaviour": {"self": true, "prelude": {"start": true, "arrivals": true}} }
+      ]
+    },
+    {
+      "id": "thick_hide", "name": "Thick Hide", "socket": "then", "family": "recovery", "phrase": "the next super effective hit on me is weakened",
+      "behaviour": [{"op": "hide", "to": "self", "hit": "taken", "factor": 0.5}],
+      "variants": [
+        { "id": "thick_hide_warped", "kind": "warped", "phrase": "two super effective hits on me are weakened, but I lose a Speed boost", "behaviour": [{"op": "hide", "to": "self", "hit": "taken", "factor": 0.5}, {"op": "hide", "to": "self", "hit": "taken", "factor": 0.5}, {"op": "stage", "to": "self", "stat": "spe", "by": -1}] },
+        { "id": "thick_hide_inverted", "kind": "inverted", "phrase": "the next super effective hit I land is strengthened", "behaviour": [{"op": "hide", "to": "self", "hit": "dealt", "factor": 1.5}] },
+        { "id": "thick_hide_ascended", "kind": "ascended", "phrase": "my whole team's next super effective hit taken is weakened", "behaviour": [{"op": "hide", "to": "party", "hit": "taken", "factor": 0.5}] }
+      ]
+    },
+    {
+      "id": "thorns", "name": "Thorns", "socket": "then", "family": "pivot", "phrase": "the next foe to touch me loses 12% of its HP",
+      "behaviour": [{"op": "thorns", "to": "self", "touch": "me", "pct": 12}],
+      "variants": [
+        { "id": "thorns_warped", "kind": "warped", "phrase": "the next foe to touch me loses 24% of its HP, and I lose 10% now", "behaviour": [{"op": "thorns", "to": "self", "touch": "me", "pct": 24}, {"op": "hurt", "to": "self", "pct": 10}] },
+        { "id": "thorns_inverted", "kind": "inverted", "phrase": "the next foe I touch loses 12% of its HP", "behaviour": [{"op": "thorns", "to": "self", "touch": "them", "pct": 12}] },
+        { "id": "thorns_ascended", "kind": "ascended", "phrase": "every foe that touches me loses 12% of its HP", "behaviour": [{"op": "thorns", "to": "self", "touch": "me", "pct": 12, "every": true}] }
+      ]
+    },
+    {
+      "id": "sap", "name": "Sap", "socket": "then", "family": "tempo", "phrase": "the foe's last move loses PP",
+      "behaviour": [{"op": "pp", "to": "foe", "amount": 8}],
+      "variants": [
+        { "id": "sap_warped", "kind": "warped", "phrase": "both our last moves lose PP", "behaviour": [{"op": "pp", "to": "foe", "amount": 8}, {"op": "pp", "to": "self", "amount": 8}] },
+        { "id": "sap_inverted", "kind": "inverted", "phrase": "my last move gets its PP back", "behaviour": [{"op": "pp", "to": "self", "restore": true}] },
+        { "id": "sap_ascended", "kind": "ascended", "phrase": "all of the foe's moves lose PP", "behaviour": [{"op": "pp", "to": "foe", "amount": 8, "all": true}] }
+      ]
+    },
+    {
+      "id": "pickpocket", "name": "Pickpocket", "socket": "then", "family": "pivot", "phrase": "the foe's held item is knocked away (if it holds none, it loses a Defense boost instead)",
+      "behaviour": [{"op": "item", "to": "foe", "do": "knock", "twice": "heal", "resisted": [{"op": "stage", "to": "foe", "stat": "def", "by": -1}]}],
+      "variants": [
+        { "id": "pickpocket_warped", "kind": "warped", "phrase": "both our held items are knocked away (a foe holding none loses a Defense boost)", "behaviour": [{"op": "item", "to": "foe", "do": "knock", "resisted": [{"op": "stage", "to": "foe", "stat": "def", "by": -1}]}, {"op": "item", "to": "self", "do": "knock"}] },
+        { "id": "pickpocket_inverted", "kind": "inverted", "phrase": "my used or lost held item comes back (if there is none, I recover 6% of my HP)", "behaviour": [{"op": "item", "to": "self", "do": "back", "resisted": [{"op": "heal", "to": "self", "pct": 6}]}] },
+        { "id": "pickpocket_ascended", "kind": "ascended", "phrase": "I take the foe's item if I came with none, or knock it away (a foe with none loses a Defense boost)", "behaviour": [{"op": "item", "to": "foe", "do": "take", "resisted": [{"op": "stage", "to": "foe", "stat": "def", "by": -1}]}] }
+      ]
+    },
+    {
+      "id": "nullify", "name": "Nullify", "socket": "then", "family": "pivot", "phrase": "the foe's ability is silenced (if it cannot be, it loses a Defense boost instead)",
+      "behaviour": [{"op": "volatile", "to": "foe", "id": "gastroacid", "twice": "sap", "resisted": [{"op": "stage", "to": "foe", "stat": "def", "by": -1}]}],
+      "variants": [
+        { "id": "nullify_warped", "kind": "warped", "phrase": "both our abilities are silenced", "behaviour": [{"op": "volatile", "to": "foe", "id": "gastroacid", "resisted": [{"op": "stage", "to": "foe", "stat": "def", "by": -1}]}, {"op": "volatile", "to": "self", "id": "gastroacid"}] },
+        { "id": "nullify_inverted", "kind": "inverted", "phrase": "I copy the foe's ability (if I cannot, I gain a Special Attack boost instead)", "behaviour": [{"op": "copyAbility", "to": "self", "resisted": [{"op": "stage", "to": "self", "stat": "spa", "by": 1}]}] },
+        { "id": "nullify_ascended", "kind": "ascended", "phrase": "the foe's ability stays silenced even after it switches, and it loses a Defense boost", "behaviour": [{"op": "volatile", "to": "foe", "id": "gastroacid", "stays": true}, {"op": "stage", "to": "foe", "stat": "def", "by": -1}] }
+      ]
+    },
+    {
+      "id": "heist", "name": "Heist", "socket": "then", "family": "pivot", "phrase": "I steal the foe's stat boosts (if it has none, I gain a boost to my best stat)",
+      "behaviour": [{"op": "heist", "mode": "steal", "resisted": [{"op": "stage", "to": "self", "stat": "best", "by": 1}]}],
+      "variants": [
+        { "id": "heist_warped", "kind": "warped", "phrase": "the foe and I swap all stat changes (with none to swap, I gain a boost to my best stat)", "behaviour": [{"op": "heist", "mode": "swap", "resisted": [{"op": "stage", "to": "self", "stat": "best", "by": 1}]}] },
+        { "id": "heist_inverted", "kind": "inverted", "phrase": "I hand the foe my stat drops (with none to hand over, the foe loses a Speed boost)", "behaviour": [{"op": "heist", "mode": "hand", "resisted": [{"op": "stage", "to": "foe", "stat": "spe", "by": -1}]}] },
+        { "id": "heist_ascended", "kind": "ascended", "phrase": "I steal the foe's boosts and gain one more", "behaviour": [{"op": "heist", "mode": "plus"}] }
+      ]
+    },
+    {
+      "id": "soak", "name": "Soak", "socket": "then", "family": "weather", "phrase": "the foe becomes a Water type (a boss keeps its types and loses a Special Defense boost)",
+      "behaviour": [{"op": "type", "to": "foe", "id": "Water", "twice": "stays", "resisted": [{"op": "stage", "to": "foe", "stat": "spd", "by": -1}]}],
+      "variants": [
+        { "id": "soak_warped", "kind": "warped", "phrase": "the foe and I both become Water types (a boss keeps its types and loses a Special Defense boost)", "behaviour": [{"op": "type", "to": "foe", "id": "Water", "resisted": [{"op": "stage", "to": "foe", "stat": "spd", "by": -1}]}, {"op": "type", "to": "self", "id": "Water"}] },
+        { "id": "soak_inverted", "kind": "inverted", "phrase": "I become a Water type (if I am one, I gain a Special Defense boost instead)", "behaviour": [{"op": "type", "to": "self", "id": "Water", "resisted": [{"op": "stage", "to": "self", "stat": "spd", "by": 1}]}] },
+        { "id": "soak_ascended", "kind": "ascended", "phrase": "the foe becomes Water and loses a Special Defense boost, and so does whoever replaces it (a boss keeps its types)", "behaviour": [{"op": "type", "to": "foe", "id": "Water"}, {"op": "stage", "to": "foe", "stat": "spd", "by": -1}, {"op": "nextArrival", "ops": [{"op": "type", "to": "self", "id": "Water"}, {"op": "stage", "to": "self", "stat": "spd", "by": -1}]}] }
+      ]
+    },
+    {
+      "id": "haunt", "name": "Haunt", "socket": "then", "family": "weather", "phrase": "the foe gains the Ghost type (a boss keeps its types and loses a Special Defense boost)",
+      "behaviour": [{"op": "type", "to": "foe", "id": "Ghost", "add": true, "twice": "stays", "resisted": [{"op": "stage", "to": "foe", "stat": "spd", "by": -1}]}],
+      "variants": [
+        { "id": "haunt_warped", "kind": "warped", "phrase": "the foe and I both gain the Ghost type (a boss keeps its types and loses a Special Defense boost)", "behaviour": [{"op": "type", "to": "foe", "id": "Ghost", "add": true, "resisted": [{"op": "stage", "to": "foe", "stat": "spd", "by": -1}]}, {"op": "type", "to": "self", "id": "Ghost", "add": true}] },
+        { "id": "haunt_inverted", "kind": "inverted", "phrase": "I gain the Ghost type (if I have it, I gain a Special Defense boost instead)", "behaviour": [{"op": "type", "to": "self", "id": "Ghost", "add": true, "resisted": [{"op": "stage", "to": "self", "stat": "spd", "by": 1}]}] },
+        { "id": "haunt_ascended", "kind": "ascended", "phrase": "the foe gains Ghost and loses a Special Defense boost, and so does whoever replaces it (a boss keeps its types)", "behaviour": [{"op": "type", "to": "foe", "id": "Ghost", "add": true}, {"op": "stage", "to": "foe", "stat": "spd", "by": -1}, {"op": "nextArrival", "ops": [{"op": "type", "to": "self", "id": "Ghost", "add": true}, {"op": "stage", "to": "self", "stat": "spd", "by": -1}]}] }
+      ]
+    },
+    {
+      "id": "brace", "name": "Brace", "socket": "then", "family": "recovery", "phrase": "the next hit that would knock me out leaves me standing",
+      "behaviour": [{"op": "brace", "to": "self"}],
+      "variants": [
+        { "id": "brace_warped", "kind": "warped", "phrase": "the next two hits that would knock me out leave me standing, but I lose my held item", "behaviour": [{"op": "brace", "to": "self", "saves": 2}, {"op": "item", "to": "self", "do": "knock"}] },
+        { "id": "brace_inverted", "kind": "inverted", "phrase": "if a hit knocks me out, the foe loses 25% of its HP", "behaviour": [{"op": "brace", "to": "self", "revenge": 25}] },
+        { "id": "brace_ascended", "kind": "ascended", "phrase": "the next hit that would knock me out leaves me standing, and I recover 8% of my HP", "behaviour": [{"op": "brace", "to": "self", "heal": 8}] }
+      ]
+    },
+    {
+      "id": "overcharge", "name": "Overcharge", "socket": "then", "family": "tempo", "phrase": "my next move hits harder",
+      "behaviour": [{"op": "surge", "to": "self", "factor": 1.5}],
+      "variants": [
+        { "id": "overcharge_warped", "kind": "warped", "phrase": "my next move hits much harder, and I lose 10% of my HP", "behaviour": [{"op": "surge", "to": "self", "factor": 2.0}, {"op": "hurt", "to": "self", "pct": 10}] },
+        { "id": "overcharge_inverted", "kind": "inverted", "phrase": "the foe's next move hits softer", "behaviour": [{"op": "surge", "to": "foe", "factor": 0.5}] },
+        { "id": "overcharge_ascended", "kind": "ascended", "phrase": "my next two moves hit harder", "behaviour": [{"op": "surge", "to": "self", "factor": 1.5, "moves": 2}] }
+      ]
+    },
+    {
+      "id": "true_aim", "name": "True Aim", "socket": "then", "family": "tempo", "phrase": "my next move cannot miss",
+      "behaviour": [{"op": "aim", "to": "self"}],
+      "variants": [
+        { "id": "true_aim_warped", "kind": "warped", "phrase": "my next move cannot miss, and neither can the foe's", "behaviour": [{"op": "aim", "to": "self"}, {"op": "aim", "to": "foe"}] },
+        { "id": "true_aim_inverted", "kind": "inverted", "phrase": "the foe's next move is more likely to miss", "behaviour": [{"op": "aim", "to": "foe", "blur": true}] },
+        { "id": "true_aim_ascended", "kind": "ascended", "phrase": "my moves cannot miss while I stay in", "behaviour": [{"op": "aim", "to": "self", "stay": true}] }
+      ]
+    },
+    {
+      "id": "relay", "name": "Relay", "socket": "twist", "family": "tempo", "phrase": "and whoever I switch to gets it too, with a Speed boost",
+      "behaviour": {"self": true, "inherit": 1, "next": [{"op": "stage", "to": "self", "stat": "spe", "by": 1}]},
+      "variants": [
+        { "id": "relay_warped", "kind": "warped", "phrase": "and whoever I switch to gets it too, with two Speed boosts but a Defense drop", "behaviour": {"self": true, "inherit": 1, "next": [{"op": "stage", "to": "self", "stat": "spe", "by": 2}, {"op": "stage", "to": "self", "stat": "def", "by": -1}]} },
+        { "id": "relay_inverted", "kind": "inverted", "phrase": "and whoever the foe switches to loses a Speed boost (a boss loses it now)", "behaviour": {"self": true, "nextFoe": [{"op": "stage", "to": "self", "stat": "spe", "by": -1}]} },
+        { "id": "relay_ascended", "kind": "ascended", "phrase": "and it and a Speed boost go with every switch I make", "behaviour": {"self": true, "inherit": 6, "always": [{"op": "stage", "to": "self", "stat": "spe", "by": 1}]} }
+      ]
+    },
+    {
+      "id": "ricochet", "name": "Ricochet", "socket": "twist", "family": "tempo", "phrase": "and it bounces to the next foe that switches in (against a boss, it comes back two turns later)",
+      "behaviour": {"self": true, "bounce": {"on": "foes"}},
+      "variants": [
+        { "id": "ricochet_warped", "kind": "warped", "phrase": "and it bounces to everyone who switches in, mine or theirs", "behaviour": {"self": true, "bounce": {"on": "both", "every": true}} },
+        { "id": "ricochet_inverted", "kind": "inverted", "phrase": "but it waits for the next foe to switch in (against a boss, two turns)", "behaviour": {"self": false, "bounce": {"on": "foes"}} },
+        { "id": "ricochet_ascended", "kind": "ascended", "phrase": "and it bounces to every foe that switches in (against a boss, it comes back twice)", "behaviour": {"self": true, "bounce": {"on": "foes", "every": true}} }
+      ]
+    },
+    {
+      "id": "twin", "name": "Twin", "socket": "twist", "family": "tempo", "phrase": "and it happens a second time at once, half as strong",
+      "behaviour": {"self": true, "twin": 0.5},
+      "variants": [
+        { "id": "twin_warped", "kind": "warped", "phrase": "and it happens a second time at full strength, costing me 15% of my HP", "behaviour": {"self": true, "twin": 1, "cost": 15} },
+        { "id": "twin_inverted", "kind": "inverted", "phrase": "but it lands at half now and in full next turn", "behaviour": {"self": true, "times": 0.5, "echoes": [{"in": 1}]} },
+        { "id": "twin_ascended", "kind": "ascended", "phrase": "and it happens at once with doubled strength", "behaviour": {"self": true, "times": 2} }
+      ]
+    },
+    {
+      "id": "undying", "name": "Undying", "socket": "crown", "family": "recovery", "phrase": "and I cannot be knocked out the turn it first fires",
+      "behaviour": {"limit": 1, "undying": {}},
+      "variants": [
+        { "id": "undying_warped", "kind": "warped", "phrase": "and I cannot be knocked out that turn or the next, then I lose 20% of my HP", "behaviour": {"limit": 1, "undying": {"turns": 2, "cost": 20}} },
+        { "id": "undying_inverted", "kind": "inverted", "phrase": "and if I am knocked out, it fires once more", "behaviour": {"limit": 1, "onFaint": true} },
+        { "id": "undying_ascended", "kind": "ascended", "phrase": "and my whole team cannot be knocked out the turn it first fires", "behaviour": {"limit": 1, "undying": {"team": true}} }
+      ]
+    },
+    {
+      "id": "sovereign", "name": "Sovereign", "socket": "crown", "family": "pivot", "phrase": "and the foe cannot strip away what it gives me",
+      "behaviour": {"limit": 1, "sovereign": {}},
+      "variants": [
+        { "id": "sovereign_warped", "kind": "warped", "phrase": "and nothing can strip it away, but I cannot switch out", "behaviour": {"limit": 1, "sovereign": {"all": true, "trap": true}} },
+        { "id": "sovereign_inverted", "kind": "inverted", "phrase": "and the foe keeps no boost it gains afterwards", "behaviour": {"limit": 1, "sovereign": {"deny": true}} },
+        { "id": "sovereign_ascended", "kind": "ascended", "phrase": "and the foe cannot strip anything from my whole team", "behaviour": {"limit": 1, "sovereign": {"team": true}} }
+      ]
+    },
+    {
+      "id": "chorus", "name": "Chorus", "socket": "crown", "family": "tempo", "phrase": "and my whole team shares the first firing",
+      "behaviour": {"limit": 1, "chorus": {}},
+      "variants": [
+        { "id": "chorus_warped", "kind": "warped", "phrase": "and both teams share the first firing", "behaviour": {"limit": 1, "chorus": {"both": true}} },
+        { "id": "chorus_inverted", "kind": "inverted", "phrase": "but only my teammates get the first firing, not me", "behaviour": {"limit": 1, "chorus": {"notMe": true}} },
+        { "id": "chorus_ascended", "kind": "ascended", "phrase": "and it can fire twice, and my whole team shares every firing", "behaviour": {"limit": 2, "chorus": {"every": true}} }
+      ]
+    },
+    {
+      "id": "dragons_due", "name": "Dragon's Due", "socket": "crown", "family": "tempo", "phrase": "and the first firing is doubled",
+      "behaviour": {"limit": 1, "due": {"times": 2}},
+      "variants": [
+        { "id": "dragons_due_warped", "kind": "warped", "phrase": "and the first firing is tripled, costing me 20% of my HP", "behaviour": {"limit": 1, "due": {"times": 3, "cost": 20}} },
+        { "id": "dragons_due_inverted", "kind": "inverted", "phrase": "but it waits until I am below half HP, then is tripled", "behaviour": {"limit": 1, "due": {"times": 3, "below": true}} },
+        { "id": "dragons_due_ascended", "kind": "ascended", "phrase": "and it can fire twice, both doubled", "behaviour": {"limit": 2, "due": {"times": 2, "all": true}} }
+      ]
+    },
+    {
+      "id": "perpetual", "name": "Perpetual", "socket": "crown", "family": "tempo", "phrase": "and it fires again every fourth turn",
+      "behaviour": {"limit": 1, "perpetual": {"every": 4}},
+      "variants": [
+        { "id": "perpetual_warped", "kind": "warped", "phrase": "and it fires every second turn, costing me 10% of my HP each time", "behaviour": {"limit": 1, "perpetual": {"every": 2, "cost": 10}} },
+        { "id": "perpetual_inverted", "kind": "inverted", "phrase": "⚠ and it fires every fourth turn for the foe as well", "behaviour": {"limit": 1, "perpetual": {"every": 4, "foe": true}} },
+        { "id": "perpetual_ascended", "kind": "ascended", "phrase": "and it fires again every third turn", "behaviour": {"limit": 1, "perpetual": {"every": 3}} }
       ]
     }
   ]

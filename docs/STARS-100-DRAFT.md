@@ -1,6 +1,6 @@
 # 100 stars: draft for review
 
-Nothing here is coded except the eighty-one marked **built**. Edit freely: names, items, effects, riddles and power are all open.
+All 100 are coded and marked **built**. Names, items, effects, riddles and power are still open to change.
 
 **How a rule reads:** *When* I score a knockout, *Then* it starts raining, *Twist* and it happens again next turn, *Crown* and it can fire a second time.
 
@@ -72,10 +72,10 @@ Nothing here is coded except the eighty-one marked **built**. Edit freely: names
 | 42 | Stoneskin **built** | Obsidian | I gain a Defense boost | two stages instead of one | 2 | Water meets a still lava pool and leaves me. |
 | 43 | Ward **built** | Prismarine Shard | I gain a Special Defense boost | two stages instead of one | 2 | Guardians drop me in the deep. |
 | 44 | Focus **built** | Target | my critical hits come easier | two stages instead of one | 1 | Strike my bullseye for the loudest signal. |
-| 45 | Thick Hide | Turtle Scute | the next super effective hit on me is weakened | covers two hits | 2 | A youngster leaves me behind as it grows up. |
+| 45 | Thick Hide **built** | Turtle Scute | the next super effective hit on me is weakened | covers two hits | 2 | A youngster leaves me behind as it grows up. |
 | 46 | Snare **built** | Cobweb | the foe loses a Speed boost | two stages instead of one | 2 | Cut me with a sword, or stay a while. |
 | 47 | Second Wind **built** | Golden Apple | I recover 8% of my HP | 16% | 2 | An orchard's fruit dressed in eight bars. |
-| 48 | Thorns | Cactus | the next foe to touch me loses 12% of its HP | 24% | 2 | Hug me once. You won't twice. |
+| 48 | Thorns **built** | Cactus | the next foe to touch me loses 12% of its HP | 24% | 2 | Hug me once. You won't twice. |
 | 49 | Drain **built** | Sponge | I drink 6% of the foe's HP | 12% | 2 | I swallow oceans and dry out in a furnace. |
 | 50 | Leech Seed **built** | Wheat Seeds | the foe is seeded and feeds me each turn | twice as much each turn | 3 | The first gift of tall grass. |
 | 51 | Regrowth **built** | Kelp | I recover a little HP every turn | twice as much each turn | 2 | I grow tall underwater and dry into fuel. |
@@ -89,13 +89,13 @@ Nothing here is coded except the eighty-one marked **built**. Edit freely: names
 | 59 | Jeer **built** | Carved Pumpkin | the foe can only attack for a while | lasts twice as long | 2 | Wear me and the tall ones don't mind your stare. |
 | 60 | Encore **built** | Jukebox | the foe must repeat its last move (if it cannot, it is slowed instead) | lasts twice as long | 3 | Feed me a disc. |
 | 61 | Shackle **built** | Chain | the foe cannot switch out (a boss is slowed instead) | lasts twice as long | 2 | I hang lanterns from the rafters. |
-| 62 | Sap | Sand | the foe's last move loses PP | twice the PP | 2 | I fall when nothing holds me, and I become windows. |
-| 63 | Pickpocket | Shears | the foe's held item is knocked away | and I recover 6% HP | 3 | I take the wool and leave the sheep. |
-| 64 | Nullify | Sculk | the foe's ability is silenced | and the foe loses a Defense boost | 3 | I drink the experience of the fallen. |
+| 62 | Sap **built** | Sand | the foe's last move loses PP | twice the PP | 2 | I fall when nothing holds me, and I become windows. |
+| 63 | Pickpocket **built** | Shears | the foe's held item is knocked away (if it holds none, it loses a Defense boost instead) | and I recover 6% HP | 3 | I take the wool and leave the sheep. |
+| 64 | Nullify **built** | Sculk | the foe's ability is silenced (if it cannot be, it loses a Defense boost instead) | and the foe loses a Defense boost | 3 | I drink the experience of the fallen. |
 | 65 | Clear Skies **built** | Feather | the foe's stat boosts are wiped | and the foe cannot boost for two turns | 2 | Chickens leave me when they go. |
-| 66 | Heist | Hopper | I steal the foe's stat boosts | I get each boost twice over | 3 | I take what's above me and pass it on. |
-| 67 | Soak | Nautilus Shell | the foe becomes a Water type | the change survives switching out | 2 | A spiral home fished out of the sea. |
-| 68 | Haunt | Soul Soil | the foe gains the Ghost type | the change survives switching out | 2 | Blue fire burns on me forever. |
+| 66 | Heist **built** | Hopper | I steal the foe's stat boosts (if it has none, I gain a boost to my best stat) | I get each boost twice over | 3 | I take what's above me and pass it on. |
+| 67 | Soak **built** | Nautilus Shell | the foe becomes a Water type (a boss keeps its types and loses a Special Defense boost) | the change survives switching out | 2 | A spiral home fished out of the sea. |
+| 68 | Haunt **built** | Soul Soil | the foe gains the Ghost type (a boss keeps its types and loses a Special Defense boost) | the change survives switching out | 2 | Blue fire burns on me forever. |
 | 69 | Tailwind **built** | Wind Charge | my team gets a tailwind | lasts twice as long | 3 | Throw me and ride the gust. |
 | 70 | Slow Room **built** | Ender Chest | the room twists and the slow move first | lasts twice as long | 3 | The same pocket in every place. |
 | 71 | Iron Wall **built** | Block of Iron | my team takes less physical damage | lasts twice as long | 2 | Nine bars; a golem needs four of me. |
@@ -103,9 +103,9 @@ Nothing here is coded except the eighty-one marked **built**. Edit freely: names
 | 73 | Rockfall **built** | Pointed Dripstone | pointed rocks wait on the foe's side (a boss loses a Defense boost instead) | adds a layer of spikes too | 2 | I drip from cave ceilings and fall like a spear. |
 | 74 | Sweep **built** | Brush | hazards on my side are cleared away | and moves the hazards to the foe's side | 1 | Archaeologists work gently with me. |
 | 75 | Decoy **built** | Hay Bale | I give 25% of my HP to make a substitute | a substitute twice as sturdy | 2 | Nine sheaves that soften a fall. |
-| 76 | Brace | Netherite Scrap | the next hit cannot knock me out | covers two hits | 3 | Cooked from ancient debris. |
-| 77 | Overcharge | Gunpowder | my next move hits harder | a bigger boost | 2 | A creeper's parting gift. |
-| 78 | True Aim | Eye of Ender | my next move cannot miss | covers two moves | 2 | Throw me and follow to a buried fortress. |
+| 76 | Brace **built** | Netherite Scrap | the next hit that would knock me out leaves me standing | covers two hits | 3 | Cooked from ancient debris. |
+| 77 | Overcharge **built** | Gunpowder | my next move hits harder | a bigger boost | 2 | A creeper's parting gift. |
+| 78 | True Aim **built** | Eye of Ender | my next move cannot miss | covers two moves | 2 | Throw me and follow to a buried fortress. |
 
 ## Twist (16 stars, 8 cores)
 
@@ -124,20 +124,20 @@ Nothing here is coded except the eighty-one marked **built**. Edit freely: names
 | 89 | Mirror **built** | Glass Pane | and the foe gets the same | 1 | Six blocks of clear make sixteen of me. |
 | 90 | Desperation **built** | Magma Cream | doubled while I am below half HP | 2 | What you get when a slime meets a blaze. |
 | 91 | Prelude **built** | Empty Map | and it also happens as the battle begins | 2 | Blank until you hold me open and wander. |
-| 92 | Relay | Saddle | and whoever I switch to gets a Speed boost with it | 2 | You can't craft me, but you can't ride without me. |
-| 93 | Ricochet † | Slime Block | and it bounces to the next foe that switches in | 2 | Land on me and bounce right back. |
-| 94 | Twin | Prismarine Crystals | and it happens a second time at once, half as strong | 2 | Sea lanterns shine because of me. |
+| 92 | Relay **built** | Saddle | and whoever I switch to gets it too, with a Speed boost | 2 | You can't craft me, but you can't ride without me. |
+| 93 | Ricochet **built** | Slime Block | and it bounces to the next foe that switches in (against a boss, it comes back two turns later) | 2 | Land on me and bounce right back. |
+| 94 | Twin **built** | Prismarine Crystals | and it happens a second time at once, half as strong | 2 | Sea lanterns shine because of me. |
 
 ## Crown (6 stars, 8 cores)
 
 | # | Star | Item | … and … | Power | Riddle |
 |--:|---|---|---|:-:|---|
 | 95 | Second Fire **built** | Nether Star | and it can fire a second time in a battle | 3 | Three skulls and soul sand bring my keeper. |
-| 96 | Undying | Totem of Undying | and I cannot be knocked out the turn it first fires | 3 | Hold me and death gets a second opinion. |
-| 97 | Sovereign | Heavy Core | and the foe cannot strip away what it gives me | 3 | The heart of a mace, locked in a trial vault. |
-| 98 | Chorus | Conduit | and my whole team shares the first firing | 3 | A sea heart wrapped in eight shells. |
-| 99 | Dragon's Due | Dragon's Breath | and the first firing is doubled | 3 | Bottle the purple cloud at the End. |
-| 100 | Perpetual | Recovery Compass | and it fires again every fourth turn | 3 | I point to where you last fell. |
+| 96 | Undying **built** | Totem of Undying | and I cannot be knocked out the turn it first fires | 3 | Hold me and death gets a second opinion. |
+| 97 | Sovereign **built** | Heavy Core | and the foe cannot strip away what it gives me | 3 | The heart of a mace, locked in a trial vault. |
+| 98 | Chorus **built** | Conduit | and my whole team shares the first firing | 3 | A sea heart wrapped in eight shells. |
+| 99 | Dragon's Due **built** | Dragon's Breath | and the first firing is doubled | 3 | Bottle the purple cloud at the End. |
+| 100 | Perpetual **built** | Recovery Compass | and it fires again every fourth turn | 3 | I point to where you last fell. |
 
 ## What building this needs
 

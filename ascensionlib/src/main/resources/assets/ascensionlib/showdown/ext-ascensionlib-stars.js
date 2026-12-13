@@ -119,6 +119,25 @@ const STARS = {
   mirror: {"socket":"twist","base":{"self":true,"foe":1},"warped":{"self":true,"times":2,"foe":2},"inverted":{"self":false,"foe":1},"ascended":{"self":true,"foe":0.5}},
   desperation: {"socket":"twist","base":{"self":true,"boost":{"when":"below","at":0.5,"times":2}},"warped":{"self":true,"boost":{"when":"below","at":0.25,"times":3}},"inverted":{"self":true,"boost":{"when":"above","at":0.5,"times":2}},"ascended":{"self":true,"boost":{"when":"less","times":2}}},
   prelude: {"socket":"twist","base":{"self":true,"prelude":{"start":true}},"warped":{"self":true,"prelude":{"start":true,"foe":true}},"inverted":{"self":true,"prelude":{"faint":true}},"ascended":{"self":true,"prelude":{"start":true,"arrivals":true}}},
+  thick_hide: {"socket":"then","base":[{"op":"hide","to":"self","hit":"taken","factor":0.5}],"warped":[{"op":"hide","to":"self","hit":"taken","factor":0.5},{"op":"hide","to":"self","hit":"taken","factor":0.5},{"op":"stage","to":"self","stat":"spe","by":-1}],"inverted":[{"op":"hide","to":"self","hit":"dealt","factor":1.5}],"ascended":[{"op":"hide","to":"party","hit":"taken","factor":0.5}]},
+  thorns: {"socket":"then","base":[{"op":"thorns","to":"self","touch":"me","pct":12}],"warped":[{"op":"thorns","to":"self","touch":"me","pct":24},{"op":"hurt","to":"self","pct":10}],"inverted":[{"op":"thorns","to":"self","touch":"them","pct":12}],"ascended":[{"op":"thorns","to":"self","touch":"me","pct":12,"every":true}]},
+  sap: {"socket":"then","base":[{"op":"pp","to":"foe","amount":8}],"warped":[{"op":"pp","to":"foe","amount":8},{"op":"pp","to":"self","amount":8}],"inverted":[{"op":"pp","to":"self","restore":true}],"ascended":[{"op":"pp","to":"foe","amount":8,"all":true}]},
+  pickpocket: {"socket":"then","base":[{"op":"item","to":"foe","do":"knock","twice":"heal","resisted":[{"op":"stage","to":"foe","stat":"def","by":-1}]}],"warped":[{"op":"item","to":"foe","do":"knock","resisted":[{"op":"stage","to":"foe","stat":"def","by":-1}]},{"op":"item","to":"self","do":"knock"}],"inverted":[{"op":"item","to":"self","do":"back","resisted":[{"op":"heal","to":"self","pct":6}]}],"ascended":[{"op":"item","to":"foe","do":"take","resisted":[{"op":"stage","to":"foe","stat":"def","by":-1}]}]},
+  nullify: {"socket":"then","base":[{"op":"volatile","to":"foe","id":"gastroacid","twice":"sap","resisted":[{"op":"stage","to":"foe","stat":"def","by":-1}]}],"warped":[{"op":"volatile","to":"foe","id":"gastroacid","resisted":[{"op":"stage","to":"foe","stat":"def","by":-1}]},{"op":"volatile","to":"self","id":"gastroacid"}],"inverted":[{"op":"copyAbility","to":"self","resisted":[{"op":"stage","to":"self","stat":"spa","by":1}]}],"ascended":[{"op":"volatile","to":"foe","id":"gastroacid","stays":true},{"op":"stage","to":"foe","stat":"def","by":-1}]},
+  heist: {"socket":"then","base":[{"op":"heist","mode":"steal","resisted":[{"op":"stage","to":"self","stat":"best","by":1}]}],"warped":[{"op":"heist","mode":"swap","resisted":[{"op":"stage","to":"self","stat":"best","by":1}]}],"inverted":[{"op":"heist","mode":"hand","resisted":[{"op":"stage","to":"foe","stat":"spe","by":-1}]}],"ascended":[{"op":"heist","mode":"plus"}]},
+  soak: {"socket":"then","base":[{"op":"type","to":"foe","id":"Water","twice":"stays","resisted":[{"op":"stage","to":"foe","stat":"spd","by":-1}]}],"warped":[{"op":"type","to":"foe","id":"Water","resisted":[{"op":"stage","to":"foe","stat":"spd","by":-1}]},{"op":"type","to":"self","id":"Water"}],"inverted":[{"op":"type","to":"self","id":"Water","resisted":[{"op":"stage","to":"self","stat":"spd","by":1}]}],"ascended":[{"op":"type","to":"foe","id":"Water"},{"op":"stage","to":"foe","stat":"spd","by":-1},{"op":"nextArrival","ops":[{"op":"type","to":"self","id":"Water"},{"op":"stage","to":"self","stat":"spd","by":-1}]}]},
+  haunt: {"socket":"then","base":[{"op":"type","to":"foe","id":"Ghost","add":true,"twice":"stays","resisted":[{"op":"stage","to":"foe","stat":"spd","by":-1}]}],"warped":[{"op":"type","to":"foe","id":"Ghost","add":true,"resisted":[{"op":"stage","to":"foe","stat":"spd","by":-1}]},{"op":"type","to":"self","id":"Ghost","add":true}],"inverted":[{"op":"type","to":"self","id":"Ghost","add":true,"resisted":[{"op":"stage","to":"self","stat":"spd","by":1}]}],"ascended":[{"op":"type","to":"foe","id":"Ghost","add":true},{"op":"stage","to":"foe","stat":"spd","by":-1},{"op":"nextArrival","ops":[{"op":"type","to":"self","id":"Ghost","add":true},{"op":"stage","to":"self","stat":"spd","by":-1}]}]},
+  brace: {"socket":"then","base":[{"op":"brace","to":"self"}],"warped":[{"op":"brace","to":"self","saves":2},{"op":"item","to":"self","do":"knock"}],"inverted":[{"op":"brace","to":"self","revenge":25}],"ascended":[{"op":"brace","to":"self","heal":8}]},
+  overcharge: {"socket":"then","base":[{"op":"surge","to":"self","factor":1.5}],"warped":[{"op":"surge","to":"self","factor":2.0},{"op":"hurt","to":"self","pct":10}],"inverted":[{"op":"surge","to":"foe","factor":0.5}],"ascended":[{"op":"surge","to":"self","factor":1.5,"moves":2}]},
+  true_aim: {"socket":"then","base":[{"op":"aim","to":"self"}],"warped":[{"op":"aim","to":"self"},{"op":"aim","to":"foe"}],"inverted":[{"op":"aim","to":"foe","blur":true}],"ascended":[{"op":"aim","to":"self","stay":true}]},
+  relay: {"socket":"twist","base":{"self":true,"inherit":1,"next":[{"op":"stage","to":"self","stat":"spe","by":1}]},"warped":{"self":true,"inherit":1,"next":[{"op":"stage","to":"self","stat":"spe","by":2},{"op":"stage","to":"self","stat":"def","by":-1}]},"inverted":{"self":true,"nextFoe":[{"op":"stage","to":"self","stat":"spe","by":-1}]},"ascended":{"self":true,"inherit":6,"always":[{"op":"stage","to":"self","stat":"spe","by":1}]}},
+  ricochet: {"socket":"twist","base":{"self":true,"bounce":{"on":"foes"}},"warped":{"self":true,"bounce":{"on":"both","every":true}},"inverted":{"self":false,"bounce":{"on":"foes"}},"ascended":{"self":true,"bounce":{"on":"foes","every":true}}},
+  twin: {"socket":"twist","base":{"self":true,"twin":0.5},"warped":{"self":true,"twin":1,"cost":15},"inverted":{"self":true,"times":0.5,"echoes":[{"in":1}]},"ascended":{"self":true,"times":2}},
+  undying: {"socket":"crown","base":{"limit":1,"undying":{}},"warped":{"limit":1,"undying":{"turns":2,"cost":20}},"inverted":{"limit":1,"onFaint":true},"ascended":{"limit":1,"undying":{"team":true}}},
+  sovereign: {"socket":"crown","base":{"limit":1,"sovereign":{}},"warped":{"limit":1,"sovereign":{"all":true,"trap":true}},"inverted":{"limit":1,"sovereign":{"deny":true}},"ascended":{"limit":1,"sovereign":{"team":true}}},
+  chorus: {"socket":"crown","base":{"limit":1,"chorus":{}},"warped":{"limit":1,"chorus":{"both":true}},"inverted":{"limit":1,"chorus":{"notMe":true}},"ascended":{"limit":2,"chorus":{"every":true}}},
+  dragons_due: {"socket":"crown","base":{"limit":1,"due":{"times":2}},"warped":{"limit":1,"due":{"times":3,"cost":20}},"inverted":{"limit":1,"due":{"times":3,"below":true}},"ascended":{"limit":2,"due":{"times":2,"all":true}}},
+  perpetual: {"socket":"crown","base":{"limit":1,"perpetual":{"every":4}},"warped":{"limit":1,"perpetual":{"every":2,"cost":10}},"inverted":{"limit":1,"perpetual":{"every":4,"foe":true}},"ascended":{"limit":1,"perpetual":{"every":3}}},
 };
 // END GENERATED STARS
 
@@ -315,7 +334,8 @@ const targets = (to, actor, foe) => {
  * would be a way to stall everyone else's raid.
  */
 const shieldsBoss = (op, actor) => isRaid(actor.battle) && isBoss(actor)
-  && (op.op === 'substitute' || (op.op === 'damage' && op.on === 'mine') || (op.op === 'side' && !HAZARDS.includes(op.id)));
+  && (op.op === 'substitute' || op.op === 'brace' || (op.op === 'damage' && op.on === 'mine') || (op.op === 'side' && !HAZARDS.includes(op.id))
+    || (op.op === 'hide' && op.factor < 1) || (op.op === 'surge' && op.factor < 1) || (op.op === 'aim' && !!op.blur));
 const sidesOf = (mon, whose) => mon.battle.sides.filter(side => side && side.pokemon.length && isFoe(mon, side.pokemon[0]) === (whose === 'foes'));
 const isBossSide = side => !!side.pokemon.length && isBoss(side.pokemon[0]);
 const bestStat = mon => BOOSTABLE.reduce((best, stat) => (mon.storedStats[stat] > mon.storedStats[best] ? stat : best), BOOSTABLE[0]);
@@ -323,6 +343,14 @@ const bestStat = mon => BOOSTABLE.reduce((best, stat) => (mon.storedStats[stat] 
 const lands = (api, times) => times >= 1 || hooks.coin(api.battle);
 
 const longer = (turns, times) => Math.max(1, Math.round(turns * times));
+/** How many times over an effect that waits is good for: a stronger one covers more, a weaker one may not take at all. */
+const uses = (api, times, base = 1) => (lands(api, times) ? base * Math.max(1, Math.round(times)) : 0);
+/** Who an effect that has to stay on somebody lands on: a holder on its way out leaves it to whoever comes next. */
+const keepers = (api, op, actor, foe, times) => targets(op.to, actor, foe).filter(mon => {
+  if (api.parting !== mon) return mon.hp > 0;
+  api.awaitArrival(mon.side, [Object.assign({}, op, {to: 'self'})], mon, times);
+  return false;
+});
 /** What a boss shrugged off can leave something else behind: in these, "foe" is the one that resisted. */
 const instead = (api, op, actor, mon, times) => { for (const other of op.resisted || []) OPS[other.op](api, other, actor, mon, times); };
 
@@ -333,12 +361,13 @@ function cover(api, kind, op, actor, times) {
   if (!set && field[kind] !== op.id) return;
   const state = kind === 'weather' ? field.weatherState : field.terrainState;
   // Someone on their way out cannot keep anything up by staying, so theirs runs the usual length.
-  if (op.whileIn && actor.hp > 0 && api.parting !== actor) {
+  if ((op.whileIn || api.keeping) && actor.hp > 0 && api.parting !== actor) {
     state.duration = 0;                                 // no countdown: it lasts until the holder leaves
     api.lasting.set(actor, Object.assign(api.lasting.get(actor) || {}, {[kind]: op.id}));
   } else if (set && state.duration > 0) {
     state.duration = Math.max(1, Math.round(state.duration * (op.long || 1) * times));
   }
+  if (api.keeping) api.hold(kind, op.id, actor);
 }
 
 const OPS = {
@@ -402,8 +431,10 @@ const OPS = {
       // what is put on the actor itself (a seed it shares) comes from the foe
       const source = mon === actor ? foe || actor : actor;
       const turns = op.turns === undefined ? undefined : op.turns && longer(op.turns, times);
-      if (!api.attach(mon, op.id, source, turns, times)) instead(api, op, actor, mon, times);
-      else if (times >= 2 && op.twice === 'drain' && mon.volatiles[op.id]) api.tick(mon, {kind: 'drain', pct: 12, into: source, needs: op.id});
+      if (!api.attach(mon, op.id, source, turns, times)) { instead(api, op, actor, mon, times); continue; }
+      if (op.stays) api.stay(mon, {op: 'volatile', to: 'self', id: op.id});
+      if (times >= 2 && op.twice === 'sap') api.stage(mon, 'def', -1);
+      if (times >= 2 && op.twice === 'drain' && mon.volatiles[op.id]) api.tick(mon, {kind: 'drain', pct: 12, into: source, needs: op.id});
     }
   },
   unvolatile: (api, op, actor, foe, times) => {
@@ -436,7 +467,7 @@ const OPS = {
           if (!state) continue;
           const layers = state.layers || 1;
           const name = api.battle.dex.conditions.get(id).name;
-          side.removeSideCondition(id);
+          if (!side.removeSideCondition(id)) continue;   // a sovereign's cannot be taken away
           if (op.what === 'hazards') api.battle.add('-sideend', side, name);
           if (!carry) continue;
           for (const other of sidesOf(actor, whose === 'mine' ? 'foes' : 'mine'))
@@ -472,6 +503,82 @@ const OPS = {
     if (by) for (const mon of targets(op.to, actor, foe)) api.sharpen(mon, Math.trunc(by), op.to === 'party');
   },
   trapImmune: (api, op, actor, foe, times) => { if (lands(api, times)) for (const mon of partyOf(actor)) api.slip(mon); },
+  /** Waits for the next super effective hit, taken or dealt. */
+  hide: (api, op, actor, foe, times) => {
+    const count = uses(api, times);
+    if (!count) return;
+    for (const mon of keepers(api, op, actor, foe, times)) api.arm({mon, kind: 'hide', on: op.hit, factor: op.factor, count});
+  },
+  /** `touch: 'me'` pricks whoever touches it; `touch: 'them'` pricks whoever it touches. */
+  thorns: (api, op, actor, foe, times) => {
+    for (const mon of keepers(api, op, actor, foe, times)) api.arm({mon, kind: 'thorns', on: op.touch, pct: op.pct * times, count: op.every ? Infinity : 1});
+  },
+  pp: (api, op, actor, foe, times) => { for (const mon of targets(op.to, actor, foe)) api.spite(mon, op, times); },
+  /** Held items move inside the simulated battle only: Cobblemon is told in words, so nobody's real item is taken or handed over. */
+  item: (api, op, actor, foe, times) => {
+    if (!lands(api, times)) return;
+    for (const mon of targets(op.to, actor, foe)) if (mon.hp > 0 && !api.belongings(mon, op.do, actor)) instead(api, op, actor, mon, times);
+    if (times >= 2 && op.twice === 'heal') api.heal(actor, 6);
+  },
+  copyAbility: (api, op, actor, foe, times) => {
+    if (!foe || !lands(api, times)) return;
+    for (const mon of keepers(api, op, actor, foe, times)) {
+      const ability = foe.getAbility();
+      if (mon.ability === ability.id || ability.flags.failroleplay || mon.setAbility(ability.id, mon) === false) instead(api, op, actor, foe, times);
+      else api.note(`${mon.name} copies ${ability.name}!`);
+    }
+  },
+  /** `steal` takes the foe's raised stats, `swap` trades every stage, `hand` gives away my drops, `plus` steals and adds one. */
+  heist: (api, op, actor, foe, times) => {
+    if (!foe || !lands(api, times)) return;
+    const stats = Object.keys(actor.boosts);
+    if (op.mode === 'swap') {
+      const mine = Object.assign({}, actor.boosts), theirs = Object.assign({}, foe.boosts);
+      if (stats.every(stat => mine[stat] === theirs[stat])) return instead(api, op, actor, foe, times);
+      for (const stat of stats) { api.stage(actor, stat, theirs[stat] - mine[stat]); api.stage(foe, stat, mine[stat] - theirs[stat]); }
+      return;
+    }
+    if (op.mode === 'hand') {
+      const drops = stats.filter(stat => actor.boosts[stat] < 0);
+      if (!drops.length) return instead(api, op, actor, foe, times);
+      for (const stat of drops) { const by = actor.boosts[stat]; api.stage(foe, stat, by); api.stage(actor, stat, -by); }
+      return;
+    }
+    const loot = stats.filter(stat => foe.boosts[stat] > 0);
+    if (!loot.length && op.mode !== 'plus') return instead(api, op, actor, foe, times);
+    for (const stat of loot) {
+      const by = foe.boosts[stat];
+      if (api.stage(foe, stat, -by)) api.stage(actor, stat, by * (times >= 2 ? 2 : 1));
+    }
+    if (op.mode === 'plus') api.stage(actor, bestStat(actor), 1);
+  },
+  type: (api, op, actor, foe, times) => {
+    if (!lands(api, times)) return;
+    for (const mon of keepers(api, op, actor, foe, times)) {
+      if (!api.retype(mon, op)) instead(api, op, actor, mon, times);
+      else if (op.stays || (times >= 2 && op.twice === 'stays')) api.stay(mon, {op: 'type', to: 'self', id: op.id, add: op.add});
+    }
+  },
+  /** Holds a Pokemon up against the hit that would knock it out, or (with `revenge`) answers that hit. */
+  brace: (api, op, actor, foe, times) => {
+    const count = uses(api, times, op.saves || 1);
+    if (!count) return;
+    for (const mon of keepers(api, op, actor, foe, times)) {
+      api.arm(op.revenge ? {mon, kind: 'revenge', pct: op.revenge * times, count: 1}
+        : {mon, kind: 'brace', heal: (op.heal || 0) * times, count});
+    }
+  },
+  /** The next move or two hit harder (factor above 1) or softer. */
+  surge: (api, op, actor, foe, times) => {
+    const factor = Math.max(0.25, 1 + (op.factor - 1) * times);
+    for (const mon of keepers(api, op, actor, foe, times)) api.arm({mon, kind: 'surge', on: op.factor > 1 ? 'up' : 'down', factor, count: op.moves || 1});
+  },
+  /** The next move cannot miss, or (with `blur`) is likelier to. `stay` keeps it up for as long as the Pokemon is in. */
+  aim: (api, op, actor, foe, times) => {
+    const count = op.stay ? Infinity : uses(api, times, op.moves || 1);
+    if (!count) return;
+    for (const mon of keepers(api, op, actor, foe, times)) api.arm({mon, kind: 'aim', on: op.blur ? 'blur' : 'sure', stay: !!op.stay, count});
+  },
 };
 
 // ---- the engine ------------------------------------------------------------------------------------------------------
@@ -514,12 +621,134 @@ function apply(battle, byUuid, note) {
   const struck = new Set();      // mons that have been hit
   const boostsSeen = new Map();  // mon -> the stats it had raised, to notice one being taken away
   const leftSeen = new Map();    // mon -> how many of its side could still fight
+  const arms = [];               // {mon, kind, count, ...}: waiting for the hit or move it concerns
+  const after = [];              // jobs a hit left behind, done once the action is over
+  const staying = [];            // {mon, op}: put back on this Pokemon each time it returns
+  const escorts = [];            // {holder, ops}: done to every teammate who arrives afterwards
+  const bounces = [];            // {holder, rule, on, every}: a rule waiting to happen again when somebody arrives
+  const sovereign = new Map();   // Pokemon -> {any}: its raised stats cannot be stripped, by a foe or by anyone
+  const deniers = new Set();     // holders while whom their foes keep no raise
+  const kept = [];               // {what, id, holder}: weather or terrain no foe can replace
+  const keptSides = [];          // {side, id, holder}: side conditions no foe can remove
+  const waiting = new Map();     // holder -> rule, held back until it is below half HP
+  let resting = false;           // true between turns
   let started = false;
+
+  const ARMED = {
+    'hide:taken': name => `${name} is shielded from its weak point!`, 'hide:dealt': name => `${name}'s next telling blow is sharpened!`,
+    'thorns:me': name => `${name} bristles with thorns!`, 'thorns:them': name => `${name}'s touch grows thorns!`,
+    'brace:': name => `${name} braces itself!`, 'revenge:': name => `${name} has a last trick ready!`,
+    'surge:up': name => `${name} gathers power!`, 'surge:down': name => `${name}'s strength is sapped!`,
+    'aim:sure': name => `${name} takes careful aim!`, 'aim:blur': name => `${name}'s aim is clouded!`,
+    'guard:': name => `${name} cannot be knocked out for now!`,
+  };
+  const protectedFrom = (mon, by) => { const mine = sovereign.get(mon); return !!mine && (mine.any || (!!by && isFoe(mon, by))); };
+  const denied = mon => [...deniers].some(holder => holder.hp > 0 && holder.isActive && isFoe(holder, mon));
+  const guarded = mon => arms.some(arm => arm.kind === 'guard' && arm.mon === mon);
+  const wrapped = new WeakSet();   // Pokemon, sides and the field already taught to respect a sovereign
 
   const api = {
     battle, lasting,
     parting: null,               // the holder whose rule is firing as it leaves
+    actor: null,                 // whose operations are running
+    keeping: false,              // true while a sovereign's rule fires: what it raises stays
     note: text => note(battle, text),
+    arm(entry) {
+      const at = arms.findIndex(other => other.mon === entry.mon && other.kind === entry.kind && other.on === entry.on);
+      if (at >= 0) {
+        const before = arms.splice(at, 1)[0].count;
+        entry.count = before === Infinity || entry.count === Infinity ? Infinity : Math.min(3, before + entry.count);
+      }
+      arms.push(entry);
+      // a whole party can be armed at once: only those on the field are worth a line
+      if (entry.mon.isActive) note(battle, ARMED[`${entry.kind}:${entry.on || ''}`](entry.mon.name));
+    },
+    stay(mon, op) {
+      const key = JSON.stringify(op);
+      if (!staying.some(entry => entry.mon === mon && entry.key === key)) staying.push({mon, op, key});
+    },
+    /** False when there was nothing of that kind to move. */
+    belongings(mon, what, actor) {
+      // an empty hand is written in more than one way, so only an item the simulator knows counts as one
+      const held = item => !!item && battle.dex.items.get(item).exists;
+      if (what === 'back') {
+        const lost = !held(mon.item) && [mon.lastItem, battle.dex.items.get(mon.set.item).id].find(held);
+        if (!lost || !mon.setItem(lost, actor)) return false;
+        note(battle, `${mon.name}'s ${battle.dex.items.get(lost).name} comes back!`);
+        return true;
+      }
+      // only someone who came into battle empty-handed takes it: Cobblemon can then never mistake it for their own item
+      const taking = what === 'take' && !held(actor.item) && !held(actor.set.item);
+      const item = held(mon.item) && mon.takeItem(actor);
+      if (!item) return false;
+      if (taking && actor.setItem(item.id, actor)) note(battle, `${actor.name} takes ${mon.name}'s ${item.name}!`);
+      else note(battle, `${mon.name}'s ${item.name} is knocked away!`);
+      return true;
+    },
+    /** False when its type cannot be changed, a boss's among them: a new immunity would wall the rest of a raid. */
+    retype(mon, op) {
+      if (isBoss(mon)) { note(battle, `${mon.name} is too mighty to be changed!`); return false; }
+      if (op.add) {
+        if (mon.hasType(op.id) || !mon.addType(op.id)) return false;
+        battle.add('-start', mon, 'typeadd', op.id);
+      } else {
+        if (mon.getTypes().join() === op.id || !mon.setType(op.id)) return false;
+        battle.add('-start', mon, 'typechange', op.id);
+      }
+      return true;
+    },
+    /** Takes PP from the last move (or all of them), or gives the last move its PP back. */
+    spite(mon, op, times) {
+      if (!mon || !(mon.hp > 0) || !mon.moveSlots.length) return;
+      const last = mon.lastMove && mon.moveSlots.find(slot => slot.id === mon.lastMove.id);
+      if (op.restore) {
+        const spent = slot => slot.maxpp - slot.pp;
+        const slot = last && spent(last) ? last : mon.moveSlots.reduce((best, other) => (spent(other) > spent(best) ? other : best));
+        if (!spent(slot)) return note(battle, `${mon.name} has no PP to get back.`);
+        slot.pp = slot.maxpp;
+        return note(battle, `${mon.name}'s ${slot.move} gets its PP back!`);
+      }
+      const power = slot => battle.dex.moves.get(slot.id).basePower || 0;
+      const hit = op.all ? mon.moveSlots : [last || mon.moveSlots.reduce((best, other) => (power(other) > power(best) ? other : best))];
+      for (const slot of hit) {
+        // a boss is never emptied: out of moves it would Struggle itself to death in four turns
+        const taken = Math.min(Math.max(0, slot.pp - (isBoss(mon) ? 1 : 0)), Math.max(1, Math.round(op.amount * times)));
+        if (!taken) continue;
+        slot.pp -= taken;
+        battle.add('-activate', mon, 'move: Spite', slot.move, taken);
+      }
+    },
+    /** A sovereign's protection: raised stats that cannot be stripped, foes that keep no raise, a holder that stays. */
+    enthrone(holder, rule) {
+      if (rule.deny) return void deniers.add(holder);   // turned outward: it guards nothing of its own
+      for (const mon of rule.team ? partyOf(holder) : [holder]) {
+        sovereign.set(mon, {any: !!rule.all});
+        if (wrapped.has(mon)) continue;
+        wrapped.add(mon);
+        const raw = mon.clearBoosts;
+        mon.clearBoosts = function () {
+          if (!protectedFrom(this, api.actor || battle.activePokemon)) return raw.apply(this, arguments);
+          for (const stat of Object.keys(this.boosts)) if (this.boosts[stat] < 0) this.boosts[stat] = 0;
+        };
+      }
+      if (rule.trap) api.attach(holder, 'trapped', holder, undefined, 1);
+    },
+    /** No foe may replace or end the weather or terrain a sovereign raised. */
+    hold(what, id, holder) {
+      if (!kept.some(entry => entry.what === what && entry.holder === holder && entry.id === id)) kept.push({what, id, holder});
+      const field = battle.field;
+      if (wrapped.has(field)) return;
+      wrapped.add(field);
+      const blocked = (kind, source) => {
+        const by = source || api.actor || battle.activePokemon;
+        return !!by && kept.some(entry => entry.what === kind && field[kind] === entry.id && entry.holder.hp > 0 && isFoe(entry.holder, by));
+      };
+      for (const [name, kind] of [['setWeather', 'weather'], ['clearWeather', 'weather'], ['setTerrain', 'terrain'], ['clearTerrain', 'terrain']]) {
+        const raw = field[name];
+        if (typeof raw !== 'function') continue;
+        field[name] = function (status, source) { return blocked(kind, name.startsWith('set') ? source : null) ? false : raw.apply(this, arguments); };
+      }
+    },
     /** False when the target is too mighty for it. */
     afflict(mon, status, source) {
       if (isBoss(mon) && HARD_STATUSES.has(status)) {
@@ -554,6 +783,7 @@ function apply(battle, byUuid, note) {
       if (id === 'encore' && !mon.lastMove) return false;   // nothing to repeat yet
       if (id === 'leechseed' && mon.hasType('Grass')) { note(battle, `${mon.name} cannot be seeded!`); return true; }
       if (id === 'trapped' && !mon.runStatusImmunity('trapped')) { note(battle, `${mon.name} slips any trap!`); return true; }
+      if (id === 'gastroacid' && (mon.getAbility().flags.cantsuppress || mon.hasItem('abilityshield'))) return false;
       if (!mon.addVolatile(id, source)) return true;   // already there, or nothing to work on (an encore before any move)
       const state = mon.volatiles[id];
       if (!state) return true;
@@ -571,7 +801,7 @@ function apply(battle, byUuid, note) {
       const added = side.addSideCondition(op.id, actor);
       const state = side.sideConditions[op.id];
       if (!state) return;
-      if (op.whileIn && actor.hp > 0 && api.parting !== actor) {
+      if ((op.whileIn || api.keeping) && actor.hp > 0 && api.parting !== actor) {
         state.duration = 0;
         const held = Object.assign(lasting.get(actor) || {}, {});
         held.sides = [...(held.sides || []), {side, id: op.id}];
@@ -579,6 +809,17 @@ function apply(battle, byUuid, note) {
       } else if (added && state.duration > 0) {
         state.duration = longer(state.duration * (op.long || 1), times);
       }
+      if (!api.keeping) return;
+      keptSides.push({side, id: op.id, holder: actor});
+      if (wrapped.has(side)) return;
+      wrapped.add(side);
+      const raw = side.removeSideCondition;
+      side.removeSideCondition = function (status) {
+        const id = typeof status === 'string' ? battle.dex.conditions.get(status).id : status.id;
+        const by = api.actor || battle.activePokemon;
+        if (by && keptSides.some(entry => entry.side === this && entry.id === id && entry.holder.hp > 0 && isFoe(entry.holder, by))) return false;
+        return raw.apply(this, arguments);
+      };
     },
     twist(op, actor, times) {
       const field = battle.field;
@@ -640,17 +881,24 @@ function apply(battle, byUuid, note) {
         return;
       }
       if (!(mon.hp > 0)) return;
+      if (delta < 0 ? protectedFrom(mon, api.actor) : denied(mon)) return false;
       const before = mon.boosts[stat] || 0;
-      const after = Math.max(-6, Math.min(6, before + delta));
-      if (after === before) return;
-      mon.boosts[stat] = after;
-      battle.add(after > before ? '-boost' : '-unboost', mon, stat, Math.abs(after - before));
+      const changed = Math.max(-6, Math.min(6, before + delta));
+      if (changed === before) return false;
+      mon.boosts[stat] = changed;
+      battle.add(changed > before ? '-boost' : '-unboost', mon, stat, Math.abs(changed - before));
+      return true;
     },
     clear(mon, which, only) {
-      for (const stat of Object.keys(mon.boosts)) if ((!only || stat === only) && mon.boosts[stat] && which(mon.boosts[stat])) mon.boosts[stat] = 0;
+      const keep = protectedFrom(mon, api.actor);
+      for (const stat of Object.keys(mon.boosts)) {
+        const stage = mon.boosts[stat];
+        if ((!only || stat === only) && stage && which(stage) && !(keep && stage > 0)) mon.boosts[stat] = 0;
+      }
       battle.add('-clearboost', mon);
     },
     flip(mon) {
+      if (protectedFrom(mon, api.actor)) return;
       for (const stat of Object.keys(mon.boosts)) if (mon.boosts[stat] > 0) mon.boosts[stat] = -mon.boosts[stat];
       battle.add('-invertboost', mon);
     },
@@ -659,10 +907,13 @@ function apply(battle, byUuid, note) {
     },
     hurt(mon, percent, source) {
       if (!(mon.hp > 0)) return;
+      let amount = Math.max(1, Math.floor(mon.maxhp * percent / 100));
+      if (guarded(mon)) amount = Math.min(amount, mon.hp - 1);
+      if (amount <= 0) return;
       const before = quiet;
       quiet = true;
       try {
-        battle.directDamage(Math.max(1, Math.floor(mon.maxhp * percent / 100)), mon, source || mon, {id: 'constellation', effectType: 'Status', name: 'Constellation'});
+        battle.directDamage(amount, mon, source || mon, {id: 'constellation', effectType: 'Status', name: 'Constellation'});
       } finally {
         quiet = before;
       }
@@ -672,9 +923,31 @@ function apply(battle, byUuid, note) {
   const runOps = (ops, actor, times = 1) => {
     if (!actor) return;
     const foe = foeOf(actor);
-    for (const op of ops) if (!shieldsBoss(op, actor)) OPS[op.op](api, op, actor, foe, times);
+    const before = api.actor;
+    api.actor = actor;
+    try {
+      for (const op of ops) if (!shieldsBoss(op, actor)) OPS[op.op](api, op, actor, foe, times);
+    } finally {
+      api.actor = before;
+    }
   };
   const runThen = (rule, actor, times = 1) => runOps(dataOf(rule.then), actor, times);
+
+  /** Chorus: the holder's Then for everyone it fights beside, those on the bench when they arrive. */
+  const share = (holder, rule, chorus) => {
+    for (const ally of alliesOf(holder)) runThen(rule, ally);
+    if (chorus.both) runThen(rule, foeOf(holder));
+    if (!inherits.some(entry => entry.chorus && entry.source === holder))
+      inherits.push({side: holder.side, rule, left: 6, source: holder, chorus: true});
+  };
+
+  /** Ricochet: the rule waits for somebody to arrive. A boss never switches, so against one it comes back by itself. */
+  const bounce = (holder, rule, plan) => {
+    const foe = foeOf(holder);
+    const lone = !!foe && isBoss(foe);
+    if (lone) for (const wait of plan.every ? [2, 4] : [2]) echoes.push({holder, rule, dueTurn: battle.turn + wait, cost: 0, times: 1, every: false});
+    if ((!lone || plan.on === 'both') && !bounces.some(entry => entry.holder === holder)) bounces.push({holder, rule, on: plan.on, every: !!plan.every});
+  };
 
   /** `gone`: the holder's rule fires as it leaves or is knocked out. */
   const fire = (holder, rule, gone) => {
@@ -682,6 +955,13 @@ function apply(battle, byUuid, note) {
     const plan = rule.twist ? dataOf(rule.twist) : {self: true};
     const count = used.get(holder) || 0;
     if (count >= Math.max(crown.limit, plan.limit || 0) || fires >= STAR_MAX_FIRES) return;
+    // Dragon's Due, inverted: the first firing is held back until the holder is below half HP
+    if (crown.due && crown.due.below && !count && !gone && holder.hp * 2 >= holder.maxhp) {
+      if (!waiting.has(holder)) note(battle, `${holder.name}'s constellation bides its time.`);
+      waiting.set(holder, rule);
+      return;
+    }
+    waiting.delete(holder);
     used.set(holder, count + 1);
     fires++;
     note(battle, `${holder.name}'s constellation lights up!`);
@@ -689,25 +969,51 @@ function apply(battle, byUuid, note) {
     if (!gone && !(holder.hp > 0)) return;
     let scale = plan.ramp ? plan.ramp[Math.min(count, plan.ramp.length - 1)] : 1;
     if (plan.boost && boosted(holder, plan.boost)) scale *= plan.boost.times;
+    const first = !count;
+    const due = crown.due && (first || crown.due.all) ? crown.due.times : 1;
+    const mine = !(crown.chorus && crown.chorus.notMe && first);
+    if (crown.undying && first) {
+      // fired between turns, "that turn" is already over: the protection runs through the next one
+      const until = (resting ? battle.turn + 1 : battle.turn) + (crown.undying.turns || 1) - 1;
+      for (const mon of crown.undying.team ? partyOf(holder) : [holder]) api.arm({mon, kind: 'guard', count: Infinity, until, cost: crown.undying.cost || 0});
+    }
     const before = api.parting;
+    const keeping = api.keeping;
     api.parting = gone ? holder : null;
     try {
+      if (crown.sovereign && !gone) api.enthrone(holder, crown.sovereign);
+      api.keeping = !!crown.sovereign && !crown.sovereign.deny;
       if (plan.cost) api.hurt(holder, plan.cost);
-      if (plan.self) runThen(rule, holder, (plan.times || 1) * scale);
-      if (plan.foe) runThen(rule, foeOf(holder), plan.foe);
+      if (crown.due && crown.due.cost && first) api.hurt(holder, crown.due.cost);
+      if (plan.self && mine) runThen(rule, holder, (plan.times || 1) * scale * due);
+      if (plan.twin && mine) runThen(rule, holder, plan.twin * scale * due);
+      if (plan.foe) runThen(rule, foeOf(holder), plan.foe * due);
       if (plan.coin) {
         const heads = hooks.coin(battle);
         note(battle, `The coin shows ${heads ? 'heads' : 'tails'}.`);
         const face = plan.coin[heads ? 'heads' : 'tails'];
         if (face.cost) api.hurt(holder, face.cost);
-        if (face.self) runThen(rule, holder, face.self);
-        if (face.foe) runThen(rule, foeOf(holder), face.foe);
+        if (face.self && mine) runThen(rule, holder, face.self * due);
+        if (face.foe) runThen(rule, foeOf(holder), face.foe * due);
       }
-      if (crown.forFoe && count === 0) runThen(rule, foeOf(holder));
+      if (crown.chorus && (first || crown.chorus.every)) share(holder, rule, crown.chorus);
+      if (crown.forFoe && first) runThen(rule, foeOf(holder));
       if (plan.after) runOps(plan.after, holder, 1);
     } finally {
       api.parting = before;
+      api.keeping = keeping;
     }
+    if (crown.perpetual && first) {
+      const {every, cost = 0, foe = false} = crown.perpetual;
+      echoes.push({holder, rule, dueTurn: battle.turn + every, cost, times: 1, every: true, ran: 0, period: every, keep: true, foe});
+    }
+    if (plan.nextFoe) {
+      const foe = foeOf(holder);
+      if (foe && isBoss(foe)) runOps(plan.nextFoe, foe);   // it will never switch, so it takes it now
+      else if (foe) api.awaitArrival(foe.side, plan.nextFoe, foe);
+    }
+    if (plan.always && !escorts.some(entry => entry.holder === holder)) escorts.push({holder, ops: plan.always});
+    if (plan.bounce) bounce(holder, rule, plan.bounce);
     if (plan.next) api.awaitArrival(holder.side, plan.next, holder);
     if (plan.arrivals) api.standing(holder, plan.arrivals, 1);
     if (plan.linger) lingers.set(holder, {rule, linger: plan.linger});
@@ -741,6 +1047,8 @@ function apply(battle, byUuid, note) {
     try {
       if (sides.self) runThen(rule, holder);
       if (sides.foe) runThen(rule, foeOf(holder));
+      const chorus = rule.crown && dataOf(rule.crown).chorus;
+      if (sides.self && chorus && chorus.every) share(holder, rule, chorus);
     } finally {
       api.parting = before;
     }
@@ -770,6 +1078,12 @@ function apply(battle, byUuid, note) {
         if (ev.type === 'faint' && ev.mon === holder && prelude && prelude.faint) again(holder, rule, 'sounds once more!', true);
         if (ev.type === 'in' && prelude && prelude.arrivals && isFoe(holder, ev.mon) && holder.hp > 0 && holder.isActive)
           again(holder, rule, 'greets the newcomer!', false);
+        if (ev.type === 'faint' && ev.mon === holder && rule.crown && dataOf(rule.crown).onFaint) again(holder, rule, 'refuses to go out!', true);
+        const waits = ev.type === 'in' && bounces.find(entry => entry.holder === holder && (entry.on === 'both' || isFoe(holder, ev.mon)));
+        if (waits && holder.hp > 0 && holder.isActive) {
+          if (!waits.every) bounces.splice(bounces.indexOf(waits), 1);
+          again(holder, rule, 'ricochets!');
+        }
       } catch (err) { fault(err); }
     }
   };
@@ -779,12 +1093,83 @@ function apply(battle, byUuid, note) {
     for (let i = ticks.length - 1; i >= 0; i--) if (ticks[i].mon === mon && !ticks[i].follow) ticks.splice(i, 1);
     for (let i = wards.length - 1; i >= 0; i--) if (wards[i].holder === mon) wards.splice(i, 1);
     if (crits.has(mon) && !crits.get(mon).keep) crits.delete(mon);
+    for (let i = arms.length - 1; i >= 0; i--) if (arms[i].mon === mon && arms[i].stay) arms.splice(i, 1);
+    for (const list of [kept, keptSides]) for (let i = list.length - 1; i >= 0; i--) if (list[i].holder === mon) list.splice(i, 1);
     const held = lasting.get(mon);
     if (!held || !lasting.delete(mon)) return;
     if (held.weather && battle.field.weather === held.weather) battle.field.clearWeather();
     if (held.terrain && battle.field.terrain === held.terrain) battle.field.clearTerrain();
     if (held.room) battle.field.removePseudoWeather('trickroom');
     for (const {side, id} of held.sides || []) side.removeSideCondition(id);
+  };
+
+  const prickle = (hit, toucher) => {
+    for (let i = arms.length - 1; i >= 0; i--) {
+      const arm = arms[i];
+      if (arm.kind !== 'thorns') continue;
+      const victim = arm.on === 'me' && arm.mon === hit ? toucher : arm.on === 'them' && arm.mon === toucher ? hit : null;
+      if (!victim || !(victim.hp > 0)) continue;
+      note(battle, `${victim.name} is pricked by the thorns!`);
+      api.hurt(victim, arm.pct, arm.mon);
+      if (--arm.count <= 0) arms.splice(i, 1);
+    }
+  };
+
+  /** What a waiting star does to a hit: the next move's extra weight, and the guard or edge on a weak point. */
+  const strike = (user, target, move, damage) => {
+    for (let i = arms.length - 1; i >= 0; i--) {
+      const arm = arms[i];
+      if (arm.kind === 'surge' && arm.mon === user) {
+        if (arm.move !== move) {                        // a new move: it counts once, however many times it hits
+          if (!(arm.count > 0)) { arms.splice(i, 1); continue; }
+          arm.move = move;
+          arm.count--;
+        }
+        damage *= arm.factor;
+      } else if (arm.kind === 'hide' && arm.mon === (arm.on === 'taken' ? target : user) && user && isFoe(user, target)
+        && !(target.volatiles.substitute && !move.infiltrates && !(move.flags && move.flags.bypasssub)) && target.runEffectiveness(move) > 0) {
+        damage *= arm.factor;
+        note(battle, arm.on === 'taken' ? `${target.name}'s star softens the blow!` : `${user.name}'s star drives the blow home!`);
+        if (--arm.count <= 0) arms.splice(i, 1);
+      }
+    }
+    return Math.max(1, Math.floor(damage));
+  };
+
+  const aimed = (user, move, accuracy) => {
+    if (accuracy === true || !move || move.ohko) return accuracy;   // a sure one-hit knockout would decide a raid
+    for (const arm of arms) {
+      if (arm.kind !== 'aim' || arm.mon !== user) continue;
+      if (arm.move !== move) {
+        if (!(arm.count > 0)) continue;
+        arm.move = move;
+        arm.count--;
+      }
+      if (arm.on === 'sure') return true;
+      accuracy = Math.floor(accuracy * 0.6);
+    }
+    return accuracy;
+  };
+
+  /** A hit that would knock out somebody a star is holding up. */
+  const braced = (target, user, effect, damage) => {
+    if (typeof damage !== 'number' || !target || !(target.hp > 0) || damage < target.hp) return damage;
+    if (guarded(target)) return target.hp - 1;          // a guard for the turn holds against anything
+    if (!effect || effect.effectType !== 'Move' || user === target) return damage;
+    const at = arms.findIndex(arm => arm.kind === 'brace' && arm.mon === target);
+    if (at >= 0) {
+      const arm = arms[at];
+      if (--arm.count <= 0) arms.splice(at, 1);
+      note(battle, `${target.name} holds on!`);
+      if (arm.heal) after.push(() => api.heal(target, arm.heal));
+      return target.hp - 1;
+    }
+    const answer = arms.findIndex(arm => arm.kind === 'revenge' && arm.mon === target);
+    if (answer >= 0 && user && isFoe(target, user)) {
+      const [arm] = arms.splice(answer, 1);
+      after.push(() => { note(battle, `${target.name}'s last trick catches ${user.name}!`); api.hurt(user, arm.pct, target); });
+    }
+    return damage;
   };
 
   /** `only` narrows which holders may answer: a switch is heard by the one leaving at once, by everyone else once it is done. */
@@ -796,6 +1181,12 @@ function apply(battle, byUuid, note) {
     try {
       // Whoever arrives now receives what earlier firings left waiting.
       if (ev.type === 'in' && ev.mon.hp > 0) {
+        for (const entry of staying) {
+          try { if (entry.mon === ev.mon) runOps([entry.op], ev.mon); } catch (err) { fault(err); }
+        }
+        for (const entry of escorts) {
+          try { if (entry.holder !== ev.mon && entry.holder.side === ev.mon.side) runOps(entry.ops, ev.mon); } catch (err) { fault(err); }
+        }
         for (const entry of inherits) {
           if (entry.left > 0 && entry.side === ev.mon.side && entry.source !== ev.mon) {
             entry.left--;
@@ -822,6 +1213,8 @@ function apply(battle, byUuid, note) {
         }
         ev.taken = taken.get(ev.mon) || 0;
         ev.dealt = dealt.get(ev.other) || 0;
+        // thorns already waiting answer this touch before a rule it sets off can grow new ones
+        if (ev.move && ev.move.contact && ev.other && isFoe(ev.mon, ev.other)) prickle(ev.mon, ev.other);
       }
       for (const [holder, rule] of rules) {
         try {
@@ -841,6 +1234,9 @@ function apply(battle, byUuid, note) {
 
   /** Handles the triggers noted during an action. They wait because the log says "critical hit" before the damage lands. */
   const drain = () => {
+    for (const job of after.splice(0)) {
+      try { job(); } catch (err) { fault(err); }
+    }
     for (let handled = 0; queue.length && handled < STAR_MAX_QUEUE; handled++) {
       const entry = queue.shift();
       depth = entry.depth;
@@ -854,6 +1250,8 @@ function apply(battle, byUuid, note) {
   const listening = new Set();
   const clauses = [...rules.values()].flatMap(rule => clausesOf(dataOf(rule.when)));
   for (const clause of clauses) for (const type of clause.on) if (!ACTION_EVENTS.has(type)) listening.add(type);
+  // thorns answer a touch whatever the rules wait for
+  if ([...rules.values()].some(rule => dataOf(rule.then).some(op => op.op === 'thorns'))) listening.add('hit');
   if (listening.size) observe(battle, ev => { if (!quiet && listening.has(ev.type)) queue.push({ev, depth}); });
 
   const actions = battle.actions;
@@ -871,6 +1269,7 @@ function apply(battle, byUuid, note) {
             else more = Math.max(more, ward.factor);
           }
           if (less !== 1 || more !== 1) damage = Math.max(1, Math.floor(damage * less * more));
+          if (arms.length) damage = strike(pokemon, target, move, damage);
         }
       } catch (err) { fault(err); }
       return damage;
@@ -878,10 +1277,21 @@ function apply(battle, byUuid, note) {
   }
   const rawRunEvent = battle.runEvent;
   if (typeof rawRunEvent === 'function') {
-    battle.runEvent = function (eventid, target) {
+    battle.runEvent = function (eventid, target, source, effect) {
       const result = rawRunEvent.apply(this, arguments);
-      const edge = eventid === 'ModifyCritRatio' && crits.get(target);
-      return edge && typeof result === 'number' ? result + edge.by : result;
+      try {
+        if (eventid === 'ModifyCritRatio') {
+          const edge = crits.get(target);
+          return edge && typeof result === 'number' ? result + edge.by : result;
+        }
+        if (eventid === 'Accuracy') return arms.length ? aimed(source, effect, result) : result;
+        if (eventid === 'Damage') return arms.length ? braced(target, source, effect, result) : result;
+        if (eventid === 'TryBoost' && result) {
+          if (protectedFrom(target, source)) for (const stat of Object.keys(result)) if (result[stat] < 0) delete result[stat];
+          if (denied(target)) for (const stat of Object.keys(result)) if (result[stat] > 0) delete result[stat];
+        }
+      } catch (err) { fault(err); }
+      return result;
     };
   }
   // a star's ice does not give way on the first try: the thaw is a one-in-five roll made by the freeze itself
@@ -965,6 +1375,9 @@ function apply(battle, byUuid, note) {
         }
       }
     }
+    for (const [holder, rule] of waiting) {
+      try { if (holder.hp > 0 && holder.isActive && holder.hp * 2 < holder.maxhp) fire(holder, rule, false); } catch (err) { fault(err); }
+    }
   };
   if (typeof battle.runAction === 'function') {
     const rawRun = battle.runAction;
@@ -980,6 +1393,15 @@ function apply(battle, byUuid, note) {
     battle.residualEvent = function (eventid) {
       const result = rawResidual.apply(this, arguments);
       if (eventid !== 'Residual') return result;
+      for (let i = arms.length - 1; i >= 0; i--) {
+        try {
+          const arm = arms[i];
+          const over = arm.kind === 'guard' && arm.until <= battle.turn;
+          if (over || !(arm.count > 0)) arms.splice(i, 1);
+          if (over && arm.cost) api.hurt(arm.mon, arm.cost);
+        } catch (err) { fault(err); }
+      }
+      resting = true;
       try { poll(); } catch (err) { fault(err); }
       for (const entry of ticks.slice()) {
         try {
@@ -1001,11 +1423,19 @@ function apply(battle, byUuid, note) {
       for (const echo of echoes.slice()) {
         try {
           const holder = echo.holder;
-          if (!(holder.hp > 0) || !holder.isActive) { if (echo.every) echoes.splice(echoes.indexOf(echo), 1); continue; }
+          // an every-turn echo ends when its holder leaves; a perpetual one waits for it to come back
+          if (!(holder.hp > 0) || !holder.isActive) { if (echo.every && !(echo.keep && holder.hp > 0)) echoes.splice(echoes.indexOf(echo), 1); continue; }
           if (battle.turn < echo.dueTurn || fires >= STAR_MAX_FIRES) continue;
           if (echo.cost) api.hurt(holder, echo.cost);
-          if (holder.hp > 0) { fires++; note(battle, `${holder.name}'s constellation echoes!`); runThen(echo.rule, holder, echo.times); }
-          if (echo.every && ++echo.ran < STAR_MAX_EVERY) echo.dueTurn = battle.turn + 1;
+          if (holder.hp > 0) {
+            fires++;
+            note(battle, `${holder.name}'s constellation echoes!`);
+            runThen(echo.rule, holder, echo.times);
+            if (echo.foe) runThen(echo.rule, foeOf(holder));
+            const chorus = echo.rule.crown && dataOf(echo.rule.crown).chorus;
+            if (chorus && chorus.every) share(holder, echo.rule, chorus);
+          }
+          if (echo.every && ++echo.ran < STAR_MAX_EVERY) echo.dueTurn = battle.turn + (echo.period || 1);
           else echoes.splice(echoes.indexOf(echo), 1);
         } catch (err) { fault(err); }
       }
@@ -1020,6 +1450,7 @@ function apply(battle, byUuid, note) {
         }
       } catch (err) { fault(err); }
       safely({type: 'turn_end', mon: null, turn: battle.turn});
+      resting = false;
       return result;
     };
   }

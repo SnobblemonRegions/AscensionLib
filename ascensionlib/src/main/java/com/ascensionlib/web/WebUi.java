@@ -107,7 +107,7 @@ public final class WebUi {
     }
 
     /** The most one page event may carry: far above any page's needs, so a runaway payload is caught rather than sent. */
-    private static final int MAX_EVENT = 30_000;
+    public static final int MAX_EVENT = 30_000;
 
     /** Sends one JSON event to the player's open page. */
     public static void emit(ServerPlayer player, String event, Object payload) { emitRaw(player, event, GSON.toJson(payload)); }

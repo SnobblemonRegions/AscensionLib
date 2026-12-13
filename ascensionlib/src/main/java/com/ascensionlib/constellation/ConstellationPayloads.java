@@ -29,9 +29,10 @@ public final class ConstellationPayloads {
 
     /**
      * How a star is crafted at a crafting table: {@code item} in the middle and {@code cores} Star Core vouchers around it. {@code firstBy} is
-     * the name of the first player to make it, empty when nobody has crafted it yet.
+     * the name of the first player to make it, empty when nobody has crafted it yet. Only what a recipe card draws is here: the whole book
+     * travels in one page event, and {@code ConstellationPayloadTest} holds that event under its limit.
      */
-    public record Recipe(String starId, String name, String family, String socket, String phrase, int cores, String item, String firstBy) {}
+    public record Recipe(String name, String family, String socket, int cores, String item, String firstBy) {}
 
     /** One corruption outcome and its chance in percent, so the page can show the exact odds before anything is spent. */
     public record Odd(String outcome, double percent) {}

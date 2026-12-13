@@ -303,6 +303,134 @@ THEN.decoy_warped = all(substitute(76), hpOf('holder', -35));
 THEN.decoy_inverted = lacks('foe', 'substitute');
 THEN.decoy_ascended = all(substitute(38), hpOf('holder', 0));
 
+// ---- batch C's Thens -------------------------------------------------------------------------------------------------
+
+/** These wait for something, so their rows play on: both sides know the whole list of moves. */
+const BATCH_C = ['thick_hide', 'thorns', 'sap', 'pickpocket', 'nullify', 'heist', 'soak', 'haunt', 'brace', 'overcharge', 'true_aim'];
+const inBatchC = star => BATCH_C.includes(star.replace(/_(warped|inverted|ascended)$/, ''));
+
+/** One more turn: the holder's move and the foe's, by name. */
+function trade(f, mine, theirs) {
+  const sides = f.battle.sides, boss = sides.length - 1;
+  if (!f.partner) return turn(f.battle, 'move ' + mine, 'move ' + theirs);
+  sides[boss].clearChoice();
+  f.battle.choose(sides[boss].id, 'move ' + theirs + (['splash', 'haze', 'raindance', 'swordsdance'].includes(theirs) ? '' : ' -2'));
+  f.battle.choose(sides[0].id, 'move ' + mine);
+  f.battle.choose(sides[1].id, 'move splash');
+}
+/** Four hits in a row, each weighed against the fourth, by when whatever was waiting has been spent. */
+const weighs = (from, to, move, ...wanted) => f => {
+  if (!f[to] || !f[from]) return;
+  const rolls = [0, 1, 2, 3].map(() => f.battle.actions.modifyDamage(1000, f[from], f[to], f.battle.dex.getActiveMove(move)));
+  wanted.forEach((want, i) => {
+    const got = rolls[i] / rolls[3];
+    assert.ok(got > want * 0.84 && got < want * 1.19, `${move} on ${to}, hit ${i + 1}: weighs ${got.toFixed(2)}, not ${want}`);
+  });
+};
+/** What this Pokemon's next moves would need to roll, one after another, for a move that is 50% accurate. */
+const rolls = (who, ...wanted) => f => {
+  const other = who === 'foe' ? f.holder : f.foe;
+  assert.deepStrictEqual(wanted.map(() => f.battle.runEvent('Accuracy', other, f[who], f.battle.dex.getActiveMove('inferno'), 50)), wanted, who + ' accuracy');
+};
+const count = (f, pattern) => f.battle.log.filter(line => pattern.test(line)).length;
+const PRICK = /is pricked by the thorns/;
+const item = (who, wanted) => f => assert.strictEqual(f[who].item, wanted, who + ' item');
+const types = (who, wanted) => f => { if (f[who]) assert.deepStrictEqual(f[who].getTypes(), wanted, who + ' types'); };
+const ability = (who, wanted) => f => assert.strictEqual(f[who].ability, wanted, who + ' ability');
+/** Cobblemon moves a real item only when a message says one moved, so a star's doing is only ever told in words. */
+const silent = f => assert.ok(!f.battle.log.some(line => /^\|-(end)?item\|/.test(line)), 'no item message');
+/** The holder is left on 1 HP and takes a Seismic Toss. */
+const tossed = f => { f.holder.hp = 1; trade(f, 'splash', 'seismictoss'); };
+const stands = f => { tossed(f); assert.ok(f.holder.hp >= 1 && !f.holder.fainted, 'still standing'); };
+const falls = f => { tossed(f); assert.ok(f.holder.fainted, 'it fell'); };
+
+THEN.thick_hide = weighs('foe', 'holder', 'thundershock', 0.5, 1, 1);
+THEN.thick_hide_warped = all(stat('holder', {spe: -1}), weighs('foe', 'holder', 'thundershock', 0.5, 0.5, 1));
+THEN.thick_hide_inverted = all(weighs('foe', 'holder', 'thundershock', 1, 1, 1), weighs('holder', 'foe', 'aurasphere', 1.5, 1, 1));
+THEN.thick_hide_ascended = all(weighs('foe', 'holder', 'thundershock', 0.5, 1, 1), weighs('foe', 'partner', 'aurasphere', 0.5, 1, 1));
+const whole = f => { f.holder.hp = f.holder.maxhp; };
+THEN.thorns = all(whole, f => {
+  trade(f, 'splash', 'watergun');
+  assert.strictEqual(count(f, PRICK), 0, 'water never touches');
+  trade(f, 'splash', 'tackle');
+  if (!f.partner) assert.strictEqual(f.foe.maxhp - f.foe.hp, Math.floor(f.foe.maxhp * 12 / 100), 'pricked for 12%');
+  trade(f, 'splash', 'tackle');
+  assert.strictEqual(count(f, PRICK), 1, 'only the next touch');
+});
+THEN.thorns_warped = all(hpOf('holder', -10), whole, f => {
+  trade(f, 'splash', 'tackle');
+  if (!f.partner) assert.strictEqual(f.foe.maxhp - f.foe.hp, Math.floor(f.foe.maxhp * 24 / 100), 'pricked for 24%');
+  assert.strictEqual(count(f, PRICK), 1);
+});
+THEN.thorns_inverted = all(whole, f => {
+  trade(f, 'splash', 'tackle');
+  assert.strictEqual(count(f, PRICK), 0, 'being touched does nothing');
+  trade(f, 'tackle', 'splash');
+  assert.strictEqual(count(f, PRICK), 1, 'touching does');
+});
+THEN.thorns_ascended = all(whole, f => {
+  trade(f, 'splash', 'tackle');
+  whole(f);
+  trade(f, 'splash', 'tackle');
+  assert.strictEqual(count(f, PRICK), 2, 'every touch');
+});
+
+const pp = (who, id) => f => f[who].moveSlots.find(slot => slot.id === id).pp;
+const left = (who, wanted) => f => assert.strictEqual(pp(who, 'splash')(f), wanted, who + ' Splash PP');
+// 16 each, one spent on this turn's Splash
+THEN.sap = all(left('foe', 7), left('holder', 15));
+THEN.sap_warped = all(left('foe', 7), left('holder', 7));
+THEN.sap_inverted = all(left('holder', 15), left('foe', 15));
+THEN.sap_ascended = f => assert.deepStrictEqual(f.foe.moveSlots.filter(slot => slot.pp !== (slot.id === 'splash' ? 7 : 8)).map(slot => slot.id), []);
+
+THEN.pickpocket = all(item('foe', ''), stat('foe', {def: 0}), said(/Leftovers is knocked away/), silent);
+THEN.pickpocket_warped = all(item('foe', ''), item('holder', ''), silent);
+THEN.pickpocket_inverted = all(item('holder', 'leftovers'), said(/Leftovers comes back/), silent);
+THEN.pickpocket_ascended = all(item('holder', 'leftovers'), item('foe', ''), said(/takes .*Leftovers/), silent);
+
+THEN.nullify = all(has('foe', 'gastroacid'), lacks('holder', 'gastroacid'), stat('foe', {def: 0}));
+THEN.nullify_warped = all(has('foe', 'gastroacid'), has('holder', 'gastroacid'));
+THEN.nullify_inverted = all(ability('holder', 'thickfat'), lacks('foe', 'gastroacid'));
+THEN.nullify_ascended = all(has('foe', 'gastroacid'), stat('foe', {def: -1}));
+
+THEN.heist = all(stat('holder', {atk: 2, spa: -1}), stat('foe', {atk: 0}));
+THEN.heist_warped = all(stat('holder', {atk: 2, spa: 0}), stat('foe', {atk: 0, spa: -1}));
+THEN.heist_inverted = all(stat('holder', {spa: 0}), stat('foe', {atk: 2, spa: -1}));
+THEN.heist_ascended = all(stat('holder', {atk: 2, spd: 1}), stat('foe', {atk: 0}));
+
+// a boss keeps its types: a new immunity would wall the rest of the raid
+const kept = all(types('foe', ['Normal']), stat('foe', {spd: -1}));
+THEN.soak = orBoss(all(types('foe', ['Water']), stat('foe', {spd: 0})), kept);
+THEN.soak_warped = all(orBoss(types('foe', ['Water']), kept), types('holder', ['Water']));
+THEN.soak_inverted = all(types('holder', ['Water']), stat('holder', {spd: 1}), types('foe', ['Normal']));
+THEN.soak_ascended = all(stat('foe', {spd: -1}), orBoss(types('foe', ['Water']), types('foe', ['Normal'])));
+THEN.haunt = orBoss(all(types('foe', ['Normal', 'Ghost']), stat('foe', {spd: 0})), kept);
+THEN.haunt_warped = all(orBoss(types('foe', ['Normal', 'Ghost']), kept), types('holder', ['Water', 'Ghost']));
+THEN.haunt_inverted = all(types('holder', ['Water', 'Ghost']), types('foe', ['Normal']));
+THEN.haunt_ascended = all(stat('foe', {spd: -1}), orBoss(types('foe', ['Normal', 'Ghost']), types('foe', ['Normal'])));
+
+THEN.brace = all(stands, said(/holds on!/), falls);
+THEN.brace_warped = all(item('holder', ''), silent, stands, stands, falls);
+THEN.brace_inverted = (f, hp) => {
+  falls(f);
+  if (f.partner) assert.ok(f.battle.log.some(line => line.startsWith('|-raiddamage|p3a')), 'the boss was hurt');
+  else share(f.foe, hp.foe, -25);
+};
+THEN.brace_ascended = f => {
+  stands(f);
+  assert.strictEqual(f.holder.hp, 1 + Math.floor(f.holder.maxhp * 8 / 100), 'recovered');
+};
+
+THEN.overcharge = weighs('holder', 'foe', 'watergun', 1.5, 1, 1);
+THEN.overcharge_warped = all(hpOf('holder', -10), weighs('holder', 'foe', 'watergun', 2, 1, 1));
+THEN.overcharge_inverted = weighs('foe', 'holder', 'watergun', 0.5, 1, 1);
+THEN.overcharge_ascended = weighs('holder', 'foe', 'watergun', 1.5, 1.5, 1);
+
+THEN.true_aim = all(rolls('holder', true, 50), rolls('foe', 50));
+THEN.true_aim_warped = all(rolls('holder', true, 50), rolls('foe', true, 50));
+THEN.true_aim_inverted = all(rolls('foe', 30, 50), rolls('holder', 50));
+THEN.true_aim_ascended = rolls('holder', true, true, true);
+
 /** What a Then needs in place before it can show anything. */
 const burn = mon => mon.setStatus('brn');
 const SETUP = {
@@ -333,6 +461,15 @@ const SETUP = {
   sweep_inverted: f => hazard(f.holder, f.foe),
   sweep_ascended: f => hazard(f.holder, f.foe),
   decoy_inverted: f => f.foe.addVolatile('substitute', f.foe),
+  sap: f => moved(f), sap_warped: f => moved(f), sap_ascended: f => moved(f),
+  sap_inverted: f => { moved(f); f.holder.moveSlots[0].pp = 4; },
+  pickpocket: f => f.foe.setItem('leftovers'),
+  pickpocket_warped: f => { f.foe.setItem('leftovers'); f.holder.setItem('leftovers'); },
+  pickpocket_inverted: f => { f.holder.lastItem = 'leftovers'; },
+  pickpocket_ascended: f => f.foe.setItem('leftovers'),
+  nullify: f => f.foe.setAbility('thickfat'), nullify_warped: f => { f.foe.setAbility('thickfat'); f.holder.setAbility('torrent'); },
+  nullify_inverted: f => f.foe.setAbility('thickfat'), nullify_ascended: f => f.foe.setAbility('thickfat'),
+  brace_warped: f => f.holder.setItem('leftovers'),
 };
 const moved = f => { for (const mon of [f.holder, f.foe]) mon.lastMove = f.battle.dex.getActiveMove('splash'); };
 const hazard = (on, by) => on.side.addSideCondition('stealthrock', by);
@@ -345,7 +482,8 @@ test('T0. every Then in the catalog has a row here', () => {
 for (const format of FORMATS) {
   for (const [star, check] of Object.entries(THEN)) {
     test(`T1. ${format}: ${star}`, () => {
-      const f = field(format, ['on_low_hp', star], {holder: LOW, partner: {hp: '100'}});
+      const moves = inBatchC(star) ? {holderMoves: EVERY, foeMoves: EVERY} : {};
+      const f = field(format, ['on_low_hp', star], {holder: LOW, partner: {hp: '100'}, ...moves});
       assert.strictEqual(lights(f.battle), 0, 'nothing before the first turn');
       f.foe.boosts.atk = 2;
       f.holder.boosts.spa = -1;
@@ -883,6 +1021,80 @@ function at(format, twist, hp, speed) {
 function opened(format, twist) {
   return field(format, ['on_knockout', 'speed_up', twist]);
 }
+// ---- batch C's Twists -------------------------------------------------------------------------------------------------
+
+/** "+1 Speed" at once with this twist, against a foe with somebody behind it; the holder has two teammates. */
+const paired = (format, twist, then = 'speed_up') => {
+  const s = scene(format, ['on_low_hp', then, twist], {mine: {hp: '60'}, bench: [{}, {}], foeBench: two});
+  s.spe = () => s.battle.sides[0].active[0].boosts.spe;
+  s.foeSpe = () => s.battle.sides[s.battle.sides.length - 1].active[0].boosts.spe;
+  return s;
+};
+/** Plays [holder's choice, foe's choice] turns and reads the holder's Speed after each. */
+const speeds = (s, turns, wanted) => assert.deepStrictEqual(turns.map(([mine, theirs]) => { s.play(mine, theirs); return s.holder.boosts.spe; }), wanted);
+const foeSwitches = f => ['splash', f === 'raid' ? 'splash' : 'switch 2'];
+
+TWIST.relay = f => {
+  const s = paired(f, 'relay');
+  s.play(...idle);
+  assert.strictEqual(s.spe(), 1);
+  s.play('switch 2', 'splash');
+  assert.strictEqual(s.spe(), 2, 'the effect and the extra boost');
+};
+TWIST.relay_warped = f => {
+  const s = paired(f, 'relay_warped');
+  s.play(...idle);
+  s.play('switch 2', 'splash');
+  boosts(s.battle.sides[0].active[0], {spe: 3, def: -1});
+};
+TWIST.relay_inverted = f => {
+  const s = paired(f, 'relay_inverted');
+  s.play(...idle);
+  if (f === 'singles') s.play('splash', 'switch 2');
+  assert.strictEqual(s.foeSpe(), -1);
+};
+TWIST.relay_ascended = f => {
+  const s = paired(f, 'relay_ascended');
+  s.play(...idle);
+  for (let i = 0; i < 2; i++) {
+    s.play(['switch 3', 'switch 2'][i], 'splash');   // two different teammates: the holder itself inherits nothing
+    assert.strictEqual(s.spe(), 2, 'switch ' + (i + 1));
+  }
+};
+TWIST.ricochet = f => {
+  const s = paired(f, 'ricochet');
+  if (f === 'raid') return speeds(s, [idle, idle, idle, idle], [1, 1, 2, 2]);
+  speeds(s, [idle, foeSwitches(f), foeSwitches(f)], [1, 2, 2]);
+};
+TWIST.ricochet_warped = f => {
+  const s = paired(f, 'ricochet_warped');
+  if (f === 'raid') return speeds(s, [idle, idle, idle, idle, idle], [1, 1, 2, 2, 3]);
+  speeds(s, [idle, foeSwitches(f), foeSwitches(f)], [1, 2, 3]);
+  s.play('switch 2', 'splash');
+  assert.strictEqual(s.spe(), 0, 'the holder is away');
+};
+TWIST.ricochet_inverted = f => {
+  const s = paired(f, 'ricochet_inverted');
+  if (f === 'raid') return speeds(s, [idle, idle, idle, idle], [0, 0, 1, 1]);
+  speeds(s, [idle, foeSwitches(f), foeSwitches(f)], [0, 1, 1]);
+};
+TWIST.ricochet_ascended = f => {
+  const s = paired(f, 'ricochet_ascended');
+  if (f === 'raid') return speeds(s, [idle, idle, idle, idle, idle], [1, 1, 2, 2, 3]);
+  speeds(s, [idle, foeSwitches(f), foeSwitches(f)], [1, 2, 3]);
+};
+const twin = twist => format => paired(format, twist, 'heal_small');
+TWIST.twin = f => { const s = twin('twin')(f); s.play(...idle); holderHp(s, 8, 4); };
+TWIST.twin_warped = f => { const s = twin('twin_warped')(f); s.play(...idle); holderHp(s, -15, 8, 8); };
+TWIST.twin_inverted = f => {
+  const s = twin('twin_inverted')(f);
+  s.play(...idle);
+  holderHp(s, 4);
+  s.play(...idle);
+  holderHp(s, 4, 8);
+};
+TWIST.twin_ascended = f => { const s = twin('twin_ascended')(f); s.play(...idle); holderHp(s, 16); };
+
 for (const format of FORMATS)
   for (const [star, check] of Object.entries(TWIST)) test(`A7. ${format}: ${star}`, () => check(format));
 
@@ -1107,15 +1319,234 @@ test('A26. raid: a rule mirrored onto the boss never shields it', () => {
     ['tailwind', boss => !!boss.side.sideConditions.tailwind],
     ['decoy', boss => !!boss.volatiles.substitute],
     ['iron_wall_warped', (boss, battle) => battle.log.some(line => /p3.*hardened|P3's side is hardened/.test(line))],
+    ['brace', (boss, battle) => battle.log.some(line => /braces itself/.test(line))],
+    ['thick_hide', (boss, battle) => battle.log.some(line => /shielded from its weak point/.test(line))],
+    ['overcharge_inverted', (boss, battle) => battle.log.some(line => /strength is sapped/.test(line))],
+    ['true_aim_inverted', (boss, battle) => battle.log.some(line => /aim is clouded/.test(line))],
   ]) {
     for (const [format, wanted] of [['singles', true], ['raid', false]]) {
       const f = field(format, ['on_low_hp', star, 'mirror_inverted'], {holder: LOW});
       turn(f.battle);
       assert.strictEqual(lights(f.battle), 1, star);
-      const shown = star === 'iron_wall_warped' ? f.battle.log.some(line => /hardened against/.test(line)) : up(f.foe, f.battle);
+      const shown = star === 'iron_wall_warped' ? f.battle.log.some(line => /hardened against/.test(line)) : !!up(f.foe, f.battle);
       assert.strictEqual(shown, wanted, `${format}: ${star}`);
     }
   }
+});
+
+// ================================ batch C: the five new Crowns =====================================================
+
+const last = s => s.battle.sides[s.battle.sides.length - 1].active[0];
+const mine = s => s.battle.sides[0].active[0];
+const logged = (s, pattern) => s.battle.log.some(line => pattern.test(line));
+/** A Crown on "I drop below half HP, +1 Speed": the holder starts below half. */
+const crowned = (format, crown, {when = 'on_low_hp', then = 'speed_up', hp = '60', bench = two} = {}) =>
+  scene(format, [when, then, crown], {mine: {hp}, bench, foeBench: two});
+/** Plays turns and reads one number after each. */
+const after = (s, turns, read, wanted) => assert.deepStrictEqual(turns.map(([a, b]) => { s.play(a, b); return read(s); }), wanted);
+const holderSpe = s => mine(s).boosts.spe;
+const toss = ['splash', 'seismictoss'];
+const partnerSpe = s => s.battle.sides[1].active[0].boosts.spe;
+
+const CROWN = {
+  undying: f => {
+    const s = crowned(f, 'undying', {hp: '20'});
+    s.play(...toss);
+    assert.strictEqual(s.holder.hp, 1, 'held at 1 HP');
+    s.play(...toss);
+    assert.ok(s.holder.fainted, 'only that turn');
+  },
+  undying_warped: f => {
+    const s = crowned(f, 'undying_warped', {hp: '75'});
+    s.play(...idle);
+    assert.strictEqual(s.holder.hp, 75, 'nothing is owed yet');
+    s.play(...idle);
+    assert.strictEqual(s.holder.hp, 75 - Math.floor(154 * 20 / 100), 'then it costs');
+    const held = crowned(f, 'undying_warped', {hp: '20'});
+    held.play(...toss);
+    assert.strictEqual(held.holder.hp, 1, 'the first turn');
+    assert.ok(!held.holder.fainted);
+  },
+  undying_inverted: f => {
+    const s = crowned(f, 'undying_inverted', {then: 'snare', hp: '20'});
+    s.play(...toss);
+    assert.ok(s.holder.fainted, 'it does not protect');
+    assert.ok(logged(s, /refuses to go out/));
+    assert.strictEqual(s.foe.boosts.spe, -2, 'but it fires once more');
+  },
+  undying_ascended: f => {
+    const s = crowned(f, 'undying_ascended', {bench: [{hp: '20'}]});
+    s.play('switch 2', 'seismictoss');
+    assert.strictEqual(mine(s).hp, 1, 'a teammate is protected too');
+  },
+  sovereign: f => {
+    const s = crowned(f, 'sovereign');
+    after(s, [idle, ['splash', 'haze']], holderSpe, [1, 1]);
+  },
+  sovereign_warped: f => {
+    const s = crowned(f, 'sovereign_warped');
+    after(s, [idle, ['splash', 'haze']], holderSpe, [1, 1]);
+    assert.ok(s.holder.volatiles.trapped, 'it cannot switch out');
+  },
+  sovereign_inverted: f => {
+    const s = crowned(f, 'sovereign_inverted');
+    s.play(...idle);
+    s.play('splash', 'swordsdance');
+    assert.strictEqual(last(s).boosts.atk, 0, 'the foe keeps nothing');
+    s.play('splash', 'haze');
+    assert.strictEqual(holderSpe(s), 0, 'and it guards nothing of mine');
+  },
+  sovereign_ascended: f => {
+    const s = crowned(f, 'sovereign_ascended', {when: 'on_first_turn', hp: ''});
+    s.play(...idle);
+    s.play('switch 2', 'splash');
+    s.play('swordsdance', 'splash');
+    s.play('splash', 'haze');
+    assert.strictEqual(mine(s).boosts.atk, 2, "a teammate's cannot be stripped either");
+  },
+  chorus: f => {
+    const s = crowned(f, 'chorus');
+    s.play(...idle);
+    assert.strictEqual(holderSpe(s), 1);
+    if (f === 'raid') assert.strictEqual(partnerSpe(s), 1, 'the partner');
+    assert.strictEqual(last(s).boosts.spe, 0, 'not the foe');
+    s.play('switch 2', 'splash');
+    assert.strictEqual(holderSpe(s), 1, 'and whoever comes off the bench');
+  },
+  chorus_warped: f => {
+    const s = crowned(f, 'chorus_warped');
+    s.play(...idle);
+    assert.strictEqual(last(s).boosts.spe, 1, 'the foe shares it');
+    if (f === 'raid') assert.strictEqual(partnerSpe(s), 1);
+  },
+  chorus_inverted: f => {
+    const s = crowned(f, 'chorus_inverted');
+    s.play(...idle);
+    assert.strictEqual(holderSpe(s), 0, 'not me');
+    if (f === 'raid') assert.strictEqual(partnerSpe(s), 1);
+    s.play('switch 2', 'splash');
+    assert.strictEqual(holderSpe(s), 1, 'but my teammate');
+  },
+  chorus_ascended: f => {
+    const s = crowned(f, 'chorus_ascended', {when: 'on_status_move', hp: ''});
+    after(s, [idle, idle, idle], holderSpe, [1, 2, 2]);
+    if (f === 'raid') assert.strictEqual(partnerSpe(s), 2, 'every firing is shared');
+  },
+  dragons_due: f => after(crowned(f, 'dragons_due'), [idle], holderSpe, [2]),
+  dragons_due_warped: f => {
+    const s = crowned(f, 'dragons_due_warped');
+    after(s, [idle], holderSpe, [3]);
+    holderHp(s, -20);
+  },
+  dragons_due_inverted: f => {
+    const s = crowned(f, 'dragons_due_inverted', {when: 'on_status_move', hp: '100'});
+    after(s, [idle], holderSpe, [0]);
+    assert.ok(logged(s, /bides its time/));
+    after(s, [toss, idle], holderSpe, [3, 3]);
+  },
+  dragons_due_ascended: f => after(crowned(f, 'dragons_due_ascended', {when: 'on_status_move', hp: ''}), [idle, idle, idle], holderSpe, [2, 4, 4]),
+  perpetual: f => after(crowned(f, 'perpetual'), Array(9).fill(idle), holderSpe, [1, 1, 1, 1, 2, 2, 2, 2, 3]),
+  perpetual_warped: f => {
+    const s = crowned(f, 'perpetual_warped');
+    after(s, [idle, idle, idle], holderSpe, [1, 1, 2]);
+    holderHp(s, -10);
+  },
+  perpetual_inverted: f => {
+    const s = crowned(f, 'perpetual_inverted');
+    after(s, Array(4).fill(idle), holderSpe, [1, 1, 1, 1]);
+    assert.strictEqual(last(s).boosts.spe, 0);
+    after(s, [idle], holderSpe, [2]);
+    assert.strictEqual(last(s).boosts.spe, 1, 'the foe has it too');
+  },
+  perpetual_ascended: f => after(crowned(f, 'perpetual_ascended'), Array(7).fill(idle), holderSpe, [1, 1, 1, 2, 2, 2, 3]),
+};
+for (const format of FORMATS)
+  for (const [star, check] of Object.entries(CROWN)) test(`C1. ${format}: ${star}`, () => check(format));
+
+test('C2. every Crown is tested', () => {
+  const older = ['second_fire'];
+  const ids = CATALOG.stars.filter(s => s.socket === 'crown' && !older.includes(s.id)).flatMap(s => [s.id, ...s.variants.map(v => v.id)]);
+  assert.deepStrictEqual(ids.filter(star => !CROWN[star]), []);
+});
+
+// ================================ batch C: what only shows over more than one Pokemon or turn =====================
+
+test('A27. a knock, a take and a return are told in words only, and an empty hand costs a boss a boost', () => {
+  for (const format of FORMATS) {
+    for (const star of ['pickpocket', 'pickpocket_warped', 'pickpocket_ascended']) {
+      const f = field(format, ['on_low_hp', star], {holder: LOW});
+      turn(f.battle);
+      boosts(f.foe, {def: -1});
+      silent(f);
+    }
+    const none = field(format, ['on_low_hp', 'pickpocket_inverted'], {holder: LOW});
+    turn(none.battle);
+    share(none.holder, 60, 6);
+  }
+});
+
+test('A28. a star never empties a boss of PP: out of moves it would Struggle itself to death', () => {
+  for (const [format, taken] of [['singles', 3], ['raid', 2]]) {
+    const f = field(format, ['on_low_hp', 'sap'], {holder: LOW, holderMoves: EVERY, foeMoves: EVERY});
+    moved(f);
+    f.foe.moveSlots[0].pp = 3;
+    turn(f.battle);
+    assert.ok(f.battle.log.some(line => line.endsWith(`move: Spite|Splash|${taken}`)), format);
+  }
+});
+
+test('A29. what is silenced, soaked or haunted for good is so again when it comes back', () => {
+  for (const [star, still] of [
+    ['nullify_ascended', mon => !!mon.volatiles.gastroacid],
+    ['soak_ascended', mon => mon.getTypes().join() === 'Water'],
+    ['haunt_ascended', mon => mon.hasType('Ghost')],
+  ]) {
+    const s = scene('singles', ['on_first_turn', star], {foeBench: two, setup: f => f.foe.setAbility('thickfat')});
+    s.play(...idle);
+    assert.ok(still(s.foe), star);
+    s.play('splash', 'switch 2');
+    if (star !== 'nullify_ascended') assert.ok(still(s.battle.sides[1].active[0]), star + ': the replacement too');
+    else {
+      s.play('splash', 'switch 2');
+      assert.ok(still(s.battle.sides[1].active[0]), star);
+    }
+  }
+});
+
+test('A30. an ability that cannot be silenced costs a Defense boost instead', () => {
+  const f = field('singles', ['on_low_hp', 'nullify'], {holder: LOW, foe: {ability: 'multitype'}});
+  turn(f.battle);
+  boosts(f.foe, {def: -1});
+});
+
+test('A31. aim that lasts while I stay in ends when I leave', () => {
+  const s = scene('singles', ['on_first_turn', 'true_aim_ascended'], {bench: two});
+  s.play(...idle);
+  rolls('holder', true)(s);
+  s.play('switch 2', 'splash');
+  s.play('switch 2', 'splash');
+  rolls('holder', 50)(s);
+});
+
+test('A32. a sovereign keeps its weather until it leaves', () => {
+  const s = scene('singles', ['on_first_turn', 'set_sun', 'sovereign'], {bench: two});
+  s.play(...idle);
+  s.play('splash', 'raindance');
+  assert.strictEqual(s.battle.field.weather, 'sunnyday', 'the foe cannot replace it');
+  s.play('switch 2', 'splash');
+  s.play('splash', 'raindance');
+  assert.strictEqual(s.battle.field.weather, 'raindance');
+});
+
+test('A33. a perpetual rule waits for a holder who steps out', () => {
+  const s = scene('singles', ['on_first_turn', 'speed_up', 'perpetual_ascended'], {bench: two});
+  s.play(...idle);
+  s.play('switch 2', 'splash');
+  for (let i = 0; i < 4; i++) s.play(...idle);
+  s.play('switch 2', 'splash');
+  s.play(...idle);
+  assert.strictEqual(mine(s), s.holder);
+  assert.ok(s.holder.boosts.spe >= 1, 'it fired again once back');
 });
 
 // ===================================================================================================================

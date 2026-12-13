@@ -1,6 +1,6 @@
 # Stars: sockets, crafted stars and corruption (domain, store, commands and battle effects built)
 
-Status (2026-12-12): eighty-one stars are in the catalog (the first ten, batch A and batch B). The domain rules, a first-pass catalog, the store, the `/ascend star` commands and the in-battle engine are built and unit-tested;
+Status (2026-12-12): all one hundred stars are in the catalog (the first ten and batches A, B and C). The domain rules, a first-pass catalog, the store, the `/ascend star` commands and the in-battle engine are built and unit-tested;
 the engine is tested against the real Showdown simulator. **Not built:** 
 a star trading screen (star items trade like any item). The numbers and wording in `design/star-catalog.json` are placeholders to tune on the rig.
 Source design: the Snobblemon Season Design Bible (Claude Doc), section "Stars: sockets, meteors and corruption". Stars replace the random-roll
@@ -96,7 +96,15 @@ Raids have rules of their own, because several players share one boss:
   is laid on its side of the field, so those stars lower one of its stats instead. The card's sentence says which.
 - **Walls do not stack.** Every player is an ally, so one Reflect or Light Screen already covers the raid, and a second is not added.
   Of the custom walls (Iron Wall and Smoked Glass, warped and inverted), only the strongest of each kind counts.
-- **A mirrored rule never shields the boss.** Mirror can hand the boss a stat boost, but no screen, wall, substitute or tailwind.
+- **A mirrored rule never shields the boss.** Mirror can hand the boss a stat boost, but no screen, wall, substitute, tailwind, brace,
+  softened weak point, softened move or clouded aim.
+- **A boss keeps its types.** A new Water or Ghost type would wall off other players' moves, so Soak and Haunt lower its Special Defense.
+- **A boss is never emptied of PP.** Sap leaves it at least 1 on each move: out of moves it would Struggle itself to death.
+- **What waits for a switch answers a boss another way.** Ricochet comes back after two turns, and Relay's drop lands at once.
+
+**Held items.** A star never moves anyone's real item. Pickpocket and Brace change the item inside the simulated battle only and say so
+in plain text, because Cobblemon changes the real item only when the battle log reports an item moving. One side effect: an item that
+was knocked away this way still exists, so a later Thief or Trick can exchange it for another instead of failing.
 
 Triggers come from two places. Knockouts, faints, switches, HP thresholds and the turn count are read from the battle's own actions. Everything
 else (super effective, resisted and critical hits, misses, statuses, stat changes, healing, items, weather, terrain, moves) is read from the

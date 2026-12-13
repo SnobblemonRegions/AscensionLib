@@ -127,8 +127,8 @@ public final class ConstellationNet {
         for (var star : rules.stars()) {
             if (!book.contains(star.id())) continue;          // a recipe the player has not found never leaves the server
             var first = firsts.get(star.id());
-            recipes.add(new ConstellationPayloads.Recipe(star.id(), star.name(), star.family(), star.socket().id(), star.phrase(),
-                    rules.craftCores(star.id()), rules.craftItem(star.id()), first == null ? "" : first.playerName()));
+            recipes.add(new ConstellationPayloads.Recipe(star.name(), star.family(), star.socket().id(), rules.craftCores(star.id()),
+                    rules.craftItem(star.id()), first == null ? "" : first.playerName()));
         }
         var totals = new LinkedHashMap<String, Integer>();
         for (var star : rules.stars()) totals.merge(star.socket().id(), 1, Integer::sum);

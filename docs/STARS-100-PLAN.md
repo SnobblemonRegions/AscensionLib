@@ -37,7 +37,7 @@ The 23 built-in effects the sheet leans on (taunt, encore, substitute, leech see
 | 2 | Secrets and discovery (**built**) | "Unknown star" preview, discovery record, "first found by", Recipes sheet showing only what you have found | A modified client learns nothing about an unfound star | M |
 | 3 | Batch A: 40 stars (**built**) | Damage, status and stat triggers; boosts, weather, terrain, status effects | 160 behaviours tested | L |
 | 4 | Batch B: 31 stars (**built**) | Move-kind triggers; field effects, hazards, substitute, taunt and the like | 124 behaviours tested | L |
-| 5 | Batch C: 19 stars | Effects that change the rules of a battle, and the five new Crowns | 76 behaviours tested | L |
+| 5 | Batch C: 19 stars (**built**) | Effects that change the rules of a battle, and the five new Crowns | 76 behaviours tested | L |
 | 6 | Star book | 100 silhouettes with riddles, filtered by socket. Mockup for your approval first | You approve it in game | M |
 | 7 | Balance and play test | Rare-item gating, power tuning, rig session | Your in-game pass | M |
 
@@ -45,9 +45,9 @@ Each batch adds catalog entries, behaviour and tests together, so every batch ca
 
 The Recipes sheet has a tab per socket and shows ten cards to a page.
 
-**Before batch C:** one update to the Constellation page may carry at most 30,000 characters (`WebUi.MAX_EVENT`), and a larger one is
-logged and dropped. The recipe book is sent in full: about 15,000 at 81 stars and 18,700 at 100, plus up to 10,000 for an inventory full
-of star items. At 100 stars the two together can pass the limit, so the book needs to be sent separately or in pages.
+One update to the Constellation page may carry at most 30,000 characters (`WebUi.MAX_EVENT`), and a larger one is logged and dropped.
+The recipe book is sent in full, so each card now carries only what it draws; `ConstellationPayloadTest` builds the largest possible page
+at 100 stars and checks that it fits.
 
 ### Which star is in which batch
 
@@ -87,5 +87,6 @@ Crown: Undying, Sovereign, Chorus, Dragon's Due, Perpetual.
 
 - **Raid battles.** The probe was singles only. Several "my team" and "anyone" versions only differ with allies.
 - **Celestial boss duels** are assumed to run as raid format. To confirm in phase 1.
-- **Batch C** may hold effects the simulator resists. Any that do come back to you with a replacement rather than a quiet change.
+- **Batch C** changed some wording where the simulator or a raid needed a fallback; see "Raid battles" and "Held items" in
+  [STARS-DESIGN.md](STARS-DESIGN.md).
 - **Test time.** Today's test harness pauses on every turn and is slow. Phase 1's star test drives the simulator without pauses.

@@ -97,13 +97,18 @@ SHAPES = {
     'stage': (['to', 'stat', 'by'], []), 'clearBoosts': (['to'], ['only', 'stat']), 'flipBoosts': (['to'], []),
     'heal': (['to', 'pct'], []), 'hurt': (['to', 'pct'], []), 'drain': (['from', 'pct'], []),
     'status': (['to', 'id'], ['twice', 'andNext', 'resisted', 'hold']), 'cure': (['to'], ['id', 'twice']), 'pass': (['to'], []),
-    'volatile': (['to', 'id'], ['turns', 'twice', 'resisted']), 'unvolatile': (['to', 'ids'], []),
+    'volatile': (['to', 'id'], ['turns', 'twice', 'resisted', 'stays']), 'unvolatile': (['to', 'ids'], []),
+    'hide': (['to', 'hit', 'factor'], []), 'thorns': (['to', 'touch', 'pct'], ['every']), 'pp': (['to'], ['amount', 'all', 'restore']),
+    'item': (['to', 'do'], ['twice', 'resisted']), 'copyAbility': (['to'], ['resisted']), 'heist': (['mode'], ['resisted']),
+    'type': (['to', 'id'], ['add', 'stays', 'twice', 'resisted']), 'brace': (['to'], ['saves', 'revenge', 'heal']),
+    'surge': (['to', 'factor'], ['moves']), 'aim': (['to'], ['blur', 'stay', 'moves']),
     'side': (['on', 'id'], ['long', 'whileIn', 'twice', 'resisted']), 'clearSide': (['on', 'what'], ['move', 'twice']),
     'room': ([], ['long', 'whileIn']), 'clearRoom': ([], []), 'damage': (['on', 'category', 'factor', 'turns'], ['whileIn']),
     'tick': (['to'], ['heal', 'hurt', 'follow']), 'arrivals': (['ops'], []), 'nextArrival': (['ops'], []),
     'hazardBlock': (['turns'], []), 'substitute': (['cost'], ['sturdy']), 'crit': (['to', 'by'], []), 'trapImmune': ([], []),
 }
-VOLATILES = ('leechseed', 'taunt', 'encore', 'torment', 'trapped', 'confusion', 'mustrecharge', 'substitute', 'partiallytrapped')
+VOLATILES = ('leechseed', 'taunt', 'encore', 'torment', 'trapped', 'confusion', 'mustrecharge', 'substitute', 'partiallytrapped',
+             'gastroacid')
 SIDES = ('tailwind', 'reflect', 'lightscreen', 'luckychant', 'stealthrock', 'spikes', 'stickyweb')
 STATUSES = ('brn', 'psn', 'tox', 'par', 'slp', 'frz')
 IDS = {
@@ -111,7 +116,13 @@ IDS = {
     'terrain': ('electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain'),
     'status': STATUSES, 'cure': STATUSES,
 }
-TWICE = {'status': ('hurt', 'tox', 'hold', 'longer'), 'cure': ('guard',), 'volatile': ('drain',), 'side': ('spikes',), 'clearSide': ('move',)}
+TWICE = {'status': ('hurt', 'tox', 'hold', 'longer'), 'cure': ('guard',), 'volatile': ('drain', 'sap'), 'side': ('spikes',),
+         'clearSide': ('move',), 'item': ('heal',), 'type': ('stays',)}
+TYPES = ('Water', 'Ghost')
+# operation -> field -> the words it may carry
+WORDS = {'hide': {'hit': ('taken', 'dealt')}, 'thorns': {'touch': ('me', 'them')}, 'item': {'do': ('knock', 'back', 'take')},
+         'heist': {'mode': ('steal', 'swap', 'hand', 'plus')}}
+FLAGS = ('every', 'all', 'restore', 'add', 'stays', 'blur', 'stay')
 
 
 def check_then(ops, where):
@@ -137,7 +148,21 @@ def check_then(ops, where):
         if 'only' in op:
             need(op['only'] in ('drops', 'raises'), f'{where}: "only" is drops or raises')
         if 'id' in op:
-            need(op['id'] in {**IDS, 'volatile': VOLATILES, 'side': SIDES}[op['op']], f'{where}: unknown {op["op"]} {op["id"]!r}')
+            need(op['id'] in {**IDS, 'volatile': VOLATILES, 'side': SIDES, 'type': TYPES}[op['op']], f'{where}: unknown {op["op"]} {op["id"]!r}')
+        for field, words in WORDS.get(op['op'], {}).items():
+            need(op[field] in words, f'{where}: unknown "{field}" {op[field]!r}')
+        for field in FLAGS:
+            if field in op:
+                need(op[field] is True, f'{where}: "{field}" is true or absent')
+        if op['op'] in ('hide', 'surge'):
+            need(isinstance(op['factor'], float) and 0.25 <= op['factor'] <= 2, f'{where}: bad factor')
+        if op['op'] == 'pp':
+            need(('amount' in op) != ('restore' in op), f'{where}: PP is taken by an amount or restored')
+        for field, high in (('amount', 16), ('saves', 3), ('revenge', 50), ('moves', 3)):
+            if field in op:
+                number(op[field], 1, high, where)
+        if op['op'] == 'brace' and 'heal' in op:
+            number(op['heal'], 1, 25, where)
         if 'ids' in op:
             need(op['ids'] and set(op['ids']) <= set(VOLATILES), f'{where}: unknown condition in {op["ids"]}')
         if 'on' in op:
@@ -169,7 +194,10 @@ def strength(value, where):
 
 def check_twist(twist, where):
     keys(twist, ['self'], ['times', 'cost', 'foe', 'coin', 'after', 'next', 'arrivals', 'inherit', 'foeInherits', 'echoes', 'every',
-                           'limit', 'ramp', 'linger', 'boost', 'prelude'], where)
+                           'limit', 'ramp', 'linger', 'boost', 'prelude', 'twin', 'nextFoe', 'always', 'bounce'], where)
+    if 'bounce' in twist:
+        keys(twist['bounce'], ['on'], ['every'], where)
+        need(twist['bounce']['on'] in ('foes', 'both') and twist['bounce'].get('every', True) is True, f'{where}: it bounces to foes or both')
     if 'limit' in twist:
         number(twist['limit'], 2, 6, where)
     if 'ramp' in twist:
@@ -189,7 +217,7 @@ def check_twist(twist, where):
     if 'prelude' in twist:
         keys(twist['prelude'], [], ['start', 'foe', 'faint', 'arrivals'], where)
         need(twist['prelude'] and all(v is True for v in twist['prelude'].values()), f'{where}: a prelude names what it adds')
-    for field in ('times', 'foe'):
+    for field in ('times', 'foe', 'twin'):
         if field in twist:
             strength(twist[field], where)
     if 'cost' in twist:
@@ -203,7 +231,7 @@ def check_twist(twist, where):
                     strength(face[field], where)
             if 'cost' in face:
                 number(face['cost'], 1, 50, where)
-    for field in ('after', 'next', 'arrivals'):
+    for field in ('after', 'next', 'arrivals', 'nextFoe', 'always'):
         if field in twist:
             check_then(twist[field], where)
     if 'inherit' in twist:
@@ -218,10 +246,24 @@ def check_twist(twist, where):
 
 
 def check_crown(crown, where):
-    keys(crown, ['limit'], ['repeatCost', 'forFoe'], where)
+    keys(crown, ['limit'], ['repeatCost', 'forFoe', 'undying', 'onFaint', 'sovereign', 'chorus', 'due', 'perpetual'], where)
     number(crown['limit'], 1, 12, where)
     if 'repeatCost' in crown:
         number(crown['repeatCost'], 1, 50, where)
+    for field, flags, counts in (('undying', ('team',), {'turns': 3, 'cost': 50}), ('sovereign', ('all', 'trap', 'deny', 'team'), {}),
+                                 ('chorus', ('both', 'notMe', 'every'), {}), ('due', ('below', 'all'), {'times': 3, 'cost': 50}),
+                                 ('perpetual', ('foe',), {'every': 8, 'cost': 50})):
+        if field not in crown:
+            continue
+        rule = crown[field]
+        keys(rule, [], [*flags, *counts], where)
+        for flag in flags:
+            need(rule.get(flag, True) is True, f'{where}: "{flag}" is true or absent')
+        for count, high in counts.items():
+            if count in rule:
+                number(rule[count], 1, high, where)
+    need('due' not in crown or 'times' in crown['due'], f'{where}: what is due needs "times"')
+    need('perpetual' not in crown or 'every' in crown['perpetual'], f'{where}: a perpetual rule needs "every"')
 
 
 CHECKS = {'when': check_when, 'then': check_then, 'twist': check_twist, 'crown': check_crown}
