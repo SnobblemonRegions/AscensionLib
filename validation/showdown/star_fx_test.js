@@ -116,6 +116,8 @@ const field_ = (kind, id, turnsLeft) => f => {
   if (turnsLeft !== undefined) assert.strictEqual(f.battle.field[kind + 'State'].duration, turnsLeft, 'turns left');
 };
 const all = (...checks) => (f, hp) => checks.forEach(check => check(f, hp));
+/** What happens to a lone foe, and what happens instead to a boss that a raid shares (the fields with a partner). */
+const unlessShared = (open, boss) => (f, hp) => (f.partner ? boss : open)(f, hp);
 const stat = (who, wanted) => f => { if (f[who]) boosts(f[who], wanted); };
 const ailment = (who, wanted) => f => { if (f[who]) assert.strictEqual(f[who].status, wanted, who + ' status'); };
 const hpOf = (who, percent) => (f, hp) => share(f[who], hp[who], percent);
@@ -188,7 +190,7 @@ THEN.poison_foe_warped = all(ailment('foe', 'tox'), ailment('holder', 'psn'));
 THEN.poison_foe_inverted = all(ailment('foe', ''), ailment('holder', 'psn'));
 THEN.poison_foe_ascended = ailment('foe', 'tox');
 THEN.cleanse = ailment('holder', '');
-THEN.cleanse_warped = all(ailment('holder', ''), ailment('foe', ''));
+THEN.cleanse_warped = all(ailment('holder', ''), unlessShared(ailment('foe', ''), ailment('foe', 'brn')));
 THEN.cleanse_inverted = all(ailment('holder', ''), ailment('foe', 'brn'));
 THEN.cleanse_ascended = all(ailment('holder', ''), ailment('partner', ''));
 // 6% of Snorlax's 235 HP; the holder's own 9 when the foe does the drinking
@@ -220,7 +222,7 @@ const crit = (who, ratio) => f => {
 const substitute = hp => f => assert.strictEqual(f.holder.volatiles.substitute && f.holder.volatiles.substitute.hp, hp, 'substitute');
 
 THEN.focus_up = all(crit('holder', 2), crit('partner', 1), crit('foe', 1));
-THEN.focus_up_warped = all(crit('holder', 3), crit('foe', 3));
+THEN.focus_up_warped = all(crit('holder', 3), unlessShared(crit('foe', 3), crit('foe', 1)));
 THEN.focus_up_inverted = all(onSide('holder', 'luckychant'), onSide('partner', 'luckychant'), onSide('foe', 'luckychant', false));
 THEN.focus_up_ascended = all(crit('holder', 2), crit('partner', 2), crit('foe', 1));
 THEN.snare = all(stat('foe', {spe: -1}), stat('holder', {spe: 0}));
@@ -427,7 +429,7 @@ THEN.overcharge_inverted = weighs('foe', 'holder', 'watergun', 0.5, 1, 1);
 THEN.overcharge_ascended = weighs('holder', 'foe', 'watergun', 1.5, 1.5, 1);
 
 THEN.true_aim = all(rolls('holder', true, 50), rolls('foe', 50));
-THEN.true_aim_warped = all(rolls('holder', true, 50), rolls('foe', true, 50));
+THEN.true_aim_warped = all(rolls('holder', true, 50), unlessShared(rolls('foe', true, 50), rolls('foe', 50, 50)));
 THEN.true_aim_inverted = all(rolls('foe', 30, 50), rolls('holder', 50));
 THEN.true_aim_ascended = rolls('holder', true, true, true);
 
@@ -524,11 +526,11 @@ test('W2. raid: a partner below half HP is not "the foe drops below half HP"', (
   assert.strictEqual(lights(f.battle), 0);
 });
 
-test('W3. raid: a Crown that fires once for the foe fires for the boss, not the partner', () => {
+test('W3. raid: a Crown that fires once for the foe raises neither the shared boss nor the partner', () => {
   const f = field('raid', ['on_low_hp', 'speed_up', 'second_fire_inverted'], {holder: LOW});
   turn(f.battle);
   boosts(f.holder, {spe: 1});
-  boosts(f.foe, {spe: 1});
+  boosts(f.foe, {spe: 0});
   boosts(f.partner, {spe: 0});
 });
 
@@ -898,7 +900,8 @@ const holderHp = (s, ...percents) => assert.strictEqual(s.holder.hp,
   percents.reduce((hp, p) => hp + Math.sign(p) * Math.floor(154 * Math.abs(p) / 100), 60), 'holder HP');
 const bossHurt = s => assert.ok(s.battle.log.some(line => line.startsWith('|-raiddamage|p3a')), 'the boss was hurt');
 const foeLost = (s, percent) => (s.partner ? bossHurt(s) : assert.strictEqual(s.foe.hp, s.foe.maxhp - Math.floor(s.foe.maxhp * percent / 100), 'foe HP'));
-const spe = (s, mine, theirs = 0) => assert.deepStrictEqual([s.holder.boosts.spe, s.foe.boosts.spe], [mine, theirs], 'Speed');
+// `theirs` is what a lone foe gains; a boss the raid shares (the scenes with a partner) is never raised
+const spe = (s, mine, theirs = 0) => assert.deepStrictEqual([s.holder.boosts.spe, s.foe.boosts.spe], [mine, s.partner && theirs > 0 ? 0 : theirs], 'Speed');
 
 const TWIST = {
   slow_fuse: f => { spe(twisted(f, 'slow_fuse', {turns: 2}), 0); spe(twisted(f, 'slow_fuse', {turns: 3}), 2); },
@@ -1334,6 +1337,126 @@ test('A26. raid: a rule mirrored onto the boss never shields it', () => {
   }
 });
 
+// ================================ the shared boss =================================================================
+
+test('A34. raid: a rule turned on the boss never raises it, cures it or lets it drink', () => {
+  for (const [star, opts, gained] of [
+    ['speed_up', {}, f => f.foe.boosts.spe > 0],
+    ['heal_small', {foe: {hp: '100'}}, f => f.battle.log.some(line => /\|-(raid)?heal\|p[23]a/.test(line))],
+    ['leech_seed', {}, f => !!f.holder.volatiles.leechseed],
+  ]) {
+    for (const [format, wanted] of [['singles', true], ['raid', false]]) {
+      const f = field(format, ['on_low_hp', star, 'mirror_inverted'], Object.assign({holder: LOW}, opts));
+      turn(f.battle);
+      assert.strictEqual(lights(f.battle), 1, star);
+      assert.strictEqual(!!gained(f), wanted, `${format}: ${star}`);
+    }
+  }
+});
+
+test('A35. raid: a drawback that would help the boss does nothing', () => {
+  for (const [format, cured] of [['singles', true], ['raid', false]]) {
+    const f = field(format, ['on_low_hp', 'cleanse_warped'], {holder: LOW});
+    f.foe.setStatus('brn');
+    turn(f.battle);
+    assert.strictEqual(lights(f.battle), 1);
+    assert.strictEqual(f.foe.status, cured ? '' : 'brn', format);
+  }
+});
+
+test('A36. raid: a rule turned on the boss answers its owner, not whoever stands first', () => {
+  for (const [star, hit] of [
+    ['burn_foe', mon => mon.status === 'brn'],
+    ['rockfall', mon => !!mon.side.sideConditions.stealthrock],
+  ]) {
+    // the owner is the second raider, so "the first foe the boss has" is somebody else
+    const teams = [pack('Snorlax', PARTNER), pack('Blastoise', HOLDER, ['splash'], LOW), pack('Snorlax', FOE)];
+    const battle = start('raid', teams, {[HOLDER]: ['on_low_hp', star, 'mirror_inverted']});
+    turn(battle);
+    assert.strictEqual(lights(battle), 1, star);
+    assert.strictEqual(hit(battle.sides[1].active[0]), true, `${star}: the owner`);
+    assert.strictEqual(hit(battle.sides[0].active[0]), false, `${star}: the bystander`);
+  }
+});
+
+test('A37. thorns and a last trick count double against a boss', () => {
+  for (const [star, percent] of [['thorns', 12], ['brace_inverted', 25]]) {
+    for (const [format, factor] of [['singles', 1], ['raid', 2]]) {
+      const low = star === 'brace_inverted' ? {hp: '1'} : {};
+      const f = field(format, ['on_first_turn', star], {holder: low, foeMoves: ['splash', 'tackle']});
+      let before = f.foe.hp, taken = 0;
+      for (let t = 0; t < 8 && !taken && !f.battle.ended; t++) {
+        before = f.foe.hp;
+        const seen = f.battle.log.length;
+        // the boss waits out the first turn, so the rule is armed before anything touches its owner
+        const choices = f.battle.sides.map((side, i) => (i === f.battle.sides.length - 1 && t > 0 ? 'move 2' : 'move 1'));
+        turn(f.battle, ...choices);
+        const lines = f.battle.log.slice(seen);
+        if (format === 'raid') {
+          const hit = lines.map(line => /\|-raiddamage\|p3a[^|]*\|(\d+)/.exec(line)).find(Boolean);
+          if (hit) taken = Number(hit[1]);
+        } else taken = before - f.foe.hp;
+      }
+      assert.strictEqual(taken, Math.floor(f.foe.maxhp * percent * factor / 100), `${format}: ${star}`);
+    }
+  }
+});
+
+test('A38. raid: what the shared boss cannot take, the owner pays for', () => {
+  const paid = (twist, {hp = '60', then = 'speed_up', format = 'raid'} = {}) => {
+    const f = field(format, ['on_low_hp', then, twist], {holder: {hp}});
+    turn(f.battle);
+    return {f, lost: Number(hp) - f.holder.hp, percent: n => Math.floor(f.holder.maxhp * n / 100)};
+  };
+  for (const [twist, share] of [['mirror', 10], ['mirror_warped', 20], ['mirror_ascended', 5], ['mirror_inverted', 10]]) {
+    const run = paid(twist);
+    assert.strictEqual(run.lost, run.percent(share), twist);
+    assert.ok(count(run.f, /pays in HP/) === 1, twist);
+  }
+  // a drawback that lands anyway costs nothing extra, and nor does anything against a lone foe
+  for (const run of [paid('mirror', {then: 'burn_foe'}), paid('mirror', {format: 'singles'})])
+    assert.strictEqual(count(run.f, /pays in HP/), 0);
+  // the toll never knocks out
+  const low = paid('mirror_warped', {hp: '5'});
+  assert.strictEqual(low.f.holder.hp, 1);
+});
+
+// ================================ what piles up across a raid =====================================================
+
+test('A39. raid: stars stop at two stages down on a boss, and hit it instead', () => {
+  for (const [format, before, after, spilled] of [['singles', -2, -3, 0], ['raid', -1, -2, 0], ['raid', -2, -2, 1], ['raid', -4, -4, 1]]) {
+    const f = field(format, ['on_low_hp', 'pickpocket'], {holder: LOW});
+    f.foe.boosts.def = before;
+    turn(f.battle);
+    assert.strictEqual(f.foe.boosts.def, after, `${format} from ${before}`);
+    assert.strictEqual(count(f, /cannot be worn down further/), spilled, `${format} from ${before}`);
+    const hit = f.battle.log.map(line => /\|-raiddamage\|p3a[^|]*\|(\d+)/.exec(line)).find(Boolean);
+    assert.strictEqual(hit ? Number(hit[1]) : 0, spilled ? Math.floor(f.foe.maxhp * 6 / 100) : 0, `${format} from ${before}`);
+  }
+});
+
+test('A40. raid: a teammate\'s star cannot raise you past two stages', () => {
+  for (const rule of [['on_low_hp', 'attack_up_ascended'], ['on_low_hp', 'attack_up', 'chorus']]) {
+    for (const [own, mate, holderAfter, mateAfter] of [[0, 0, 1, 1], [2, 2, 3, 2], [0, 1, 1, 2]]) {
+      const f = field('raid', rule, {holder: LOW});
+      f.holder.boosts.atk = own;
+      f.partner.boosts.atk = mate;
+      turn(f.battle);
+      boosts(f.holder, {atk: holderAfter});
+      boosts(f.partner, {atk: mateAfter});
+    }
+  }
+});
+
+test('A41. raid: a boss\'s own stat raises flipped by a star stop at two stages down', () => {
+  for (const [format, after] of [['singles', -5], ['raid', -2]]) {
+    const f = field(format, ['on_low_hp', 'wipe_boosts_ascended'], {holder: LOW});
+    f.foe.boosts.atk = 5;
+    turn(f.battle);
+    assert.strictEqual(f.foe.boosts.atk, after, format);
+  }
+});
+
 // ================================ batch C: the five new Crowns =====================================================
 
 const last = s => s.battle.sides[s.battle.sides.length - 1].active[0];
@@ -1416,7 +1539,7 @@ const CROWN = {
   chorus_warped: f => {
     const s = crowned(f, 'chorus_warped');
     s.play(...idle);
-    assert.strictEqual(last(s).boosts.spe, 1, 'the foe shares it');
+    assert.strictEqual(last(s).boosts.spe, f === 'raid' ? 0 : 1, 'a lone foe shares it, a boss does not');
     if (f === 'raid') assert.strictEqual(partnerSpe(s), 1);
   },
   chorus_inverted: f => {
@@ -1456,7 +1579,7 @@ const CROWN = {
     after(s, Array(4).fill(idle), holderSpe, [1, 1, 1, 1]);
     assert.strictEqual(last(s).boosts.spe, 0);
     after(s, [idle], holderSpe, [2]);
-    assert.strictEqual(last(s).boosts.spe, 1, 'the foe has it too');
+    assert.strictEqual(last(s).boosts.spe, f === 'raid' ? 0 : 1, 'a lone foe has it too, a boss does not');
   },
   perpetual_ascended: f => after(crowned(f, 'perpetual_ascended'), Array(7).fill(idle), holderSpe, [1, 1, 1, 2, 2, 2, 3]),
 };
@@ -1485,13 +1608,14 @@ test('A27. a knock, a take and a return are told in words only, and an empty han
   }
 });
 
-test('A28. a star never empties a boss of PP: out of moves it would Struggle itself to death', () => {
-  for (const [format, taken] of [['singles', 3], ['raid', 2]]) {
+test('A28. a star never drains a boss past half a move\'s PP: out of moves it would Struggle itself to death', () => {
+  for (const [format, taken] of [['singles', 3], ['raid', 0]]) {
     const f = field(format, ['on_low_hp', 'sap'], {holder: LOW, holderMoves: EVERY, foeMoves: EVERY});
     moved(f);
     f.foe.moveSlots[0].pp = 3;
     turn(f.battle);
-    assert.ok(f.battle.log.some(line => line.endsWith(`move: Spite|Splash|${taken}`)), format);
+    assert.strictEqual(f.battle.log.some(line => line.endsWith(`move: Spite|Splash|3`)), !!taken, format);
+    assert.strictEqual(count(f, /cannot be worn down further/), taken ? 0 : 1, format);
   }
 });
 

@@ -19,6 +19,14 @@
 // Installed by CobbleRaids' extension loader as showdown/ext-ascensionlib-stars.js, beside ascension-fx, which require()s it. It does nothing on load.
 
 const STAR_PREFIX = 'star_';
+const BOSS_REPRISAL = 2;
+const BOSS_TOLL = 10;           // % of HP, per strength, paid for a drawback the shared boss cannot take
+const BOSS_TOLL_MOST = 25;
+// A raid stacks one star per player, so what piles up has a limit. These bound stars only, never the battle's own moves.
+const BOSS_DROP_FLOOR = -2;       // stars never push a boss stat below this, however many raiders try
+const TEAM_GIFT_CEILING = 2;      // nor raise another raider's stat above this
+const BOSS_PP_KEPT = 0.5;         // nor drain a boss move below this share of its PP
+const BOSS_SPILL = 6;             // % HP: a drop or drain that is at its limit hits instead, so no star is wasted
 const STAR_MAX_FIRES = 40;      // all rules together in one battle
 const STAR_MAX_DEPTH = 2;       // an effect that causes another trigger may chain this far, no further
 const STAR_MAX_EVERY = 10;      // how many turns running an "every turn" twist can repeat
@@ -167,6 +175,8 @@ const fault = err => { faults.push(String((err && err.stack) || err)); if (fault
 
 const isRaid = battle => battle.gameType === 'raid';
 const isBoss = mon => isRaid(mon.battle) && mon.side === mon.battle.sides[mon.battle.sides.length - 1];
+/** A raid pool is many Pokemon deep, and Thorns and a last trick wait for the boss to come to you: against it they count double. */
+const reprisal = (victim, pct) => (isBoss(victim) ? pct * BOSS_REPRISAL : pct);
 const isFoe = (a, b) => (isRaid(a.battle) ? isBoss(a) !== isBoss(b) : a.side !== b.side);
 const activeMons = battle => {
   const mons = [];
@@ -328,16 +338,32 @@ const targets = (to, actor, foe) => {
   return [actor];
 };
 
-/** The sides that fight beside this Pokemon, its own included ('mine'), or against it ('foes'). */
 /**
- * A rule handed to a raid boss (Mirror and its kin) never shields or hastens it: the boss is shared, so one player's drawback
- * would be a way to stall everyone else's raid.
+ * The boss is shared, so no star may make a raid worse for everyone: a boss is never raised or healed (stage, heal and clear
+ * below), and these operations are dropped. A boss-turned rule (Mirror and its kin) neither protects nor strengthens the
+ * boss; and a drawback that would help it, whoever throws it, does nothing.
  */
-const shieldsBoss = (op, actor) => isRaid(actor.battle) && isBoss(actor)
-  && (op.op === 'substitute' || op.op === 'brace' || (op.op === 'damage' && op.on === 'mine') || (op.op === 'side' && !HAZARDS.includes(op.id))
-    || (op.op === 'hide' && op.factor < 1) || (op.op === 'surge' && op.factor < 1) || (op.op === 'aim' && !!op.blur));
+// good for the boss they land on, whoever throws them (clouding its aim or breaking its substitute is not)
+const helpsBoss = op => op.op === 'cure' || op.op === 'crit' || op.op === 'heal' || (op.op === 'tick' && !!op.heal)
+  || (op.op === 'stage' && op.by > 0) || (op.op === 'clearBoosts' && op.only === 'drops') || (op.op === 'aim' && !op.blur)
+  || (op.op === 'unvolatile' && op.ids.some(id => id !== 'substitute'));
+const BOSS_NEVER_CASTS = ['substitute', 'brace', 'thorns', 'hazardBlock', 'copyAbility', 'surge', 'aim', 'heist'];
+const favoursBoss = (op, actor, foe) => {
+  if (!isRaid(actor.battle)) return false;
+  if (helpsBoss(op) && (op.to === 'foe' ? !!foe && isBoss(foe) : isBoss(actor))) return true;
+  if (!isBoss(actor)) return false;
+  return BOSS_NEVER_CASTS.includes(op.op) || (op.op === 'damage' && op.on === 'mine') || (op.op === 'side' && !HAZARDS.includes(op.id))
+    || (op.op === 'hide' && (op.factor < 1 || op.hit === 'dealt')) || (op.op === 'pp' && !!op.restore) || (op.op === 'item' && op.do === 'back')
+    || (op.op === 'volatile' && op.id === 'leechseed' && op.to === 'foe');   // it would drink a raider into the shared pool
+};
+/** The sides that fight beside this Pokemon, its own included ('mine'), or against it ('foes'). */
 const sidesOf = (mon, whose) => mon.battle.sides.filter(side => side && side.pokemon.length && isFoe(mon, side.pokemon[0]) === (whose === 'foes'));
 const isBossSide = side => !!side.pokemon.length && isBoss(side.pokemon[0]);
+/** The sides an operation touches. A boss's answer to one raider stays with that raider: the others did not choose it. */
+const reach = (api, actor, whose) => {
+  const sides = sidesOf(actor, whose);
+  return whose === 'foes' && api.against && isBoss(actor) ? sides.filter(side => side === api.against.side) : sides;
+};
 const bestStat = mon => BOOSTABLE.reduce((best, stat) => (mon.storedStats[stat] > mon.storedStats[best] ? stat : best), BOOSTABLE[0]);
 /** False when an effect with no amount to halve misses its half chance. */
 const lands = (api, times) => times >= 1 || hooks.coin(api.battle);
@@ -443,7 +469,7 @@ const OPS = {
   },
   side: (api, op, actor, foe, times) => {
     if (!lands(api, times)) return;
-    let sides = sidesOf(actor, op.on);
+    let sides = reach(api, actor, op.on);
     if (isRaid(actor.battle) && TEAM_SCREENS.includes(op.id)) {
       if (sides.some(side => side.sideConditions[op.id])) return;   // a second one would cut the damage again
       sides = [actor.side];
@@ -461,7 +487,7 @@ const OPS = {
     const ids = op.what === 'hazards' ? HAZARDS : SCREENS;
     const carry = op.move || (times >= 2 && op.twice === 'move');
     for (const whose of op.on === 'both' ? ['mine', 'foes'] : [op.on]) {
-      for (const side of sidesOf(actor, whose)) {
+      for (const side of reach(api, actor, whose)) {
         for (const id of ids) {
           const state = side.sideConditions[id];
           if (!state) continue;
@@ -710,13 +736,17 @@ function apply(battle, byUuid, note) {
       }
       const power = slot => battle.dex.moves.get(slot.id).basePower || 0;
       const hit = op.all ? mon.moveSlots : [last || mon.moveSlots.reduce((best, other) => (power(other) > power(best) ? other : best))];
+      let drained = 0;
       for (const slot of hit) {
         // a boss is never emptied: out of moves it would Struggle itself to death in four turns
-        const taken = Math.min(Math.max(0, slot.pp - (isBoss(mon) ? 1 : 0)), Math.max(1, Math.round(op.amount * times)));
+        const kept = isBoss(mon) ? Math.ceil(slot.maxpp * BOSS_PP_KEPT) : 0;
+        const taken = Math.min(Math.max(0, slot.pp - kept), Math.max(1, Math.round(op.amount * times)));
         if (!taken) continue;
+        drained += taken;
         slot.pp -= taken;
         battle.add('-activate', mon, 'move: Spite', slot.move, taken);
       }
+      if (!drained && isBoss(mon)) spill(mon);
     },
     /** A sovereign's protection: raised stats that cannot be stripped, foes that keep no raise, a holder that stays. */
     enthrone(holder, rule) {
@@ -835,7 +865,8 @@ function apply(battle, byUuid, note) {
       }
     },
     ward(op, actor, times) {
-      const sides = sidesOf(actor, op.on);
+      const sides = reach(api, actor, op.on);
+      if (!sides.length) return;
       const holder = op.whileIn ? actor : null;
       const key = `${actor.uuid}:${op.on}:${op.category}`;
       const at = wards.findIndex(ward => ward.key === key);
@@ -882,6 +913,17 @@ function apply(battle, byUuid, note) {
       }
       if (!(mon.hp > 0)) return;
       if (delta < 0 ? protectedFrom(mon, api.actor) : denied(mon)) return false;
+      if (delta > 0 && isBoss(mon)) return false;   // the shared boss is never raised
+      if (delta < 0 && isBoss(mon)) {
+        const room = (mon.boosts[stat] || 0) - BOSS_DROP_FLOOR;
+        if (room <= 0) { spill(mon); return false; }
+        delta = Math.max(delta, -room);
+      }
+      if (delta > 0 && gifted(mon)) {
+        const room = TEAM_GIFT_CEILING - (mon.boosts[stat] || 0);
+        if (room <= 0) return false;
+        delta = Math.min(delta, room);
+      }
       const before = mon.boosts[stat] || 0;
       const changed = Math.max(-6, Math.min(6, before + delta));
       if (changed === before) return false;
@@ -891,24 +933,28 @@ function apply(battle, byUuid, note) {
     },
     clear(mon, which, only) {
       const keep = protectedFrom(mon, api.actor);
+      const shared = isBoss(mon);                   // a boss keeps the drops the other raiders put on it
       for (const stat of Object.keys(mon.boosts)) {
         const stage = mon.boosts[stat];
-        if ((!only || stat === only) && stage && which(stage) && !(keep && stage > 0)) mon.boosts[stat] = 0;
+        if ((!only || stat === only) && stage && which(stage) && !(keep && stage > 0) && !(shared && stage < 0)) mon.boosts[stat] = 0;
       }
       battle.add('-clearboost', mon);
     },
     flip(mon) {
       if (protectedFrom(mon, api.actor)) return;
-      for (const stat of Object.keys(mon.boosts)) if (mon.boosts[stat] > 0) mon.boosts[stat] = -mon.boosts[stat];
+      for (const stat of Object.keys(mon.boosts)) {
+        if (mon.boosts[stat] > 0) mon.boosts[stat] = isBoss(mon) ? Math.max(BOSS_DROP_FLOOR, -mon.boosts[stat]) : -mon.boosts[stat];
+      }
       battle.add('-invertboost', mon);
     },
     heal(mon, percent) {
+      if (isBoss(mon)) return;   // a star never refills the shared pool
       if (mon.hp > 0 && mon.heal(Math.max(1, Math.floor(mon.maxhp * percent / 100)))) battle.add('-heal', mon, mon.getHealth);
     },
-    hurt(mon, percent, source) {
+    hurt(mon, percent, source, spare) {
       if (!(mon.hp > 0)) return;
       let amount = Math.max(1, Math.floor(mon.maxhp * percent / 100));
-      if (guarded(mon)) amount = Math.min(amount, mon.hp - 1);
+      if (spare || guarded(mon)) amount = Math.min(amount, mon.hp - 1);
       if (amount <= 0) return;
       const before = quiet;
       quiet = true;
@@ -920,23 +966,54 @@ function apply(battle, byUuid, note) {
     },
   };
 
-  const runOps = (ops, actor, times = 1) => {
+  /** A drop or drain the boss is already at its limit for becomes a hit. */
+  const spill = mon => {
+    note(battle, `${mon.name} cannot be worn down further, so it takes a hit instead!`);
+    api.hurt(mon, BOSS_SPILL, api.actor);
+  };
+  /** Whether a stat raise comes from another raider's star (a chorus, or a "my whole team" effect). */
+  const gifted = mon => {
+    const giver = api.giver || api.actor;
+    return isRaid(battle) && !isBoss(mon) && !!giver && !isBoss(giver) && giver.side !== mon.side;
+  };
+
+  /** What the boss could not be given, the owner pays for: a drawback stays a drawback. It never knocks anyone out. */
+  const toll = (owner, times) => {
+    if (!owner || !(owner.hp > 1)) return;
+    note(battle, `The boss cannot take its side of the bargain, so ${owner.name} pays in HP!`);
+    api.hurt(owner, Math.min(BOSS_TOLL_MOST, BOSS_TOLL * times), owner, true);
+  };
+
+  /** `against` is the holder whose rule was turned on `actor`: in a raid "the foe" is them, not whichever raider is first. */
+  const runOps = (ops, actor, times = 1, against = null) => {
     if (!actor) return;
-    const foe = foeOf(actor);
-    const before = api.actor;
+    const mark = against && isFoe(actor, against) ? (against.isActive ? against : against.side.active[0]) : null;
+    const foe = mark ? (mark.hp > 0 ? mark : null) : foeOf(actor);
+    const before = api.actor, turned = api.against;
     api.actor = actor;
+    api.against = mark;
+    let owed = false;
     try {
-      for (const op of ops) if (!shieldsBoss(op, actor)) OPS[op.op](api, op, actor, foe, times);
+      for (const op of ops) {
+        if (favoursBoss(op, actor, foe)) owed = true;
+        else OPS[op.op](api, op, actor, foe, times);
+      }
+      if (owed) toll(isBoss(actor) ? mark : actor, times);
     } finally {
       api.actor = before;
+      api.against = turned;
     }
   };
-  const runThen = (rule, actor, times = 1) => runOps(dataOf(rule.then), actor, times);
+  const runThen = (rule, actor, times = 1, against = null) => runOps(dataOf(rule.then), actor, times, against);
+  /** The holder's rule, done by the Pokemon across from them. */
+  const runTurned = (rule, holder, times = 1) => runThen(rule, foeOf(holder), times, holder);
 
   /** Chorus: the holder's Then for everyone it fights beside, those on the bench when they arrive. */
   const share = (holder, rule, chorus) => {
-    for (const ally of alliesOf(holder)) runThen(rule, ally);
-    if (chorus.both) runThen(rule, foeOf(holder));
+    const giving = api.giver;
+    api.giver = holder;   // the ally runs the rule, but it is the holder's gift
+    try { for (const ally of alliesOf(holder)) runThen(rule, ally); } finally { api.giver = giving; }
+    if (chorus.both) runTurned(rule, holder);
     if (!inherits.some(entry => entry.chorus && entry.source === holder))
       inherits.push({side: holder.side, rule, left: 6, source: holder, chorus: true});
   };
@@ -987,17 +1064,17 @@ function apply(battle, byUuid, note) {
       if (crown.due && crown.due.cost && first) api.hurt(holder, crown.due.cost);
       if (plan.self && mine) runThen(rule, holder, (plan.times || 1) * scale * due);
       if (plan.twin && mine) runThen(rule, holder, plan.twin * scale * due);
-      if (plan.foe) runThen(rule, foeOf(holder), plan.foe * due);
+      if (plan.foe) runTurned(rule, holder, plan.foe * due);
       if (plan.coin) {
         const heads = hooks.coin(battle);
         note(battle, `The coin shows ${heads ? 'heads' : 'tails'}.`);
         const face = plan.coin[heads ? 'heads' : 'tails'];
         if (face.cost) api.hurt(holder, face.cost);
         if (face.self && mine) runThen(rule, holder, face.self * due);
-        if (face.foe) runThen(rule, foeOf(holder), face.foe * due);
+        if (face.foe) runTurned(rule, holder, face.foe * due);
       }
       if (crown.chorus && (first || crown.chorus.every)) share(holder, rule, crown.chorus);
-      if (crown.forFoe && first) runThen(rule, foeOf(holder));
+      if (crown.forFoe && first) runTurned(rule, holder);
       if (plan.after) runOps(plan.after, holder, 1);
     } finally {
       api.parting = before;
@@ -1009,7 +1086,7 @@ function apply(battle, byUuid, note) {
     }
     if (plan.nextFoe) {
       const foe = foeOf(holder);
-      if (foe && isBoss(foe)) runOps(plan.nextFoe, foe);   // it will never switch, so it takes it now
+      if (foe && isBoss(foe)) runOps(plan.nextFoe, foe, 1, holder);   // it will never switch, so it takes it now
       else if (foe) api.awaitArrival(foe.side, plan.nextFoe, foe);
     }
     if (plan.always && !escorts.some(entry => entry.holder === holder)) escorts.push({holder, ops: plan.always});
@@ -1046,7 +1123,7 @@ function apply(battle, byUuid, note) {
     api.parting = gone ? holder : null;
     try {
       if (sides.self) runThen(rule, holder);
-      if (sides.foe) runThen(rule, foeOf(holder));
+      if (sides.foe) runTurned(rule, holder);
       const chorus = rule.crown && dataOf(rule.crown).chorus;
       if (sides.self && chorus && chorus.every) share(holder, rule, chorus);
     } finally {
@@ -1110,7 +1187,7 @@ function apply(battle, byUuid, note) {
       const victim = arm.on === 'me' && arm.mon === hit ? toucher : arm.on === 'them' && arm.mon === toucher ? hit : null;
       if (!victim || !(victim.hp > 0)) continue;
       note(battle, `${victim.name} is pricked by the thorns!`);
-      api.hurt(victim, arm.pct, arm.mon);
+      api.hurt(victim, reprisal(victim, arm.pct), arm.mon);
       if (--arm.count <= 0) arms.splice(i, 1);
     }
   };
@@ -1167,7 +1244,7 @@ function apply(battle, byUuid, note) {
     const answer = arms.findIndex(arm => arm.kind === 'revenge' && arm.mon === target);
     if (answer >= 0 && user && isFoe(target, user)) {
       const [arm] = arms.splice(answer, 1);
-      after.push(() => { note(battle, `${target.name}'s last trick catches ${user.name}!`); api.hurt(user, arm.pct, target); });
+      after.push(() => { note(battle, `${target.name}'s last trick catches ${user.name}!`); api.hurt(user, reprisal(user, arm.pct), target); });
     }
     return damage;
   };
@@ -1431,7 +1508,7 @@ function apply(battle, byUuid, note) {
             fires++;
             note(battle, `${holder.name}'s constellation echoes!`);
             runThen(echo.rule, holder, echo.times);
-            if (echo.foe) runThen(echo.rule, foeOf(holder));
+            if (echo.foe) runTurned(echo.rule, holder);
             const chorus = echo.rule.crown && dataOf(echo.rule.crown).chorus;
             if (chorus && chorus.every) share(holder, echo.rule, chorus);
           }

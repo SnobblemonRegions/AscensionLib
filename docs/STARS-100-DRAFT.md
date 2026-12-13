@@ -77,7 +77,7 @@ All 100 are coded and marked **built**. Names, items, effects, riddles and power
 | 47 | Second Wind **built** | Golden Apple | I recover 8% of my HP | 16% | 2 | An orchard's fruit dressed in eight bars. |
 | 48 | Thorns **built** | Cactus | the next foe to touch me loses 12% of its HP | 24% | 2 | Hug me once. You won't twice. |
 | 49 | Drain **built** | Sponge | I drink 6% of the foe's HP | 12% | 2 | I swallow oceans and dry out in a furnace. |
-| 50 | Leech Seed **built** | Wheat Seeds | the foe is seeded and feeds me each turn | twice as much each turn | 3 | The first gift of tall grass. |
+| 50 | Leech Seed **built** | Torchflower Seeds | the foe is seeded and feeds me each turn | twice as much each turn | 3 | An ancient seed that only a sniffer can find. |
 | 51 | Regrowth **built** | Kelp | I recover a little HP every turn | twice as much each turn | 2 | I grow tall underwater and dry into fuel. |
 | 52 | Cleanse **built** | Honey Block | my status condition is cured | and blocks the next status | 2 | Sticky and sweet; slide down me gently. |
 | 53 | Scorch **built** | Magma Block | the foe is burned | and the foe loses 6% HP as it lands | 3 | Stand on me without sneaking and you'll regret it. |
@@ -90,7 +90,7 @@ All 100 are coded and marked **built**. Names, items, effects, riddles and power
 | 60 | Encore **built** | Jukebox | the foe must repeat its last move (if it cannot, it is slowed instead) | lasts twice as long | 3 | Feed me a disc. |
 | 61 | Shackle **built** | Chain | the foe cannot switch out (a boss is slowed instead) | lasts twice as long | 2 | I hang lanterns from the rafters. |
 | 62 | Sap **built** | Sand | the foe's last move loses PP | twice the PP | 2 | I fall when nothing holds me, and I become windows. |
-| 63 | Pickpocket **built** | Shears | the foe's held item is knocked away (if it holds none, it loses a Defense boost instead) | and I recover 6% HP | 3 | I take the wool and leave the sheep. |
+| 63 | Pickpocket **built** | Shulker Shell | the foe's held item is knocked away (if it holds none, it loses a Defense boost instead) | and I recover 6% HP | 3 | Pry me off a purple guard that makes you float. |
 | 64 | Nullify **built** | Sculk | the foe's ability is silenced (if it cannot be, it loses a Defense boost instead) | and the foe loses a Defense boost | 3 | I drink the experience of the fallen. |
 | 65 | Clear Skies **built** | Feather | the foe's stat boosts are wiped | and the foe cannot boost for two turns | 2 | Chickens leave me when they go. |
 | 66 | Heist **built** | Hopper | I steal the foe's stat boosts (if it has none, I gain a boost to my best stat) | I get each boost twice over | 3 | I take what's above me and pass it on. |

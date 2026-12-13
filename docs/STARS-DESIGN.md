@@ -99,10 +99,23 @@ Raids have rules of their own, because several players share one boss:
   is laid on its side of the field, so those stars lower one of its stats instead. The card's sentence says which.
 - **Walls do not stack.** Every player is an ally, so one Reflect or Light Screen already covers the raid, and a second is not added.
   Of the custom walls (Iron Wall and Smoked Glass, warped and inverted), only the strongest of each kind counts.
-- **A mirrored rule never shields the boss.** Mirror can hand the boss a stat boost, but no screen, wall, substitute, tailwind, brace,
-  softened weak point, softened move or clouded aim.
+- **A star never raises or heals the boss.** The boss is shared, so this holds however it happens: Mirror, Coin Flip, a heist or a
+  warped star's drawback. A boss also keeps the stat drops the other raiders put on it.
+- **A drawback that would help the boss does not happen to it:** curing it, sharpening its aim or critical hits, lifting what is
+  on it, or anything Mirror would hand it that makes it stronger.
+- **You pay instead.** Each time that happens, the star's owner loses 10% HP (more if the effect was doubled, at most 25%), so a
+  catch is still a catch against a boss. It never knocks a Pokemon out, and the battle says why.
+- **A rule turned on the boss answers its owner.** "The foe gets the same" means the boss does it back to the player whose star it
+  was: their Pokemon, their side of the field. It gives the boss no screen, wall, substitute, tailwind, brace, thorns, softened or
+  sharpened hit, and its Leech Seed does not take (it would drink a raider into the shared pool).
+- **Thorns and a last trick count double against a boss** (inverted Brace), because a raid's pool is many Pokemon deep.
+- **What piles up has a limit,** because a raid brings one star per player. The limits bind stars only, never the battle's own moves:
+  - stars never push a boss stat below two stages down;
+  - another raider's star (a Chorus, or "my whole team") never raises your stat past two stages up, though your own still does;
+  - stars never drain a boss move below half its PP.
+  A drop or drain that is already at its limit hits the boss for 6% HP instead, so no star is wasted.
 - **A boss keeps its types.** A new Water or Ghost type would wall off other players' moves, so Soak and Haunt lower its Special Defense.
-- **A boss is never emptied of PP.** Sap leaves it at least 1 on each move: out of moves it would Struggle itself to death.
+- **A boss is never emptied of PP:** out of moves it would Struggle itself to death.
 - **What waits for a switch answers a boss another way.** Ricochet comes back after two turns, and Relay's drop lands at once.
 
 **Held items.** A star never moves anyone's real item. Pickpocket and Brace change the item inside the simulated battle only and say so
