@@ -71,6 +71,10 @@ jobs:
       - name: Check the generated guide
         run: python3 tools/build_guide.py --check
 
+      # The battle module's star data is generated from design/star-catalog.json, checked against what the engine understands.
+      - name: Check the generated star data
+        run: python3 tools/build_stars.py --check
+
       # The pack textures, models and icons are generated from tools/pixel_art.py and design/currency-items.json: they must be committed in step.
       - name: Check the resource pack is up to date
         run: |

@@ -299,6 +299,45 @@
         "wild catch of that family gets a chosen",
         "stat and one random stat set to 31."
       ]
+    },
+    "imprint_shard": {
+      "base": "minecraft:quartz",
+      "model": 8126,
+      "name": "Imprint Shard",
+      "color": "#7fd6d0",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "A sliver of prestige, spent to reroll",
+        "a Pokemon's Imprints. Two per tier of",
+        "its ceiling; locking one doubles it."
+      ]
+    },
+    "voidglass": {
+      "base": "minecraft:breeze_rod",
+      "model": 8127,
+      "name": "Voidglass",
+      "color": "#a98bff",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "Black glass with a violet fracture. Spent",
+        "to corrupt a star in a constellation:",
+        "it warps, inverts, ascends or is destroyed."
+      ]
+    },
+    "star_core": {
+      "base": "minecraft:flint",
+      "model": 8128,
+      "name": "Star Core",
+      "color": "#ffd36b",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "The ember heart of a fallen star, taken from a",
+        "celestial boss. The season's material for",
+        "crafting stars to set in a constellation."
+      ]
     }
   },
   "rarities": {

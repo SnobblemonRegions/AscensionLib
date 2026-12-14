@@ -221,6 +221,38 @@ public final class AscensionRewards {
         return result;
     }
 
+    /**
+     * Pays a defeated meteor boss (CobbleRaids' METEOR World Boss): Star Cores for everyone who took a real part, and now and then Voidglass, by the
+     * meteor's size and each player's share of the damage ({@link com.cobbleascend.domain.v1.MeteorRewards}). A player under a quarter of an even
+     * split is paid nothing ({@code TOO_SMALL}). Each player is paid once per meteor; a retry replays. Not tied to the Threat system and not
+     * budgeted: the meteors are rare and the cores are what the season is for.
+     *
+     * @param encounterId the meteor boss's own id (any string without {@code |})
+     * @param size        {@code small}, {@code medium} or {@code large}
+     * @param shares      every participant with their share of the boss's damage, 0 to 1 (an absent or invalid share counts as an even split)
+     * @return per player: {@code GRANTED}, {@code ALREADY_GRANTED}, {@code TOO_SMALL}, {@code CONFLICT}, {@code REFUSED} or {@code DISABLED}
+     */
+    public static Map<UUID, String> settleMeteor(String encounterId, String size, Map<UUID, Double> shares) {
+        if (encounterId == null || encounterId.isBlank() || encounterId.contains("|")) throw new IllegalArgumentException("Invalid encounter ID");
+        var meteor = com.cobbleascend.domain.v1.MeteorRewards.Size.fromId(size);
+        int n = shares.size();
+        var payouts = new LinkedHashMap<UUID, Map<String, Long>>();
+        var result = new LinkedHashMap<UUID, String>();
+        for (var entry : shares.entrySet()) {
+            double share = entry.getValue() == null ? -1 : entry.getValue();
+            var pay = com.cobbleascend.domain.v1.MeteorRewards.pay(encounterId, entry.getKey(), meteor, share, n);
+            if (pay.tooSmall()) { result.put(entry.getKey(), "TOO_SMALL"); continue; }
+            var amounts = new LinkedHashMap<String, Long>();
+            pay.materials().forEach((material, amount) -> amounts.put(material.id(), amount));
+            payouts.put(entry.getKey(), amounts);
+        }
+        if (!payouts.isEmpty()) {
+            result.putAll(settle(UUID.nameUUIDFromBytes(("ascensionlib:meteor|" + encounterId).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                    "VICTORY", "meteor_" + meteor.id(), payouts));
+        }
+        return result;
+    }
+
     /** A raid's string encounter ID as the UUID the store keys settlements by: name-based, so a retry finds the same settlement. */
     static UUID raidEncounterUuid(String encounterId) {
         return UUID.nameUUIDFromBytes(("ascensionlib:raid|" + encounterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
