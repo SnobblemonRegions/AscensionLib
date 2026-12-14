@@ -49,6 +49,23 @@ class ConstellationPayloadTest {
     }
 
     @Test
+    void theOfferCountsTheSocketsThisPrestigeWouldOpen() {
+        var rules = StarRules.defaults();
+        assertEquals(0, ConstellationNet.openSockets(rules, 0));
+        assertEquals(2, ConstellationNet.openSockets(rules, 1));
+        assertEquals(2, ConstellationNet.openSockets(rules, 5));
+        assertEquals(3, ConstellationNet.openSockets(rules, 6));
+        assertEquals(4, ConstellationNet.openSockets(rules, 10));
+    }
+
+    @Test
+    void withoutThePrestigeModThereIsNoOfferAndNothingToPerform() {
+        // the mod is not on the test class path: both answers are empty and the arguments are never touched
+        assertTrue(PrestigeLink.status(null, null).isEmpty());
+        assertTrue(PrestigeLink.prestige(null, null).isEmpty());
+    }
+
+    @Test
     void aFullOrAnEmptyBookAndAnInventoryOfStarsStillFitOnePageEvent() {
         var rules = StarRules.defaults();
         var everything = rules.stars().stream().map(s -> s.id()).collect(Collectors.toSet());
@@ -65,7 +82,8 @@ class ConstellationPayloadTest {
         for (var found : List.of(everything, Set.<String>of())) {
             var view = new ConstellationPayloads.View(UUID.randomUUID().toString(), "A".repeat(32), "cobblemon:fletchinder",
                     List.of("shiny", "female"), 100, 999, sockets, true, longest.phrase().repeat(4), items, 1_000_000L, odds, "A".repeat(120),
-                    ConstellationNet.book(rules, found, allTaken(rules)), 1_000_000L, Map.of("when", 4, "then", 4, "twist", 8, "crown", 8));
+                    ConstellationNet.book(rules, found, allTaken(rules)), 1_000_000L, Map.of("when", 4, "then", 4, "twist", 8, "crown", 8),
+                    new ConstellationPayloads.Prestige(false, false, false, false, "A".repeat(120), 3, 4, 4));
             int size = new Gson().toJson(view).length();
             System.out.println("Constellation page event with " + found.size() + " stars found: " + size + " characters");
             assertTrue(size < WebUi.MAX_EVENT, "the page event would be dropped at " + size + " characters");

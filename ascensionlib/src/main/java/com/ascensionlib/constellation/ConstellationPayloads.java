@@ -39,13 +39,20 @@ public final class ConstellationPayloads {
     public record Odd(String outcome, double percent) {}
 
     /**
+     * What prestiging this Pokemon would take and give. Null when the prestige mod is absent or the Pokemon is on loan, and then the page offers
+     * nothing. The three conditions are reported apart so the page can show each; {@code ready} is the decision.
+     */
+    public record Prestige(boolean ready, boolean levelReached, boolean champion, boolean outOfBattle, String message, int xpMultiplier,
+                           int socketsNow, int socketsAfter) {}
+
+    /**
      * Server to page. {@code rank} 0 means the Pokemon has never prestiged. {@code sentence} is the rule the working stars make, empty when
      * {@code hasRule} is false (a rule needs a star in both When and Then). {@code book} is every star as far as this player knows it, and
      * {@code craftCores} how many Star Cores a star of each socket takes.
      */
     public record View(String pokemonId, String name, String speciesId, List<String> aspects, int level, int rank, List<Socket> sockets,
                        boolean hasRule, String sentence, List<Item> items, long voidglass, List<Odd> odds, String message,
-                       List<Entry> book, long starCores, Map<String, Integer> craftCores) {}
+                       List<Entry> book, long starCores, Map<String, Integer> craftCores, Prestige prestige) {}
 
     /**
      * Server to page: how a confirmed change ended. {@code kind} is pry, place or corrupt; {@code socket} and {@code starName} say which star;

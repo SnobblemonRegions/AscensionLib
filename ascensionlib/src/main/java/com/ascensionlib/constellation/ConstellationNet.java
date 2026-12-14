@@ -26,8 +26,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The Constellation page's channels: a Pokemon's star sockets as its own sky, setting a carried star item, corrupting a star with Voidglass and
- * prying a star out. The page ({@code constellation.html}, the native
+ * The Constellation page's channels: a Pokemon's star sockets as its own sky, setting a carried star item, corrupting a star with Voidglass,
+ * prying a star out and, when the prestige mod is installed, prestiging the Pokemon. The page ({@code constellation.html}, the native
  * page {@code ascensionlib_constellation}) is opened from the Traits page; it never decides a change.
  */
 public final class ConstellationNet {
@@ -61,6 +61,8 @@ public final class ConstellationNet {
                 change(player, "pry", WebUi.id(o, "operationId"), WebUi.id(o, "pokemonId"), WebUi.str(o, "socket", 8), ""));
         WebUi.listen("ascension_constellation_corrupt", (player, o) ->
                 change(player, "corrupt", WebUi.id(o, "operationId"), WebUi.id(o, "pokemonId"), WebUi.str(o, "socket", 8), ""));
+        WebUi.listen("ascension_constellation_prestige", (player, o) ->
+                change(player, "prestige", WebUi.id(o, "operationId"), WebUi.id(o, "pokemonId"), "", ""));
         WebUi.listen("ascension_constellation_place", (player, o) ->
                 change(player, "place", WebUi.id(o, "operationId"), WebUi.id(o, "pokemonId"), "", WebUi.id(o, "itemId")));
     }
@@ -131,7 +133,25 @@ public final class ConstellationNet {
                 pokemon.getSpecies().getResourceIdentifier().toString(), new ArrayList<>(pokemon.getAspects()), pokemon.getLevel(), rank, sockets,
                 rule.isPresent(), rule.map(r -> r.sentence()).orElse(""), items, voidglass, odds, message,
                 book(rules, service.store().starBook(player.getUUID()), firsts),
-                service.store().wallet(player.getUUID()).balance(MaterialId.STAR_CORE), costs);
+                service.store().wallet(player.getUUID()).balance(MaterialId.STAR_CORE), costs, offer(player, pokemon, rules, rank));
+    }
+
+    /** What the page may offer for this Pokemon, or null when it may offer nothing. */
+    private static ConstellationPayloads.Prestige offer(ServerPlayer player, Pokemon pokemon, StarRules rules, int rank) {
+        if (CraftLocks.locked(pokemon)) return null;
+        var answer = PrestigeLink.status(player, pokemon).orElse(null);
+        if (answer == null) return null;
+        return new ConstellationPayloads.Prestige(Boolean.TRUE.equals(answer.get("ready")), Boolean.TRUE.equals(answer.get("levelReached")),
+                Boolean.TRUE.equals(answer.get("champion")), Boolean.TRUE.equals(answer.get("outOfBattle")), String.valueOf(answer.get("message")),
+                answer.get("xpMultiplier") instanceof Integer multiplier ? multiplier : 1,
+                openSockets(rules, rank), openSockets(rules, rank + 1));
+    }
+
+    /** How many star sockets a Pokemon of this prestige rank has open. */
+    static int openSockets(StarRules rules, int rank) {
+        int open = 0;
+        for (var socket : StarSocket.values()) if (rules.socketOpen(rank, socket)) open++;
+        return open;
     }
 
     /**
@@ -184,6 +204,20 @@ public final class ConstellationNet {
                     String outcome = after == null || after.corruption() == null ? "" : after.corruption().id();
                     LOG.info("Player {} corrupted the {} star of Pokemon {}: {} (operation {})", player.getUUID(), socket.id(), pokemon.getUuid(), outcome, operation);
                     done = new ConstellationPayloads.Done(operationId, true, "", kind, socket.id(), name, outcome);
+                }
+                case "prestige" -> {
+                    // Ownership was established above; a loan is refused here, everything else by the prestige mod at this moment.
+                    if (CraftLocks.locked(pokemon)) { fail(player, kind, operationId, CraftLocks.REASON); return; }
+                    var answer = PrestigeLink.prestige(player, pokemon).orElse(null);
+                    if (answer == null) { fail(player, kind, operationId, "Prestige is not available right now."); return; }
+                    if (!Boolean.TRUE.equals(answer.get("ok"))) {
+                        fail(player, kind, operationId, String.valueOf(answer.get("message")));
+                        sendView(player, pokemon, "");
+                        return;
+                    }
+                    LOG.info("Player {} prestiged Pokemon {} from the Constellation page (operation {})", player.getUUID(), pokemon.getUuid(), operation);
+                    done = new ConstellationPayloads.Done(operationId, true, "", kind, "", pokemon.getDisplayName(false).getString(),
+                            String.valueOf(answer.get("rank")));
                 }
                 default -> {
                     StarSocket socket = StarSocket.parse(socketId);
