@@ -1265,8 +1265,14 @@ function apply(battle, byUuid, note) {
         for (const entry of staying) {
           try { if (entry.mon === ev.mon) runOps([entry.op], ev.mon); } catch (err) { fault(err); }
         }
+        // runs as another Pokemon's gift, so the raid limit counts it
+        const given = (giver, run) => {
+          const giving = api.giver;
+          api.giver = giver;
+          try { run(); } catch (err) { fault(err); } finally { api.giver = giving; }
+        };
         for (const entry of escorts) {
-          try { if (entry.holder !== ev.mon && entry.holder.side === ev.mon.side) runOps(entry.ops, ev.mon); } catch (err) { fault(err); }
+          if (entry.holder !== ev.mon && entry.holder.side === ev.mon.side) given(entry.holder, () => runOps(entry.ops, ev.mon));
         }
         // A stat left as a parting gift lands before the hand-downs, so those only fill what the raid limit still allows. Anything
         // else left waiting (Relay's own extra, say) lands after them.
@@ -1282,9 +1288,7 @@ function apply(battle, byUuid, note) {
           if (entry.left > 0 && entry.side === ev.mon.side && entry.source !== ev.mon) {
             entry.left--;
             note(battle, `${ev.mon.name} inherits the star's effect!`);
-            const giving = api.giver;
-            api.giver = entry.source;   // the arrival runs the rule, but it is still the other Pokemon's gift
-            try { runThen(entry.rule, ev.mon); } catch (err) { fault(err); } finally { api.giver = giving; }
+            given(entry.source, () => runThen(entry.rule, ev.mon));   // the arrival runs the rule, but the gift is not its own
           }
         }
         receive(false);

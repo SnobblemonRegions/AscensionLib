@@ -1463,7 +1463,9 @@ test('A42. raid: a rule handed down your own bench cannot pile a stat past two s
   const ids = [HOLDER, BENCH, id(5), id(6), id(7), id(8)];
   // Lingering's parting gift counts toward the same two stages: it lands first, and the hand-downs fill only what is left
   const plain = [['singles', [1, 2, 3, 4, 4], 0], ['raid', [1, 2, 3, 3, 2], 3]];
-  for (const [hand, cases] of [[['chorus'], plain], [['pass_on_ascended'], plain], [['relay_ascended'], plain],
+  // ascended Relay also sends Speed along, so three of those are turned away on top of the three Attack boosts
+  const relayed = [plain[0], ['raid', [1, 2, 3, 3, 2], 6]];
+  for (const [hand, cases] of [[['chorus'], plain], [['pass_on_ascended'], plain], [['relay_ascended'], relayed],
     [['lingering', 'chorus'], [['singles', [1, 3, 4, 5, 5], 0], ['raid', [1, 3, 3, 3, 2], 6]]]]) {
     for (const [format, wanted, refused] of cases) {
       const team = ids.map((uuid, i) => pack(i ? 'Pikachu' : 'Blastoise', uuid, EVERY)).join(']');
@@ -1480,6 +1482,30 @@ test('A42. raid: a rule handed down your own bench cannot pile a stat past two s
       assert.deepStrictEqual(seen, wanted, `${hand.join(' + ')} in ${format}`);
       const told = battle.log.filter(line => /cannot be boosted any higher/.test(line)).length;
       assert.strictEqual(told, refused, `${hand.join(' + ')} in ${format}: refusals said`);
+    }
+  }
+});
+
+test('A43. raid: the Speed ascended Relay sends along stops at two stages too', () => {
+  // ascended Relay gives every later arrival a boost, one per holder. Plain Relay's one-off extra for the next arrival still goes on top.
+  const ids = [HOLDER, BENCH, id(5), id(6), id(7), id(8)];
+  const every = ['chorus', 'relay_ascended', 'relay_ascended', 'relay_ascended', 'relay_ascended'];
+  const mixed = ['chorus', 'relay_ascended', 'relay_ascended', 'relay', 'chorus'];
+  for (const [hands, cases] of [[every, [['singles', [0, 1, 2, 3, 4]], ['raid', [0, 1, 2, 2, 2]]]],
+    [mixed, [['singles', [0, 1, 2, 3, 2]], ['raid', [0, 1, 2, 3, 2]]]]]) {
+    for (const [format, wanted] of cases) {
+      const team = ids.map((uuid, i) => pack(i ? 'Pikachu' : 'Blastoise', uuid, EVERY)).join(']');
+      const rule = Object.fromEntries(ids.slice(0, 5).map((uuid, i) => [uuid, ['on_switch_in', 'attack_up', hands[i]]]));
+      const battle = start(format, [team, pack('Snorlax', FOE, EVERY)], rule);
+      const [me, them] = battle.sides;
+      const seen = wanted.map(() => {
+        const next = me.pokemon.findIndex(mon => !mon.isActive && !mon.previouslySwitchedIn);
+        if (format === 'raid') them.clearChoice();
+        battle.choose('p2', 'move splash');
+        battle.choose('p1', 'switch ' + (next + 1));
+        return me.active[0].boosts.spe;
+      });
+      assert.deepStrictEqual(seen, wanted, `${hands.join(', ')} in ${format}`);
     }
   }
 });

@@ -113,7 +113,8 @@ engine also handles several players in one battle, and some rules below are writ
 - **What piles up has a limit,** because a party brings a star per Pokemon. The limits bind stars only, never the battle's own moves:
   - stars never push a boss stat below two stages down;
   - another Pokemon's star (a Chorus, an ascended Pass On or Relay handed down your bench, or "my whole team") never raises your stat
-    past two stages up, though your own still does;
+    past two stages up, though your own still does. That includes the Speed ascended Relay sends along, but not plain or warped
+    Relay's one-off extra for the next teammate;
   - stars never drain a boss move below half its PP.
   A drop or drain that is already at its limit hits the boss for 6% HP instead, so no star is wasted. A boost turned away at the
   limit says so in the battle log.
