@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.0+fabric (2026-12-15)
+
+### Added
+- The Professor's Request Desk is animated (servers with the resource pack), with animated textures, as the Research Bench is:
+  - **The lamp** breathes and flickers: the bulb and the green glass of the shade brighten and dim together.
+  - **The Poke Ball's button** gives a red double heartbeat every few seconds.
+  - **The corkboard:** pins catch the light in turn, and now and then a fresh request card is pinned in the empty corner and taken down again.
+  - **The clipboard:** a pen writes a new entry in the form, ticks it and initials it, then a fresh page turns over.
+  The same animation plays on the desk item in the inventory and in the hand. It needs no new models or settings.
+
 ## 1.9.0+fabric (2026-12-15)
 
 ### Changed

@@ -132,6 +132,11 @@ def main():
             for name, grid in maker.textures().items():
                 write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
             write(PACK / f'assets/{NS}/models/item/{art}.json', json.dumps(maker.model(NS), indent=1) + '\n')
+            if key == 'reclaimer':
+                # the desk's textures are animated (tools/desk_art.py): the same names, as strips of frames with a timing file
+                for name, (frames, meta) in desk_art.animated().items():
+                    write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(desk_art.strip(frames)))
+                    write(PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta', json.dumps(meta, indent=2) + '\n')
         else:
             write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
             write(PACK / f'assets/{NS}/models/item/{art}.json',
