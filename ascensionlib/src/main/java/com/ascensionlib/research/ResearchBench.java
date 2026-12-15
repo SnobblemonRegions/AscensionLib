@@ -50,8 +50,8 @@ public final class ResearchBench {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Bench");
     /** The key inside the library's custom data tag: the item's identity (never rename). */
     static final String KEY = "research_bench";
-    /** Benches one player may have placed at once. */
-    static final int MAX_PER_PLAYER = 4;
+    /** The word a landmark template's station list uses for a Bench (never rename). */
+    public static final String STATION_KIND = "research_bench";
     /** How often the Benches are refreshed, and how near a player must be for a Bench to be refreshed at all. */
     private static final int REFRESH_TICKS = 20;
     private static final double VIEW_DISTANCE = 48;
@@ -178,6 +178,7 @@ public final class ResearchBench {
 
     /** Why a Bench cannot be placed at {@code target}, or null. */
     private static String refusal(ServerPlayer player, ServerLevel level, ItemStack stack, BlockPos target, Direction face) {
+        if (!player.hasPermissions(2)) return "The Research Bench stands only at the Professor's facility now, placed by an operator.";
         if (!level.isInWorldBounds(target)) return "The Bench cannot go there.";
         var state = level.getBlockState(target);
         if (!state.canBeReplaced() || !level.getFluidState(target).isEmpty()) return "The Bench needs an empty, dry space.";
@@ -185,16 +186,13 @@ public final class ResearchBench {
         if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) return "The Bench needs solid ground under it.";
         if (!player.mayUseItemAt(target, face, stack) || !level.mayInteract(player, target)) return "You cannot build here.";
         if (!level.isUnobstructed(Blocks.BARRIER.defaultBlockState(), target, CollisionContext.of(player))) return "Something is in the way.";
-        int owned = 0;
-        for (var site : BenchSites.of(level.getServer()).all()) if (site.owner().equals(player.getUUID())) owned++;
-        if (owned >= MAX_PER_PLAYER) return "You already have " + MAX_PER_PLAYER + " Research Benches placed. Pick one up first.";
         return null;
     }
 
     private static void pickUp(ServerPlayer player, ServerLevel level, BenchSites.Site site) {
-        boolean operator = player.hasPermissions(2);
-        if (!site.owner().equals(player.getUUID()) && !operator) {
-            player.displayClientMessage(Component.literal("This Bench belongs to " + site.ownerName() + ".").withStyle(ChatFormatting.RED), true);
+        if (!player.hasPermissions(2)) {                                                       // Benches stay where they stand: only an operator moves one
+            player.displayClientMessage(Component.literal(site.landmark() ? "This Bench is part of the world." : "This Bench stays where it stands.")
+                    .withStyle(ChatFormatting.RED), true);
             return;
         }
         if (site.occupant() != null && !site.occupant().equals(player.getUUID()) && studyShows(site)) {
@@ -213,6 +211,26 @@ public final class ResearchBench {
         player.displayClientMessage(Component.literal("Research Bench picked up." + note).withStyle(ChatFormatting.AQUA), true);
     }
 
+    /** A Bench that is part of a landmark: a barrier with no owner, built by {@code /ascend admin build}. Any trainer may study at it (one study per capsule). */
+    public static void placeLandmark(ServerLevel level, BlockPos pos, float yaw) {
+        level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), 3);
+        var site = BenchSites.of(level.getServer()).add(level.dimension(), pos, com.ascensionlib.station.StationSites.LANDMARK_OWNER, "", yaw);
+        BenchDisplays.sync(level, pos, site.yaw(), look(site, System.currentTimeMillis()), level.getGameTime());
+    }
+
+    /** Removes the Benches inside {@code box} (a landmark being built again over itself); how many went. */
+    public static int clearIn(ServerLevel level, net.minecraft.world.level.levelgen.structure.BoundingBox box) {
+        var sites = BenchSites.of(level.getServer());
+        int n = 0;
+        for (var site : new ArrayList<>(sites.all())) {
+            if (!site.dimension().equals(level.dimension()) || !box.isInside(site.pos())) continue;
+            BenchDisplays.remove(level, site.pos());
+            sites.remove(site);
+            n++;
+        }
+        return n;
+    }
+
     // ---- what a Bench shows -------------------------------------------------------------------------------------------------------------------
 
     /** Whether the study a Bench shows is still running in the store. */
@@ -228,8 +246,9 @@ public final class ResearchBench {
         var store = AscensionApi.store().orElse(null);
         var study = site.occupant() == null || store == null ? null : store.researchStudy(site.occupant()).orElse(null);
         if (study == null || !study.pokemon().equals(site.occupantPokemon())) {
-            return new BenchDisplays.Look(BenchDisplays.Lamp.EMPTY, ItemStack.EMPTY, Component.literal("Research Bench").withStyle(ChatFormatting.AQUA)
-                    .append(Component.literal("\n" + site.ownerName() + "'s").withStyle(ChatFormatting.GRAY)));
+            var title = Component.literal("Research Bench").withStyle(ChatFormatting.AQUA);
+            return new BenchDisplays.Look(BenchDisplays.Lamp.EMPTY, ItemStack.EMPTY, site.landmark() ? title
+                    : title.append(Component.literal("\n" + site.ownerName() + "'s").withStyle(ChatFormatting.GRAY)));
         }
         boolean ready = study.finished(now);
         var label = Component.literal(FieldResearchRuntime.display(study.species())).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)

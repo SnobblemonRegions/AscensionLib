@@ -55,6 +55,9 @@ public final class BenchSites extends SavedData {
         public float yaw() { return yaw; }
         public ItemStack picture() { return picture; }
         public String key() { return BenchSites.key(dimension, pos); }
+
+        /** A Bench that is part of the world (the Professor's facility): no owner, so only an operator can pick it up. */
+        public boolean landmark() { return com.ascensionlib.station.StationSites.LANDMARK_OWNER.equals(owner); }
     }
 
     private final Map<String, Site> sites = new LinkedHashMap<>();

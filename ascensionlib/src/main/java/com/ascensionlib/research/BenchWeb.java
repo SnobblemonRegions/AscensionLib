@@ -213,7 +213,7 @@ public final class BenchWeb {
     static String where(net.minecraft.server.MinecraftServer server, UUID player) {
         var site = BenchSites.of(server).occupiedBy(player);
         if (site == null) return "";
-        String owner = site.owner().equals(player) || site.ownerName().isBlank() ? "your Bench" : site.ownerName() + "'s Bench";
+        String owner = site.landmark() ? "the Research Bench" : site.owner().equals(player) || site.ownerName().isBlank() ? "your Bench" : site.ownerName() + "'s Bench";
         String dimension = site.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) ? ""
                 : " in the " + site.dimension().location().getPath().replace('_', ' ');
         return owner + " at " + site.pos().getX() + ", " + site.pos().getY() + ", " + site.pos().getZ() + dimension;
