@@ -147,7 +147,7 @@ def hip_roof(v, x0, z0, x1, z1, y, mat, interior=True):
                 if not edge:
                     continue
                 if a == c or b == d:                                       # the ridge
-                    v.set(x, yy, zz, slab(mat, 'bottom') if False else mat + '_slab[type=bottom,waterlogged=false]')
+                    v.set(x, yy, zz, slab(mat, 'bottom'))
                     continue
                 corner = (x in (a, c)) and (zz in (b, d))
                 if corner:

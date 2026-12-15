@@ -1,0 +1,23 @@
+{
+ "size": [
+  41,
+  30,
+  46
+ ],
+ "anchor": [
+  20,
+  3,
+  45
+ ],
+ "stations": [
+  {
+   "kind": "reclaimer",
+   "pos": [
+    20,
+    4,
+    10
+   ],
+   "facing": "south"
+  }
+ ]
+}

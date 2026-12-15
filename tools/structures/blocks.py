@@ -133,6 +133,8 @@ def block_textures(state):
         return plain(t, GRASS)
     if short in ('moss_carpet',):
         return plain('moss_block')
+    if short.endswith('_carpet') and short != 'moss_carpet':
+        return plain(short[:-7] + '_wool')
     if short in ('azalea', 'flowering_azalea'):
         return plain(short + '_side')
     if short in ('water_cauldron', 'cauldron'):

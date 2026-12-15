@@ -159,3 +159,24 @@ blocks. Both are `data/ascensionlib/recipe/*.json` and are meant to be tuned.
 - Tested live with bots (`trade-bots/station-test.mjs`, 38 checks, through `/ascendteststation`): placing, the refusals, picking up, reclaiming
   (including the second confirm), 30 Altar plays without CobbleDollars, a ticket raising a Common to Rare, and a ticket put away. Not yet tested: the pages
   in a real client, and CobbleDollars prizes with CobbleDollars installed.
+
+## Landmarks (2026-12-15)
+
+**The Altar and the Professor's desk are operator-placed, and stand only at two generated landmarks.** The owner's direction: players reach these stations
+only at their designated places, not by crafting and placing them anywhere.
+
+- **The Jirachi Wishing Shrine** (`wishing_shrine`): an approach with two torii and lantern-lit path, a stepped embankment and stair up to a plaza with a
+  floating Jirachi statue on a stepped plinth, and a hall behind it with the Wager Altar on a dais.
+- **The Professor's research facility** (`professor_facility`): a forecourt with a signboard, an atrium with a verdigris copper dome that holds the Request
+  Desk on a dais before a cork notice wall, a west gallery (shelves, display cases, a map table) and an east wing of four empty bays for players' Research
+  Benches. The Bench stays craftable.
+- `/ascend admin build <shrine|facility> [turns 0..3]` (permission level 2) places a template with its entrance on the command's position (an operator's feet,
+  or `execute positioned ...`) and registers its stations. A repeat build over the same place replaces its stations rather than doubling them.
+- A landmark station has no owner (the nil UUID). Players can use it but cannot pick it up or place a new one; only an operator can remove one. The two station
+  recipes are gone (the pack builder deletes them), and `Stations.place` refuses a non-operator ("stands only at its own landmark now"). Stations players placed
+  before this stay and keep working, and only an operator can pick them up.
+- The templates are generated, not hand-built: `tools/structures/` (`shrine.py`, `facility.py`, with `vox.py` for the block grid, `nbt.py` for a
+  deterministic NBT writer and `preview.py` for a textured, lit ray-cast preview that needs no game client). They write
+  `data/ascensionlib/structure/<name>.nbt` and a `.stations.json` sidecar (size, anchor, stations). `LandmarkTemplatesTest` checks that each template is a 1.21.1
+  structure, the anchor is inside it and every listed station stands on a barrier block.
+

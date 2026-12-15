@@ -193,7 +193,7 @@ def render(scene, out, eye, target, fov=40.0, size=(900, 700), time='day', ortho
         rows = np.arange(n)
         cx, cy, cz = cell[:, 0], cell[:, 1], cell[:, 2]
         val = scene.occ[cx, cy, cz]
-        past = (t_enter >= t_plane[ids]) & (trans[ids] > 0)               # the ray has reached the ground plane before anything else
+        past = (t_enter > t_plane[ids] + 1e-3) & (trans[ids] > 0)               # the ray has reached the ground plane before anything else
         if past.any():
             sel = ids[past]
             hp = o[sel] + d[sel] * t_plane[sel, None]
