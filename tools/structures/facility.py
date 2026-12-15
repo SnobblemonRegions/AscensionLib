@@ -71,6 +71,7 @@ def build():
     courtyard(v)
     wings(v)
     atrium(v)
+    boards(v)
     foyer(v)
     v.connect()
     return v
@@ -371,6 +372,18 @@ def atrium(v):
             v.set(x, GY, z, 'minecraft:red_carpet')
 
 
+def boards(v):
+    """The Professor's two boards on the atrium's side walls: a black panel (5 wide, 3 tall) in a red frame, with a text display over each (ascensionlib research/ResearchBoard).
+    West shows the studies running on the server, east the top researchers; both are filled in live by the mod, so the panel itself is just dark glass."""
+    for x, kind, facing in ((CX - 9, 'research_board_studies', EAST), (CX + 9, 'research_board_leaders', WEST)):
+        for z in range(CZ - 3, CZ + 4):
+            for y in range(GY, GY + 5):
+                edge = z in (CZ - 3, CZ + 3) or y in (GY, GY + 4)
+                v.set(x, y, z, RED if edge else BLACK)
+        v.set(x, GY + 4, CZ, 'minecraft:red_concrete')
+        v.prop(kind, x, GY + 2, CZ, facing)
+
+
 def foyer(v):
     """The porch in front of the atrium's south opening: a red-roofed foyer with steps, two pillars and a sign."""
     cx = CX
@@ -408,7 +421,8 @@ def main():
         sc = preview.Scene(v, ground=GY)
         base = pathlib.Path('L:/claude-cobbleraids-work/tmp')
         views = {'fac_front': ((CX + 34, 22, 78), (CX, 8, 20), 50), 'fac_air': ((CX + 60, 56, 70), (CX, 6, 20), 48),
-                 'fac_atrium': ((CX, 6, 30), (CX, 4, 6), 70), 'fac_side': ((CX - 50, 14, 40), (CX, 6, 22), 50)}
+                 'fac_atrium': ((CX, 6, 30), (CX, 4, 6), 70), 'fac_side': ((CX - 50, 14, 40), (CX, 6, 22), 50),
+                 'fac_south': ((CX, 7, 10), (CX, 5, 27), 74), 'fac_east': ((CX - 8, 6, 17), (CX + 9, 5, 17), 80)}
         which = [a for a in sys.argv if a.startswith('--view=')]
         for name, (eye, tgt, fov) in views.items():
             if which and f'--view={name}' not in which:

@@ -80,6 +80,7 @@ public final class LandmarkCommands {
             var box = template.get().getBoundingBox(settings, origin);
             int cleared = clearStations(level, box) + com.ascensionlib.research.ResearchBench.clearIn(level, box);
             LandmarkProps.clear(level, box);
+            com.ascensionlib.research.ResearchBoard.clearIn(level, box);
             long started = System.nanoTime();
             if (!template.get().placeInWorld(level, origin, origin, settings, level.getRandom(), FLAGS)) {
                 source.sendFailure(Component.literal("Placing " + landmark.title + " failed."));
@@ -112,6 +113,13 @@ public final class LandmarkCommands {
             int props = 0;
             if (sidecar.has("props")) for (var entry : sidecar.getAsJsonArray("props")) {
                 var s = entry.getAsJsonObject();
+                if (com.ascensionlib.research.ResearchBoard.isBoard(s.get("kind").getAsString())) {                       // a wall board: its own system, not a model
+                    var q = s.getAsJsonArray("pos");
+                    BlockPos where = StructureTemplate.calculateRelativePosition(settings, new BlockPos(q.get(0).getAsInt(), q.get(1).getAsInt(), q.get(2).getAsInt())).offset(origin);
+                    com.ascensionlib.research.ResearchBoard.place(level, where, (yawOf(s.get("facing").getAsString()) + 90f * turns) % 360f, s.get("kind").getAsString());
+                    props++;
+                    continue;
+                }
                 var kind = LandmarkProps.Prop.of(s.get("kind").getAsString());
                 if (kind == null) {
                     LOG.warn("The {} template lists a prop of an unknown kind: {}", landmark.template, s);
