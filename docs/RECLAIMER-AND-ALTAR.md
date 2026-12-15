@@ -140,6 +140,12 @@ blocks. Both are `data/ascensionlib/recipe/*.json` and are meant to be tuned.
   model's own cubes, so the altar is darker under the cornice, behind the lanterns and where the bamboo meets its planters. The map records a hash of the geometry,
   and `altar_art.model()` stops with a message if the model changed since the last bake. `py -3 tools/altar_bake.py --preview out.png [yaw pitch [fov x y z]]`
   ray-casts the shipped model through its map and the atlas, as the game draws it, to look at the result without a client.
+- **Animation:** the faces that move are baked into a second texture, `wager_altar_glow.png`, an animated strip of 32 frames (3 ticks each: a 4.8 second loop;
+  its `.mcmeta` gives the frame size, 128x96, so the strip need not be square) while the rest stay in the static atlas. They are the lantern glass (it flickers, each
+  lantern on its own, dimmer is more amber), the incense embers (a faster, brighter flicker), the bowl gem (it pulses and a glint crosses it), and the star on the stele and the
+  crest on the altar's front (the star's glow breathes, and a glint sweeps the gold, the crest half a loop after the star). Every motion is a function of the loop's phase
+  that closes on itself, so there is no jump when it repeats. The ambient occlusion is computed once per face and reused by every frame. `--preview ... frame` draws any
+  frame of the loop, e.g. `py -3 tools/altar_bake.py --preview f16.png 330 25 16 8 11 8 16`.
 - `station/ReclaimerWeb` (now the Professor's Requests, docs/PROFESSOR-REQUESTS.md; first built as): the batch is checked whole before anything is paid (one refusal stops it), one Pokemon always stays in the party, loaned and
   studied Pokemon are held back, and a shiny, upgraded, promoted, fused or Unique Pokemon needs `confirm`. Payment first, removal second. The page sends
   its picks as `ids1`-`ids3` (a page argument holds at most 500 characters).

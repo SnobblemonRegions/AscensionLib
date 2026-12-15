@@ -156,7 +156,20 @@ def textures():
 
 def files():
     """Ready-made PNGs for the block textures: the bake's atlas."""
-    return {f'{NAME}_bake': BAKE_PNG.read_bytes()} if BAKE_PNG.exists() else {}
+    out = {f'{NAME}_bake': BAKE_PNG.read_bytes()} if BAKE_PNG.exists() else {}
+    if GLOW_PNG.exists():
+        out[f'{NAME}_glow'] = GLOW_PNG.read_bytes()
+    return out
+
+
+def mcmetas():
+    """The timing files of the animated textures: the glow strip's frames are as wide as the strip and as tall as the map says."""
+    if not BAKE_MAP.exists():
+        return {}
+    anim = json.loads(BAKE_MAP.read_text(encoding='utf-8')).get('animation')
+    if not anim:
+        return {}
+    return {f'{NAME}_glow': {'animation': {'frametime': anim['frametime'], 'width': anim['frame'][0], 'height': anim['frame'][1]}}}
 
 
 STALE = [f'{NAME}_art', f'{NAME}_palette']        # the first version's textures, which the pack no longer ships
@@ -174,6 +187,7 @@ BLOCKBENCH = pathlib.Path(__file__).resolve().parent.parent / 'art' / 'blockbenc
 EXPORT = BLOCKBENCH / f'{NAME}.json'
 BAKE_PNG = BLOCKBENCH / f'{NAME}_bake.png'
 BAKE_MAP = BLOCKBENCH / f'{NAME}_bake.json'
+GLOW_PNG = BLOCKBENCH / f'{NAME}_glow.png'       # the animated strip of the parts that move
 
 
 def geometry_hash(elements):
@@ -201,9 +215,14 @@ def model(ns='ascensionlib'):
     for element in data['elements']:
         for face, uv in baked['faces'].get(element['name'], {}).items():
             element['faces'][face] = {'uv': uv, 'texture': '#bake'}
+    for element in data['elements']:
+        for face, uv in baked.get('animated_faces', {}).get(element['name'], {}).items():
+            element['faces'][face] = {'uv': uv, 'texture': '#glow'}
     used = {spec['texture'][1:] for element in data['elements'] for spec in element['faces'].values()}
     data['textures'] = {k: v for k, v in data['textures'].items() if k in used or k == 'particle'}
     data['textures']['bake'] = f'{ns}:block/{NAME}_bake'
+    if baked.get('animated_faces'):
+        data['textures']['glow'] = f'{ns}:block/{NAME}_glow'
     if 'particle' in data['textures']:
         data['textures']['particle'] = data['textures']['bake']
     return data
@@ -215,6 +234,8 @@ if __name__ == '__main__':
     for name, grid in textures().items():
         (out / f'{name}.png').write_bytes(pixel_art.png_bytes(grid))
     (out / f'{NAME}.json').write_text(json.dumps(model(), indent=1), encoding='utf-8')
-    if BAKE_PNG.exists():
-        (out / BAKE_PNG.name).write_bytes(BAKE_PNG.read_bytes())
+    for name, data in files().items():
+        (out / f'{name}.png').write_bytes(data)
+    for name, meta in mcmetas().items():
+        (out / f'{name}.png.mcmeta').write_text(json.dumps(meta, indent=2), encoding='utf-8')
     print('wrote', NAME, len(model()['elements']), 'elements')
