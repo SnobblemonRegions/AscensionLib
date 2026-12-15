@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.2+fabric (2026-12-15)
+
+### Added
+- **Study alerts.** A trainer is told when a Bench study finishes: a chat line naming the Bench to collect at, an action-bar line and a soft chime, the moment it ends.
+  If it ended while they were away, the alert comes a few seconds after they log in; logging in during a study says how much time is left. One alert per study,
+  nothing once it is collected or recalled.
+
 ## 1.18.1+fabric (2026-12-15)
 
 ### Changed

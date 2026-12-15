@@ -84,7 +84,7 @@ A Polymer block (optional dependency, like the Reclaimer and Altar) that opens a
 a lock in one store transaction; the real Pokemon stays in the party/PC, locked from battle, trade, release, fusion, the Reclaimer, auction
 listing and crafting, and can be recalled at any time (a recalled study pays nothing: follow-up decision 3).
 The capsule shows a **display copy**: a client-rendered Pokemon entity with no AI, not saved with the chunk, not catchable or battleable,
-removed when the study ends or the chunk unloads. One study per player at a time at launch. Finished studies wait; no reminders.
+removed when the study ends or the chunk unloads. One study per player at a time at launch. Finished studies wait for collection; since 1.18.2 the trainer is told once when one ends (`ResearchAlerts`).
 Recipe: Laboratory Terminal items (Up-Grade, Dubious Disc, Electirizer) plus vanilla parts, crafted on a page (vanilla recipes cannot use
 custom-data items; Cobblemon's items are registered items, so a server recipe may work: check).
 
@@ -437,3 +437,9 @@ As built:
 Benches are operator-placed at the Professor's facility (1.18.0) and a standard study lasts 8 hours, so a capsule no longer refuses a second study: `BenchSites.Site` keeps a list of `Occupant`s
 (player, Pokemon, picture) and `ResearchBench.look` shows one at a time, `TURN_MILLIS` (6 s) each, with an "n of m studies" line. One study per trainer is still enforced by the store (`PLAYER_BUSY`);
 the Bench only decides what the capsule shows. Worlds saved with the single-occupant format load it as a list of one (`SharedBenchTest`).
+
+## Study alerts (1.18.2)
+
+`ResearchAlerts` keeps, in memory, the end time of each online trainer's study (set when it starts and at login, dropped on collect, recall and disconnect). A check every second
+sends one chat line, one action-bar line and a chime once the end has passed; the store is asked only then, to be sure the study is still the same. A login holds the first line back four
+seconds so it is not lost among the join messages. Bot test `trade-bots/bench-alert-test.mjs` (13 checks; it moves the study's `ends_at` in `progression.db`).

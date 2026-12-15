@@ -51,6 +51,7 @@ public final class FieldResearchRuntime {
         ResearchSerums.register();
         ResearchBeacon.register();
         ResearchBench.register();
+        ResearchAlerts.register();
         BenchWeb.register();
         // the Reclaimer and the Wager Altar, and the Altar's capture tickets (docs/RECLAIMER-AND-ALTAR.md)
         com.ascensionlib.station.Stations.register();
@@ -219,7 +220,9 @@ public final class FieldResearchRuntime {
         store.startResearchStudy(UUID.randomUUID(), player.getUUID(), ResearchCatalog.get(), kind, pokemon.getUuid(),
                 speciesOf(pokemon), zoneTier, job);
         ResearchLocks.lock(pokemon.getUuid());
-        return store.researchStudy(player.getUUID()).orElseThrow();
+        var started = store.researchStudy(player.getUUID()).orElseThrow();
+        ResearchAlerts.track(started);
+        return started;
     }
 
     /** What collecting did. */
