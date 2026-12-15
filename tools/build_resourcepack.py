@@ -39,9 +39,6 @@ _spec_affix.loader.exec_module(affix_art)
 _spec_dome = importlib.util.spec_from_file_location('dome_art', pathlib.Path(__file__).resolve().parent / 'dome_art.py')
 dome_art = importlib.util.module_from_spec(_spec_dome)
 _spec_dome.loader.exec_module(dome_art)
-_spec_desk = importlib.util.spec_from_file_location('desk_art', pathlib.Path(__file__).resolve().parent / 'desk_art.py')
-desk_art = importlib.util.module_from_spec(_spec_desk)
-_spec_desk.loader.exec_module(desk_art)
 _spec_bench = importlib.util.spec_from_file_location('bench_art', pathlib.Path(__file__).resolve().parent / 'bench_art.py')
 bench_art = importlib.util.module_from_spec(_spec_bench)
 _spec_bench.loader.exec_module(bench_art)
@@ -74,12 +71,10 @@ def component_text(text, color):
     return json.dumps({'text': text, 'color': color, 'italic': False}, separators=(',', ':'))
 
 
-# The stations' recipes: (pattern, key). The Request Desk is paper, a book and a lantern on a desk; the Altar is obsidian under an enchanting
+# The stations' recipes: (pattern, key). The Reclaimer is iron around a hopper, a composter and redstone; the Altar is obsidian under an enchanting
 # table between two gold blocks. Drafts: tune them here and rebuild.
 STATION_RECIPES = {
-    # the Professor's Request Desk: paper, a book and a lantern on a spruce top over dark oak legs
-    'reclaimer': (['PBL', 'SSS', 'D D'], {'P': 'minecraft:paper', 'B': 'minecraft:book', 'L': 'minecraft:lantern', 'S': 'minecraft:spruce_slab',
-                                          'D': 'minecraft:dark_oak_log'}),
+    'reclaimer': (['IHI', 'ICI', 'IRI'], {'I': 'minecraft:iron_ingot', 'H': 'minecraft:hopper', 'C': 'minecraft:composter', 'R': 'minecraft:redstone'}),
     'altar': (['GEG', 'OOO', 'OOO'], {'G': 'minecraft:gold_block', 'E': 'minecraft:enchanting_table', 'O': 'minecraft:obsidian'}),
 }
 
@@ -122,12 +117,12 @@ def main():
                           ('altar', 'wager_altar', 'wager_altar')):
         tool = DESIGN[key]
         image = icon_png(art)
+        write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
         write(ICONS / f'{art}.png', image)
-        if key in ('reclaimer', 'bench'):
-            # the Professor's Request Desk (tools/desk_art.py) and the Research Bench (tools/bench_art.py) are 3D models: the item shows the model,
-            # and the placed station draws it with one display of the item (station/StationDisplays, research/BenchDisplays). Their own textures
-            # sit with the block textures; the wood and the copper are vanilla's.
-            maker = desk_art if key == 'reclaimer' else bench_art
+        if key == 'bench':
+            # the Research Bench (tools/bench_art.py) is a 3D model: the item shows the model, and the placed station draws it with one display
+            # of the item (research/BenchDisplays). Its own textures sit with the block textures; the copper is vanilla's.
+            maker = bench_art
             (PACK / f'assets/{NS}/textures/item/{art}.png').unlink(missing_ok=True)
             for name, grid in maker.textures().items():
                 write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
