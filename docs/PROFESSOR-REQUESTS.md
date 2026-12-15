@@ -109,6 +109,17 @@ its pinned cards (tier inks as on the page), the clipboard form, and a palette o
 desk is built from vanilla block displays in the same layout. `StationDisplays.sync` removes whichever parts the current look does not use, so
 adding or removing Polymer heals every placed desk.
 
+The desk is always animated (servers with the resource pack), with animated textures, as the Research Bench is: Java block models cannot move
+parts. It has no per-station state to show, so it needs no model numbers and no code; the three textures keep their names and
+`tools/desk_art.py` `animated()` writes them as strips of frames with a timing file (`build_resourcepack.py` copies them in):
+- **The lamp** breathes: the glow swatch and the green of the shade (green glass with the bulb behind it) brighten and dim together in a 7.2 second
+  loop, with two flickers.
+- **The Poke Ball's button** gives a red double heartbeat near the end of that loop. It has a swatch of its own (`pulse`).
+- **The corkboard**: pins catch the light in turn, and about every 28 seconds a fresh request card is pinned in the empty corner, stays a few
+  seconds and is taken down.
+- **The clipboard**: a pen writes a third entry in the form, ticks it and initials it, then a fresh page turns over.
+Palette swatches stay flat where parts overlap, so the animation never makes a z-fight show. The rest frame of each texture is `textures()`.
+
 To change the model, open the `.bbmodel` in Blockbench, edit it, save it and export it over `art/blockbench/professor_desk.json` (File > Export >
 Export Block/Item Model, Java format 1.9 - 1.21.5), then run `python -I tools/build_resourcepack.py`. Check it for z-fighting with
 `python -I tools/model_zfight.py art/blockbench/professor_desk.json tools/desk_art.py`: it reports only overlaps that can show, and the faces that are
