@@ -101,15 +101,21 @@ Professor's Partner in 90 days.
 ## The desk
 
 Players know the station as the Professor's Request Desk; its id, tag key (`reclaimer`) and model number (8121) are unchanged. With Polymer's
-resource pack installed, the station is one item display of its own item in mode `none`, drawing the 3D model from `tools/desk_art.py`
-(the model's 16 texels fill the block from its floor; the corkboard rises to 1.7 blocks, so the name floats at 1.85). The model mixes vanilla
+resource pack installed, the station is one item display of its own item in mode `none`, drawing the 3D model made in Blockbench
+(`art/blockbench/professor_desk.bbmodel`, exported to `professor_desk.json`; 138 cubes in groups: furniture, corkboard, clipboard, stamp, pokeball,
+lamp, books, props) (the model's 16 texels fill the block from its floor; the corkboard rises to 1.7 blocks, so the name floats at 1.85). The model mixes vanilla
 `dark_oak_planks`, `spruce_planks` and `stripped_dark_oak_log` with three textures of ours under `textures/block/professor_desk_*`: the cork with
 its pinned cards (tier inks as on the page), the clipboard form, and a palette of shaded swatches the small parts sample. Without Polymer the
 desk is built from vanilla block displays in the same layout. `StationDisplays.sync` removes whichever parts the current look does not use, so
 adding or removing Polymer heals every placed desk.
 
-Look at the model without a client: `python -I tools/desk_art.py <dir>`, copy `tools/desk_preview.html` there with `vanilla/<name>.png` taken
-from a client jar, serve the folder and open `desk_preview.html?model=professor_desk.json`.
+To change the model, open the `.bbmodel` in Blockbench, edit it, save it and export it over `art/blockbench/professor_desk.json` (File > Export >
+Export Block/Item Model, Java format 1.9 - 1.21.5), then run `python -I tools/build_resourcepack.py`. Check it for z-fighting with
+`python -I tools/model_zfight.py art/blockbench/professor_desk.json tools/desk_art.py`: it reports only overlaps that can show, and the faces that are
+hidden against a neighbour and can be culled.
+
+Look at the model without Blockbench or a client: `python -I tools/desk_art.py <dir>`, copy `tools/desk_preview.html` there with `vanilla/<name>.png`
+taken from a client jar, serve the folder and open `desk_preview.html?model=professor_desk.json`.
 
 ## Code
 
