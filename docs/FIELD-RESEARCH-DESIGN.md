@@ -451,3 +451,11 @@ Kinds: `research_board_studies` (studies from the Bench sites' occupants, re-che
 The facility template lists them as props; the landmark builder hands those kinds to `ResearchBoard.place` and clears them before a rebuild. A board is only refreshed when a player is within 32 blocks,
 and only rewritten when its text changed. Bot test `trade-bots/bench-board-test.mjs` (12 checks). Not built yet: the daily Professor's goal.
 
+## Study lengths (1.20.0)
+
+`BenchStudies.Kind` is now QUICK (20 min, +3), FIELD (2 h, +5, 20 dust), STANDARD (8 h, +10), OVERNIGHT (14 h, +15, 60 dust) and ANALYSIS. Points per hour fall with length (9, 2.5, 1.25, ~1.07), so a Bench you tend
+is best used on Quick studies and the long ones reward leaving. The dust fee (`Kind.dustFee`, 20 and 60 so that an Overnight study costs about a Floor serum) is debited inside `startResearchStudy`'s transaction
+(`NEEDS_DUST:<n>` from `FieldResearchRuntime.start` when the wallet is short; carried vouchers are deposited first); a refused start takes nothing, and a recall refunds nothing. The page data carries each kind's `fee` and the party
+choices say "Needs N Resonance Dust" when unaffordable. Sim (`-PsimResearch=true -PsimStudyLengths=true`, 90 days, 250 players): level 4 median day 20 (was 21), 5.4 families at level 4 at the end (was 4.4),
+28.5 dust a researcher a day in fees. The Bench page (`bench.html`, SnobbleGUIOverhaul #74) shows a length selector and, per Pokemon, a Study key for the chosen length and an Analyse key.
+

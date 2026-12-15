@@ -267,7 +267,9 @@ public final class ResearchBench {
     static String kindName(BenchStudies.Kind kind) {
         return switch (kind) {
             case QUICK -> "Quick";
+            case FIELD -> "Field";
             case STANDARD -> "Standard";
+            case OVERNIGHT -> "Overnight";
             case ANALYSIS -> "Analysis";
         };
     }

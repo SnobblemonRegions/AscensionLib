@@ -121,7 +121,7 @@ public final class ResearchCommands {
                             return 1;
                         }))))
                 .then(Commands.literal("study").then(Commands.argument("kind", StringArgumentType.word())
-                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(new String[] {"quick", "standard", "analysis"}, builder))
+                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(new String[] {"quick", "field", "standard", "overnight", "analysis"}, builder))
                         .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
                                 .executes(ctx -> study(ctx.getSource(), StringArgumentType.getString(ctx, "kind"), IntegerArgumentType.getInteger(ctx, "slot"))))))
                 .then(Commands.literal("collect").executes(ctx -> collect(ctx.getSource())))

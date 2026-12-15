@@ -172,6 +172,9 @@ public final class SimReport {
                 r.check() == null ? "every meter, share and limit held" : r.check()));
         md.append(String.format(Locale.ROOT, "Studies: %d overnight, %d quick, %d Boss Sample analyses; %d raid grants, %d labs; %d points wasted on full shares.%n",
                 s.standardStudies, s.quickStudies, s.analyses, s.raidGrants, s.labGrants, s.wasted));
+        if (sim.studyLengths())
+            md.append(String.format(Locale.ROOT, "Study lengths on: %d Field and %d Overnight studies, **%.1f dust a researcher a day** paid in study fees.%n",
+                    s.fieldStudies, s.overnightStudies, s.studyDust / perDay));
         md.append(String.format(Locale.ROOT, "Serums crafted: %d Floor, %d Focus, %d Prime (%.2f a researcher a day).%n", s.crafted[0], s.crafted[1], s.crafted[2],
                 (s.crafted[0] + s.crafted[1] + s.crafted[2]) / perDay));
         md.append(String.format(Locale.ROOT, "Spent per researcher per day: %.0f dust, %.2f facets, %.3f Tower Marks; %d Boss Samples used.%n",

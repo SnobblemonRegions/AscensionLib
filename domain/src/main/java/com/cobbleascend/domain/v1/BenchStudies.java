@@ -29,18 +29,30 @@ public final class BenchStudies {
 
     /** The kinds of study. Points come from {@link FieldResearch.Source}; an analysis pays boss research instead. */
     public enum Kind {
-        QUICK(20L * 60_000, 20L * 60_000, FieldResearch.Source.BENCH_QUICK.points),
-        STANDARD(8L * 3_600_000, 6L * 3_600_000, FieldResearch.Source.BENCH_STANDARD.points),
-        ANALYSIS(20L * 60_000, 20L * 60_000, 0);
+        QUICK(20L * 60_000, 20L * 60_000, FieldResearch.Source.BENCH_QUICK.points, 0),
+        /** A couple of hours: for a trainer who will be back after a battle or a build session. Costs a little dust to start. */
+        FIELD(2L * 3_600_000, 90L * 60_000, FieldResearch.Source.BENCH_FIELD.points, 20),
+        STANDARD(8L * 3_600_000, 6L * 3_600_000, FieldResearch.Source.BENCH_STANDARD.points, 0),
+        /** Left running overnight. Pays the most in one study and the least per hour; costs dust to start. */
+        OVERNIGHT(14L * 3_600_000, 10L * 3_600_000, FieldResearch.Source.BENCH_OVERNIGHT.points, 60),
+        ANALYSIS(20L * 60_000, 20L * 60_000, 0, 0);
 
         /** How long the study takes, and how long for a Pokemon caught in a Laboratory. */
         public final long durationMillis, labDurationMillis;
         public final int points;
+        /** Resonance Dust taken from the wallet when the study starts (a sink; a recall does not give it back). */
+        public final int dustFee;
 
-        Kind(long durationMillis, long labDurationMillis, int points) {
+        Kind(long durationMillis, long labDurationMillis, int points, int dustFee) {
             this.durationMillis = durationMillis;
             this.labDurationMillis = labDurationMillis;
             this.points = points;
+            this.dustFee = dustFee;
+        }
+
+        /** The wallet price of starting this study (empty for the free ones). */
+        public java.util.Map<MaterialId, Long> fee() {
+            return dustFee == 0 ? java.util.Map.of() : java.util.Map.of(MaterialId.RESONANCE_DUST, (long) dustFee);
         }
 
         public long durationFor(int zoneTier) { return zoneTier >= LAB_TIER ? labDurationMillis : durationMillis; }
