@@ -166,7 +166,7 @@ blocks. Both are `data/ascensionlib/recipe/*.json` and are meant to be tuned.
 only at their designated places, not by crafting and placing them anywhere.
 
 - **The Jirachi Wishing Shrine** (`wishing_shrine`): an approach with two torii and lantern-lit path, a stepped embankment and stair up to a plaza with a
-  floating Jirachi statue on a stepped plinth, and a hall behind it with the Wager Altar on a dais.
+  Jirachi statue (a Blockbench model drawn by a scaled item display, model number 8301, floating over a stepped plinth; vanilla block displays when the server sends no pack), and a hall behind it with the Wager Altar on a dais.
 - **The Professor's research facility** (`professor_facility`): a forecourt, an atrium under a Poke Ball dome (red shell, black seam, white button) with a Poke Ball in its floor, which holds the Request
   Desk on a dais before a cork notice wall, a west gallery (shelves, display cases, a map table) and an east wing of four empty bays for players' Research
   Benches. The Bench stays craftable.

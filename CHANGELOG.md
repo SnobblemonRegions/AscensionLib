@@ -1,10 +1,17 @@
 # Changelog
 
+## 1.17.1+fabric (2026-12-15)
+
+### Changed
+- **The Jirachi statue looks like Jirachi.** Remodelled in Blockbench after the anime: a small white body, a big white face with large dark eyes, teal tear marks
+  and a little open mouth, a yellow star hood with a pointed top, long flat flaps that sweep out to the sides, three teal wish strips and four wish sparkles.
+  The gold hands, gold belly plate and blue strips are gone. Same model number (8301) and the same placement; the vanilla-block fallback was redrawn to match.
+
 ## 1.17.0+fabric (2026-12-15)
 
 ### Changed
 - **The Jirachi statue is a Blockbench model, not a block statue.** It is one item display of a model made in Blockbench (`art/blockbench/jirachi_statue.bbmodel`):
-  a pearl cone body that floats point-down, a wide head with closed eyes and blush, a three-pointed star crown, swept side points hung with blue wish tags, gold
+  a small white body, a wide head with closed eyes and blush, a three-pointed star crown, swept side points hung with blue wish tags, gold
   hands, a gold-framed glowing third eye on its belly and four wish sparkles. It has baked texture and shading like the desk and the altar, and it stands over the
   plinth at about five and a half blocks tall. Servers without the resource pack get a small statue of vanilla block displays in its place. `/ascend admin build
   shrine` places it with the rest of the shrine and replaces it on a rebuild. New model number 8301 (the knowledge book), frozen like the others.
