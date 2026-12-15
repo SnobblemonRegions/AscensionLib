@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.2+fabric (2026-12-15)
+
+### Changed
+- **The Jirachi statue has legs:** two stubby legs with little feet that turn forward, in place of the pointed tip below the body (the vanilla-block fallback too).
+
 ## 1.17.1+fabric (2026-12-15)
 
 ### Changed
