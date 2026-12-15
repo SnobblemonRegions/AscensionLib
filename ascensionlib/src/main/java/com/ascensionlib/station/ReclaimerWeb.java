@@ -157,7 +157,7 @@ public final class ReclaimerWeb {
     // ---- the species a request may name -----------------------------------------------------------------------------------------------------
 
     /** Species that spawn in the wild, have a research family, and are not Legendary, Mythical, Ultra Beasts or Paradox. Built once species load. */
-    static List<ProfessorRequests.SpeciesInfo> pool() {
+    public static List<ProfessorRequests.SpeciesInfo> pool() {
         var have = pool;
         if (have != null && !have.isEmpty()) return have;
         var catalog = ResearchCatalog.get();

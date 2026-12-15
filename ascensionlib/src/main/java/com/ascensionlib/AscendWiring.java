@@ -145,6 +145,8 @@ final class AscendWiring {
             if (serumCatchTest != null) dispatcher.register(serumCatchTest);
             var benchTest = com.ascensionlib.research.BenchTestCommand.node();
             if (benchTest != null) dispatcher.register(benchTest);
+            var goalTest = com.ascensionlib.research.GoalTestCommand.node();
+            if (goalTest != null) dispatcher.register(goalTest);
             var beaconTest = com.ascensionlib.research.BeaconTestCommand.node();
             if (beaconTest != null) dispatcher.register(beaconTest);
             var stationTest = com.ascensionlib.station.StationTestCommand.node();

@@ -51,10 +51,10 @@ public final class ResearchBoard {
     private static final int REFRESH_TICKS = 100;
     private static final double VIEW_DISTANCE = 32;
     /** Rows a board lists, and the longest name it prints. */
-    static final int ROWS = 7;
+    static final int ROWS = 7, STUDY_ROWS = 5;
     static final int NAME_CHARS = 12;
-    /** The display's centre is half a block above the middle block's floor, that is the panel's centre. */
-    private static final float RISE = 0.5f;
+    /** The display's centre is a block above the floor of the panel's second block, that is the centre of a four-block panel. */
+    private static final float RISE = 1.0f;
     private static int ticks;
 
     private ResearchBoard() {}
@@ -187,15 +187,29 @@ public final class ResearchBoard {
         for (var site : BenchSites.of(server).all())
             for (var o : site.occupants()) if (seen.add(o.player())) store.researchStudy(o.player()).filter(s -> s.pokemon().equals(o.pokemon())).ifPresent(rows::add);
         rows.sort(Comparator.comparingLong(com.cobbleascend.domain.v1.BenchStudies.Study::endsMillis));      // the soonest to finish first
-        if (rows.isEmpty()) return out.append(Component.literal("\nNo studies right now.\nStart one at a Bench.").withStyle(ChatFormatting.GRAY));
-        for (int i = 0; i < Math.min(ROWS, rows.size()); i++) {
+        if (rows.isEmpty()) return goal(out.append(Component.literal("\nNo studies right now.\nStart one at a Bench.").withStyle(ChatFormatting.GRAY)), now);
+        for (int i = 0; i < Math.min(STUDY_ROWS, rows.size()); i++) {
             var s = rows.get(i);
             out.append(Component.literal("\n" + shortName(nameOf(server, s.player())) + " ").withStyle(ChatFormatting.WHITE))
                     .append(Component.literal(FieldResearchRuntime.display(s.species()) + " ").withStyle(ChatFormatting.AQUA))
                     .append(s.finished(now) ? Component.literal("READY").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
                             : Component.literal(ResearchBench.clock(s.remainingMillis(now))).withStyle(ChatFormatting.YELLOW));
         }
-        if (rows.size() > ROWS) out.append(Component.literal("\n+" + (rows.size() - ROWS) + " more").withStyle(ChatFormatting.DARK_GRAY));
+        if (rows.size() > STUDY_ROWS) out.append(Component.literal("\n+" + (rows.size() - STUDY_ROWS) + " more").withStyle(ChatFormatting.DARK_GRAY));
+        return goal(out, now);
+    }
+
+    /** The day's goal under the studies: a progress line, the spotlight and the prize or the boost. */
+    private static Component goal(MutableComponent out, long now) {
+        var goal = ResearchGoal.current();
+        if (goal == null) return out;
+        var lines = ResearchGoal.lines(goal, now);
+        out.append(Component.literal("\n"));
+        for (int i = 0; i < lines.size(); i++) {
+            var style = i == 0 ? (goal.complete() ? ChatFormatting.GREEN : ChatFormatting.AQUA) : i == 1 ? ChatFormatting.GOLD
+                    : goal.boostActive(now) ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY;
+            out.append(Component.literal("\n" + lines.get(i)).withStyle(style));
+        }
         return out;
     }
 
@@ -274,11 +288,11 @@ public final class ResearchBoard {
         tag.putString("billboard", "fixed");
         tag.putString("alignment", "center");
         tag.putInt("background", 0);
-        tag.putInt("line_width", 160);
+        tag.putInt("line_width", 200);
         tag.putFloat("view_range", 0.5f);
         var scale = new CompoundTag();
         scale.put("translation", floats(0f, 0f, 0f));
-        scale.put("scale", floats(1.15f, 1.15f, 1.15f));
+        scale.put("scale", floats(1.0f, 1.0f, 1.0f));
         scale.put("left_rotation", floats(0f, 0f, 0f, 1f));
         scale.put("right_rotation", floats(0f, 0f, 0f, 1f));
         tag.put("transformation", scale);

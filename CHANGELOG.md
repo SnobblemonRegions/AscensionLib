@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.21.0+fabric (2026-12-15)
+
+### Added
+- **The Professor's daily goal.** Every study a trainer collects adds to one server-wide target for the UTC day (3 for each trainer who collected a study yesterday, at least 15). Each day a different
+  family is in the spotlight and its studies count double; one trainer can add at most 6 studies a day, so a goal needs company. When the target fills, the family with the most studies that day gets a
+  boost: wild Pokemon of that family are 3 times as likely to be shiny for the next 24 hours, announced to everyone. See it on the facility's studies board or with `/ascend research goal`.
+- The facility's boards are taller (four blocks) to fit the goal; rebuild the facility (`/ascend admin build facility`) to get the new boards.
+
 ## 1.20.0+fabric (2026-12-15)
 
 ### Added

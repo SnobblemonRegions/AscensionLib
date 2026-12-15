@@ -449,7 +449,7 @@ seconds so it is not lost among the join messages. Bot test `trade-bots/bench-al
 `ResearchBoard` keeps a list of boards in the world (`ascensionlib_boards.dat`: dimension, position, facing, kind) and one text display per board, spawned half a block off a black panel.
 Kinds: `research_board_studies` (studies from the Bench sites' occupants, re-checked against the store) and `research_board_leaders` (`ProgressionStore.researchLeaders`, summed over species).
 The facility template lists them as props; the landmark builder hands those kinds to `ResearchBoard.place` and clears them before a rebuild. A board is only refreshed when a player is within 32 blocks,
-and only rewritten when its text changed. Bot test `trade-bots/bench-board-test.mjs` (12 checks). Not built yet: the daily Professor's goal.
+and only rewritten when its text changed. Bot test `trade-bots/bench-board-test.mjs` (12 checks). The goal is on the studies board (see Daily goal).
 
 ## Study lengths (1.20.0)
 
@@ -458,4 +458,16 @@ is best used on Quick studies and the long ones reward leaving. The dust fee (`K
 (`NEEDS_DUST:<n>` from `FieldResearchRuntime.start` when the wallet is short; carried vouchers are deposited first); a refused start takes nothing, and a recall refunds nothing. The page data carries each kind's `fee` and the party
 choices say "Needs N Resonance Dust" when unaffordable. Sim (`-PsimResearch=true -PsimStudyLengths=true`, 90 days, 250 players): level 4 median day 20 (was 21), 5.4 families at level 4 at the end (was 4.4),
 28.5 dust a researcher a day in fees. The Bench page (`bench.html`, SnobbleGUIOverhaul #74) shows a length selector and, per Pokemon, a Study key for the chosen length and an Analyse key.
+
+
+
+## Daily goal (1.21.0)
+
+Owner choices (2026-12-15): a server-wide target with a daily family spotlight that counts double; the prize is a boosted shiny chance on the most researched family. Rules in `domain DailyGoal`: target = 3 x the trainers
+who collected a study yesterday (15 to 150), spotlight chosen from the families that can spawn in the wild by a hash of the UTC day, one trainer adds at most 6 collected studies a day, a spotlight study counts 2.
+The store (`research_goal_days|players|families`) counts inside the study's own collect transaction (so once per study); the study that fills the goal picks the leading family (ties to the spotlight, then by id) and
+sets `boost_until` 24 h on. `ResearchGoal` keeps the state in memory (refreshed every 10 s and after each collect), announces a filled goal once (`claimGoalAnnouncement`) and, on each wild `POKEMON_ENTITY_SPAWN`, gives a
+not-yet-shiny wild Pokemon of the boosted family an extra roll of (3 - 1)/shinyRate, so the total odds are 3x. The studies board shows progress, spotlight and prize or boost; `/ascend research goal` says the same.
+Test seam `/ascendtestgoal state|roll <species> <count> <baseRate>` (testResearch only); bot test `trade-bots/bench-goal-test.mjs` (25 checks). Choices worth revisiting once the server has played with it:
+the 24 h length (not "until midnight"), the factor 3, and the per-trainer cap.
 

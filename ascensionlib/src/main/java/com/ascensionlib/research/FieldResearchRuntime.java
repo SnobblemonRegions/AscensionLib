@@ -53,6 +53,7 @@ public final class FieldResearchRuntime {
         ResearchBench.register();
         ResearchAlerts.register();
         ResearchBoard.register();
+        ResearchGoal.register();
         BenchWeb.register();
         // the Reclaimer and the Wager Altar, and the Altar's capture tickets (docs/RECLAIMER-AND-ALTAR.md)
         com.ascensionlib.station.Stations.register();
@@ -252,6 +253,11 @@ public final class FieldResearchRuntime {
                 : store.researchLedger(player.getUUID()).pointsOf(catalog, study.species());
         boolean first = untouched(store, player.getUUID());
         store.collectResearchStudy(player.getUUID(), catalog);
+        try {
+            ResearchGoal.refresh(player.server);                                           // the study may have filled the Professor's goal: announce it now, not in ten seconds
+        } catch (RuntimeException failure) {
+            LOG.warn("Could not refresh the daily goal after a collect", failure);
+        }
         ResearchLocks.unlock(study.pokemon());
         ResearchBench.vacate(player.server, player.getUUID());
         if (first && !untouched(store, player.getUUID())) welcome(player.getUUID());
