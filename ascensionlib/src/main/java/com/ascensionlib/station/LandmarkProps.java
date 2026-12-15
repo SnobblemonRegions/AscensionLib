@@ -17,7 +17,7 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * The model entities of a landmark (the sidecar's {@code props}): things a structure template cannot hold because they are not blocks. The Wishing Shrine's
- * Jirachi statue is the first: a Blockbench model (tools/jirachi_art.py) drawn by one scaled item display of a knowledge book with
+ * Jirachi statue is the first: a Blockbench model after the anime Jirachi (tools/jirachi_art.py: white body, yellow star hood, flat flaps, teal wish strips) drawn by one scaled item display of a knowledge book with
  * {@link ItemModelOverrides#STATUE_MODEL}, floating over the plinth. When the server sends no resource pack the same spot gets a small statue of
  * vanilla block displays instead. Props belong to no station, so they are tagged apart from {@link StationDisplays} parts; building a landmark again
  * over itself removes the old ones first ({@link #clear}).
@@ -28,19 +28,22 @@ final class LandmarkProps {
     /** A prop kind: its sidecar word, the size the model is drawn at (blocks per model block), how far it floats above its cell, and its vanilla fallback. */
     enum Prop {
         JIRACHI("jirachi", 5.5f, 1.2f, List.of(
-                // the statue in vanilla blocks, about the model's proportions: a cone body, a wide head, a gold crown, a glowing third eye
+                // the statue in vanilla blocks, about the model's proportions: a small white body, a big white head under a yellow hood with a pointed top,
+                // flat yellow flaps to the sides, big dark eyes and two teal strips
                 new StationDisplays.Part("body_tip", "minecraft:smooth_quartz", -0.35f, 0f, -0.35f, 0.7f, 0.8f, 0.7f, false),
-                new StationDisplays.Part("body_mid", "minecraft:quartz_block", -0.75f, 0.8f, -0.7f, 1.5f, 0.9f, 1.4f, false),
-                new StationDisplays.Part("body_top", "minecraft:quartz_block", -1.15f, 1.7f, -1.05f, 2.3f, 1.2f, 2.1f, false),
-                new StationDisplays.Part("head", "minecraft:quartz_block", -1.7f, 2.9f, -1.4f, 3.4f, 1.5f, 2.8f, false),
-                new StationDisplays.Part("crown", "minecraft:gold_block", -0.45f, 4.4f, -0.45f, 0.9f, 1.4f, 0.9f, false),
-                new StationDisplays.Part("crown_l", "minecraft:gold_block", -1.75f, 4.4f, -0.3f, 0.7f, 1.0f, 0.6f, false),
-                new StationDisplays.Part("crown_r", "minecraft:gold_block", 1.05f, 4.4f, -0.3f, 0.7f, 1.0f, 0.6f, false),
-                new StationDisplays.Part("eye_l", "minecraft:black_concrete", -1.05f, 3.7f, 1.4f, 0.8f, 0.14f, 0.05f, false),
-                new StationDisplays.Part("eye_r", "minecraft:black_concrete", 0.25f, 3.7f, 1.4f, 0.8f, 0.14f, 0.05f, false),
-                new StationDisplays.Part("belly", "minecraft:sea_lantern", -0.25f, 1.1f, 1.05f, 0.5f, 0.5f, 0.1f, true),
-                new StationDisplays.Part("hand_l", "minecraft:gold_block", -2.2f, 1.9f, -0.3f, 0.7f, 0.7f, 0.6f, false),
-                new StationDisplays.Part("hand_r", "minecraft:gold_block", 1.5f, 1.9f, -0.3f, 0.7f, 0.7f, 0.6f, false)));
+                new StationDisplays.Part("body_mid", "minecraft:quartz_block", -0.8f, 0.8f, -0.75f, 1.6f, 1.2f, 1.5f, false),
+                new StationDisplays.Part("body_top", "minecraft:quartz_block", -0.7f, 2.0f, -0.65f, 1.4f, 0.6f, 1.3f, false),
+                new StationDisplays.Part("head", "minecraft:quartz_block", -1.1f, 2.6f, -0.9f, 2.2f, 1.7f, 1.8f, false),
+                new StationDisplays.Part("hood", "minecraft:yellow_concrete", -1.5f, 4.3f, -1.1f, 3.0f, 0.6f, 2.2f, false),
+                new StationDisplays.Part("hood_l", "minecraft:yellow_concrete", -1.5f, 2.9f, -1.1f, 0.4f, 1.4f, 2.2f, false),
+                new StationDisplays.Part("hood_r", "minecraft:yellow_concrete", 1.1f, 2.9f, -1.1f, 0.4f, 1.4f, 2.2f, false),
+                new StationDisplays.Part("fin", "minecraft:yellow_concrete", -0.7f, 4.9f, -0.3f, 1.4f, 1.2f, 0.6f, false),
+                new StationDisplays.Part("flap_l", "minecraft:yellow_concrete", -3.3f, 2.9f, -0.3f, 1.8f, 0.8f, 0.6f, false),
+                new StationDisplays.Part("flap_r", "minecraft:yellow_concrete", 1.5f, 2.9f, -0.3f, 1.8f, 0.8f, 0.6f, false),
+                new StationDisplays.Part("eye_l", "minecraft:black_concrete", -0.8f, 3.1f, 0.9f, 0.55f, 0.8f, 0.05f, false),
+                new StationDisplays.Part("eye_r", "minecraft:black_concrete", 0.25f, 3.1f, 0.9f, 0.55f, 0.8f, 0.05f, false),
+                new StationDisplays.Part("strip_l", "minecraft:cyan_concrete", -1.6f, 4.9f, -0.1f, 0.2f, 1.3f, 0.2f, false),
+                new StationDisplays.Part("strip_r", "minecraft:cyan_concrete", 1.4f, 4.9f, -0.1f, 0.2f, 1.3f, 0.2f, false)));
 
         final String word;
         final float scale;

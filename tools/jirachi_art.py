@@ -8,7 +8,7 @@ tools/build_resourcepack.py. Check it for z-fighting with:
     python -I tools/model_zfight.py art/blockbench/jirachi_statue.json tools/jirachi_art.py
 
 The model fills one block (16 units) from its floor and faces south (+z), the display scales it. Its only own texture is a palette of 4x4 swatches that
-every part samples; tools/jirachi_bake.py paints and shades each face from that (pearl, gold, the glowing third eye, the paper tags).
+every part samples; tools/jirachi_bake.py paints and shades each face from that (white glaze, matte yellow, the dark eyes, the teal paper tags).
 usage (preview): python -I tools/jirachi_art.py <out dir>     writes the palette and the model
 """
 import importlib.util
@@ -35,8 +35,8 @@ def shade(c, f):
 # ---- the palette: 4x4 swatches, each lit from the top (light row, body, shadow row); the light-giving ones stay flat ---------------------
 
 SWATCHES = ['#f3eee2', '#e2d9c4', '#e2b93b', '#a07a1c',      # pearl, cream (the shaded underside), gold, dark gold
-            '#8fe8ff', '#2b2f45', '#7fb8e8', '#4b84c4',      # glow (the third eye), ink (the closed eyes), tag blue, dark tag blue
-            '#f2d658', '#b9c5d6', '#ffffff', '#f5b9c8']      # star yellow (the crown), halo silver, white, blush
+            '#8fe8ff', '#1e2547', '#90dcc8', '#5fb4a0',      # glow (the belly's eye), ink (eyes, mouth), tag teal, dark tag teal
+            '#f7e27a', '#b9c5d6', '#ffffff', '#f5b9c8']      # star yellow (the hood), halo silver, white (eye glints), blush
 NAMES = ['pearl', 'cream', 'gold', 'gold_d', 'glow', 'ink', 'blue', 'blue_d', 'yellow', 'halo', 'white', 'blush']
 NAMES += [f'spare{i}' for i in range(16 - len(NAMES))]
 SWATCHES += ['#ff00ff'] * (16 - len(SWATCHES))

@@ -24,11 +24,12 @@ import jirachi_art as Jr  # noqa: E402
 D = B.D
 ACTIVE = {'head': None, 'body': None}
 PEARL = {'pearl': (244, 239, 227), 'cream': (226, 216, 194), 'white': (252, 250, 246)}
-METAL = {'gold': (240, 188, 48), 'gold_d': (178, 128, 28), 'yellow': (255, 212, 74)}
-PAPER = {'blue': (127, 184, 232), 'blue_d': (75, 132, 196)}
+METAL = {'gold': (240, 188, 48), 'gold_d': (178, 128, 28)}
+PAPER = {'blue': (144, 220, 200), 'blue_d': (96, 178, 160)}
+YELLOW = (255, 238, 128)                       # the hood: matte cartoon yellow, lit as a round form like the pearl
 
 
-def dome(c, center, light=(-0.35, 0.85, 0.5), amb=0.76, gain=0.36, power=26):
+def dome(c, center, light=(-0.35, 0.85, 0.5), amb=0.94, gain=0.22, power=26):
     """Shading that follows a round shape built of cubes: lambert and a soft highlight from the direction of the point away from `center`."""
     v = c.Pw - center
     n = v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-6)
@@ -53,12 +54,16 @@ def pearl(c, name):
 
 def paint(c, mat, face, element_name):
     kind, name = mat
+    if name == 'white' and element_name.startswith('eye_hi'):                   # the glints in the eyes stay pure white
+        return B.plain(c, (255, 255, 255), 0.0, 5)
     if name in PEARL:
         return pearl(c, name)
+    if name == 'yellow':
+        rgb, e = B.plain(c, YELLOW, 0.06, 181)
+        centre = ACTIVE['head'] if ACTIVE['head'] is not None else np.array(c.Pw).mean(axis=0)
+        mult, spec = dome(c, centre, amb=0.90, gain=0.24)
+        return rgb * mult[:, None] + spec[:, None] * 22, e
     if name in METAL:
-        if name == 'yellow':                                   # the crown's satin: metal with the rounded body's light on top
-            rgb, e = B.metal(c, METAL[name], 0.9)
-            return rgb * 1.0, e
         return B.metal(c, METAL[name], 1.1)
     if name == 'glow':
         c.t = 0.0
