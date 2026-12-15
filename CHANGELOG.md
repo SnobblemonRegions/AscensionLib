@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.11.0+fabric (2026-12-15)
+
+### Added
+- The Wager Altar is a 3D model on servers with the resource pack, made in Blockbench, as the Research Bench and the Professor's desk are: Jirachi's
+  Wishing Shrine. A stepped obsidian and blackstone plinth with gold trim carries the altar, which has a gold crest on its front, a gold offering
+  bowl with a red cushion and a pink gem, three coin stacks for the Bronze, Silver and Gold stakes, an incense burner and an offering bundle. A star
+  stele stands behind the bowl and two stone lanterns flank the front. A bamboo gate with leaves and red cord holds the three paper wish tags over
+  it. The golden orb still turns above the bowl. The same model shows in the hand and in inventories. Without the pack the Altar looks as before.
+- `tools/model_zfight.py` found no overlapping faces in the model; the 63 faces hidden against a neighbour were removed.
+
+### Changed
+- The Altar's name floats higher (above the gate) when the model is shown.
+
 ## 1.10.0+fabric (2026-12-15)
 
 ### Added

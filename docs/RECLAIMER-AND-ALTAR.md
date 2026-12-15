@@ -123,6 +123,15 @@ blocks. Both are `data/ascensionlib/recipe/*.json` and are meant to be tuned.
   operator, sneak and right-click with an empty hand). A creative break removes the station. A station whose barrier vanished is removed and drops its
   item. Right-click opens the page.
 - `station/StationDisplays`: the parts, found by tag and healed idempotently every second near a player. The Altar's gold orb turns slowly.
+- **The Altar's model (2026-12-15):** with Polymer's resource pack the Altar is drawn as a 3D model made in Blockbench, `art/blockbench/wager_altar.bbmodel`
+  (exported to `wager_altar.json`; 121 cubes in groups), as the Research Bench and the Professor's desk are. It is Jirachi's Wishing Shrine: a stepped
+  obsidian and blackstone plinth with a gold trim; the altar with a gold crest on its front, a gold offering bowl with a red cushion and a pink gem,
+  and Bronze, Silver and Gold coin stacks; a star stele behind the bowl; two stone lanterns at the front; an incense burner and an offering bundle;
+  and a bamboo gate with the three paper wish tags hanging from its crossbar, tied with red cord. The gold orb is still a separate display and turns
+  over the bowl. The model is 1.9 blocks tall, so with it the name floats at 2.1 (`Station.modelLabelY`). Without Polymer the vanilla-block look is
+  unchanged. `tools/altar_art.py` draws the two textures (a palette, and `wager_altar_art`: the star, the crest, the tags, at 32x32) and reads the export;
+  to change the model, edit the `.bbmodel` in Blockbench, export it over `wager_altar.json` and run `python -I tools/build_resourcepack.py`. Check it
+  with `python -I tools/model_zfight.py art/blockbench/wager_altar.json tools/altar_art.py`.
 - `station/ReclaimerWeb` (now the Professor's Requests, docs/PROFESSOR-REQUESTS.md; first built as): the batch is checked whole before anything is paid (one refusal stops it), one Pokemon always stays in the party, loaned and
   studied Pokemon are held back, and a shiny, upgraded, promoted, fused or Unique Pokemon needs `confirm`. Payment first, removal second. The page sends
   its picks as `ids1`-`ids3` (a page argument holds at most 500 characters).

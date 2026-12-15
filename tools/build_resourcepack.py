@@ -39,6 +39,9 @@ _spec_affix.loader.exec_module(affix_art)
 _spec_dome = importlib.util.spec_from_file_location('dome_art', pathlib.Path(__file__).resolve().parent / 'dome_art.py')
 dome_art = importlib.util.module_from_spec(_spec_dome)
 _spec_dome.loader.exec_module(dome_art)
+_spec_altar = importlib.util.spec_from_file_location('altar_art', pathlib.Path(__file__).resolve().parent / 'altar_art.py')
+altar_art = importlib.util.module_from_spec(_spec_altar)
+_spec_altar.loader.exec_module(altar_art)
 _spec_desk = importlib.util.spec_from_file_location('desk_art', pathlib.Path(__file__).resolve().parent / 'desk_art.py')
 desk_art = importlib.util.module_from_spec(_spec_desk)
 _spec_desk.loader.exec_module(desk_art)
@@ -123,11 +126,11 @@ def main():
         tool = DESIGN[key]
         image = icon_png(art)
         write(ICONS / f'{art}.png', image)
-        if key in ('reclaimer', 'bench'):
-            # the Professor's Request Desk (tools/desk_art.py) and the Research Bench (tools/bench_art.py) are 3D models: the item shows the model,
+        if key in ('reclaimer', 'bench', 'altar'):
+            # the Professor's Request Desk (tools/desk_art.py), the Research Bench (tools/bench_art.py) and the Wager Altar (tools/altar_art.py) are 3D models: the item shows the model,
             # and the placed station draws it with one display of the item (station/StationDisplays, research/BenchDisplays). Their own textures
             # sit with the block textures; the wood and the copper are vanilla's.
-            maker = desk_art if key == 'reclaimer' else bench_art
+            maker = {'reclaimer': desk_art, 'bench': bench_art, 'altar': altar_art}[key]
             (PACK / f'assets/{NS}/textures/item/{art}.png').unlink(missing_ok=True)
             for name, grid in maker.textures().items():
                 write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
