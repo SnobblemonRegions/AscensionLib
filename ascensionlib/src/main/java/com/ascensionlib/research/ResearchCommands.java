@@ -59,6 +59,7 @@ public final class ResearchCommands {
                         .executes(ctx -> family(ctx.getSource(), species(ctx)))))
                 .then(Commands.literal("drive").then(Commands.argument("species", ResourceLocationArgument.id()).suggests(SPECIES)
                         .executes(ctx -> drive(ctx.getSource(), species(ctx)))))
+                .then(Commands.literal("goal").executes(ctx -> goal(ctx.getSource())))
                 .then(Commands.literal("serums").executes(ctx -> serums(ctx.getSource())))
                 .then(Commands.literal("craft").then(Commands.argument("serum", StringArgumentType.word()).suggests(SERUM)
                         .executes(ctx -> craft(ctx.getSource(), StringArgumentType.getString(ctx, "serum"), 1))
@@ -196,6 +197,16 @@ public final class ResearchCommands {
             }
         }
         source.sendSuccess(() -> text, false);
+        return 1;
+    }
+
+    /** The Professor's daily goal: how far it is, today's spotlight and the prize or the boost running now. */
+    private static int goal(CommandSourceStack source) {
+        var goal = ResearchGoal.current();
+        if (goal == null) return fail(source, "The daily goal is not running.");
+        for (var line : ResearchGoal.lines(goal, System.currentTimeMillis()))
+            source.sendSuccess(() -> Component.literal(line).withStyle(ChatFormatting.AQUA), false);
+        source.sendSuccess(() -> Component.literal("Every study you collect adds to it (up to " + com.cobbleascend.domain.v1.DailyGoal.PLAYER_CAP + " a day).").withStyle(ChatFormatting.GRAY), false);
         return 1;
     }
 

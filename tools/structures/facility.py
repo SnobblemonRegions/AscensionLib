@@ -373,14 +373,14 @@ def atrium(v):
 
 
 def boards(v):
-    """The Professor's two boards on the atrium's side walls: a black panel (5 wide, 3 tall) in a red frame, with a text display over each (ascensionlib research/ResearchBoard).
-    West shows the studies running on the server, east the top researchers; both are filled in live by the mod, so the panel itself is just dark glass."""
+    """The Professor's two boards on the atrium's side walls: a black panel (5 wide, 4 tall) in a red frame, with a text display over each (ascensionlib research/ResearchBoard).
+    West shows the studies running on the server and the daily goal, east the top researchers; both are filled in live by the mod, so the panel itself is just dark glass."""
     for x, kind, facing in ((CX - 9, 'research_board_studies', EAST), (CX + 9, 'research_board_leaders', WEST)):
         for z in range(CZ - 3, CZ + 4):
-            for y in range(GY, GY + 5):
-                edge = z in (CZ - 3, CZ + 3) or y in (GY, GY + 4)
+            for y in range(GY, GY + 6):
+                edge = z in (CZ - 3, CZ + 3) or y in (GY, GY + 5)
                 v.set(x, y, z, RED if edge else BLACK)
-        v.set(x, GY + 4, CZ, 'minecraft:red_concrete')
+        v.set(x, GY + 5, CZ, 'minecraft:red_concrete')
         v.prop(kind, x, GY + 2, CZ, facing)
 
 
