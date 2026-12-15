@@ -1,6 +1,8 @@
 {
   "animation": {
     "frametime": 10,
-    "interpolate": true
+    "height": 64,
+    "interpolate": true,
+    "width": 64
   }
 }

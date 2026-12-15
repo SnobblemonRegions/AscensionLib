@@ -244,7 +244,9 @@ def animated():
 
 def state_model(ns, state):
     """A state's model: the Blockbench model with its screen and palette swapped for the state's (the texture keys are looked up in the
-    export, so a re-export that renumbers them still works)."""
+    export, so a re-export that renumbers them still works). With the bake they are its `screen` and `glow` strips."""
+    if BAKE_MAP.exists():
+        return {'parent': f'{ns}:item/{NAME}', 'textures': {'screen': f'{ns}:block/{NAME}_screen_{state}', 'glow': f'{ns}:block/{NAME}_glow_{state}'}}
     keys = {v.split('/')[-1]: k for k, v in model(ns)['textures'].items() if k != 'particle'}
     return {'parent': f'{ns}:item/{NAME}',
             'textures': {keys[f'{NAME}_screen']: f'{ns}:block/{NAME}_screen_{state}', keys[f'{NAME}_palette']: f'{ns}:block/{NAME}_palette_{state}'}}
@@ -255,25 +257,95 @@ def strip(frames):
     return [row for frame in frames for row in frame]
 
 
-# ---- the model: Blockbench's export --------------------------------------------------------------------------------------------------
+# ---- the model: Blockbench's export, with the bake's textures ------------------------------------------------------------------------
+# The .bbmodel holds the geometry and a material for every face. tools/bench_bake.py (offline, needs numpy) turns that into texture and shading: one atlas for
+# everything that stands still (art/blockbench/research_bench_bake.png, glass included, with its transparency) and, for each state, two animated strips: the
+# console's readout with the gauge (`screen`) and the emitter's glow with the knob's tip (`glow`). It writes where each face's sprite is
+# (research_bench_bake.json) and a hash of the geometry; model() applies the map and stops with a message if the model changed since. The base model shows
+# the idle strips and each state's model rebinds `screen` and `glow` to its own (state_model). animated() and the drawing above are the bake's inputs.
 
-EXPORT = _here.parent / 'art' / 'blockbench' / f'{NAME}.json'
+BLOCKBENCH = _here.parent / 'art' / 'blockbench'
+EXPORT = BLOCKBENCH / f'{NAME}.json'
+BAKE_PNG = BLOCKBENCH / f'{NAME}_bake.png'
+BAKE_MAP = BLOCKBENCH / f'{NAME}_bake.json'
+STALE = [f'{NAME}_{n}' for n in ('panel', 'dark', 'screen', 'glass', 'palette', 'palette_idle', 'palette_studying', 'palette_ready')]   # the first versions' textures
 
 
-def model(ns='ascensionlib'):
-    """The Blockbench export, as the pack's item model. Its textures already name the ascensionlib:block/research_bench_* files."""
+def strip_png(group, state):
+    return BLOCKBENCH / f'{NAME}_{group}_{state}_strip.png'
+
+
+def geometry_hash(elements):
+    """A hash of the cubes (names, corners, rotations, which faces exist), not of their UVs or textures: what the bake depends on."""
+    import hashlib
+    key = [[e.get('name'), [round(v, 4) for v in e['from']], [round(v, 4) for v in e['to']], e.get('rotation'), sorted(e['faces'])] for e in elements]
+    return hashlib.sha1(json.dumps(key, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def export(ns='ascensionlib'):
+    """Blockbench's export as it is."""
     data = json.loads(EXPORT.read_text(encoding='utf-8'))
     assert all(t.startswith((f'{ns}:block/{NAME}_', 'block/', 'minecraft:block/')) for t in data['textures'].values()), data['textures']
     return data
 
 
+def baked():
+    return BAKE_MAP.exists()
+
+
+def model(ns='ascensionlib'):
+    """The item model for the pack: the export with each baked face pointed at its sprite."""
+    data = export(ns)
+    if not BAKE_MAP.exists():
+        return data
+    info = json.loads(BAKE_MAP.read_text(encoding='utf-8'))
+    if info['geometry'] != geometry_hash(data['elements']):
+        raise SystemExit(f'{EXPORT.name} changed since the bake: run  py -3 tools/bench_bake.py  (needs numpy) and commit the result')
+    for element in data['elements']:
+        for face, uv in info['faces'].get(element['name'], {}).items():
+            element['faces'][face] = {'uv': uv, 'texture': '#bake'}
+        for group, g in info['groups'].items():
+            for face, uv in g['faces'].get(element['name'], {}).items():
+                element['faces'][face] = {'uv': uv, 'texture': '#' + group}
+    bake = f'{ns}:block/{NAME}_bake'
+    data['textures'] = {'bake': bake, 'screen': f'{ns}:block/{NAME}_screen_idle', 'glow': f'{ns}:block/{NAME}_glow_idle', 'particle': bake}
+    return data
+
+
+def files():
+    """Ready-made PNGs for the block textures: the atlas and the six strips."""
+    if not BAKE_MAP.exists():
+        return {}
+    out = {f'{NAME}_bake': BAKE_PNG.read_bytes()}
+    for group, g in json.loads(BAKE_MAP.read_text(encoding='utf-8'))['groups'].items():
+        for state in g['states']:
+            out[f'{NAME}_{group}_{state}'] = strip_png(group, state).read_bytes()
+    return out
+
+
+def mcmetas():
+    """The timing files of the animated strips, with each frame's size (they are not square). A one-frame strip needs none."""
+    if not BAKE_MAP.exists():
+        return {}
+    out = {}
+    for group, g in json.loads(BAKE_MAP.read_text(encoding='utf-8'))['groups'].items():
+        for state, info in g['states'].items():
+            if info['mcmeta']:
+                out[f'{NAME}_{group}_{state}'] = info['mcmeta']
+    return out
+
+
 if __name__ == '__main__':
     out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '.')
     out.mkdir(parents=True, exist_ok=True)
-    for name, grid in textures().items():
+    for name, grid in ({} if baked() else textures()).items():
         (out / f'{name}.png').write_bytes(pixel_art.png_bytes(grid))
     (out / f'{NAME}.json').write_text(json.dumps(model(), indent=1), encoding='utf-8')
-    for name, (frames, meta) in animated().items():
+    for name, data in files().items():
+        (out / f'{name}.png').write_bytes(data)
+    for name, meta in mcmetas().items():
+        (out / f'{name}.png.mcmeta').write_text(json.dumps(meta, indent=2), encoding='utf-8')
+    for name, (frames, meta) in ({} if baked() else animated()).items():
         (out / f'{name}.png').write_bytes(pixel_art.png_bytes(strip(frames)))
         for i, frame in enumerate(frames):                  # each frame on its own too, to inspect
             (out / f'{name}.{i}.png').write_bytes(pixel_art.png_bytes(frame))

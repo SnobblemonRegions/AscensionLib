@@ -61,7 +61,7 @@ class Box:
         self.origin = np.array(r['origin'], float)
         self.R = rot_matrix(r['axis'], r['angle'])
         self.center = self.origin + self.R @ ((self.lo + self.hi) / 2 - self.origin)
-        self.half = (self.hi - self.lo) / 2
+        self.half = np.maximum((self.hi - self.lo) / 2, 5e-4)          # a quad (a pane of glass) has no thickness; give it a hair so a ray can hit it
         self.radius = float(np.linalg.norm(self.half))
 
     def to_world(self, p):
@@ -505,7 +505,9 @@ def bake_face(box, dirn, face, textures, boxes, fid, t=0.0, material_fn=None, pa
     c = Ctx(el['name'], dirn, P0, fu, fv, w, h, nu, nv, fid)
     c.t = t
     c.Pw = np.array([box.to_world(p) for p in P0]) if abs(box.R - np.eye(3)).max() > 1e-9 else P0      # model space, for shading that follows a shape
-    rgb, emissive = (paint_fn or paint)(c, mat, face, el['name'])
+    result = (paint_fn or paint)(c, mat, face, el['name'])
+    rgb, emissive = result[0], result[1]
+    alpha = result[2] if len(result) > 2 else None                   # a painter may also return an alpha per texel (glass, a dial's outline)
     rgb = np.array(rgb, float)
     # bevel: a lit rim along the top and left edges, a shaded one along the bottom and right, fading on small faces
     if nu >= 4 and nv >= 4:
@@ -527,7 +529,10 @@ def bake_face(box, dirn, face, textures, boxes, fid, t=0.0, material_fn=None, pa
     shade = np.round(np.clip(shade, 0.22, 1.0) * 14) / 14
     shade = 1 - (1 - shade) * (0.2 if emissive else 1.0)
     rgb = rgb * shade[:, None] + (1 - shade)[:, None] * np.array([10.0, 6.0, 26.0])[None, :]
-    return np.clip(rgb, 0, 255).reshape(nv, nu, 3).round().astype(np.uint8)
+    out = np.clip(rgb, 0, 255).reshape(nv, nu, 3).round().astype(np.uint8)
+    if alpha is not None:
+        out = np.concatenate([out, np.clip(np.asarray(alpha, float), 0, 255).reshape(nv, nu, 1).round().astype(np.uint8)], axis=2)
+    return out
 
 
 def pack(sprites, width=ATLAS_W):
@@ -550,8 +555,8 @@ def paste(sheet, sprites, pos, row0=0):
         x, y = pos[k]
         h, w = spr.shape[:2]
         ext = np.pad(spr, ((PAD, PAD), (PAD, PAD), (0, 0)), mode='edge')
-        sheet[row0 + y - PAD:row0 + y + h + PAD, x - PAD:x + w + PAD, :3] = ext
-        sheet[row0 + y - PAD:row0 + y + h + PAD, x - PAD:x + w + PAD, 3] = 255
+        sheet[row0 + y - PAD:row0 + y + h + PAD, x - PAD:x + w + PAD, :3] = ext[..., :3]
+        sheet[row0 + y - PAD:row0 + y + h + PAD, x - PAD:x + w + PAD, 3] = ext[..., 3] if spr.shape[2] == 4 else 255
 
 
 def uvs(sprites, pos, width, height):
@@ -607,66 +612,82 @@ def preview(out, yaw=35.0, pitch=22.0, size=900, target=(8, 11, 8), dist=70.0, f
 
 
 def render(model, sheets, out, yaw=35.0, pitch=22.0, size=900, target=(8, 11, 8), dist=70.0, fov_h=34.0):
-    """Ray-cast `model` (an item model whose faces name '#key' textures) with sheets {key: RGB array}, as the game would draw it, and save it to `out`."""
+    """Ray-cast `model` (an item model whose faces name '#key' textures) with sheets {key: RGB or RGBA array}, as the game would draw it, and save it to `out`.
+    Translucent texels (glass) are composited over what is behind them, and a ray passes through a face the cube does not have."""
     boxes = [Box(e) for e in model['elements']]
     yaw_r, pit = math.radians(yaw), math.radians(pitch)
     fwd = -np.array([math.sin(yaw_r) * math.cos(pit), math.sin(pit), math.cos(yaw_r) * math.cos(pit)])
     cam = np.array(target, float) - fwd * dist
     right = np.cross(fwd, [0, 1, 0]); right /= np.linalg.norm(right)
     up = np.cross(right, fwd)
-    half = math.tan(math.radians(fov_h) / 2) * dist * 0.0 + fov_h / 2
     xs = (np.arange(size) + 0.5) / size * 2 - 1
     gx, gy = np.meshgrid(xs, -xs)
     scale = math.tan(math.radians(fov_h) / 2)
     d = fwd[None, None] + gx[..., None] * scale * right + gy[..., None] * scale * up
     d = d.reshape(-1, 3); d /= np.linalg.norm(d, axis=1, keepdims=True)
-    o = np.broadcast_to(cam, d.shape)
-    best = np.full(len(d), np.inf)
-    hit_box = np.full(len(d), -1)
-    hit_dir = np.zeros(len(d), int)
-    for j, b in enumerate(boxes):
-        ol, dl = (o - b.center) @ b.R, d @ b.R
-        inv = 1.0 / np.where(np.abs(dl) < 1e-9, 1e-9, dl)
-        t1, t2 = (-b.half - ol) * inv, (b.half - ol) * inv
-        lo, hi = np.minimum(t1, t2), np.maximum(t1, t2)
-        tmin, tmax = lo.max(axis=1), hi.min(axis=1)
-        ok = (tmax > tmin) & (tmin > 0) & (tmin < best)
-        best = np.where(ok, tmin, best)
-        hit_box = np.where(ok, j, hit_box)
-        hit_dir = np.where(ok, lo.argmax(axis=1) * 2 + (dl[np.arange(len(d)), lo.argmax(axis=1)] < 0), hit_dir)
-    img = np.zeros((len(d), 3))
-    img[:] = (24, 24, 30)
-    names = ['east', 'west', 'up', 'down', 'south', 'north']              # slab axis x: +x face is entered when moving toward -x; flag = (d<0) -> +face
-    light = {'up': 1.0, 'down': 0.5, 'north': 0.8, 'south': 0.8, 'east': 0.6, 'west': 0.6}
-    for j, b in enumerate(boxes):
-        sel = np.where(hit_box == j)[0]
-        if not len(sel):
-            continue
-        for code in np.unique(hit_dir[sel]):
-            s2 = sel[hit_dir[sel] == code]
-            axis, neg = divmod(int(code), 2)
-            dirn = [['west', 'east'], ['down', 'up'], ['north', 'south']][axis][neg]
-            face = b.el['faces'].get(dirn)
-            if not face:
-                continue
-            p = o[s2] + d[s2] * best[s2, None]
-            pl = ((p - b.center) @ b.R) + b.center_local() if hasattr(b, 'center_local') else (p - b.center) @ b.R + (b.lo + b.hi) / 2
-            lo_, hi_ = b.lo, b.hi
-            if dirn == 'south':   fu, fv = (pl[:, 0] - lo_[0]) / (hi_[0] - lo_[0]), (hi_[1] - pl[:, 1]) / (hi_[1] - lo_[1])
-            elif dirn == 'north': fu, fv = (hi_[0] - pl[:, 0]) / (hi_[0] - lo_[0]), (hi_[1] - pl[:, 1]) / (hi_[1] - lo_[1])
-            elif dirn == 'west':  fu, fv = (pl[:, 2] - lo_[2]) / (hi_[2] - lo_[2]), (hi_[1] - pl[:, 1]) / (hi_[1] - lo_[1])
-            elif dirn == 'east':  fu, fv = (hi_[2] - pl[:, 2]) / (hi_[2] - lo_[2]), (hi_[1] - pl[:, 1]) / (hi_[1] - lo_[1])
-            elif dirn == 'up':    fu, fv = (pl[:, 0] - lo_[0]) / (hi_[0] - lo_[0]), (pl[:, 2] - lo_[2]) / (hi_[2] - lo_[2])
-            else:                 fu, fv = (pl[:, 0] - lo_[0]) / (hi_[0] - lo_[0]), (hi_[2] - pl[:, 2]) / (hi_[2] - lo_[2])
-            u1, v1, u2, v2 = face['uv']
-            atlas = sheets[face['texture'][1:]]
-            ah, aw = atlas.shape[:2]
-            u = (u1 + np.clip(fu, 0, 0.9999) * (u2 - u1)) / 16 * aw
-            v = (v1 + np.clip(fv, 0, 0.9999) * (v2 - v1)) / 16 * ah
-            col = atlas[np.clip(v.astype(int), 0, ah - 1), np.clip(u.astype(int), 0, aw - 1)].astype(float)
-            n = b.normal(dirn)
-            img[s2] = col * (0.55 + 0.45 * np.clip(n @ np.array([-0.3, 0.9, 0.35]), 0, 1) * 1.0 + 0.0) * 1.0
-    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8).reshape(size, size, 3)).save(out)
+    n_rays = len(d)
+    color, trans = np.zeros((n_rays, 3)), np.ones(n_rays)
+    origin = np.broadcast_to(cam, d.shape).copy()
+    active = np.arange(n_rays)
+    background = np.array([24.0, 24.0, 30.0])
+    for layer in range(8):
+        if not len(active):
+            break
+        o, dd = origin[active], d[active]
+        best = np.full(len(active), np.inf)
+        hit_box = np.full(len(active), -1)
+        hit_dir = np.zeros(len(active), int)
+        for j, b in enumerate(boxes):
+            ol, dl = (o - b.center) @ b.R, dd @ b.R
+            inv = 1.0 / np.where(np.abs(dl) < 1e-9, 1e-9, dl)
+            t1, t2 = (-b.half - ol) * inv, (b.half - ol) * inv
+            lo, hi = np.minimum(t1, t2), np.maximum(t1, t2)
+            tmin, tmax = lo.max(axis=1), hi.min(axis=1)
+            ok = (tmax > tmin) & (tmin > 0) & (tmin < best)
+            axis = lo.argmax(axis=1)
+            best = np.where(ok, tmin, best)
+            hit_box = np.where(ok, j, hit_box)
+            hit_dir = np.where(ok, axis * 2 + (dl[np.arange(len(active)), axis] < 0), hit_dir)
+        miss = hit_box < 0
+        color[active[miss]] += trans[active[miss]][:, None] * background
+        trans[active[miss]] = 0
+        col = np.zeros((len(active), 3))
+        alpha = np.zeros(len(active))                                          # a face that does not exist is as clear as air
+        for j, b in enumerate(boxes):
+            sel = np.where(hit_box == j)[0]
+            for code in np.unique(hit_dir[sel]):
+                s2 = sel[hit_dir[sel] == code]
+                axis, neg = divmod(int(code), 2)
+                dirn = [['west', 'east'], ['down', 'up'], ['north', 'south']][axis][neg]
+                face = b.el['faces'].get(dirn)
+                if not face:
+                    continue
+                p = o[s2] + dd[s2] * best[s2, None]
+                pl = (p - b.center) @ b.R + (b.lo + b.hi) / 2
+                lo_, hi_ = b.lo, b.hi
+                span = np.maximum(hi_ - lo_, 1e-6)
+                if dirn == 'south':   fu, fv = (pl[:, 0] - lo_[0]) / span[0], (hi_[1] - pl[:, 1]) / span[1]
+                elif dirn == 'north': fu, fv = (hi_[0] - pl[:, 0]) / span[0], (hi_[1] - pl[:, 1]) / span[1]
+                elif dirn == 'west':  fu, fv = (pl[:, 2] - lo_[2]) / span[2], (hi_[1] - pl[:, 1]) / span[1]
+                elif dirn == 'east':  fu, fv = (hi_[2] - pl[:, 2]) / span[2], (hi_[1] - pl[:, 1]) / span[1]
+                elif dirn == 'up':    fu, fv = (pl[:, 0] - lo_[0]) / span[0], (pl[:, 2] - lo_[2]) / span[2]
+                else:                 fu, fv = (pl[:, 0] - lo_[0]) / span[0], (hi_[2] - pl[:, 2]) / span[2]
+                u1, v1, u2, v2 = face['uv']
+                sheet = sheets[face['texture'][1:]]
+                ah, aw = sheet.shape[:2]
+                u = (u1 + np.clip(fu, 0, 0.9999) * (u2 - u1)) / 16 * aw
+                v = (v1 + np.clip(fv, 0, 0.9999) * (v2 - v1)) / 16 * ah
+                texel = sheet[np.clip(v.astype(int), 0, ah - 1), np.clip(u.astype(int), 0, aw - 1)].astype(float)
+                lit = 0.55 + 0.45 * np.clip(b.normal(dirn) @ np.array([-0.3, 0.9, 0.35]), 0, 1)
+                col[s2] = texel[:, :3] * lit
+                alpha[s2] = texel[:, 3] / 255.0 if texel.shape[1] == 4 else 1.0
+        hit = ~miss
+        color[active[hit]] += (trans[active[hit]] * alpha[hit])[:, None] * col[hit]
+        trans[active[hit]] *= 1 - alpha[hit]
+        origin[active[hit]] = o[hit] + dd[hit] * (best[hit] + 1e-3)[:, None]
+        active = active[hit & (trans[active] > 0.02)]
+    color += trans[:, None] * background
+    Image.fromarray(np.clip(color, 0, 255).astype(np.uint8).reshape(size, size, 3)).save(out)
     print('preview', out)
 
 

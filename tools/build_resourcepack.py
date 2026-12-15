@@ -215,11 +215,16 @@ def main():
     write(ICON, pixel_art.png_bytes(pixel_art.mod_icon()))
     # the placed Research Bench's three states (tools/bench_art.py): animated screen and glow textures in child models of the Bench's model.
     # Last on the Bench's base item: model numbers match as "at least", so the highest numbers go at the end (ItemModelOverrides, the same order)
-    for name, (frames, meta) in bench_art.animated().items():
-        write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(bench_art.strip(frames)))
-        mcmeta = PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta'
-        if meta: write(mcmeta, json.dumps(meta, indent=2) + '\n')
-        else: mcmeta.unlink(missing_ok=True)
+    if bench_art.baked():                       # the baked strips were written with the model's other textures; the first versions' files are gone
+        for name in bench_art.STALE:
+            (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
+            (PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta').unlink(missing_ok=True)
+    else:
+        for name, (frames, meta) in bench_art.animated().items():
+            write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(bench_art.strip(frames)))
+            mcmeta = PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta'
+            if meta: write(mcmeta, json.dumps(meta, indent=2) + '\n')
+            else: mcmeta.unlink(missing_ok=True)
     for i, state in enumerate(bench_art.STATES):
         write(PACK / f'assets/{NS}/models/item/research_bench_{state}.json', json.dumps(bench_art.state_model(NS, state), indent=1) + '\n')
         overrides.setdefault(DESIGN['bench']['base'].split(':', 1)[1], []).append(

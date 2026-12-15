@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.15.0+fabric (2026-12-15)
+
+### Changed
+- The Research Bench has texture and shading, as the Wager Altar and the Professor's desk have. The housing is brushed steel with vents and rivets, the plinth
+  and deck have a diamond tread, the deck band is cut copper with grout, the brass and copper are hammered and the dome is shaded round, the buttons are glossy
+  and the label has print. The glass capsule is translucent with a frosted rim, streaks and a bright edge. The console is green phosphor with glowing pixels, scan
+  lines and bloom, and the gauge has a brass rim, glare and a shadow under its needle. Every part carries baked shadow. The emitter's glow is a radial glow with
+  ripples while studying, and the three states keep their timings. The details are four times finer than vanilla blocks.
+- `tools/bench_bake.py` makes the new textures from the Blockbench model and can preview the Bench, in any state, without a game client. The preview shows
+  translucent glass.
+
 ## 1.14.0+fabric (2026-12-15)
 
 ### Changed
