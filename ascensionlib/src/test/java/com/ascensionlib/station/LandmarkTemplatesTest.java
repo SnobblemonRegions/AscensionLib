@@ -52,6 +52,13 @@ class LandmarkTemplatesTest {
                 var anchor = sidecar.getAsJsonArray("anchor");
                 for (int axis = 0; axis < 3; axis++)
                     assertTrue(anchor.get(axis).getAsInt() >= 0 && anchor.get(axis).getAsInt() < size.getInt(axis), landmark.template + ": the anchor is inside");
+                if (sidecar.has("props")) for (var entry : sidecar.getAsJsonArray("props")) {
+                    var prop = entry.getAsJsonObject();
+                    assertNotNull(LandmarkProps.Prop.of(prop.get("kind").getAsString()), "a known prop kind: " + prop);
+                    var at = prop.getAsJsonArray("pos");
+                    for (int axis = 0; axis < 3; axis++)
+                        assertTrue(at.get(axis).getAsInt() >= 0 && at.get(axis).getAsInt() < size.getInt(axis), landmark.template + ": a prop stands inside the template " + prop);
+                }
                 var stations = sidecar.getAsJsonArray("stations");
                 assertTrue(stations.size() >= 1, landmark.template + " has a station");
                 for (var entry : stations) {

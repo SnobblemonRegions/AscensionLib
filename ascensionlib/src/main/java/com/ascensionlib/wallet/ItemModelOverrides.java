@@ -34,6 +34,13 @@ public final class ItemModelOverrides {
     public static final int BENCH_STATE_FIRST_MODEL = 8211;
     public static final java.util.List<String> BENCH_STATES = java.util.List.of("idle", "studying", "ready");
 
+    /**
+     * The Jirachi statue of the Wishing Shrine: no item of its own, one model (tools/jirachi_art.py) that station/LandmarkCommands draws with an
+     * item display of this base item, scaled up. Frozen like the other numbers.
+     */
+    public static final String STATUE_BASE = "knowledge_book";
+    public static final int STATUE_MODEL = 8301;
+
     private ItemModelOverrides() {}
 
     /** The overrides AscensionLib needs, by base item name (without the namespace): every material, its voucher form when tradable, the Dex and the Research Journal. */
@@ -60,6 +67,7 @@ public final class ItemModelOverrides {
         for (int variant = 0; variant < DOME_VARIANTS; variant++) dome.add(entry(DOME_FIRST_MODEL + variant, "world_event_dome_" + variant));
         var states = byBase.computeIfAbsent(baseName(bench.baseItem()), k -> new JsonArray());
         for (int i = 0; i < BENCH_STATES.size(); i++) states.add(entry(BENCH_STATE_FIRST_MODEL + i, "research_bench_" + BENCH_STATES.get(i)));
+        byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_MODEL, "jirachi_statue"));
         return byBase;
     }
 

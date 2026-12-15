@@ -211,8 +211,8 @@ def build():
             v.set(x, GY - 1, z, pick([BRICK, 'minecraft:polished_andesite', BRICK], x, z) if abs(x - CX) <= 2 else MOSSY)
     for z in range(0, Z):
         pass
-    torii(v, CX, 76, 4, GY, 9, 2)
-    torii(v, CX, 71, 3, GY, 8, 2)
+    torii(v, CX, 76, 4, GY, 12, 2)
+    torii(v, CX, 71, 3, GY, 11, 2)
     for zl in (74, 68):
         for sx in (-1, 1):
             ishidoro(v, CX + sx * 6, zl, GY)
@@ -233,7 +233,7 @@ def build():
             for y in range(GY - 1, lvl):
                 v.set(x, y, z, BRICK)
     v.connect()
-    torii(v, CX, ZS - 8, 8, GY + 8, 9, 2)                              # the gate halfway up (its feet on the cheeks' level)
+    torii(v, CX, ZS - 8, 8, GY + 8, 12, 2)                              # the gate halfway up (its feet on the cheeks' level)
     # ---- the plaza -----------------------------------------------------------------------------------------------------------------------------------
     for x in range(px0, px1 + 1):
         for z in range(pz0, ZS - N + 1):
@@ -270,9 +270,9 @@ def build():
     for zl in (44, 24):
         for sx in (-1, 1):
             ishidoro(v, CX + sx * 6, zl, PL + 1)
-    # ---- the statue plinth and Jirachi -------------------------------------------------------------------------------------------------------------
+    # ---- the statue plinth and Jirachi (the statue itself is an entity, not blocks) -------------------------------------------------------------------------------------------------------------
     plinth(v, CX, statue_z)
-    jirachi(v, CX, statue_z, PL + 6)
+    v.prop('jirachi', CX, PL + 4, statue_z, SOUTH)                      # the Blockbench statue entity (a display, see station/LandmarkProps) floats over the plinth
     # ---- the hall ------------------------------------------------------------------------------------------------------------------------------------
     hall(v)
     temizuya(v, 9, 14)
@@ -303,100 +303,6 @@ def plinth(v, cx, cz):
         for y in range(PL + 1, PL + 4):
             v.set(x, y, z, 'minecraft:stone_brick_wall')
         v.set(x, PL + 4, z, 'minecraft:lantern[hanging=false,waterlogged=false]')
-
-
-def jirachi(v, cx, cz, y0):
-    """A floating Jirachi of white stone: round body, big head with closed eyes, a golden star crown, long dangling arms with gold hands, and a glowing third eye."""
-    # local frame: (u, w, t) = (x - cx, y - y0, z - cz); the face looks toward +z
-
-    def ell(u, w, t, c, r):
-        return math.sqrt(((u - c[0]) / r[0]) ** 2 + ((w - c[1]) / r[1]) ** 2 + ((t - c[2]) / r[2]) ** 2) - 1.0
-
-    def seg(p, a, b, ra, rb):
-        """Distance to a tapered capsule from a to b (radius ra at a, rb at b), minus its radius."""
-        ax, ay, az = a
-        bx, by, bz = b
-        dx, dy, dz = bx - ax, by - ay, bz - az
-        l2 = dx * dx + dy * dy + dz * dz
-        t = max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy + (p[2] - az) * dz) / l2)) if l2 else 0
-        qx, qy, qz = ax + dx * t, ay + dy * t, az + dz * t
-        return math.dist(p, (qx, qy, qz)) - (ra + (rb - ra) * t)
-
-    body_c, body_r = (0.0, 3.8, 0.0), (3.5, 3.2, 3.1)
-    head_c, head_r = (0.0, 9.8, 0.2), (4.4, 3.7, 3.8)
-    crown_parts = []
-    for sgn in (-1, 1):
-        crown_parts.append(((sgn * 3.6, 10.6, -0.6), (sgn * 12.0, 13.4, -0.6), 1.5, 0.0))         # the long side points
-    crown_parts.append(((0.0, 12.2, -0.9), (0.0, 16.4, -0.9), 1.4, 0.0))                          # the top point
-    arm_parts = []
-    for sgn in (-1, 1):
-        arm_parts.append(((sgn * 3.6, 5.6, 0.2), (sgn * 6.4, 1.6, 0.8), 1.15, 0.9))
-    boxm = (-14, -2, -14, 14, 22, 14)
-
-    def region(u, w, t):
-        """Which part of the statue a cell centre is in: 'body', 'head', 'crown', 'arm', 'hand', 'foot' or None."""
-        p = (u, w, t)
-        best = None
-        if ell(u, w, t, body_c, body_r) <= 0:
-            best = 'body'
-        if ell(u, w, t, head_c, head_r) <= 0:
-            best = 'head'
-        for a, b, ra, rb in crown_parts:
-            if seg(p, a, b, ra, rb) <= 0:
-                best = 'crown'
-        for a, b, ra, rb in arm_parts:
-            if seg(p, a, b, ra, rb) <= 0:
-                best = 'arm'
-        for sgn in (-1, 1):
-            if ell(u, w, t, (sgn * 6.7, 1.0, 0.9), (1.7, 1.4, 1.5)) <= 0:
-                best = 'hand'
-            if ell(u, w, t, (sgn * 1.9, 0.4, 0.6), (1.4, 1.3, 1.4)) <= 0:
-                best = 'foot'
-        return best
-    cells = {}
-    for x in range(cx - 14, cx + 15):
-        for y in range(y0 - 1, y0 + 22):
-            for z in range(cz - 14, cz + 15):
-                r = region(x - cx, y - y0, z - cz)
-                if r:
-                    cells[(x, y, z)] = r
-    for (x, y, z), r in cells.items():
-        u, w, t = x - cx, y - y0, z - cz
-        n = h01(x, y, z, 5)
-        if r in ('crown', 'hand'):
-            mat = 'minecraft:gold_block' if n > 0.12 else 'minecraft:raw_gold_block'
-        elif r == 'foot':
-            mat = 'minecraft:smooth_quartz'
-        else:
-            mat = 'minecraft:smooth_quartz' if n > 0.3 else 'minecraft:calcite'
-        v.set(x, y, z, mat)
-    # the face: closed eyes (two short dark arcs) on the front of the head, and the third eye on the belly
-    def front_z(x, y):
-        zs = [z for (xx, yy, z), r in cells.items() if xx == x and yy == y and r in ('head', 'body')]
-        return max(zs) if zs else None
-    for sgn in (-1, 1):
-        for du, dw in ((2, 0), (3, 0)):
-            x, y = cx + sgn * du, y0 + 9 + dw
-            fz = front_z(x, y)
-            if fz is not None:
-                v.set(x, y, fz, 'minecraft:black_concrete')
-        x, y = cx + sgn * 4, y0 + 7
-        fz = front_z(x, y)
-        if fz is not None:
-            v.set(x, y, fz, 'minecraft:pink_terracotta')                  # cheeks
-    for dw in (3, 4, 5):
-        fz = front_z(cx, y0 + dw)
-        if fz is not None:
-            v.set(cx, y0 + dw, fz, 'minecraft:sea_lantern' if dw != 4 else 'minecraft:glowstone')
-            for sgn in (-1, 1):
-                fz2 = front_z(cx + sgn, y0 + dw)
-                if fz2 is not None and dw == 4:
-                    v.set(cx + sgn, y0 + dw, fz2, 'minecraft:gold_block')
-    # a halo of floating lights under it
-    for ang in range(0, 360, 45):
-        x = cx + round(math.cos(math.radians(ang)) * 3)
-        z = cz + round(math.sin(math.radians(ang)) * 3)
-        v.set(x, y0 - 1, z, 'minecraft:end_rod[facing=down]')
 
 
 def hall(v):

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.17.0+fabric (2026-12-15)
+
+### Changed
+- **The Jirachi statue is a Blockbench model, not a block statue.** It is one item display of a model made in Blockbench (`art/blockbench/jirachi_statue.bbmodel`):
+  a pearl cone body that floats point-down, a wide head with closed eyes and blush, a three-pointed star crown, swept side points hung with blue wish tags, gold
+  hands, a gold-framed glowing third eye on its belly and four wish sparkles. It has baked texture and shading like the desk and the altar, and it stands over the
+  plinth at about five and a half blocks tall. Servers without the resource pack get a small statue of vanilla block displays in its place. `/ascend admin build
+  shrine` places it with the rest of the shrine and replaces it on a rebuild. New model number 8301 (the knowledge book), frozen like the others.
+- **The shrine's red gates are taller:** the clearance under the crossbar is 8 blocks at the gate on the approach, 7 at the second, and 8 at the gate halfway up the
+  stair (it was 4 or 5).
+- **The Professor's research facility looks like a Cobblemon building.** White quartz walls with a red band under red roofs, a Poke Ball dome (red shell, black seam,
+  white button on the front), a Poke Ball set in the atrium floor with a red carpet to it, iron doors and a red porch roof with the name on its lintel. The wooden gate
+  across the forecourt is gone.
+
+### Added
+- `tools/jirachi_art.py` and `tools/jirachi_bake.py`: the statue's palette, model and bake (`py -3`), with a preview that needs no game client.
+
 ## 1.16.0+fabric (2026-12-15)
 
 ### Added

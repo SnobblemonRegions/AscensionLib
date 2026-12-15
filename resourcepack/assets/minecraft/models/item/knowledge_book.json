@@ -51,6 +51,12 @@
         "custom_model_data": 8213
       },
       "model": "ascensionlib:item/research_bench_ready"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8301
+      },
+      "model": "ascensionlib:item/jirachi_statue"
     }
   ]
 }

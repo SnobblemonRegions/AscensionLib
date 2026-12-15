@@ -58,6 +58,7 @@ class Voxels:
         self.index = {AIR: 0}
         self.nbts = {}                                          # (x, y, z) -> block entity data
         self.stations = []                                      # {'kind', 'pos': (x, y, z), 'facing'}
+        self.props = []                                         # {'kind', 'pos': (x, y, z), 'facing'}: model entities, not blocks
 
     # ---- cells -------------------------------------------------------------------------------------------------------------------------------
 
@@ -207,6 +208,10 @@ class Voxels:
         self.set(x, y, z, 'minecraft:barrier')
         self.stations.append({'kind': kind, 'pos': [x, y, z], 'facing': facing})
 
+    def prop(self, kind, x, y, z, facing=SOUTH):
+        """A prop entity (a model display such as the Jirachi statue) over this cell: no block, only an entry in the sidecar for the build command."""
+        self.props.append({'kind': kind, 'pos': [x, y, z], 'facing': facing})
+
     def write(self, path, stations_path=None, anchor=None):
         """The template as a gzip .nbt; with stations_path, the station list beside it as JSON."""
         X, Y, Z = self.size
@@ -234,7 +239,7 @@ class Voxels:
         if stations_path:
             import json
             with open(stations_path, 'w', encoding='utf-8', newline='\n') as f:
-                json.dump({'size': [X, Y, Z], 'anchor': list(anchor) if anchor else [0, 0, 0], 'stations': self.stations}, f, indent=1)
+                json.dump({'size': [X, Y, Z], 'anchor': list(anchor) if anchor else [0, 0, 0], 'stations': self.stations, 'props': self.props}, f, indent=1)
                 f.write('\n')
         return len(blocks)
 
