@@ -432,3 +432,8 @@ As built:
   encounter, the Beacon and both days spent, the daily limit, and CobbleRaids holding a disconnected player's slot for 300 seconds before the
   encounter ends. Winning and catching need a real client.
 
+## Shared Benches (1.18.1)
+
+Benches are operator-placed at the Professor's facility (1.18.0) and a standard study lasts 8 hours, so a capsule no longer refuses a second study: `BenchSites.Site` keeps a list of `Occupant`s
+(player, Pokemon, picture) and `ResearchBench.look` shows one at a time, `TURN_MILLIS` (6 s) each, with an "n of m studies" line. One study per trainer is still enforced by the store (`PLAYER_BUSY`);
+the Bench only decides what the capsule shows. Worlds saved with the single-occupant format load it as a list of one (`SharedBenchTest`).

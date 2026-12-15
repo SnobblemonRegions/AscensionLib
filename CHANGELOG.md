@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.1+fabric (2026-12-15)
+
+### Changed
+- **A Research Bench can hold any number of studies.** With Benches only at the facility and an 8-hour standard study, one study per capsule would have capped the whole
+  server at four studies at a time. Now every trainer can start a study at any Bench, whoever is already using it: the capsule shows them in turn (six seconds each,
+  labelled "1 of 3 studies") and the lamp follows the study shown. A trainer still has one study at a time, and collects it at any Bench. A world saved with 1.18.0 loads
+  its single occupant unchanged. An operator can pick up a Bench while studies show at it; they go on.
+
 ## 1.18.0+fabric (2026-12-15)
 
 ### Changed
