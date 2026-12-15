@@ -1333,6 +1333,24 @@ public final class ProgressionStore implements AutoCloseable {
         return read(() -> loadStudy("player_id", playerId));
     }
 
+    /** A trainer and the research points they have earned over every species (the facility's board). */
+    public record ResearchLeader(UUID player, int points) {}
+
+    /** The trainers with the most research points, most first (ties by player id, so the board never flickers); only those with any. */
+    public synchronized List<ResearchLeader> researchLeaders(int limit) {
+        return read(() -> {
+            var out = new ArrayList<ResearchLeader>();
+            try (var statement = db.prepareStatement("SELECT player_id, SUM(points) AS total FROM research_awards GROUP BY player_id HAVING total > 0 "
+                    + "ORDER BY total DESC, player_id LIMIT ?")) {
+                statement.setInt(1, Math.max(0, Math.min(limit, 50)));
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) out.add(new ResearchLeader(UUID.fromString(rows.getString(1)), rows.getInt(2)));
+                }
+            }
+            return out;
+        });
+    }
+
     /** The study a Pokemon is in, if any: the runtime refuses battle, trade, release, fusion and listings while one exists. */
     public synchronized Optional<BenchStudies.Study> researchStudyOfPokemon(UUID pokemonId) {
         return read(() -> loadStudy("pokemon_id", pokemonId));

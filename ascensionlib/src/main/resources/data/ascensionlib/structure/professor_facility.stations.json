@@ -56,5 +56,24 @@
    "facing": "south"
   }
  ],
- "props": []
+ "props": [
+  {
+   "kind": "research_board_studies",
+   "pos": [
+    11,
+    5,
+    17
+   ],
+   "facing": "east"
+  },
+  {
+   "kind": "research_board_leaders",
+   "pos": [
+    29,
+    5,
+    17
+   ],
+   "facing": "west"
+  }
+ ]
 }

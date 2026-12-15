@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.0+fabric (2026-12-15)
+
+### Added
+- **The Professor's boards.** Two black-and-red boards on the facility atrium's side walls, filled in live: the west one lists the studies running on the server (trainer, Pokemon,
+  time left or READY, the soonest to finish first), the east one the seven trainers with the most research points. They refresh every five seconds while someone is within 32 blocks.
+  Placed by `/ascend admin build facility`; an existing facility needs rebuilding to get them.
+
 ## 1.18.2+fabric (2026-12-15)
 
 ### Added

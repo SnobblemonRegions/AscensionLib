@@ -52,6 +52,7 @@ public final class FieldResearchRuntime {
         ResearchBeacon.register();
         ResearchBench.register();
         ResearchAlerts.register();
+        ResearchBoard.register();
         BenchWeb.register();
         // the Reclaimer and the Wager Altar, and the Altar's capture tickets (docs/RECLAIMER-AND-ALTAR.md)
         com.ascensionlib.station.Stations.register();

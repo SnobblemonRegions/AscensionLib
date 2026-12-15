@@ -525,4 +525,19 @@ class ResearchStoreTest {
             assertEquals(Integer.toString(ProgressionStore.SCHEMA_VERSION), rows.getString(1));
         }
     }
+
+    @Test void leadersAreRankedByTotalPointsAcrossSpecies() {
+        var store = open();
+        var carol = UUID.randomUUID();
+        store.grantResearch(UUID.randomUUID(), alice, CATALOG, "gible", 20, "t");
+        store.grantResearch(UUID.randomUUID(), alice, CATALOG, "garchomp", 30, "t");
+        store.grantResearch(UUID.randomUUID(), bob, CATALOG, "gible", 40, "t");
+        store.grantResearch(UUID.randomUUID(), carol, CATALOG, "voltorb", 10, "t");
+        var leaders = store.researchLeaders(10);
+        assertEquals(List.of(alice, bob, carol), leaders.stream().map(ProgressionStore.ResearchLeader::player).toList(), "50, 40 and 10 points");
+        assertEquals(50, leaders.get(0).points());
+        assertEquals(2, store.researchLeaders(2).size(), "the limit is respected");
+        assertTrue(store.researchLeaders(0).isEmpty());
+        assertTrue(open().researchLeaders(5).stream().noneMatch(l -> l.player().equals(UUID.randomUUID())), "a stranger is not on it");
+    }
 }

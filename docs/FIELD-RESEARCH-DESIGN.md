@@ -443,3 +443,11 @@ the Bench only decides what the capsule shows. Worlds saved with the single-occu
 `ResearchAlerts` keeps, in memory, the end time of each online trainer's study (set when it starts and at login, dropped on collect, recall and disconnect). A check every second
 sends one chat line, one action-bar line and a chime once the end has passed; the store is asked only then, to be sure the study is still the same. A login holds the first line back four
 seconds so it is not lost among the join messages. Bot test `trade-bots/bench-alert-test.mjs` (13 checks; it moves the study's `ends_at` in `progression.db`).
+
+## The Professor's boards (1.19.0)
+
+`ResearchBoard` keeps a list of boards in the world (`ascensionlib_boards.dat`: dimension, position, facing, kind) and one text display per board, spawned half a block off a black panel.
+Kinds: `research_board_studies` (studies from the Bench sites' occupants, re-checked against the store) and `research_board_leaders` (`ProgressionStore.researchLeaders`, summed over species).
+The facility template lists them as props; the landmark builder hands those kinds to `ResearchBoard.place` and clears them before a rebuild. A board is only refreshed when a player is within 32 blocks,
+and only rewritten when its text changed. Bot test `trade-bots/bench-board-test.mjs` (12 checks). Not built yet: the daily Professor's goal.
+
