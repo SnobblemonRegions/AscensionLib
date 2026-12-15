@@ -197,14 +197,10 @@ public final class AltarWeb {
         };
     }
 
-    static String materialName(MaterialId material, long amount) {
+    private static String materialName(MaterialId material, long amount) {
         var spec = com.cobbleascend.domain.v1.CurrencyItems.all().get(material);
-        return plural(spec == null ? material.id() : spec.name(), amount);
-    }
-
-    /** A material's name for an amount: "2 Facets", but "2,000 Resonance Dust" (dust is uncountable, never "Dusts"). */
-    static String plural(String name, long amount) {
-        return amount == 1 || name.endsWith("s") || name.endsWith("Dust") ? name : name + "s";
+        String name = spec == null ? material.id() : spec.name();
+        return amount == 1 || name.endsWith("s") ? name : name + "s";
     }
 
     private static String title(WagerAltar.Tier tier) {
