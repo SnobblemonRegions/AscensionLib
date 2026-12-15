@@ -79,12 +79,7 @@ def component_text(text, color):
 
 # The stations' recipes: (pattern, key). The Request Desk is paper, a book and a lantern on a desk; the Altar is obsidian under an enchanting
 # table between two gold blocks. Drafts: tune them here and rebuild.
-STATION_RECIPES = {
-    # the Professor's Request Desk: paper, a book and a lantern on a spruce top over dark oak legs
-    'reclaimer': (['PBL', 'SSS', 'D D'], {'P': 'minecraft:paper', 'B': 'minecraft:book', 'L': 'minecraft:lantern', 'S': 'minecraft:spruce_slab',
-                                          'D': 'minecraft:dark_oak_log'}),
-    'altar': (['GEG', 'OOO', 'OOO'], {'G': 'minecraft:gold_block', 'E': 'minecraft:enchanting_table', 'O': 'minecraft:obsidian'}),
-}
+STATION_RECIPES = ('reclaimer', 'altar')       # no longer crafted: see below
 
 
 def main():
@@ -173,12 +168,9 @@ def main():
                       'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
             write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
         if key in STATION_RECIPES:
-            # the Reclaimer and the Wager Altar (docs/RECLAIMER-AND-ALTAR.md): vanilla ingredients only, since a recipe cannot match a custom item
-            pattern, ingredients = STATION_RECIPES[key]
-            recipe = {'type': 'minecraft:crafting_shaped', 'category': 'misc', 'pattern': pattern,
-                      'key': {k: {'item': v} for k, v in ingredients.items()},
-                      'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
-            write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
+            # the Request Desk and the Wager Altar stand only at their landmarks (the Professor's facility and the Wishing Shrine), placed by an operator:
+            # the crafting recipes the first versions shipped are gone
+            (LOOT.parent.parent / 'recipe' / f'{art}.json').unlink(missing_ok=True)
     # the capture tickets (Wager Altar prizes): one model and one loot table per floor, the lore shared with {floor} filled in (CaptureTickets
     # reads the tag; never rename it)
     tickets = DESIGN['capture_tickets']
