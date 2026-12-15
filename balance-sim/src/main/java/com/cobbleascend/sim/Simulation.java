@@ -78,8 +78,8 @@ public final class Simulation {
         /** Sim-only: every research grant scaled to this percent (at least 1 point), to size the provisional numbers before the owner picks. */
         public int researchGrantPercent = 100;
         /**
-         * The Field (2 h, +5, 20 dust) and Overnight (14 h, +15, 60 dust) studies: the night study is an Overnight one when the player can pay the fee past
-         * their promotion reserve, otherwise a Standard one, and {@code fieldShare} of the play hours runs as Field studies (set and leave) instead of Quick ones.
+         * The Field (2 h, +5) and Overnight (14 h, +15) studies, both free: the night study is an Overnight one, and {@code fieldShare} of the play hours
+         * runs as Field studies (set and leave) instead of Quick ones.
          */
         public boolean studyLengths = false;
         public double fieldShare = 0.3;

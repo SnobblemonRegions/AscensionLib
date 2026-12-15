@@ -165,8 +165,7 @@ public final class BenchWeb {
             return note(true, FieldResearchRuntime.display(study.species()) + " is in the capsule: " + ResearchBench.kindName(kind).toLowerCase(Locale.ROOT)
                     + " study, " + ResearchBench.clock(study.remainingMillis(System.currentTimeMillis())) + ".");
         } catch (ResearchException refused) {
-            return note(false, refused.detail().startsWith("NEEDS_DUST:")
-                    ? (kind == BenchStudies.Kind.OVERNIGHT ? "An " : "A ") + ResearchBench.kindName(kind).toLowerCase(Locale.ROOT) + " study costs " + kind.dustFee + " Resonance Dust to start." : startRefusal(refused.detail()));
+            return note(false, startRefusal(refused.detail()));
         }
     }
 
@@ -220,7 +219,6 @@ public final class BenchWeb {
             case "BOSS_RESEARCH_COMPLETE" -> "Boss research on that species is already complete.";
             case "NO_BOSS_SAMPLE" -> "An analysis needs a Boss Sample of that species. Win its raid to collect one.";
             case "BAD_CLOCK" -> "The server clock looks wrong. Try again later.";
-            case "NEEDS_DUST" -> "This study costs Resonance Dust to start.";
             default -> "The study could not start (" + check + ").";
         };
     }
@@ -233,7 +231,7 @@ public final class BenchWeb {
     public record Member(String id, String species, String name, int level, boolean shiny, int points, int cap, int familyLevel, int boss,
                          int samples, List<Choice> choices) {}
 
-    public record Kind(String id, String name, int minutes, int labMinutes, int points, int fee) {}
+    public record Kind(String id, String name, int minutes, int labMinutes, int points) {}
 
     public record SerumCard(String id, String name, int level, int chosen, int floor, int perfect, String cost, int used, int limit, String period,
                             long resets, long held, boolean open) {}
@@ -272,8 +270,6 @@ public final class BenchWeb {
                 s.startedMillis(), s.endsMillis(), site != null && site.occupantOf(id) != null && s.pokemon().equals(site.occupantOf(id).pokemon()),
                 where(server, id))).orElse(null);
 
-        var dustWallet = store.wallet(id);
-        var carried = com.ascensionlib.wallet.WalletItems.carriedVouchers(player);
         var party = new ArrayList<Member>();
         var sprites = new ArrayList<String>();
         if (study != null) sprites.add(ResearchWeb.spriteId(study.species()));
@@ -293,10 +289,7 @@ public final class BenchWeb {
                             known ? ledger.roomFor(catalog, normal) : 0, known ? ledger.bossPercentOf(normal) : 0, samplesOf,
                             pokemon.getPersistentData().getInt(BenchStudies.ZONE_TIER_KEY), running.isPresent(),
                             ResearchLocks.locked(pokemon.getUuid()), now));
-                    why = check != BenchStudies.StartCheck.OK ? startRefusal(check.name())
-                            : kind.dustFee > 0 && !com.ascensionlib.wallet.WalletItems.canAffordWithCarried(dustWallet, carried, kind.fee())
-                            ? "Needs " + kind.dustFee + " Resonance Dust (you have " + (dustWallet.balance(com.cobbleascend.domain.v1.MaterialId.RESONANCE_DUST)
-                                    + carried.getOrDefault(com.cobbleascend.domain.v1.MaterialId.RESONANCE_DUST, 0L)) + ")." : "";
+                    why = check == BenchStudies.StartCheck.OK ? "" : startRefusal(check.name());
                 }
                 choices.add(new Choice(kind.name().toLowerCase(Locale.ROOT), why.isEmpty(), why));
             }
@@ -311,7 +304,7 @@ public final class BenchWeb {
         var kinds = new ArrayList<Kind>();
         for (var kind : BenchStudies.Kind.values())
             kinds.add(new Kind(kind.name().toLowerCase(Locale.ROOT), ResearchBench.kindName(kind), (int) (kind.durationMillis / 60_000),
-                    (int) (kind.labDurationMillis / 60_000), kind.points, kind.dustFee));
+                    (int) (kind.labDurationMillis / 60_000), kind.points));
 
         int top = ledger.highestLevel(catalog);
         var wallet = store.wallet(id);

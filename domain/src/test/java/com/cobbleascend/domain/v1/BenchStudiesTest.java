@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.cobbleascend.domain.v1.BenchStudies.Kind;
 import com.cobbleascend.domain.v1.BenchStudies.Request;
 import com.cobbleascend.domain.v1.BenchStudies.StartCheck;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -39,15 +38,6 @@ class BenchStudiesTest {
         assertTrue(quick > field && field > standard && standard > overnight, "points per hour fall as the commitment grows: " + quick + " " + field + " " + standard + " " + overnight);
         assertTrue(Kind.QUICK.points < Kind.FIELD.points && Kind.FIELD.points < Kind.STANDARD.points && Kind.STANDARD.points < Kind.OVERNIGHT.points);
         assertTrue(Kind.FIELD.labDurationMillis < Kind.FIELD.durationMillis && Kind.OVERNIGHT.labDurationMillis < Kind.OVERNIGHT.durationMillis, "a Laboratory catch studies faster");
-    }
-
-    @Test
-    void onlyFieldAndOvernightCostDust() {
-        assertEquals(Map.of(), Kind.QUICK.fee());
-        assertEquals(Map.of(), Kind.STANDARD.fee());
-        assertEquals(Map.of(), Kind.ANALYSIS.fee());
-        assertEquals(Map.of(MaterialId.RESONANCE_DUST, 20L), Kind.FIELD.fee());
-        assertEquals(Map.of(MaterialId.RESONANCE_DUST, 60L), Kind.OVERNIGHT.fee());
     }
 
     private static double rate(Kind kind) { return kind.points / (kind.durationMillis / 3_600_000.0); }

@@ -219,13 +219,7 @@ public final class FieldResearchRuntime {
         if (com.ascensionlib.CraftLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.CraftLocks.REASON);
         int zoneTier = pokemon.getPersistentData().getInt(BenchStudies.ZONE_TIER_KEY);
         var job = UUID.randomUUID();
-        if (kind.dustFee > 0) com.ascensionlib.wallet.WalletItems.depositShortfall(player, kind.fee());      // dust carried as items counts toward the fee
-        try {
-            store.startResearchStudy(UUID.randomUUID(), player.getUUID(), ResearchCatalog.get(), kind, pokemon.getUuid(), speciesOf(pokemon), zoneTier, job);
-        } catch (com.cobbleascend.domain.v1.CraftException short_) {
-            if (short_.reason() != com.cobbleascend.domain.v1.CraftException.Reason.INSUFFICIENT_FUNDS) throw short_;
-            throw new ResearchException(ResearchException.Reason.STUDY, "NEEDS_DUST:" + kind.dustFee);     // the fee is taken inside the store's transaction: nothing was started
-        }
+        store.startResearchStudy(UUID.randomUUID(), player.getUUID(), ResearchCatalog.get(), kind, pokemon.getUuid(), speciesOf(pokemon), zoneTier, job);
         ResearchLocks.lock(pokemon.getUuid());
         var started = store.researchStudy(player.getUUID()).orElseThrow();
         ResearchAlerts.track(started);
