@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.9.0+fabric (2026-12-15)
+
+### Changed
+- The Professor's Request Desk gets a detail pass, made in Blockbench (`art/blockbench/professor_desk.bbmodel` is now the source; 37 cubes became 138):
+  - **The desk:** raised panels on the drawer fronts with bar pulls, a lock and a label holder, a stepped panel on the pedestal's side and back,
+    a plinth and a crown moulding, aprons under the top, a stretcher between the legs and brass feet, gold tooling round the leather.
+  - **The corkboard:** real pins and brass studs, a cornice and two braces on the back.
+  - **The Poke Ball** is round now: a stack of nine octagonal layers with a black band and a button on the face turned to the room.
+  - **The lamp:** a rounded, five-step shade with brass rims, a finial and a pull chain.
+  - **On the desk:** a pen on the clipboard, gilt spines and a ribbon on the books, a brass ferrule on the stamp, and two new props, an ink
+    pot with a quill and a brass desk bell.
+- `tools/model_zfight.py` now checks every face of cubes turned to any angle, works with any model, and lists faces hidden against a neighbour
+  (the desk's 75 were culled). The desk has no z-fighting, found by that check.
+
 ## 1.8.0+fabric (2026-12-10)
 
 ### Added
