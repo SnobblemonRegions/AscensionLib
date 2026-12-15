@@ -79,6 +79,7 @@ public final class LandmarkCommands {
             var settings = new StructurePlaceSettings().setRotation(rotation).setRotationPivot(anchorPos).setIgnoreEntities(true);
             var box = template.get().getBoundingBox(settings, origin);
             int cleared = clearStations(level, box);
+            LandmarkProps.clear(level, box);
             long started = System.nanoTime();
             if (!template.get().placeInWorld(level, origin, origin, settings, level.getRandom(), FLAGS)) {
                 source.sendFailure(Component.literal("Placing " + landmark.title + " failed."));
@@ -101,8 +102,21 @@ public final class LandmarkCommands {
                 StationDisplays.sync(level, at, site.yaw(), kind, Stations.label(site), level.getGameTime());
                 placed++;
             }
+            int props = 0;
+            if (sidecar.has("props")) for (var entry : sidecar.getAsJsonArray("props")) {
+                var s = entry.getAsJsonObject();
+                var kind = LandmarkProps.Prop.of(s.get("kind").getAsString());
+                if (kind == null) {
+                    LOG.warn("The {} template lists a prop of an unknown kind: {}", landmark.template, s);
+                    continue;
+                }
+                var p = s.getAsJsonArray("pos");
+                BlockPos at = StructureTemplate.calculateRelativePosition(settings, new BlockPos(p.get(0).getAsInt(), p.get(1).getAsInt(), p.get(2).getAsInt())).offset(origin);
+                LandmarkProps.place(level, at, (yawOf(s.get("facing").getAsString()) + 90f * turns) % 360f, kind);
+                props++;
+            }
             long ms = (System.nanoTime() - started) / 1_000_000;
-            LOG.info("{} built {} at {} ({} turns, {} stations, {} replaced, {} ms)", source.getTextName(), landmark.title, origin.toShortString(), turns, placed, cleared, ms);
+            LOG.info("{} built {} at {} ({} turns, {} stations, {} props, {} replaced, {} ms)", source.getTextName(), landmark.title, origin.toShortString(), turns, placed, props, cleared, ms);
             int n = placed;
             source.sendSuccess(() -> Component.literal("Built " + landmark.title + ": " + n + " station" + (n == 1 ? "" : "s") + " placed."), true);
             return 1;

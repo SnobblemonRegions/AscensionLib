@@ -45,6 +45,9 @@ _spec_altar.loader.exec_module(altar_art)
 _spec_desk = importlib.util.spec_from_file_location('desk_art', pathlib.Path(__file__).resolve().parent / 'desk_art.py')
 desk_art = importlib.util.module_from_spec(_spec_desk)
 _spec_desk.loader.exec_module(desk_art)
+_spec_jirachi = importlib.util.spec_from_file_location('jirachi_art', pathlib.Path(__file__).resolve().parent / 'jirachi_art.py')
+jirachi_art = importlib.util.module_from_spec(_spec_jirachi)
+_spec_jirachi.loader.exec_module(jirachi_art)
 _spec_bench = importlib.util.spec_from_file_location('bench_art', pathlib.Path(__file__).resolve().parent / 'bench_art.py')
 bench_art = importlib.util.module_from_spec(_spec_bench)
 _spec_bench.loader.exec_module(bench_art)
@@ -221,6 +224,15 @@ def main():
         write(PACK / f'assets/{NS}/models/item/research_bench_{state}.json', json.dumps(bench_art.state_model(NS, state), indent=1) + '\n')
         overrides.setdefault(DESIGN['bench']['base'].split(':', 1)[1], []).append(
             {'predicate': {'custom_model_data': bench_art.STATE_FIRST_MODEL + i}, 'model': f'{NS}:item/research_bench_{state}'})
+    # the Jirachi statue of the Wishing Shrine (tools/jirachi_art.py): a model with no item of its own, drawn by an item display of the knowledge book
+    # with this model number (station/LandmarkCommands); the number matches ItemModelOverrides.STATUE_MODEL
+    if jirachi_art.baked():
+        for name, data in jirachi_art.files().items():
+            write(PACK / f'assets/{NS}/textures/block/{name}.png', data)
+        for name in jirachi_art.STALE:
+            (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
+        write(PACK / f'assets/{NS}/models/item/jirachi_statue.json', json.dumps(jirachi_art.model(NS), indent=1) + '\n')
+        overrides.setdefault('knowledge_book', []).append({'predicate': {'custom_model_data': jirachi_art.MODEL_NUMBER}, 'model': f'{NS}:item/jirachi_statue'})
     # each base item's model gains the overrides; the base items are all plain generated items, so the override file is the whole model
     for base, entries in overrides.items():
         model = {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'minecraft:item/{base}'}, 'overrides': entries}

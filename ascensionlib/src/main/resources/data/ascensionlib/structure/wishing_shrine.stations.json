@@ -19,5 +19,16 @@
    ],
    "facing": "south"
   }
+ ],
+ "props": [
+  {
+   "kind": "jirachi",
+   "pos": [
+    26,
+    21,
+    36
+   ],
+   "facing": "south"
+  }
  ]
 }

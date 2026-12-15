@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Professor's research facility: a courtyard, a copper-domed observatory atrium that holds the Request Desk, a gallery wing and a wing of bays for players'
+"""The Professor's research facility: a forecourt, an atrium under a Poke Ball dome that holds the Request Desk, a gallery wing and a wing of bays for players'
 Research Benches.
 
     py -3 tools/structures/facility.py            writes data/ascensionlib/structure/professor_facility.nbt (+ .stations.json)
@@ -27,12 +27,13 @@ R = 9                                    # its inner radius
 OUT = pathlib.Path(__file__).resolve().parents[2] / 'ascensionlib/src/main/resources/data/ascensionlib/structure'
 
 WALL = 'minecraft:smooth_quartz'
-TRIM = 'minecraft:stripped_spruce_log'
+TRIM = 'minecraft:quartz_pillar'
 PLINTH = 'minecraft:polished_andesite'
-COPPER = 'minecraft:cut_copper'
-TEAL = 'minecraft:oxidized_cut_copper'
-WEATH = 'minecraft:weathered_cut_copper'
-LIT_BULB = 'minecraft:copper_bulb[lit=true,powered=false]'
+RED = 'minecraft:red_concrete'                 # the trim and the Poke Ball's red
+ROOF = 'minecraft:red_nether_bricks'           # roofs and the dome: stairs and slabs exist for it (red_nether_brick)
+BLACK = 'minecraft:black_concrete'
+WHITE = 'minecraft:white_concrete'
+LIT_BULB = 'minecraft:sea_lantern'
 CORK = 'minecraft:jungle_planks'
 
 
@@ -88,7 +89,7 @@ def courtyard(v):
     for x in range(CX - 2, CX + 3):
         for z in range(31, 46):
             if z % 4 == 0:
-                v.set(x, GY - 1, z, COPPER)
+                v.set(x, GY - 1, z, RED)
     for side in (-1, 1):                                                   # hedges and lamp posts along the path
         for z in range(33, 45, 1):
             x = CX + side * 8
@@ -109,16 +110,6 @@ def courtyard(v):
                                            'minecraft:oxeye_daisy', 'minecraft:fern'], x, z))
         for z in (35, 42):
             v.set(CX + side * 10, GY, z, stairs('spruce', WEST if side == 1 else EAST))
-    # the signboard: two posts and a spruce board with the facility's name
-    for sx in (-5, 5):
-        for y in range(GY, GY + 4):
-            v.set(CX + sx, y, 43, 'minecraft:stripped_dark_oak_log[axis=y]')
-    for x in range(CX - 5, CX + 6):
-        v.set(x, GY + 3, 43, 'minecraft:spruce_planks')
-    for i, line in enumerate(('PROFESSOR\'S', 'RESEARCH FACILITY')):
-        pass
-    for x, text in ((CX - 3, ['PROFESSOR\'S', 'RESEARCH']), (CX + 3, ['FACILITY', 'Requests inside'])):
-        sign(v, x, GY + 3, 44, SOUTH, ['', text[0], text[1], ''])
 
 
 def wings(v):
@@ -129,7 +120,7 @@ def wings(v):
         for x in range(x0, x1 + 1):
             for z in range(z0, z1 + 1):
                 edge = min(x - x0, x1 - x, z - z0, z1 - z) == 0
-                v.set(x, GY - 1, z, PLINTH if edge else ('minecraft:dark_oak_planks' if west else 'minecraft:smooth_stone'))
+                v.set(x, GY - 1, z, PLINTH if edge else ('minecraft:birch_planks' if west else 'minecraft:smooth_stone'))
         for y in range(GY, GY + 7):
             for x in range(x0, x1 + 1):
                 for z in range(z0, z1 + 1):
@@ -140,6 +131,8 @@ def wings(v):
                         v.set(x, y, z, TRIM + '[axis=y]')
                     elif y == GY:
                         v.set(x, y, z, PLINTH)
+                    elif y == GY + 6:
+                        v.set(x, y, z, RED)
                     elif GY + 2 <= y <= GY + 4 and (x in (x0, x1) and z % 5 in (3, 4) or z in (z0, z1) and x % 4 in (3, 0)):
                         v.set(x, y, z, 'minecraft:glass_pane[east=false,north=false,south=false,waterlogged=false,west=false]')
                     else:
@@ -147,8 +140,8 @@ def wings(v):
         for x in range(x0, x1 + 1):                                        # the ceiling, with a copper cornice, then the hip roof
             for z in range(z0, z1 + 1):
                 edge = x in (x0, x1) or z in (z0, z1)
-                v.set(x, GY + 7, z, WEATH if edge else 'minecraft:spruce_planks')
-        hip_roof(v, x0 - 1, z0 - 1, x1 + 1, z1 + 1, GY + 7, 'oxidized_cut_copper')
+                v.set(x, GY + 7, z, ROOF if edge else 'minecraft:spruce_planks')
+        hip_roof(v, x0 - 1, z0 - 1, x1 + 1, z1 + 1, GY + 7, 'red_nether_brick')
         for z in range(z0 + 2, z1 - 1, 4):                                  # lit copper bulbs under the ceiling
             v.set(x0 + 1 if west else x1 - 1, GY + 6, z, LIT_BULB)
             v.set((x0 + x1) // 2, GY + 6, z, LIT_BULB)
@@ -160,12 +153,12 @@ def wings(v):
             for y in range(GY, GY + 5):
                 v.set(ax, y, CZ + dz, TRIM + '[axis=y]')
         for dz in range(-2, 3):
-            v.set(ax, GY + 5, CZ + dz, 'minecraft:stripped_dark_oak_log[axis=z]')
-        door_x = (x0 + x1) // 2                                              # a copper door on the south side
+            v.set(ax, GY + 5, CZ + dz, 'minecraft:quartz_pillar[axis=z]')
+        door_x = (x0 + x1) // 2                                              # an iron door on the south side
         for dx in (0, 1):
             hinge = 'left' if dx == 0 else 'right'
-            v.set(door_x + dx, GY, z1, f'minecraft:copper_door[facing=south,half=lower,hinge={hinge},open=false,powered=false]')
-            v.set(door_x + dx, GY + 1, z1, f'minecraft:copper_door[facing=south,half=upper,hinge={hinge},open=false,powered=false]')
+            v.set(door_x + dx, GY, z1, f'minecraft:iron_door[facing=south,half=lower,hinge={hinge},open=false,powered=false]')
+            v.set(door_x + dx, GY + 1, z1, f'minecraft:iron_door[facing=south,half=upper,hinge={hinge},open=false,powered=false]')
         v.set(door_x - 1, GY + 2, z1 + 1, 'minecraft:lantern[hanging=false,waterlogged=false]')
     # the gallery: shelves along the wall, display cases, a map table and workshop blocks
     x0, x1 = 2, 10
@@ -217,7 +210,7 @@ def atrium(v):
                         v.set(x, y, z, WALL)
                 if d <= R + 0.5:
                     pass
-    # floor: a medallion. A stone disc, a spruce ring, birch field with eight spruce spokes, a copper ring and a spruce border
+    # floor: a Poke Ball medallion (red above, white below, a black seam, a white button), a red ring, white quartz with eight grey spokes, a stone border
     for x in range(cx - R - 1, cx + R + 2):
         for z in range(cz - R - 1, cz + R + 2):
             d = math.hypot(x - cx, z - cz)
@@ -226,17 +219,26 @@ def atrium(v):
             ang = math.degrees(math.atan2(z - cz, x - cx)) % 360
             spoke = min(ang % 45, 45 - ang % 45) < 4.5 and 4.0 < d < 7.2
             if d <= 2.6:
-                m = 'minecraft:polished_andesite' if d > 1.2 else 'minecraft:smooth_quartz'
-            elif 3.4 <= d < 4.0 or 8.4 < d:
-                m = 'minecraft:spruce_planks'
+                if d <= 1.1:
+                    m = WHITE
+                elif d <= 1.7:
+                    m = BLACK
+                elif z == cz:
+                    m = BLACK
+                else:
+                    m = RED if z < cz else WHITE
+            elif 3.4 <= d < 4.0:
+                m = RED
             elif 7.2 <= d <= 8.4:
-                m = COPPER
+                m = RED
+            elif d > 8.4:
+                m = 'minecraft:light_gray_concrete'
             elif spoke:
-                m = 'minecraft:spruce_planks'
+                m = 'minecraft:light_gray_concrete'
             else:
-                m = 'minecraft:birch_planks'
+                m = 'minecraft:smooth_quartz'
             v.set(x, GY - 1, z, m)
-    # pillars (spruce trim) every 22.5 degrees on the ring, wall windows between
+    # pillars (quartz trim) every 22.5 degrees on the ring, wall windows between
     for k in range(16):
         a = math.radians(k * 22.5)
         px, pz = round(cx + math.cos(a) * (R + 1)), round(cz + math.sin(a) * (R + 1))
@@ -253,9 +255,9 @@ def atrium(v):
         for z in range(cz - R - 3, cz + R + 4):
             d = math.hypot(x - cx, z - cz)
             if R + 0.5 < d <= R + 1.6:
-                v.set(x, GY + H - 1, z, WEATH)
+                v.set(x, GY + H - 1, z, ROOF)
                 v.set(x, GY, z, PLINTH)
-    # the dome: a tall verdigris-copper shell on the drum, sixteen ribs, one ring of windows, a gold band at its foot and a finial
+    # the dome is a Poke Ball: a red shell, a black seam at its foot, and on the front a white button in a black ring; stairs on every terrace rim smooth it
     Rd = R + 1.8
     Rv = 11.0
     base_y = GY + H
@@ -267,47 +269,50 @@ def atrium(v):
                 n = math.sqrt(nx * nx + ny * ny + nz * nz)
                 if not (1.0 - 1.3 / Rd < n <= 1.0):
                     continue
-                ang = math.degrees(math.atan2(z - cz, x - cx)) % 360
-                rib = min(ang % 45, 45 - ang % 45) < 3.4 and math.hypot(x - cx, z - cz) > 1.8
                 elev = math.degrees(math.asin(min(1.0, ny / n)))
-                if y == base_y:
-                    mat = 'minecraft:waxed_cut_copper'
-                elif 26 <= elev <= 40 and not rib:
-                    mat = 'minecraft:light_blue_stained_glass'
-                elif rib:
-                    mat = COPPER
-                else:
-                    mat = TEAL
+                mat = BLACK if y == base_y else ROOF
+                r = math.hypot(x - cx, (y - base_y) - 0.5)                     # the button sits on the seam, seen from the south
+                if z > cz + 4 and r <= 2.8:
+                    mat = WHITE if r <= 1.7 else BLACK
+                    if r <= 0.7:
+                        mat = 'minecraft:light_gray_concrete'
                 if abs(x - cx) <= 1 and abs(z - cz) <= 1 and elev > 70:
                     mat = 'minecraft:glass'
                 cells[(x, y, z)] = mat
     for (x, y, z), mat in cells.items():                                       # the exposed rim of each terrace becomes a stair, halving the step
-        if (x, y + 1, z) not in cells and y > base_y and mat != 'minecraft:glass' and 'stained_glass' not in mat:
+        if mat == ROOF and (x, y + 1, z) not in cells and y > base_y:
             dx, dz = cx - x, cz - z
             f = (EAST if dx > 0 else WEST) if abs(dx) >= abs(dz) else (SOUTH if dz > 0 else NORTH)
             out = vox.OPP[f]
             ox, oz = x + vox.DIRV[out][0], z + vox.DIRV[out][1]
             if (ox, y, oz) not in cells:
-                mat = stairs(mat.replace('minecraft:', ''), f)
+                mat = stairs('red_nether_brick', f)
         v.set(x, y, z, mat)
+    for x in range(cx - 4, cx + 5):                                            # the button carries on down the drum's front wall
+        for z in range(cz + 8, cz + 13):
+            for y in range(base_y - 4, base_y):
+                if v.get(x, y, z) == WALL:
+                    r = math.hypot(x - cx, (y - base_y) - 0.5)
+                    if r <= 2.8:
+                        v.set(x, y, z, 'minecraft:light_gray_concrete' if r <= 0.7 else WHITE if r <= 1.7 else BLACK)
     top = base_y + 12
     for y in range(top - 2, top + 3):
-        v.set(cx, y, cz, 'minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]' if y >= top else 'minecraft:waxed_copper_block')
+        v.set(cx, y, cz, 'minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]' if y >= top else WHITE)
     for dz2, dx2 in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         if v.get(cx + dx2, top - 2, cz + dz2) in (None, 'minecraft:air'):
-            v.set(cx + dx2, top - 2, cz + dz2, 'minecraft:waxed_cut_copper')
+            v.set(cx + dx2, top - 2, cz + dz2, ROOF)
     Rd = 14        # the chain runs up to the oculus
-    # hanging chandelier: chains and a ring of lanterns on a copper hoop
+    # hanging chandelier: chains and a ring of lanterns on a quartz hoop
     for y in range(GY + 5, base_y + 8):
         v.set(cx, y, cz, 'minecraft:chain[axis=y,waterlogged=false]')
     for k in range(8):
         a = math.radians(k * 45)
         lx, lz = round(cx + math.cos(a) * 3), round(cz + math.sin(a) * 3)
-        v.set(lx, GY + 5, lz, 'minecraft:waxed_cut_copper_slab[type=bottom,waterlogged=false]')
+        v.set(lx, GY + 5, lz, 'minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]')
         v.set(lx, GY + 4, lz, 'minecraft:lantern[hanging=true,waterlogged=false]')
     for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        v.set(cx + dx, GY + 5, cz + dz, 'minecraft:waxed_cut_copper_slab[type=bottom,waterlogged=false]')
-    v.set(cx, GY + 5, cz, 'minecraft:copper_bulb[lit=true,powered=false]')
+        v.set(cx + dx, GY + 5, cz + dz, 'minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]')
+    v.set(cx, GY + 5, cz, LIT_BULB)
     # the desk dais against the north wall, the cork notice wall behind it, bookshelves and the station
     for x in range(cx - 5, cx + 6):
         z0 = math.ceil(ring_z(x))
@@ -352,21 +357,21 @@ def atrium(v):
         x = cx + sx * 4
         z = math.ceil(ring_z(x)) + 4
         for y in range(GY + 1, GY + 3):
-            v.set(x, y, z, 'minecraft:copper_block' if y == GY + 1 else 'minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]')
+            v.set(x, y, z, 'minecraft:red_concrete' if y == GY + 1 else 'minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]')
         v.set(x, GY + 3, z, 'minecraft:lantern[hanging=false,waterlogged=False]'.lower())
     # the south opening of the ring, five wide
     for x in range(cx - 2, cx + 3):
         for z in range(cz + R - 1, cz + R + 4):
             for y in range(GY, GY + 5):
                 v.set(x, y, z, 'minecraft:air')
-    # a cyan runner from the door to the dais
-    for z in range(cz - 1, cz + R + 6):
+    # a red runner from the door to the dais
+    for z in range(cz + 4, cz + R + 6):                                        # from the door to the medallion
         for x in (cx - 1, cx, cx + 1):
-            v.set(x, GY, z, 'minecraft:cyan_carpet')
+            v.set(x, GY, z, 'minecraft:red_carpet')
 
 
 def foyer(v):
-    """The porch in front of the atrium's south opening: a copper-roofed foyer with steps, two pillars and a sign."""
+    """The porch in front of the atrium's south opening: a red-roofed foyer with steps, two pillars and a sign."""
     cx = CX
     z0, z1 = CZ + R, CZ + R + 5
     for x in range(cx - 5, cx + 6):
@@ -376,20 +381,20 @@ def foyer(v):
         for sz in (z0 + 1, z1):
             for y in range(GY, GY + 6):
                 v.set(cx + sx, y, sz, TRIM + '[axis=y]')
-    for x in range(cx - 5, cx + 6):
+    for x in range(cx - 5, cx + 6):                                             # a red porch roof with a red fascia
         for z in range(z0, z1 + 2):
-            v.set(x, GY + 6, z, COPPER if (x + z) % 4 else WEATH)
-        v.set(x, GY + 7, z1 + 1, slab('weathered_cut_copper', 'bottom'))
+            v.set(x, GY + 6, z, RED if z == z1 + 1 else ROOF)
+        v.set(x, GY + 7, z1 + 1, slab('red_nether_brick', 'bottom'))
     for dx in range(-4, 5):
-        v.set(cx + dx, GY + 5, z1, 'minecraft:stripped_dark_oak_log[axis=x]')
+        v.set(cx + dx, GY + 5, z1, 'minecraft:quartz_pillar[axis=x]')
     for dx in (-2, 2):
         v.set(cx + dx, GY + 4, z1, 'minecraft:lantern[hanging=true,waterlogged=false]')
     for dx in range(-4, 5):                                                     # the steps down to the forecourt
         v.set(cx + dx, GY - 1, z1 + 1, stairs('stone_brick', SOUTH))
         v.set(cx + dx, GY - 1, z1 + 2, 'minecraft:stone_bricks')
         v.set(cx + dx, GY - 2, z1 + 2, 'minecraft:stone_bricks')
-    for sx in (-1, 1):
-        sign(v, cx + sx * 6, GY + 2, z0 + 1, SOUTH, ['', 'PROFESSOR', 'Open to all', ''])
+    for dx, text in ((-2, ["PROFESSOR'S"]), (0, ['RESEARCH']), (2, ['FACILITY'])):  # the name, on the lintel's face
+        sign(v, cx + dx, GY + 5, z1 + 1, SOUTH, [''] + text + ['Open to all'] if dx == 0 else [''] + text)
 
 
 def main():
