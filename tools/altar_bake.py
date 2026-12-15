@@ -493,17 +493,19 @@ def animated(box, face, textures):
     return (mat[0] == 'swatch' and mat[1] in ('glow', 'flame', 'pulse')) or (mat[0] == 'art' and box.el['name'] in ('stele', 'altar_body'))
 
 
-def bake_face(box, dirn, face, textures, boxes, fid, t=0.0):
-    mat = material_of(face, textures)
+def bake_face(box, dirn, face, textures, boxes, fid, t=0.0, material_fn=None, paint_fn=None, size_fn=None):
+    """One face's sprite. The three hooks let another model (tools/desk_bake.py) bring its own materials and sprite sizes to the same shading."""
+    mat = (material_fn or material_of)(face, textures)
     el = box.el
     (x1, y1, z1), (x2, y2, z2) = box.lo, box.hi
     w = {'north': x2 - x1, 'south': x2 - x1, 'east': z2 - z1, 'west': z2 - z1, 'up': x2 - x1, 'down': x2 - x1}[dirn]
     h = {'north': y2 - y1, 'south': y2 - y1, 'east': y2 - y1, 'west': y2 - y1, 'up': z2 - z1, 'down': z2 - z1}[dirn]
-    nu, nv = max(2, round(w * D)), max(2, round(h * D))
+    nu, nv = size_fn(box, dirn, face, w, h) if size_fn else (max(2, round(w * D)), max(2, round(h * D)))
     P0, fu, fv, w, h = box.face_points(dirn, nu, nv)
     c = Ctx(el['name'], dirn, P0, fu, fv, w, h, nu, nv, fid)
     c.t = t
-    rgb, emissive = paint(c, mat, face, el['name'])
+    c.Pw = np.array([box.to_world(p) for p in P0]) if abs(box.R - np.eye(3)).max() > 1e-9 else P0      # model space, for shading that follows a shape
+    rgb, emissive = (paint_fn or paint)(c, mat, face, el['name'])
     rgb = np.array(rgb, float)
     # bevel: a lit rim along the top and left edges, a shaded one along the bottom and right, fading on small faces
     if nu >= 4 and nv >= 4:
@@ -601,6 +603,11 @@ def preview(out, yaw=35.0, pitch=22.0, size=900, target=(8, 11, 8), dist=70.0, f
         glow = np.array(Image.open(A.GLOW_PNG).convert('RGB'))
         fh = glow.shape[0] // FRAMES
         sheets['glow'] = glow[int(frame) % FRAMES * fh:(int(frame) % FRAMES + 1) * fh]
+    render(model, sheets, out, yaw, pitch, size, target, dist, fov_h)
+
+
+def render(model, sheets, out, yaw=35.0, pitch=22.0, size=900, target=(8, 11, 8), dist=70.0, fov_h=34.0):
+    """Ray-cast `model` (an item model whose faces name '#key' textures) with sheets {key: RGB array}, as the game would draw it, and save it to `out`."""
     boxes = [Box(e) for e in model['elements']]
     yaw_r, pit = math.radians(yaw), math.radians(pitch)
     fwd = -np.array([math.sin(yaw_r) * math.cos(pit), math.sin(pit), math.cos(yaw_r) * math.cos(pit)])

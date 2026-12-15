@@ -103,9 +103,8 @@ Professor's Partner in 90 days.
 Players know the station as the Professor's Request Desk; its id, tag key (`reclaimer`) and model number (8121) are unchanged. With Polymer's
 resource pack installed, the station is one item display of its own item in mode `none`, drawing the 3D model made in Blockbench
 (`art/blockbench/professor_desk.bbmodel`, exported to `professor_desk.json`; 138 cubes in groups: furniture, corkboard, clipboard, stamp, pokeball,
-lamp, books, props) (the model's 16 texels fill the block from its floor; the corkboard rises to 1.7 blocks, so the name floats at 1.85). The model mixes vanilla
-`dark_oak_planks`, `spruce_planks` and `stripped_dark_oak_log` with three textures of ours under `textures/block/professor_desk_*`: the cork with
-its pinned cards (tier inks as on the page), the clipboard form, and a palette of shaded swatches the small parts sample. Without Polymer the
+lamp, books, props) (the model's 16 texels fill the block from its floor; the corkboard rises to 1.7 blocks, so the name floats at 1.85). The model's textures are ours under `textures/block/professor_desk_*`: one still atlas and three animated strips (see the bake below);
+the cork has its pinned cards (tier inks as on the page) and there is a clipboard form. Without Polymer the
 desk is built from vanilla block displays in the same layout. `StationDisplays.sync` removes whichever parts the current look does not use, so
 adding or removing Polymer heals every placed desk.
 
@@ -120,8 +119,21 @@ parts. It has no per-station state to show, so it needs no model numbers and no 
 - **The clipboard**: a pen writes a third entry in the form, ticks it and initials it, then a fresh page turns over.
 Palette swatches stay flat where parts overlap, so the animation never makes a z-fight show. The rest frame of each texture is `textures()`.
 
+**Texture and shading (the bake, 2026-12-15).** The model's own faces are flat swatches and vanilla planks, so `tools/desk_bake.py` (`py -3`, needs numpy and
+Pillow; it shares its geometry, ambient occlusion, noise and packing with `tools/altar_bake.py`) gives every face a sprite at 4 texels to a model unit
+(vanilla blocks are 1) in one atlas, `art/blockbench/professor_desk_bake.png`, with `professor_desk_bake.json` saying where each face's sprite is (and a hash of the
+geometry: `desk_art.model()` stops if the model changed since the bake). The materials: dark oak, spruce and stripped logs with grain, plank seams and
+end joints; tooled leather on the desk top with a dotted gold line; brushed brass; a Poke Ball that is round although it is built of cubes (its red,
+white and black are shaded as a sphere with a gloss highlight); the lamp's green glass with a streak and a dome shading; cloth book covers and page edges; the
+corkboard (cork fibre, cards lit along their rim with a shadow, writing on the ruled lines, round pin heads) and the clipboard's form as paper; and
+baked ambient occlusion, so the desk is darker under the top, in the drawers and where parts meet. What moves is three animated strips, with the timings the
+animations already had: `professor_desk_lights.png` (the lamp's glow, the shade's green and the ball's button, 48 frames at 3 ticks, smoothed),
+`professor_desk_cork.png` (10 states) and `professor_desk_form.png` (11 states), each with its frame size in its `.mcmeta` (they are not square).
+`desk_art.animated()` still holds the states and the timelines, as the bake's input; it no longer writes the pack's textures. `py -3 tools/desk_bake.py --preview
+out.png [yaw pitch [fov [x y z [frame]]]]` ray-casts the shipped model through the map and the atlas, as the game draws it, to look at it without a client.
+
 To change the model, open the `.bbmodel` in Blockbench, edit it, save it and export it over `art/blockbench/professor_desk.json` (File > Export >
-Export Block/Item Model, Java format 1.9 - 1.21.5), then run `python -I tools/build_resourcepack.py`. Check it for z-fighting with
+Export Block/Item Model, Java format 1.9 - 1.21.5), run `py -3 tools/desk_bake.py`, then `python -I tools/build_resourcepack.py`. Check it for z-fighting with
 `python -I tools/model_zfight.py art/blockbench/professor_desk.json tools/desk_art.py`: it reports only overlaps that can show, and the faces that are
 hidden against a neighbour and can be culled.
 

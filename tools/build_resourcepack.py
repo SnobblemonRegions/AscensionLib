@@ -132,8 +132,9 @@ def main():
             # sit with the block textures; the wood and the copper are vanilla's.
             maker = {'reclaimer': desk_art, 'bench': bench_art, 'altar': altar_art}[key]
             (PACK / f'assets/{NS}/textures/item/{art}.png').unlink(missing_ok=True)
-            for name, grid in maker.textures().items():
-                write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
+            if not getattr(maker, 'baked', lambda: False)():          # a baked model ships the bake's textures (files()) instead of the drawn ones
+                for name, grid in maker.textures().items():
+                    write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
             for name, data in getattr(maker, 'files', dict)().items():
                 write(PACK / f'assets/{NS}/textures/block/{name}.png', data)
             for name, meta in getattr(maker, 'mcmetas', dict)().items():
@@ -142,7 +143,11 @@ def main():
                 for name in altar_art.STALE:
                     (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
             write(PACK / f'assets/{NS}/models/item/{art}.json', json.dumps(maker.model(NS), indent=1) + '\n')
-            if key == 'reclaimer':
+            if key == 'reclaimer' and desk_art.baked():
+                for name in desk_art.STALE:                       # the baked strips replace the first version's palette
+                    (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
+                    (PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta').unlink(missing_ok=True)
+            elif key == 'reclaimer':
                 # the desk's textures are animated (tools/desk_art.py): the same names, as strips of frames with a timing file
                 for name, (frames, meta) in desk_art.animated().items():
                     write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(desk_art.strip(frames)))

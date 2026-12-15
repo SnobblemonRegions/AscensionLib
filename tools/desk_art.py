@@ -161,6 +161,8 @@ def form(initial=True, written=0, ticked=False, blank=False):
 
 
 def textures():
+    """The drawn textures: what the bake paints from, and what tools/model_zfight.py reads to tell flat colours apart. Once the bake exists the pack
+    ships the baked textures instead (baked(), files())."""
     return {f'{NAME}_cork': cork(), f'{NAME}_form': form(), f'{NAME}_palette': palette()}
 
 
@@ -210,25 +212,88 @@ def animated():
     }
 
 
-# ---- the model: Blockbench's export --------------------------------------------------------------------------------------------------
+# ---- the model: Blockbench's export, with the bake's textures ------------------------------------------------------------------------
+# The .bbmodel holds the geometry and a material for every face (vanilla planks, a swatch of the palette, the cork or the form). tools/desk_bake.py (offline,
+# needs numpy) turns that into texture and shading, giving every face its own sprite in one atlas, art/blockbench/professor_desk_bake.png, and the parts that
+# move (the lamp and the Poke Ball's button, the corkboard, the clipboard's form) a sprite in an animated strip each, with the timings animated() has;
+# it writes where each face's sprite is (professor_desk_bake.json) and a hash of the geometry. model() applies that map, and stops with a message if the model
+# changed since the bake. animated() and the drawing above are the bake's inputs.
 
-EXPORT = pathlib.Path(__file__).resolve().parent.parent / 'art' / 'blockbench' / f'{NAME}.json'
+BLOCKBENCH = pathlib.Path(__file__).resolve().parent.parent / 'art' / 'blockbench'
+EXPORT = BLOCKBENCH / f'{NAME}.json'
+BAKE_PNG = BLOCKBENCH / f'{NAME}_bake.png'
+BAKE_MAP = BLOCKBENCH / f'{NAME}_bake.json'
+STALE = [f'{NAME}_palette']                       # the first version's palette, which the pack no longer ships
 
 
-def model(ns='ascensionlib'):
-    """The Blockbench export, as the pack's item model. Its textures already name the ascensionlib:block/professor_desk_* files and vanilla's wood."""
+def strip_png(group):
+    return BLOCKBENCH / f'{NAME}_{group}_strip.png'
+
+
+def geometry_hash(elements):
+    """A hash of the cubes (names, corners, rotations, which faces exist), not of their UVs or textures: what the bake depends on."""
+    import hashlib
+    key = [[e.get('name'), [round(v, 4) for v in e['from']], [round(v, 4) for v in e['to']], e.get('rotation'), sorted(e['faces'])] for e in elements]
+    return hashlib.sha1(json.dumps(key, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def export(ns='ascensionlib'):
+    """Blockbench's export as it is."""
     data = json.loads(EXPORT.read_text(encoding='utf-8'))
     assert all(t.startswith((f'{ns}:block/{NAME}_', 'block/', 'minecraft:block/')) for t in data['textures'].values()), data['textures']
     return data
 
 
+def baked():
+    return BAKE_MAP.exists()
+
+
+def model(ns='ascensionlib'):
+    """The item model for the pack: the export with each baked face pointed at its sprite."""
+    data = export(ns)
+    if not BAKE_MAP.exists():
+        return data
+    info = json.loads(BAKE_MAP.read_text(encoding='utf-8'))
+    if info['geometry'] != geometry_hash(data['elements']):
+        raise SystemExit(f'{EXPORT.name} changed since the bake: run  py -3 tools/desk_bake.py  (needs numpy) and commit the result')
+    for element in data['elements']:
+        for face, uv in info['faces'].get(element['name'], {}).items():
+            element['faces'][face] = {'uv': uv, 'texture': '#bake'}
+        for group, g in info['groups'].items():
+            for face, uv in g['faces'].get(element['name'], {}).items():
+                element['faces'][face] = {'uv': uv, 'texture': '#' + group}
+    data['textures'] = {'bake': f'{ns}:block/{NAME}_bake', **{g: f'{ns}:block/{NAME}_{g}' for g in info['groups']}}
+    return data
+
+
+def files():
+    """Ready-made PNGs for the block textures: the atlas and the strips. The cork's and the form's keep their old names."""
+    if not BAKE_MAP.exists():
+        return {}
+    out = {f'{NAME}_bake': BAKE_PNG.read_bytes()}
+    for g in json.loads(BAKE_MAP.read_text(encoding='utf-8'))['groups']:
+        out[f'{NAME}_{g}'] = strip_png(g).read_bytes()
+    return out
+
+
+def mcmetas():
+    """The timing files of the strips, with each frame's size (the strips are not square)."""
+    if not BAKE_MAP.exists():
+        return {}
+    return {f'{NAME}_{g}': info['mcmeta'] for g, info in json.loads(BAKE_MAP.read_text(encoding='utf-8'))['groups'].items()}
+
+
 if __name__ == '__main__':
     out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '.')
     out.mkdir(parents=True, exist_ok=True)
-    for name, grid in textures().items():
+    for name, grid in ({} if baked() else textures()).items():
         (out / f'{name}.png').write_bytes(pixel_art.png_bytes(grid))
     (out / f'{NAME}.json').write_text(json.dumps(model(), indent=1), encoding='utf-8')
-    for name, (frames, meta) in animated().items():
+    for name, data in files().items():
+        (out / f'{name}.png').write_bytes(data)
+    for name, meta in mcmetas().items():
+        (out / f'{name}.png.mcmeta').write_text(json.dumps(meta, indent=2), encoding='utf-8')
+    for name, (frames, meta) in ({} if BAKE_MAP.exists() else animated()).items():
         (out / f'{name}.png').write_bytes(pixel_art.png_bytes(strip(frames)))
         (out / f'{name}.png.mcmeta').write_text(json.dumps(meta, indent=2), encoding='utf-8')
         for i, frame in enumerate(frames):                  # each frame on its own too, to inspect
