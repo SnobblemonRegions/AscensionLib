@@ -87,10 +87,11 @@ final class StationDisplays {
         known.add("label");
         var text = byPart.get("label");
         String json = Component.Serializer.toJson(label, level.registryAccess());
-        if (text == null) spawnLabel(level, pos, json, kind.labelY);
+        float labelY = modelled(kind) ? kind.modelLabelY : kind.labelY;
+        if (text == null) spawnLabel(level, pos, json, labelY);
         else {
             if (!saved(text).getString("text").equals(json)) setText(text, json);
-            if (Math.abs(text.getY() - (pos.getY() + kind.labelY)) > 1e-3) text.setPos(pos.getX() + 0.5, pos.getY() + kind.labelY, pos.getZ() + 0.5);
+            if (Math.abs(text.getY() - (pos.getY() + labelY)) > 1e-3) text.setPos(pos.getX() + 0.5, pos.getY() + labelY, pos.getZ() + 0.5);
         }
         // a part this kind no longer has (an older build's): remove it
         byPart.forEach((name, e) -> { if (!known.contains(name)) e.discard(); });
