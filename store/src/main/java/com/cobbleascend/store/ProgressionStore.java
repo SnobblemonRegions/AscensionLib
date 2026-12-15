@@ -1459,6 +1459,12 @@ public final class ProgressionStore implements AutoCloseable {
             if (check != BenchStudies.StartCheck.OK) throw new ResearchException(ResearchException.Reason.STUDY, check.name());
             var study = BenchStudies.start(request, jobId);
             if (kind == BenchStudies.Kind.ANALYSIS) takeItem(playerId, FieldResearch.Item.BOSS_SAMPLE, id, 1);
+            MaterialWallet paid = null, before = null;
+            if (kind.dustFee > 0) {                                                  // the longer studies cost dust: taken here, with the study, or neither happens
+                before = loadWallet(playerId);
+                paid = before.debit(kind.fee());
+                saveWallet(playerId, before, paid);
+            }
             try (var statement = db.prepareStatement(
                     "INSERT INTO research_jobs(job_id, player_id, pokemon_id, species, kind, started_at, ends_at) VALUES(?, ?, ?, ?, ?, ?, ?)")) {
                 statement.setString(1, study.jobId().toString());
@@ -1470,7 +1476,7 @@ public final class ProgressionStore implements AutoCloseable {
                 statement.setLong(7, study.endsMillis());
                 statement.executeUpdate();
             }
-            return new Fresh(Kind.RESEARCH_STUDY, playerId, pokemonId, null, null, Map.of(), 0).moved(Map.of(), Map.of(), "start:" + kind + ":" + id);
+            return new Fresh(Kind.RESEARCH_STUDY, playerId, pokemonId, null, paid, kind.fee(), 0).moved(kind.fee(), Map.of(), "start:" + kind + ":" + id);
         });
     }
 

@@ -60,7 +60,7 @@ public final class FieldResearch {
      * numbers (owner, 2026-11-22, after the balance sim put a family at level 4 within a week; now about day 21).
      */
     public enum Source {
-        BENCH_QUICK(3), BENCH_STANDARD(10), RAID(0), LAB_DATA_DRIVE(10), LAB_LOCKER(4);
+        BENCH_QUICK(3), BENCH_FIELD(5), BENCH_STANDARD(10), BENCH_OVERNIGHT(15), RAID(0), LAB_DATA_DRIVE(10), LAB_LOCKER(4);
 
         /** Points paid; {@link #RAID} pays by tier instead ({@link RaidTier#research}). */
         public final int points;

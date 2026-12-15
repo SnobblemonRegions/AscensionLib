@@ -23,5 +23,5 @@ tasks.register('simulate', JavaExec) {
     args = [layout.buildDirectory.dir('balance-sim').get().asFile.path,
             project.findProperty('simSeed') ?: '20261103', project.findProperty('simPlayers') ?: '250', project.findProperty('simDays') ?: '90',
             project.findProperty('simSinks') ?: 'false', project.findProperty('simResearch') ?: 'false',
-            project.findProperty('simResearchScale') ?: '100']
+            project.findProperty('simResearchScale') ?: '100', project.findProperty('simStudyLengths') ?: 'false']
 }

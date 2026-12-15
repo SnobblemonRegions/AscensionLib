@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.20.0+fabric (2026-12-15)
+
+### Added
+- **Field and Overnight studies.** Two more ways to use a Bench, between the 20-minute Quick study and the 8-hour Standard one: **Field** (2 hours, +5 research) and **Overnight** (14 hours, +15 research).
+  The longer you commit, the more you earn in total and the less per hour, so Quick studies stay the best use of a Bench you are standing at. Field and Overnight cost Resonance Dust
+  to start (20 and 60), taken with the study and not given back by a recall; dust you carry as vouchers counts. A Pokemon caught in a Laboratory studies faster (Field 90 minutes, Overnight 10 hours).
+  The Bench page gets a length selector (needs SnobbleGUIOverhaul's matching page; the Bench commands accept `field` and `overnight` already).
+- The balance sim can model them (`-PsimStudyLengths=true`): the first family reaches level 4 about a day sooner (day 20 instead of 21), and the fees take about 28 dust a researcher a day.
+
 ## 1.19.0+fabric (2026-12-15)
 
 ### Added
