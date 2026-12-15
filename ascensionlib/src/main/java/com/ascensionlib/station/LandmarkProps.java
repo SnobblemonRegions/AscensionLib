@@ -28,9 +28,10 @@ final class LandmarkProps {
     /** A prop kind: its sidecar word, the size the model is drawn at (blocks per model block), how far it floats above its cell, and its vanilla fallback. */
     enum Prop {
         JIRACHI("jirachi", 5.5f, 1.2f, List.of(
-                // the statue in vanilla blocks, about the model's proportions: a small white body, a big white head under a yellow hood with a pointed top,
+                // the statue in vanilla blocks, about the model's proportions: a small white body on two stubby legs, a big white head under a yellow hood with a pointed top,
                 // flat yellow flaps to the sides, big dark eyes and two teal strips
-                new StationDisplays.Part("body_tip", "minecraft:smooth_quartz", -0.35f, 0f, -0.35f, 0.7f, 0.8f, 0.7f, false),
+                new StationDisplays.Part("leg_l", "minecraft:smooth_quartz", -0.65f, 0f, -0.3f, 0.5f, 0.8f, 0.6f, false),
+                new StationDisplays.Part("leg_r", "minecraft:smooth_quartz", 0.15f, 0f, -0.3f, 0.5f, 0.8f, 0.6f, false),
                 new StationDisplays.Part("body_mid", "minecraft:quartz_block", -0.8f, 0.8f, -0.75f, 1.6f, 1.2f, 1.5f, false),
                 new StationDisplays.Part("body_top", "minecraft:quartz_block", -0.7f, 2.0f, -0.65f, 1.4f, 0.6f, 1.3f, false),
                 new StationDisplays.Part("head", "minecraft:quartz_block", -1.1f, 2.6f, -0.9f, 2.2f, 1.7f, 1.8f, false),
