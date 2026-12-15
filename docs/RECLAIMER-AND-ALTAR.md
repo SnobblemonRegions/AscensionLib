@@ -130,8 +130,16 @@ blocks. Both are `data/ascensionlib/recipe/*.json` and are meant to be tuned.
   and a bamboo gate with the three paper wish tags hanging from its crossbar, tied with red cord. The gold orb is still a separate display and turns
   over the bowl. The model is 1.9 blocks tall, so with it the name floats at 2.1 (`Station.modelLabelY`). Without Polymer the vanilla-block look is
   unchanged. `tools/altar_art.py` draws the two textures (a palette, and `wager_altar_art`: the star, the crest, the tags, at 32x32) and reads the export;
-  to change the model, edit the `.bbmodel` in Blockbench, export it over `wager_altar.json` and run `python -I tools/build_resourcepack.py`. Check it
+  to change the model, edit the `.bbmodel` in Blockbench, export it over `wager_altar.json`, bake it (below) and run `python -I tools/build_resourcepack.py`. Check it
   with `python -I tools/model_zfight.py art/blockbench/wager_altar.json tools/altar_art.py`.
+- **Texture and shading (the bake):** the model's faces are flat swatches and vanilla tiles, so `tools/altar_bake.py` (`py -3`, needs numpy and Pillow) gives every
+  face its own sprite in one atlas, `art/blockbench/wager_altar_bake.png`, at 4 texels to a model unit (vanilla blocks are 1), and writes where each sprite
+  is to `wager_altar_bake.json`. Each sprite has its material painted (masonry courses with joints, tints, flecks, cracks and moss low down; glossy obsidian;
+  hammered gold, silver and bronze; bamboo fibre on a rounded stalk; veined leaves; twilled cord; straw weave; coin edges and rims; a mullion on the
+  lantern glass; the star, crest and tags with an inlay bevel), a bevel along the face's edges, and ambient occlusion: 32 rays from every texel against the
+  model's own cubes, so the altar is darker under the cornice, behind the lanterns and where the bamboo meets its planters. The map records a hash of the geometry,
+  and `altar_art.model()` stops with a message if the model changed since the last bake. `py -3 tools/altar_bake.py --preview out.png [yaw pitch [fov x y z]]`
+  ray-casts the shipped model through its map and the atlas, as the game draws it, to look at the result without a client.
 - `station/ReclaimerWeb` (now the Professor's Requests, docs/PROFESSOR-REQUESTS.md; first built as): the batch is checked whole before anything is paid (one refusal stops it), one Pokemon always stays in the party, loaned and
   studied Pokemon are held back, and a shiny, upgraded, promoted, fused or Unique Pokemon needs `confirm`. Payment first, removal second. The page sends
   its picks as `ids1`-`ids3` (a page argument holds at most 500 characters).

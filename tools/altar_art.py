@@ -150,18 +150,62 @@ def art(glow=1.0):
 
 
 def textures():
-    return {f'{NAME}_art': art(), f'{NAME}_palette': palette()}
+    """Pixel grids to write as block textures: none once the bake exists (the atlas replaces them; art() and palette() are the bake's inputs)."""
+    return {} if BAKE_MAP.exists() else {f'{NAME}_art': art(), f'{NAME}_palette': palette()}
 
 
-# ---- the model: Blockbench's export --------------------------------------------------------------------------------------------------
+def files():
+    """Ready-made PNGs for the block textures: the bake's atlas."""
+    return {f'{NAME}_bake': BAKE_PNG.read_bytes()} if BAKE_PNG.exists() else {}
 
-EXPORT = pathlib.Path(__file__).resolve().parent.parent / 'art' / 'blockbench' / f'{NAME}.json'
+
+STALE = [f'{NAME}_art', f'{NAME}_palette']        # the first version's textures, which the pack no longer ships
+
+
+# ---- the model: Blockbench's export, with the bake's textures ------------------------------------------------------------------------
+# The .bbmodel holds the geometry and a material for every face (vanilla stone, bamboo and obsidian, or a swatch of the palette). tools/altar_bake.py
+# (offline, needs numpy) turns that into shading: it casts rays for ambient occlusion, bevels the edges and paints each material (masonry, moss,
+# hammered gold, bamboo fibre, leaf veins, woven cord...), giving every face its own sprite in one atlas, art/blockbench/wager_altar_bake.png, and
+# writes where each face's sprite is (wager_altar_bake.json). model() applies that map to the export, so the shipped model samples the atlas; the
+# faces with `art` (the star, the crest, the tags) keep their texture. The map records a hash of the geometry: change the model in Blockbench and
+# model() stops with a message until the bake is run again.
+
+BLOCKBENCH = pathlib.Path(__file__).resolve().parent.parent / 'art' / 'blockbench'
+EXPORT = BLOCKBENCH / f'{NAME}.json'
+BAKE_PNG = BLOCKBENCH / f'{NAME}_bake.png'
+BAKE_MAP = BLOCKBENCH / f'{NAME}_bake.json'
+
+
+def geometry_hash(elements):
+    """A hash of the cubes (names, corners, rotations, which faces exist), not of their UVs or textures: what the bake depends on."""
+    import hashlib
+    key = [[e.get('name'), [round(v, 4) for v in e['from']], [round(v, 4) for v in e['to']], e.get('rotation'), sorted(e['faces'])] for e in elements]
+    return hashlib.sha1(json.dumps(key, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def export(ns='ascensionlib'):
+    """Blockbench's export as it is."""
+    data = json.loads(EXPORT.read_text(encoding='utf-8'))
+    assert all(t.startswith((f'{ns}:block/{NAME}_', 'block/', 'minecraft:block/')) for t in data['textures'].values()), data['textures']
+    return data
 
 
 def model(ns='ascensionlib'):
-    """The Blockbench export, as the pack's item model. Its textures already name the ascensionlib:block/wager_altar_* files and vanilla's stone."""
-    data = json.loads(EXPORT.read_text(encoding='utf-8'))
-    assert all(t.startswith((f'{ns}:block/{NAME}_', 'block/', 'minecraft:block/')) for t in data['textures'].values()), data['textures']
+    """The item model for the pack: the export with each baked face pointed at its sprite in the atlas."""
+    data = export(ns)
+    if not BAKE_MAP.exists():
+        return data
+    baked = json.loads(BAKE_MAP.read_text(encoding='utf-8'))
+    if baked['geometry'] != geometry_hash(data['elements']):
+        raise SystemExit(f'{EXPORT.name} changed since the bake: run  py -3 tools/altar_bake.py  (needs numpy) and commit the result')
+    for element in data['elements']:
+        for face, uv in baked['faces'].get(element['name'], {}).items():
+            element['faces'][face] = {'uv': uv, 'texture': '#bake'}
+    used = {spec['texture'][1:] for element in data['elements'] for spec in element['faces'].values()}
+    data['textures'] = {k: v for k, v in data['textures'].items() if k in used or k == 'particle'}
+    data['textures']['bake'] = f'{ns}:block/{NAME}_bake'
+    if 'particle' in data['textures']:
+        data['textures']['particle'] = data['textures']['bake']
     return data
 
 
@@ -171,4 +215,6 @@ if __name__ == '__main__':
     for name, grid in textures().items():
         (out / f'{name}.png').write_bytes(pixel_art.png_bytes(grid))
     (out / f'{NAME}.json').write_text(json.dumps(model(), indent=1), encoding='utf-8')
+    if BAKE_PNG.exists():
+        (out / BAKE_PNG.name).write_bytes(BAKE_PNG.read_bytes())
     print('wrote', NAME, len(model()['elements']), 'elements')

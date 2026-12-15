@@ -134,6 +134,11 @@ def main():
             (PACK / f'assets/{NS}/textures/item/{art}.png').unlink(missing_ok=True)
             for name, grid in maker.textures().items():
                 write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
+            for name, data in getattr(maker, 'files', dict)().items():
+                write(PACK / f'assets/{NS}/textures/block/{name}.png', data)
+            if key == 'altar' and altar_art.BAKE_MAP.exists():
+                for name in altar_art.STALE:
+                    (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
             write(PACK / f'assets/{NS}/models/item/{art}.json', json.dumps(maker.model(NS), indent=1) + '\n')
             if key == 'reclaimer':
                 # the desk's textures are animated (tools/desk_art.py): the same names, as strips of frames with a timing file

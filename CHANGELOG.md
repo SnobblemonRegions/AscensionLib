@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.0+fabric (2026-12-15)
+
+### Changed
+- The Wager Altar's model has texture and shading, so it no longer looks flat. Its stone is laid in courses with joints, tints, flecks, cracks and a little moss
+  low down; the obsidian is glossy with violet sheen; the gold is hammered, with a bright rim; the bamboo has fibre and is shaded round; the leaves have
+  veins; the cushion is twilled; the coin stacks have edges and rims; the lantern glass has a mullion; and the star, crest and paper tags are inlaid with a
+  lit rim. Every face also carries baked shadow: it is darker under the cornice, behind the lanterns and where the bamboo meets its planters. The details are
+  four times finer than vanilla blocks.
+- Four small details were added: dentils under the cornice, raised panels on the sides of the altar, pilasters beside the star panel, and gold caps on the back
+  corners of the plinth.
+- `tools/altar_bake.py` makes the new texture (one 512x480 atlas) from the Blockbench model, and can preview the model without a game client.
+
 ## 1.11.0+fabric (2026-12-15)
 
 ### Added
