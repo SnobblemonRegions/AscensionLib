@@ -348,6 +348,16 @@ Charmeleon set Attack and exactly one other stat to 31; the mark is in the saved
   item of the studied Pokemon turning inside the capsule, and a floating label (species, study, countdown or READY). Tags are selector-safe:
   `ascensionlib_bench`, `ascensionlib_bench_at.<x>.<y>.<z>`, `ascensionlib_bench_part.<name>`. The sync is idempotent (missing parts respawn,
   duplicates go), refreshed once a second for Benches with a player within 48 blocks.
+- **Model and its textures (2026-12-15).** With Polymer's resource pack the Bench is one item display of its own item, drawing the Blockbench model
+  `art/blockbench/research_bench.bbmodel` (exported to `research_bench.json`, 85 cubes). `tools/bench_bake.py` (`py -3`, needs numpy and Pillow; it shares geometry,
+  ambient occlusion, noise and packing with `altar_bake.py` and `desk_bake.py`) gives every face its own sprite at 4 texels to a model unit in one still atlas
+  (`research_bench_bake.png`): brushed steel with vents and rivets, diamond tread, cut copper with grout, hammered brass and domed copper, glossy buttons, the
+  label with print, the glass capsule with its transparency (frosted rim, streaks, bright edge) and baked ambient occlusion. The three states are child models
+  that rebind two animated strips, `screen` (the console's green phosphor readout and the gauge) and `glow` (the emitter core and the knob's tip), to their own:
+  `research_bench_screen_<state>` and `research_bench_glow_<state>`, with the timings the states already had (the idle glow is one still frame). Model numbers
+  are unchanged. `research_bench_bake.json` says where each face's sprite is, with a hash of the geometry: `bench_art.model()` stops if the model changed since the
+  bake. After editing the model in Blockbench: export it over `research_bench.json`, run `py -3 tools/bench_bake.py`, then `python -I tools/build_resourcepack.py`.
+  `py -3 tools/bench_bake.py --preview out.png yaw pitch fov x y z frame state` draws the shipped model through the map and strips, glass included, without a client.
 - **Rules.** Placed on a sturdy top face, in an empty dry space the player may build in; at most 4 per player. Only the owner (or an operator)
   picks it up, by sneaking and right-clicking with an empty hand, and not while another player's study shows in it. A creative player breaking the
   barrier removes the Bench; a barrier lost any other way (command, world edit) removes the parts and drops the item. The study lives in the store
