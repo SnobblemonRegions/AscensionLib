@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.13.0+fabric (2026-12-15)
+
+### Added
+- The Wager Altar is animated on servers with the resource pack, as the Professor's desk is. The lantern glass flickers (each lantern on its own, and amber when it
+  dims), the incense embers flicker faster, the offering bowl's gem pulses with a glint crossing it, the star on the stele breathes, and a glint sweeps across the
+  gold of the star and of the crest on the altar's front, the crest half a loop after the star. The loop is 4.8 seconds and closes without a jump. The same animation
+  shows in the hand and in inventories.
+
+### Changed
+- The parts that move are baked into a second texture, an animated strip, so the rest of the Altar's texture stays one still atlas (`tools/altar_bake.py` makes both).
+
 ## 1.12.0+fabric (2026-12-15)
 
 ### Changed

@@ -9,12 +9,17 @@ lanterns and where the bamboo meets its planters. The sprites go in art/blockben
 in wager_altar_bake.json, with a hash of the geometry; altar_art.model() applies the map and stops if the model changed since.
 
     py -3 tools/altar_bake.py            # bake
-    py -3 tools/altar_bake.py --preview out.png [yaw pitch [fov [x y z]]]   # ray-cast the shipped model (the atlas, through the map) to see it
+    py -3 tools/altar_bake.py --preview out.png [yaw pitch [fov [x y z [frame]]]]   # ray-cast the shipped model (atlas and animation frame, through the map)
+
+The parts that move (lantern glass, incense embers, the bowl gem, and the star and crest panels) are baked into a second texture instead, an animated strip of
+FRAMES frames (wager_altar_glow.png, timed by its .mcmeta): the same shading, with the glass and embers flickering, the gem and star pulsing and a glint
+sweeping the gold. Everything else stays in the static atlas.
 """
 import json
 import math
 import pathlib
 import sys
+import zlib
 
 import numpy as np
 from PIL import Image
@@ -26,6 +31,9 @@ D = 4                  # texels per model unit
 PAD = 4                # extruded border round each sprite, so mip levels (the game's go to 4) and filtering barely reach a neighbour
 ATLAS_W = 512
 RAYS = 32
+FRAMES = 32            # frames of the animated strip; at FRAME_TICKS ticks each the loop is 4.8 seconds
+FRAME_TICKS = 3
+GLOW_W = 128
 R_LOCAL, R_FAR = 3.0, 9.0
 
 DIRS = ['north', 'east', 'south', 'west', 'up', 'down']
@@ -179,6 +187,9 @@ class Ctx:
         ti, tj = np.meshgrid(np.arange(nu), np.arange(nv))
         self.ti, self.tj = ti.ravel(), tj.ravel()
         self.rnd = _h(self.ti, self.tj, fid, 5)                      # a fixed random number per texel
+        self.t = 0.0                                                 # the animation's phase, 0..1 (every moving material loops)
+        group = '_'.join(name.split('_')[:2]) if name.startswith('lantern') else name
+        self.phase = (zlib.crc32(group.encode()) % 1000) / 1000.0    # a lantern's faces flicker together, each light on its own
 
     def axes(self):
         if self.dirn in ('north', 'south'):
@@ -273,16 +284,22 @@ def metal(c, base, dimple=1.2):
 def glow(c, base):
     r = np.clip(np.sqrt((c.fu - 0.5) ** 2 + (c.fv - 0.5) ** 2) * 1.9, 0, 1)
     rgb = np.array([255.0, 250.0, 214.0])[None, :] * (1 - r)[:, None] + np.array(base)[None, :] * r[:, None] * 0.97
-    rgb *= (0.95 + 0.08 * fbm(c.P * 3, 71))[:, None]
+    ang = 2 * math.pi * (c.t + c.phase)
+    flick = 1 + 0.07 * math.sin(ang) + 0.04 * math.sin(2 * ang + 1.3) + 0.03 * math.sin(3 * ang + 0.4)
+    drift = fbm(c.P * 3 + np.array([math.cos(ang), math.sin(ang), 0.0]) * 0.8, 71)   # a warm cloud that circles, so the loop closes
+    rgb = rgb * (0.88 + 0.22 * drift)[:, None] * flick
+    rgb[:, 2] *= 1 - 0.18 * np.clip(1.03 - flick, 0, 1) * 5                  # dimmer is more amber
     if c.dirn not in ('up', 'down') and c.nu >= 5:
         rgb[np.abs(c.fu - 0.5) * c.nu < 0.6] = np.array([206.0, 158.0, 66.0])
     return rgb, 0.8
 
 
 def flame(c, base):
-    t = c.fv[:, None]
+    ang = 2 * math.pi * (c.t + c.phase)
+    flick = 0.82 + 0.14 * math.sin(ang) + 0.09 * math.sin(2 * ang + 0.7) + 0.06 * math.sin(3 * ang + 2.1)
+    t = np.clip(c.fv + 0.5 * (1 - flick) - 0.1, 0, 1)[:, None]
     rgb = np.array([255.0, 238.0, 130.0])[None, :] * (1 - t) + np.array([255.0, 140.0, 36.0])[None, :] * t
-    return rgb, 0.8
+    return rgb * min(1.0, 0.8 + flick * 0.25), 0.8
 
 
 def gem(c, base):
@@ -290,6 +307,9 @@ def gem(c, base):
     stops = [(255, 214, 232), (255, 150, 190), base, (214, 80, 130), (170, 44, 96)]
     rgb = ramp(t * 0.999, stops)
     rgb[(np.abs(c.fu - 0.5) < 0.12) & (np.abs(c.fv - 0.5) < 0.12) & (c.fv < 0.5)] = (255, 232, 240)
+    sweep = (c.fu + c.fv) / 2 - (-0.25 + 1.5 * ((c.t + c.phase) % 1.0))        # a glint crossing the gem once a loop
+    rgb = rgb * (1 + 0.07 * math.sin(2 * math.pi * (c.t + c.phase)))
+    rgb[np.abs(sweep) < 0.09] = np.clip(rgb[np.abs(sweep) < 0.09] * 1.25 + 30, 0, 255)
     return rgb, 0.45
 
 
@@ -347,15 +367,15 @@ def coin_ring(c, rgb):
 
 # ---- art faces ------------------------------------------------------------------------------------------------------------------------
 
-_ART = None
+_ART = {}
 
 
-def art_grid():
-    global _ART
-    if _ART is None:
-        g = A.art()
-        _ART = np.array([[p if p is not None else (0, 0, 0, 0) for p in row] for row in g], float)
-    return _ART
+def art_grid(glow=1.0):
+    key = round(glow, 3)
+    if key not in _ART:
+        g = A.art(glow=key)
+        _ART[key] = np.array([[p if p is not None else (0, 0, 0, 0) for p in row] for row in g], float)
+    return _ART[key]
 
 
 def art_sample(c, face):
@@ -366,7 +386,7 @@ def art_sample(c, face):
     s, t = {0: (fu, fv), 90: (fv, 1 - fu), 180: (1 - fu, 1 - fv), 270: (1 - fv, fu)}[r]
     x = np.clip(((u1 + s * (u2 - u1)) * 2).astype(int), 0, 31)
     y = np.clip(((v1 + t * (v2 - v1)) * 2).astype(int), 0, 31)
-    return art_grid()[y, x][:, :3]
+    return art_grid(1 + 0.12 * math.sin(2 * math.pi * c.t))[y, x][:, :3]
 
 
 def emboss(c, rgb):
@@ -393,6 +413,11 @@ def paint(c, mat, face, element_name):
         rgb[core] *= (1.12 - 0.55 * r[core])[:, None]
         gem_px = (rgb[:, 0] > 200) & (rgb[:, 1] < 150) & (rgb[:, 2] > 110) & (rgb[:, 2] < 200)   # the crest's gem: lit from above
         rgb[gem_px] *= (1.16 - 0.34 * c.fv[gem_px])[:, None]
+        # a glint sweeping the gold and the gem once a loop, the crest half a loop after the star; it starts and ends off the face so the loop closes
+        pos = -0.4 + 1.9 * ((c.t + (0.5 if c.name == 'altar_body' else 0.0)) % 1.0)
+        band = np.exp(-(((c.fu * 0.7 + c.fv * 0.5) - pos) / 0.085) ** 2)
+        lit = gold | gem_px | core
+        rgb[lit] *= (1 + 0.45 * band[lit])[:, None]
         return np.clip(rgb, 0, 255), 0.0
     name = mat[1] if len(mat) > 1 else None
     if kind == 'stone':
@@ -459,7 +484,16 @@ def material_of(face, textures):
 
 # ---- the bake ---------------------------------------------------------------------------------------------------------------------------
 
-def bake_face(box, dirn, face, textures, boxes, fid):
+_AO = {}
+
+
+def animated(box, face, textures):
+    """Does this face move? The lantern glass, the embers, the gem, the star on the stele and the crest on the altar's front."""
+    mat = material_of(face, textures)
+    return (mat[0] == 'swatch' and mat[1] in ('glow', 'flame', 'pulse')) or (mat[0] == 'art' and box.el['name'] in ('stele', 'altar_body'))
+
+
+def bake_face(box, dirn, face, textures, boxes, fid, t=0.0):
     mat = material_of(face, textures)
     el = box.el
     (x1, y1, z1), (x2, y2, z2) = box.lo, box.hi
@@ -468,6 +502,7 @@ def bake_face(box, dirn, face, textures, boxes, fid):
     nu, nv = max(2, round(w * D)), max(2, round(h * D))
     P0, fu, fv, w, h = box.face_points(dirn, nu, nv)
     c = Ctx(el['name'], dirn, P0, fu, fv, w, h, nu, nv, fid)
+    c.t = t
     rgb, emissive = paint(c, mat, face, el['name'])
     rgb = np.array(rgb, float)
     # bevel: a lit rim along the top and left edges, a shaded one along the bottom and right, fading on small faces
@@ -482,7 +517,10 @@ def bake_face(box, dirn, face, textures, boxes, fid):
     # ambient occlusion
     Pw = np.array([box.to_world(p) for p in P0]) if abs(box.R - np.eye(3)).max() > 1e-9 else P0
     n = box.normal(dirn)
-    local, far = occlusion(Pw, n, boxes, box, c.rnd)
+    key = (el['name'], dirn)
+    if key not in _AO:
+        _AO[key] = occlusion(Pw, n, boxes, box, c.rnd)               # computed once: the animated faces reuse it for every frame
+    local, far = _AO[key]
     shade = 1 - 0.78 * local - 0.30 * far
     shade = np.round(np.clip(shade, 0.22, 1.0) * 14) / 14
     shade = 1 - (1 - shade) * (0.2 if emissive else 1.0)
@@ -490,14 +528,14 @@ def bake_face(box, dirn, face, textures, boxes, fid):
     return np.clip(rgb, 0, 255).reshape(nv, nu, 3).round().astype(np.uint8)
 
 
-def pack(sprites):
+def pack(sprites, width=ATLAS_W):
     """Shelf packing, tallest first; returns {key: (x, y)} of each sprite's inner corner, and the atlas height."""
     order = sorted(sprites, key=lambda k: (-sprites[k].shape[0], -sprites[k].shape[1], k))
     pos, x, y, shelf = {}, 0, 0, 0
     for k in order:
         h, w = sprites[k].shape[:2]
         fw, fh = w + 2 * PAD, h + 2 * PAD
-        if x + fw > ATLAS_W:
+        if x + fw > width:
             x, y, shelf = 0, y + shelf, 0
         pos[k] = (x + PAD, y + PAD)
         x += fw
@@ -505,39 +543,64 @@ def pack(sprites):
     return pos, y + shelf
 
 
-def bake():
-    data = A.export()
-    boxes = [Box(e) for e in data['elements']]
-    sprites, fid = {}, 0
-    for box in boxes:
-        for dirn, face in box.el['faces'].items():
-            sprites[(box.el['name'], dirn)] = bake_face(box, dirn, face, data['textures'], boxes, fid)
-            fid += 1
-    pos, height = pack(sprites)
-    height = (height + 15) // 16 * 16
-    atlas = np.zeros((height, ATLAS_W, 4), np.uint8)
+def paste(sheet, sprites, pos, row0=0):
     for k, spr in sprites.items():
         x, y = pos[k]
         h, w = spr.shape[:2]
         ext = np.pad(spr, ((PAD, PAD), (PAD, PAD), (0, 0)), mode='edge')
-        atlas[y - PAD:y + h + PAD, x - PAD:x + w + PAD, :3] = ext
-        atlas[y - PAD:y + h + PAD, x - PAD:x + w + PAD, 3] = 255
-    Image.fromarray(atlas, 'RGBA').save(A.BAKE_PNG, optimize=False)
-    faces = {}
+        sheet[row0 + y - PAD:row0 + y + h + PAD, x - PAD:x + w + PAD, :3] = ext
+        sheet[row0 + y - PAD:row0 + y + h + PAD, x - PAD:x + w + PAD, 3] = 255
+
+
+def uvs(sprites, pos, width, height):
+    out = {}
     for (name, dirn), (x, y) in pos.items():
         h, w = sprites[(name, dirn)].shape[:2]
-        faces.setdefault(name, {})[dirn] = [round(x / ATLAS_W * 16, 5), round(y / height * 16, 5), round((x + w) / ATLAS_W * 16, 5), round((y + h) / height * 16, 5)]
-    A.BAKE_MAP.write_text(json.dumps({'geometry': A.geometry_hash(data['elements']), 'texels_per_unit': D, 'atlas': [ATLAS_W, height], 'faces': faces},
+        out.setdefault(name, {})[dirn] = [round(x / width * 16, 5), round(y / height * 16, 5), round((x + w) / width * 16, 5), round((y + h) / height * 16, 5)]
+    return out
+
+
+def bake():
+    data = A.export()
+    boxes = [Box(e) for e in data['elements']]
+    static, moving, fid = {}, {}, 0
+    for box in boxes:
+        for dirn, face in box.el['faces'].items():
+            key = (box.el['name'], dirn)
+            if animated(box, face, data['textures']):
+                moving[key] = [bake_face(box, dirn, face, data['textures'], boxes, fid, k / FRAMES) for k in range(FRAMES)]
+            else:
+                static[key] = bake_face(box, dirn, face, data['textures'], boxes, fid)
+            fid += 1
+    pos, height = pack(static)
+    height = (height + 15) // 16 * 16
+    atlas = np.zeros((height, ATLAS_W, 4), np.uint8)
+    paste(atlas, static, pos)
+    Image.fromarray(atlas, 'RGBA').save(A.BAKE_PNG, optimize=False)
+    mpos, mh = pack({k: v[0] for k, v in moving.items()}, GLOW_W)
+    mh = (mh + 15) // 16 * 16
+    strip = np.zeros((mh * FRAMES, GLOW_W, 4), np.uint8)
+    for f in range(FRAMES):
+        paste(strip, {k: v[f] for k, v in moving.items()}, mpos, f * mh)
+    Image.fromarray(strip, 'RGBA').save(A.GLOW_PNG, optimize=False)
+    A.BAKE_MAP.write_text(json.dumps({'geometry': A.geometry_hash(data['elements']), 'texels_per_unit': D, 'atlas': [ATLAS_W, height],
+                                      'faces': uvs(static, pos, ATLAS_W, height),
+                                      'animation': {'frames': FRAMES, 'frametime': FRAME_TICKS, 'frame': [GLOW_W, mh]},
+                                      'animated_faces': uvs({k: v[0] for k, v in moving.items()}, mpos, GLOW_W, mh)},
                                      indent=1, sort_keys=True) + '\n', encoding='utf-8')
-    print(f'baked {len(sprites)} faces of {len(boxes)} cubes into {ATLAS_W}x{height} ({A.BAKE_PNG.stat().st_size // 1024} KB)')
+    print(f'baked {len(static)} static faces into {ATLAS_W}x{height} ({A.BAKE_PNG.stat().st_size // 1024} KB) and {len(moving)} moving faces into '
+          f'{FRAMES} frames of {GLOW_W}x{mh} ({A.GLOW_PNG.stat().st_size // 1024} KB)')
 
 
 # ---- a preview: ray-cast the shipped model through its map and the atlas, as the game would draw it --------------------------------------
 
-def preview(out, yaw=35.0, pitch=22.0, size=900, target=(8, 11, 8), dist=70.0, fov_h=34.0):
+def preview(out, yaw=35.0, pitch=22.0, size=900, target=(8, 11, 8), dist=70.0, fov_h=34.0, frame=0):
     model = A.model()
-    atlas = np.array(Image.open(A.BAKE_PNG).convert('RGB'))
-    ah, aw = atlas.shape[:2]
+    sheets = {'bake': np.array(Image.open(A.BAKE_PNG).convert('RGB'))}
+    if A.GLOW_PNG.exists():
+        glow = np.array(Image.open(A.GLOW_PNG).convert('RGB'))
+        fh = glow.shape[0] // FRAMES
+        sheets['glow'] = glow[int(frame) % FRAMES * fh:(int(frame) % FRAMES + 1) * fh]
     boxes = [Box(e) for e in model['elements']]
     yaw_r, pit = math.radians(yaw), math.radians(pitch)
     fwd = -np.array([math.sin(yaw_r) * math.cos(pit), math.sin(pit), math.cos(yaw_r) * math.cos(pit)])
@@ -589,6 +652,8 @@ def preview(out, yaw=35.0, pitch=22.0, size=900, target=(8, 11, 8), dist=70.0, f
             elif dirn == 'up':    fu, fv = (pl[:, 0] - lo_[0]) / (hi_[0] - lo_[0]), (pl[:, 2] - lo_[2]) / (hi_[2] - lo_[2])
             else:                 fu, fv = (pl[:, 0] - lo_[0]) / (hi_[0] - lo_[0]), (hi_[2] - pl[:, 2]) / (hi_[2] - lo_[2])
             u1, v1, u2, v2 = face['uv']
+            atlas = sheets[face['texture'][1:]]
+            ah, aw = atlas.shape[:2]
             u = (u1 + np.clip(fu, 0, 0.9999) * (u2 - u1)) / 16 * aw
             v = (v1 + np.clip(fv, 0, 0.9999) * (v2 - v1)) / 16 * ah
             col = atlas[np.clip(v.astype(int), 0, ah - 1), np.clip(u.astype(int), 0, aw - 1)].astype(float)
@@ -606,6 +671,8 @@ if __name__ == '__main__':
             kw['fov_h'] = a[2]
         if len(a) > 5:
             kw['target'] = tuple(a[3:6])
+        if len(a) > 6:
+            kw['frame'] = a[6]
         preview(sys.argv[2], *a[:2], **kw)
     else:
         bake()

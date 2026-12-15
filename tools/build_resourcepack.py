@@ -136,6 +136,8 @@ def main():
                 write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
             for name, data in getattr(maker, 'files', dict)().items():
                 write(PACK / f'assets/{NS}/textures/block/{name}.png', data)
+            for name, meta in getattr(maker, 'mcmetas', dict)().items():
+                write(PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta', json.dumps(meta, indent=2) + '\n')
             if key == 'altar' and altar_art.BAKE_MAP.exists():
                 for name in altar_art.STALE:
                     (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
