@@ -451,15 +451,13 @@ Kinds: `research_board_studies` (studies from the Bench sites' occupants, re-che
 The facility template lists them as props; the landmark builder hands those kinds to `ResearchBoard.place` and clears them before a rebuild. A board is only refreshed when a player is within 32 blocks,
 and only rewritten when its text changed. Bot test `trade-bots/bench-board-test.mjs` (12 checks). The goal is on the studies board (see Daily goal).
 
-## Study lengths (1.20.0)
+## Study lengths (1.20.0, free since 1.21.1)
 
-`BenchStudies.Kind` is now QUICK (20 min, +3), FIELD (2 h, +5, 20 dust), STANDARD (8 h, +10), OVERNIGHT (14 h, +15, 60 dust) and ANALYSIS. Points per hour fall with length (9, 2.5, 1.25, ~1.07), so a Bench you tend
-is best used on Quick studies and the long ones reward leaving. The dust fee (`Kind.dustFee`, 20 and 60 so that an Overnight study costs about a Floor serum) is debited inside `startResearchStudy`'s transaction
-(`NEEDS_DUST:<n>` from `FieldResearchRuntime.start` when the wallet is short; carried vouchers are deposited first); a refused start takes nothing, and a recall refunds nothing. The page data carries each kind's `fee` and the party
-choices say "Needs N Resonance Dust" when unaffordable. Sim (`-PsimResearch=true -PsimStudyLengths=true`, 90 days, 250 players): level 4 median day 20 (was 21), 5.4 families at level 4 at the end (was 4.4),
-28.5 dust a researcher a day in fees. The Bench page (`bench.html`, SnobbleGUIOverhaul #74) shows a length selector and, per Pokemon, a Study key for the chosen length and an Analyse key.
-
-
+`BenchStudies.Kind` is now QUICK (20 min, +3), FIELD (2 h, +5), STANDARD (8 h, +10), OVERNIGHT (14 h, +15) and ANALYSIS. Points per hour fall with length (9, 2.5, 1.25, ~1.07), so a Bench you tend is best used on Quick
+studies and the long ones reward leaving. No study costs anything to start (owner, 2026-12-15: not every player has dust early on; 1.20.0 charged 20 and 60 dust for Field and Overnight and was never released).
+Sim (`-PsimResearch=true -PsimStudyLengths=true`, 90 days, 250 players): first family at level 4 on median day 15 (21 without the new lengths), 6.2 families at level 4 at the end (4.4), because every night study can now
+be an Overnight one. Field +4 and Overnight +12 would give day 18; +4 and +11, day 19. The sim assumes one night study every play day and 30% of play hours as Field studies. The Bench page (`bench.html`,
+SnobbleGUIOverhaul) shows a length selector and, per Pokemon, a Study key for the chosen length and an Analyse key.
 
 ## Daily goal (1.21.0)
 

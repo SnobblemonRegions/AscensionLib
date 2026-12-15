@@ -147,38 +147,15 @@ class ResearchStoreTest {
 
     // ---- Bench studies ----------------------------------------------------------------------------------------------------------------
 
-    @Test void aFieldStudyTakesItsDustFeeWithTheStudyOrNotAtAll() {
+    @Test void everyStudyLengthIsFreeSoAnEmptyWalletCanResearch() {
         var store = open();
-        var mon = UUID.randomUUID();
-        var broke = assertThrows(CraftException.class, () -> store.startResearchStudy(UUID.randomUUID(), alice, CATALOG, BenchStudies.Kind.FIELD, mon, "gabite", 0, UUID.randomUUID()));
-        assertEquals(CraftException.Reason.INSUFFICIENT_FUNDS, broke.reason());
-        assertTrue(store.pokemonInResearch().isEmpty(), "nothing started without the dust");
-        assertTrue(store.researchStudy(alice).isEmpty());
-        store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 100L), "t");
-        store.startResearchStudy(UUID.randomUUID(), alice, CATALOG, BenchStudies.Kind.FIELD, mon, "gabite", 0, UUID.randomUUID());
-        assertEquals(80, store.wallet(alice).balance(MaterialId.RESONANCE_DUST), "20 dust taken");
-        clock.advance(2 * 3_600_000L);
-        store.collectResearchStudy(alice, CATALOG);
-        assertEquals(5, store.researchLedger(alice).pointsOf(CATALOG, "gabite"));
-        assertEquals(80, store.wallet(alice).balance(MaterialId.RESONANCE_DUST), "collecting costs nothing more");
-    }
-
-    @Test void anOvernightStudyCostsMoreAndARecallDoesNotRefundIt() {
-        var store = open();
-        var mon = UUID.randomUUID();
-        store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 100L), "t");
-        store.startResearchStudy(UUID.randomUUID(), alice, CATALOG, BenchStudies.Kind.OVERNIGHT, mon, "gible", 0, UUID.randomUUID());
-        assertEquals(40, store.wallet(alice).balance(MaterialId.RESONANCE_DUST));
-        store.recallResearchStudy(UUID.randomUUID(), alice);
-        assertEquals(40, store.wallet(alice).balance(MaterialId.RESONANCE_DUST), "the dust is spent, as it would be on a serum");
-        assertEquals(0, store.researchLedger(alice).pointsOf(CATALOG, "gible"));
-    }
-
-    @Test void aStudyThatCannotStartKeepsItsDust() {
-        var store = open();
-        store.grant(UUID.randomUUID(), alice, Map.of(MaterialId.RESONANCE_DUST, 100L), "t");
-        assertEquals("UNKNOWN_SPECIES", detail(() -> store.startResearchStudy(UUID.randomUUID(), alice, CATALOG, BenchStudies.Kind.FIELD, UUID.randomUUID(), "missingno", 0, UUID.randomUUID())));
-        assertEquals(100, store.wallet(alice).balance(MaterialId.RESONANCE_DUST), "a refused study takes nothing");
+        for (var kind : BenchStudies.Kind.values()) {
+            if (kind == BenchStudies.Kind.ANALYSIS) continue;                    // an analysis spends a Boss Sample, which only a raid gives
+            store.startResearchStudy(UUID.randomUUID(), alice, CATALOG, kind, UUID.randomUUID(), "gabite", 0, UUID.randomUUID());
+            assertEquals(kind, store.researchStudy(alice).orElseThrow().kind());
+            store.recallResearchStudy(UUID.randomUUID(), alice);
+        }
+        assertEquals(0, store.wallet(alice).balance(MaterialId.RESONANCE_DUST));
     }
 
     @Test void aStudyPaysOnceWhenItFinishesOnTheServerClock() {

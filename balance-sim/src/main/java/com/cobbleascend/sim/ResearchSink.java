@@ -54,7 +54,7 @@ final class ResearchSink {
     /** What research did over a run. */
     static final class Stats {
         final long[] crafted = new long[Serums.Kind.values().length];
-        long dust, facets, marks, samplesSpent, analyses, quickStudies, standardStudies, fieldStudies, overnightStudies, studyDust, raidGrants, labGrants, wasted;
+        long dust, facets, marks, samplesSpent, analyses, quickStudies, standardStudies, fieldStudies, overnightStudies, raidGrants, labGrants, wasted;
         final Set<UUID> researchers = new HashSet<>();
         /** Players whose highest family level reached 2, 3 and 4, and the day each first did. */
         final Map<Integer, List<Integer>> firstDayAtLevel = new HashMap<>();
@@ -134,9 +134,7 @@ final class ResearchSink {
         // The overnight study.
         String species = focusSpecies(state);
         if (species != null) {
-            if (model.studyLengths && affords(player, BenchStudies.Kind.OVERNIGHT.fee())) {
-                ledger.burn(player, day, MaterialId.RESONANCE_DUST, BenchStudies.Kind.OVERNIGHT.dustFee);
-                stats.studyDust += BenchStudies.Kind.OVERNIGHT.dustFee;
+            if (model.studyLengths) {
                 credit(state, species, BenchStudies.Kind.OVERNIGHT.points);
                 stats.overnightStudies++;
             } else {
@@ -144,16 +142,14 @@ final class ResearchSink {
                 stats.standardStudies++;
             }
         }
-        // Field studies (two hours, set and leave) take a share of the play hours from Quick ones, when the fee is affordable.
+        // Field studies (two hours, set and leave) take a share of the play hours from Quick ones.
         double tendedHours = sessionMinutes / 60.0;
         if (model.studyLengths) {
             double wanted = tendedHours * model.fieldShare / 2.0;                       // a session is short: the fraction is a chance of one more study
             int fields = (int) Math.floor(wanted) + (random.nextDouble() < wanted - Math.floor(wanted) ? 1 : 0);
             for (int f = 0; f < fields; f++) {
                 String s = focusSpecies(state);
-                if (s == null || !affords(player, BenchStudies.Kind.FIELD.fee())) break;
-                ledger.burn(player, day, MaterialId.RESONANCE_DUST, BenchStudies.Kind.FIELD.dustFee);
-                stats.studyDust += BenchStudies.Kind.FIELD.dustFee;
+                if (s == null) break;
                 credit(state, s, BenchStudies.Kind.FIELD.points);
                 stats.fieldStudies++;
                 tendedHours -= 2;

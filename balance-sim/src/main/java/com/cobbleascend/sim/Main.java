@@ -20,7 +20,7 @@ public final class Main {
         if (args.length > 5 && Boolean.parseBoolean(args[5])) model.research = true;
         // The optional seventh scales every research grant, in percent (-PsimResearchScale=50), to size the numbers.
         if (args.length > 6) model.researchGrantPercent = Integer.parseInt(args[6]);
-        // The optional eighth adds the Field (2 h) and Overnight (14 h) studies with their dust fee (-PsimStudyLengths=true).
+        // The optional eighth adds the Field (2 h) and Overnight (14 h) studies (-PsimStudyLengths=true).
         if (args.length > 7) model.studyLengths = Boolean.parseBoolean(args[7]);
         Simulation sim = new Simulation(seed, players, days, model).run();
         SimReport report = new SimReport(sim);
