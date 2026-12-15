@@ -1,7 +1,7 @@
 {
  "parent": "ascensionlib:item/research_bench",
  "textures": {
-  "2": "ascensionlib:block/research_bench_screen_idle",
-  "4": "ascensionlib:block/research_bench_palette_idle"
+  "screen": "ascensionlib:block/research_bench_screen_idle",
+  "glow": "ascensionlib:block/research_bench_glow_idle"
  }
 }
