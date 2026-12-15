@@ -28,7 +28,12 @@ public final class StationSites extends SavedData {
     /** One placed station. */
     public record Site(Station kind, ResourceKey<Level> dimension, BlockPos pos, UUID owner, String ownerName, float yaw) {
         public String key() { return StationSites.key(dimension, pos); }
+        /** A station that is part of the world (the Wishing Shrine's Altar, the Professor's Desk): no owner, so only an operator can remove it. */
+        public boolean landmark() { return LANDMARK_OWNER.equals(owner); }
     }
+
+    /** The owner of a landmark station (no player has this id). */
+    public static final UUID LANDMARK_OWNER = new UUID(0L, 0L);
 
     private final Map<String, Site> sites = new LinkedHashMap<>();
 

@@ -1,0 +1,23 @@
+{
+ "size": [
+  53,
+  52,
+  80
+ ],
+ "anchor": [
+  26,
+  4,
+  79
+ ],
+ "stations": [
+  {
+   "kind": "wager_altar",
+   "pos": [
+    26,
+    21,
+    13
+   ],
+   "facing": "south"
+  }
+ ]
+}

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.16.0+fabric (2026-12-15)
+
+### Added
+- Two generated structures, the **Jirachi Wishing Shrine** (the Wager Altar) and the **Professor's research facility** (the Request Desk, a gallery and four
+  bays for Research Benches). An operator places one with `/ascend admin build shrine` or `/ascend admin build facility` (optionally a rotation of 0 to 3 quarter
+  turns), standing where the entrance should be; a repeat build over it replaces its stations instead of doubling them.
+- `tools/structures/` generates the structure templates, with a preview renderer that needs no game client.
+
+### Changed
+- **The Wager Altar and the Professor's desk are operator-placed.** Players reach them at the two landmarks and nowhere else. Their crafting recipes are gone, a
+  player can no longer place one, and a station a player placed earlier keeps working but only an operator can pick it up. A landmark's label shows only its title.
+
 ## 1.15.0+fabric (2026-12-15)
 
 ### Changed
