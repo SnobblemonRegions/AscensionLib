@@ -296,6 +296,7 @@ public final class ResearchBench {
 
     /** The player's study ended (collected or recalled): empty the capsule that showed it, wherever it is. */
     static void vacate(MinecraftServer s, UUID player) {
+        ResearchAlerts.forget(player);                                                       // the study is over: nothing left to tell them
         var sites = BenchSites.of(s);
         var site = sites.occupiedBy(player);
         if (site == null) return;
