@@ -150,8 +150,13 @@ def art(glow=1.0):
 
 
 def textures():
-    """Pixel grids to write as block textures: none once the bake exists (the atlas replaces them; art() and palette() are the bake's inputs)."""
-    return {} if BAKE_MAP.exists() else {f'{NAME}_art': art(), f'{NAME}_palette': palette()}
+    """The drawn textures: what the bake paints from, and what tools/model_zfight.py reads to tell flat colours apart. Once the bake exists the pack
+    ships the baked textures instead (baked(), files())."""
+    return {f'{NAME}_art': art(), f'{NAME}_palette': palette()}
+
+
+def baked():
+    return BAKE_MAP.exists()
 
 
 def files():
@@ -231,7 +236,7 @@ def model(ns='ascensionlib'):
 if __name__ == '__main__':
     out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '.')
     out.mkdir(parents=True, exist_ok=True)
-    for name, grid in textures().items():
+    for name, grid in ({} if baked() else textures()).items():
         (out / f'{name}.png').write_bytes(pixel_art.png_bytes(grid))
     (out / f'{NAME}.json').write_text(json.dumps(model(), indent=1), encoding='utf-8')
     for name, data in files().items():

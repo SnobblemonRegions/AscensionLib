@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0+fabric (2026-12-15)
+
+### Changed
+- The Professor's Request Desk has texture and shading, as the Wager Altar has. The oak is grained, with plank seams and joints; the desk top has tooled green
+  leather with a dotted gold line; the brass is brushed; the Poke Ball is round and glossy; the lamp is green glass with a streak of light; the books have cloth
+  covers and page edges; the corkboard has fibre, cards that catch the light along their edges, writing on the ruled lines and round pins; and every part carries baked shadow,
+  so the desk is darker under the top, in the drawers and where parts meet. The details are four times finer than vanilla blocks.
+- The lamp, the Poke Ball's button, the corkboard and the clipboard's form are animated as before (the same timings), now from three strips that come from the same bake.
+- `tools/desk_bake.py` makes the new textures from the Blockbench model and can preview the desk without a game client.
+
 ## 1.13.0+fabric (2026-12-15)
 
 ### Added

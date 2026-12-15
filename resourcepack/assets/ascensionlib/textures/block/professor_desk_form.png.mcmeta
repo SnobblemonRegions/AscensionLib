@@ -1,6 +1,5 @@
 {
   "animation": {
-    "frametime": 1,
     "frames": [
       {
         "index": 0,
@@ -46,6 +45,9 @@
         "index": 10,
         "time": 6
       }
-    ]
+    ],
+    "frametime": 1,
+    "height": 48,
+    "width": 48
   }
 }
