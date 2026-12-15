@@ -20,6 +20,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
@@ -195,19 +196,13 @@ public final class ResearchBench {
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
-        if (site.occupant() != null && !site.occupant().equals(player.getUUID()) && studyShows(site)) {
-            player.displayClientMessage(Component.literal("Another trainer's Pokemon is in the capsule. Wait for their study to end.")
-                    .withStyle(ChatFormatting.RED), true);
-            return;
-        }
         var sites = BenchSites.of(level.getServer());
         BenchDisplays.remove(level, site.pos());
         sites.remove(site);
         level.setBlock(site.pos(), Blocks.AIR.defaultBlockState(), 3);
         level.playSound(null, site.pos(), SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, 1f, 0.8f);
         give(player);
-        String note = site.occupant() != null && site.occupant().equals(player.getUUID())
-                ? " Your study goes on: collect it at any Bench." : "";
+        String note = !site.occupants().isEmpty() ? " The studies shown here go on: collect them at any Bench." : "";
         player.displayClientMessage(Component.literal("Research Bench picked up." + note).withStyle(ChatFormatting.AQUA), true);
     }
 
@@ -233,29 +228,40 @@ public final class ResearchBench {
 
     // ---- what a Bench shows -------------------------------------------------------------------------------------------------------------------
 
-    /** Whether the study a Bench shows is still running in the store. */
-    private static boolean studyShows(BenchSites.Site site) {
-        if (site.occupant() == null) return false;
+    /** How long a capsule shows one study before it turns to the next. */
+    static final long TURN_MILLIS = 6000;
+
+    /** Which of {@code count} studies a capsule shows at {@code now}. */
+    static int turn(long now, int count) {
+        return count <= 1 ? 0 : (int) ((now / TURN_MILLIS) % count);
+    }
+
+    /** Whether the study a capsule shows is still running in the store (with no store to ask, it is assumed to be). */
+    static boolean running(BenchSites.Occupant o) {
         var store = AscensionApi.store().orElse(null);
         if (store == null) return true;
-        var study = store.researchStudy(site.occupant());
-        return study.isPresent() && study.get().pokemon().equals(site.occupantPokemon());
+        var study = store.researchStudy(o.player());
+        return study.isPresent() && study.get().pokemon().equals(o.pokemon());
     }
 
     static BenchDisplays.Look look(BenchSites.Site site, long now) {
         var store = AscensionApi.store().orElse(null);
-        var study = site.occupant() == null || store == null ? null : store.researchStudy(site.occupant()).orElse(null);
-        if (study == null || !study.pokemon().equals(site.occupantPokemon())) {
+        var live = new ArrayList<BenchSites.Occupant>();
+        if (store != null) for (var o : site.occupants()) if (running(o)) live.add(o);
+        var shown = live.isEmpty() ? null : live.get(turn(now, live.size()));
+        var study = shown == null ? null : store.researchStudy(shown.player()).orElse(null);
+        if (study == null) {
             var title = Component.literal("Research Bench").withStyle(ChatFormatting.AQUA);
             return new BenchDisplays.Look(BenchDisplays.Lamp.EMPTY, ItemStack.EMPTY, site.landmark() ? title
                     : title.append(Component.literal("\n" + site.ownerName() + "'s").withStyle(ChatFormatting.GRAY)));
         }
         boolean ready = study.finished(now);
-        var label = Component.literal(FieldResearchRuntime.display(study.species())).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)
+        MutableComponent label = Component.literal(FieldResearchRuntime.display(study.species())).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)
                 .append(Component.literal("\n" + kindName(study.kind()) + " study").withStyle(ChatFormatting.GRAY))
                 .append(ready ? Component.literal("\nREADY").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
                         : Component.literal("\n" + clock(study.remainingMillis(now))).withStyle(ChatFormatting.GOLD));
-        return new BenchDisplays.Look(ready ? BenchDisplays.Lamp.READY : BenchDisplays.Lamp.STUDYING, site.picture(), label);
+        if (live.size() > 1) label = label.append(Component.literal("\n" + (live.indexOf(shown) + 1) + " of " + live.size() + " studies").withStyle(ChatFormatting.DARK_GRAY));
+        return new BenchDisplays.Look(ready ? BenchDisplays.Lamp.READY : BenchDisplays.Lamp.STUDYING, shown.picture(), label);
     }
 
     static String kindName(BenchStudies.Kind kind) {
@@ -293,7 +299,7 @@ public final class ResearchBench {
         var sites = BenchSites.of(s);
         var site = sites.occupiedBy(player);
         if (site == null) return;
-        sites.vacate(site);
+        if (!sites.vacate(site, player)) return;
         var level = s.getLevel(site.dimension());
         if (level != null && level.isLoaded(site.pos()))
             BenchDisplays.sync(level, site.pos(), site.yaw(), look(site, System.currentTimeMillis()), level.getGameTime());
@@ -314,7 +320,7 @@ public final class ResearchBench {
                 LOG.info("A Research Bench at {} {} lost its block: removed and dropped", site.dimension().location(), site.pos().toShortString());
                 continue;
             }
-            if (site.occupant() != null && !studyShows(site)) sites.vacate(site);         // collected or recalled somewhere else
+            sites.vacateIf(site, o -> !running(o));                                   // collected or recalled somewhere else
             if (level.getNearestPlayer(site.pos().getX() + 0.5, site.pos().getY() + 0.5, site.pos().getZ() + 0.5, VIEW_DISTANCE, false) == null) continue;
             BenchDisplays.sync(level, site.pos(), site.yaw(), look(site, now), level.getGameTime());
         }
