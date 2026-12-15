@@ -11,6 +11,42 @@
  ],
  "stations": [
   {
+   "kind": "research_bench",
+   "pos": [
+    34,
+    3,
+    10
+   ],
+   "facing": "west"
+  },
+  {
+   "kind": "research_bench",
+   "pos": [
+    34,
+    3,
+    14
+   ],
+   "facing": "west"
+  },
+  {
+   "kind": "research_bench",
+   "pos": [
+    34,
+    3,
+    20
+   ],
+   "facing": "west"
+  },
+  {
+   "kind": "research_bench",
+   "pos": [
+    34,
+    3,
+    24
+   ],
+   "facing": "west"
+  },
+  {
    "kind": "reclaimer",
    "pos": [
     20,

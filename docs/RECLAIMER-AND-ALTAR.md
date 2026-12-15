@@ -181,3 +181,5 @@ only at their designated places, not by crafting and placing them anywhere.
   structure, the anchor is inside it and every listed station stands on a barrier block.
 - A template's sidecar can also list `props` (model entities such as the statue). `LandmarkProps` places them with the build command and removes the old ones when
   a landmark is built again over itself; they are tagged `ascensionlib_landmark_prop`.
+- The Research Bench joins them: the sidecar's `stations` list may name `research_bench`, which `LandmarkCommands` hands to `ResearchBench.placeLandmark` (a Bench with
+  no owner). The facility's four east-wing bays each hold one. Players can no longer place a Bench; their crafting recipe is gone.

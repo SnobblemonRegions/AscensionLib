@@ -82,7 +82,7 @@ def component_text(text, color):
 
 # The stations' recipes: (pattern, key). The Request Desk is paper, a book and a lantern on a desk; the Altar is obsidian under an enchanting
 # table between two gold blocks. Drafts: tune them here and rebuild.
-STATION_RECIPES = ('reclaimer', 'altar')       # no longer crafted: see below
+STATION_RECIPES = ('reclaimer', 'altar', 'bench')       # no longer crafted: see below
 
 
 def main():
@@ -163,15 +163,8 @@ def main():
         }
         write(LOOT.parent / f'{art}.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
             {'type': 'minecraft:item', 'name': tool['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}, indent=2) + '\n')
-        if key == 'bench':
-            # the Research Bench is crafted: a glass capsule over a tumblestone core set in copper, on an iron base (ResearchBench reads the tag)
-            recipe = {'type': 'minecraft:crafting_shaped', 'category': 'misc', 'pattern': ['GGG', 'CTC', 'III'],
-                      'key': {'G': {'item': 'minecraft:glass'}, 'C': {'item': 'minecraft:copper_ingot'}, 'T': {'item': 'cobblemon:tumblestone'},
-                              'I': {'item': 'minecraft:iron_ingot'}},
-                      'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
-            write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
         if key in STATION_RECIPES:
-            # the Request Desk and the Wager Altar stand only at their landmarks (the Professor's facility and the Wishing Shrine), placed by an operator:
+            # the Request Desk, the Wager Altar and the Research Bench stand only at their landmarks (the Professor's facility and the Wishing Shrine), placed by an operator:
             # the crafting recipes the first versions shipped are gone
             (LOOT.parent.parent / 'recipe' / f'{art}.json').unlink(missing_ok=True)
     # the capture tickets (Wager Altar prizes): one model and one loot table per floor, the lore shared with {floor} filled in (CaptureTickets

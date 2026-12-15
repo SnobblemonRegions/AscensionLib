@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.0+fabric (2026-12-15)
+
+### Changed
+- **The Research Bench is operator-placed, like the Desk and the Altar.** The Professor's facility now has four Benches in its east wing bays (`/ascend admin build
+  facility` places them), and players study there and nowhere else. A player can no longer place a Bench, the crafting recipe is gone, and a Bench a player placed
+  earlier keeps working but only an operator can pick it up. A facility Bench has no owner: any trainer may study at one that is free (one study per capsule, as before),
+  collects their result at any Bench, and a Bench's label shows only its title. Operators can still hand one out with `/ascend admin research item <player> bench`.
+
 ## 1.17.2+fabric (2026-12-15)
 
 ### Changed

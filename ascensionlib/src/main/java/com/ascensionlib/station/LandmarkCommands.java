@@ -78,7 +78,7 @@ public final class LandmarkCommands {
             Rotation rotation = Rotation.values()[turns];
             var settings = new StructurePlaceSettings().setRotation(rotation).setRotationPivot(anchorPos).setIgnoreEntities(true);
             var box = template.get().getBoundingBox(settings, origin);
-            int cleared = clearStations(level, box);
+            int cleared = clearStations(level, box) + com.ascensionlib.research.ResearchBench.clearIn(level, box);
             LandmarkProps.clear(level, box);
             long started = System.nanoTime();
             if (!template.get().placeInWorld(level, origin, origin, settings, level.getRandom(), FLAGS)) {
@@ -89,6 +89,13 @@ public final class LandmarkCommands {
             int placed = 0;
             for (var entry : sidecar.getAsJsonArray("stations")) {
                 var s = entry.getAsJsonObject();
+                if (com.ascensionlib.research.ResearchBench.STATION_KIND.equals(s.get("kind").getAsString())) {          // a Research Bench: its own system, not a Station
+                    var q = s.getAsJsonArray("pos");
+                    BlockPos where = StructureTemplate.calculateRelativePosition(settings, new BlockPos(q.get(0).getAsInt(), q.get(1).getAsInt(), q.get(2).getAsInt())).offset(origin);
+                    com.ascensionlib.research.ResearchBench.placeLandmark(level, where, (yawOf(s.get("facing").getAsString()) + 90f * turns) % 360f);
+                    placed++;
+                    continue;
+                }
                 var kind = Station.byId(s.get("kind").getAsString());
                 if (kind == null) {
                     LOG.warn("The {} template lists a station of an unknown kind: {}", landmark.template, s);

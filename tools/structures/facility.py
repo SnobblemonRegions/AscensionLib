@@ -189,7 +189,8 @@ def wings(v):
                 for y in (GY, GY + 1):
                     v.set(x, y, zc + dz, 'minecraft:iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]')
         v.set(34, GY + 5, zc, LIT_BULB)
-        sign(v, 31, GY + 2, zc, EAST, ['BENCH BAY', f'No. {i + 1}', 'Place your', 'Research Bench'])
+        v.station('research_bench', 34, GY, zc, WEST)                       # the bay's Research Bench, facing the arch
+        sign(v, 31, GY + 2, zc, EAST, ['BENCH BAY', f'No. {i + 1}', 'Field research', 'Study here'])
     v.set(37, GY, 17, 'minecraft:barrel[facing=up,open=false]')
     v.set(37, GY + 1, 17, 'minecraft:barrel[facing=up,open=false]')
     v.set(37, GY, 18, 'minecraft:barrel[facing=up,open=false]')

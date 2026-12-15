@@ -63,7 +63,7 @@ class LandmarkTemplatesTest {
                 assertTrue(stations.size() >= 1, landmark.template + " has a station");
                 for (var entry : stations) {
                     var s = entry.getAsJsonObject();
-                    assertNotNull(Station.byId(s.get("kind").getAsString()), "a known station kind: " + s);
+                    assertTrue(Station.byId(s.get("kind").getAsString()) != null || com.ascensionlib.research.ResearchBench.STATION_KIND.equals(s.get("kind").getAsString()), "a known station kind: " + s);
                     var p = s.getAsJsonArray("pos");
                     boolean barrier = false;
                     for (int i = 0; i < blocks.size() && !barrier; i++) {
