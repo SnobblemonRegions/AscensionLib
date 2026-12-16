@@ -520,7 +520,7 @@ def bake_face(box, dirn, face, textures, boxes, fid, t=0.0, material_fn=None, pa
     rgb = np.array(rgb, float)
     # bevel: a lit rim along the top and left edges, a shaded one along the bottom and right, fading on small faces
     if nu >= 4 and nv >= 4:
-        k = min(1.0, min(w, h) / 3.0) * (0.35 if emissive else 1.0)
+        k = min(1.0, min(w, h) / 3.0) * (0.35 if emissive else 1.0) * getattr(c, 'bevel', 1.0)
         grid = rgb.reshape(nv, nu, 3)
         grid[0, :] *= 1 + 0.16 * k
         grid[:, 0] *= 1 + 0.10 * k
@@ -542,7 +542,7 @@ def bake_face(box, dirn, face, textures, boxes, fid, t=0.0, material_fn=None, pa
     local, far = _AO[key]
     shade = 1 - AO_LOCAL * local - AO_FAR * far
     shade = np.round(np.clip(shade, SHADE_FLOOR, 1.0) * 20) / 20
-    shade = 1 - (1 - shade) * (0.2 if emissive else 1.0)
+    shade = 1 - (1 - shade) * (0.2 if emissive else 1.0) * getattr(c, 'ao', 1.0)          # a painter may turn either down, for a shape built of many cubes
     rgb = rgb * shade[:, None] + (1 - shade)[:, None] * np.array([10.0, 6.0, 26.0])[None, :]
     out = np.clip(rgb, 0, 255).reshape(nv, nu, 3).round().astype(np.uint8)
     if alpha is not None:
