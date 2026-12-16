@@ -53,8 +53,11 @@ public final class ResearchBoard {
     /** Rows a board lists, and the longest name it prints. */
     static final int ROWS = 7, STUDY_ROWS = 5;
     static final int NAME_CHARS = 12;
-    /** The display's centre is a block above the floor of the panel's second block, that is the centre of a four-block panel. */
-    private static final float RISE = 1.0f;
+    /** The panel's centre, above the floor of the board's block: the facility's black panel runs from a block below to three above. */
+    private static final double PANEL_CENTRE = 1.0;
+    /** A text display's line, in blocks at scale 1 (ten font pixels of 1/40 block), and about how many characters fit its {@code line_width}. */
+    private static final double LINE_HEIGHT = 0.25;
+    private static final int LINE_CHARS = 38;
     private static int ticks;
 
     private ResearchBoard() {}
@@ -230,6 +233,16 @@ public final class ResearchBoard {
 
     // ---- the display -------------------------------------------------------------------------------------------------------------------------
 
+    /** About how many lines a display draws for this text: its own line breaks, plus one for every time a long line wraps. */
+    static int lineCount(String text) {
+        int lines = 0;
+        for (var line : text.split("\n", -1)) lines += Math.max(1, (line.length() + LINE_CHARS - 1) / LINE_CHARS);
+        return lines;
+    }
+
+    /** A text display grows upward from where it stands, so it is set half its own height below the panel's centre. */
+    static double baseline(int lines) { return PANEL_CENTRE - lines * LINE_HEIGHT / 2; }
+
     private static void refreshAll(MinecraftServer server) {
         var cache = new java.util.HashMap<String, Component>();
         for (var site : new ArrayList<>(Sites.of(server).all())) {
@@ -250,17 +263,19 @@ public final class ResearchBoard {
 
     private static void sync(ServerLevel level, Site site, Component text, boolean force) {
         String json = Component.Serializer.toJson(text, level.registryAccess());
+        double y = site.pos().getY() + baseline(lineCount(text.getString()));
         var found = displays(level, site);
         for (int i = 1; i < found.size(); i++) found.get(i).discard();                              // one display per board
         if (found.isEmpty()) {
-            spawn(level, site, json);
+            spawn(level, site, json, y);
             return;
         }
         var display = found.get(0);
         var saved = display.saveWithoutId(new CompoundTag());
-        if (!force && saved.getString("text").equals(json)) return;
+        if (!force && saved.getString("text").equals(json) && Math.abs(display.getY() - y) < 0.001) return;
         saved.putString("text", json);
         display.load(saved);
+        display.setPos(display.getX(), y, display.getZ());
     }
 
     private static ListTag floats(float... values) {
@@ -269,13 +284,13 @@ public final class ResearchBoard {
         return list;
     }
 
-    private static void spawn(ServerLevel level, Site site, String json) {
+    private static void spawn(ServerLevel level, Site site, String json, double y) {
         double rad = Math.toRadians(site.yaw());
         double out = 0.5 + 0.02;                                                                    // just off the panel's face
         var tag = new CompoundTag();
         var position = new ListTag();
         position.add(DoubleTag.valueOf(site.pos().getX() + 0.5 - Math.sin(rad) * out));
-        position.add(DoubleTag.valueOf(site.pos().getY() + RISE));
+        position.add(DoubleTag.valueOf(y));
         position.add(DoubleTag.valueOf(site.pos().getZ() + 0.5 + Math.cos(rad) * out));
         tag.put("Pos", position);
         tag.put("Rotation", floats(site.yaw(), 0f));
