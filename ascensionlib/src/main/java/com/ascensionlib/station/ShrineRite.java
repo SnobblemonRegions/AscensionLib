@@ -676,6 +676,7 @@ final class ShrineRite {
             }
         }
         DUE.addAll(later);
+        if (tick % 10 == 0) glimmer(server);
         if (tick % 20 != 0) return;
         PENDING.values().removeIf(p -> System.nanoTime() - p.asked() > CONFIRM_WITHIN);
         for (var shrine : ShrineSites.of(server).all()) {
@@ -690,6 +691,19 @@ final class ShrineRite {
                 }
                 dress(level, shrine, stone);
             }
+        }
+    }
+
+    /** The pool and crystals of every shrine with a player in it, between wishes. */
+    private static void glimmer(MinecraftServer server) {
+        for (var shrine : ShrineSites.of(server).all()) {
+            var level = server.getLevel(shrine.dimension());
+            var stage = shrine.stage();
+            if (level == null || SHOWS.containsKey(shrine.key()) || !level.isLoaded(stage)
+                    || level.getNearestPlayer(stage.getX(), stage.getY(), stage.getZ(), 48, false) == null) continue;
+            var tips = shrine.lights();
+            ShrineMotes.aboutShrine(level, Vec3.atBottomCenterOf(stage),
+                    tips.isEmpty() ? null : Vec3.atBottomCenterOf(tips.get(level.random.nextInt(tips.size()))));
         }
     }
 

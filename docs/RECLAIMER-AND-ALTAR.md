@@ -200,6 +200,7 @@ Owner decisions: at the shrine the in-world ritual replaces the page; every wish
   misses are never staged. The third tag turns later when the first two match.
 - **Jirachi floats while idle** (`station/Levitation`): just under half a block up and down every six seconds, sent as a height every 5 ticks that the client glides to. Only the model moves, never the entity,
   so the cord and tags are still placed from the statue's position; a wish brings it to rest first (`LandmarkProps.still`).
+- **Quiet particles** (`station/ShrineMotes`): vanilla motes orbiting and rising under the floating statue, a glow on the pool and a sparkle on a crystal tip, a few a second, and none during a show.
 - **Jirachi presents the tags.** While a wish turns, the statue takes its presenting pose (model 8303, smiling 8304 once the tags answer) with a cord of block displays from hand to hand
   (`station/WishCord`, held to the model's hand cubes by `WishCordTest`) and three tag models hanging from it (`tools/wish_tag_art.py`, models 8311 to 8328: three papers by six faces). The pose ends with the
   show; a show cut short leaves it to a timer. Where there is no statue model (a server without the resource pack) the tags are the plain text signs over the pool.

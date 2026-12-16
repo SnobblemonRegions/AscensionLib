@@ -92,7 +92,12 @@ final class LandmarkProps {
             var statue = entry.getKey();
             if (holding(statue) || now < STILL.getOrDefault(statue.getUUID(), 0))
                 entry.setValue(now + Levitation.STEP);                   // it starts again from rest, not from where it would have been
-            else raise(statue, Levitation.at(now + Levitation.STEP - entry.getValue()), Levitation.STEP);
+            else {
+                float by = Levitation.at(now + Levitation.STEP - entry.getValue());
+                raise(statue, by, Levitation.STEP);
+                if (statue.level() instanceof ServerLevel level)
+                    ShrineMotes.aroundStatue(level, statue.position(), statue.getY() + Prop.JIRACHI.lift + by, now);
+            }
         }
     }
 
