@@ -101,6 +101,14 @@ EMIT = {'lantern': 15, 'sea_lantern': 15, 'glowstone': 15, 'end_rod': 14, 'shroo
 def emit_level(state):
     name, props = split_state(state)
     short = name.split(':')[-1].replace('waxed_', '')
+    if short == 'light':
+        return int(props.get('level', '15'))
+    if short.startswith('cave_vines'):
+        return 14 if props.get('berries') == 'true' else 0
+    if short == 'glow_lichen':
+        return 7
+    if short == 'beacon':
+        return 15
     if short.endswith('copper_bulb'):
         return 15 if props.get('lit', 'false') == 'true' else 0
     if short.endswith('candle'):
@@ -126,6 +134,17 @@ def block_textures(state):
         short = short[6:]
     plain = lambda t, tint=None: {f: (t, tint, False) for f in FACES}
     front = props.get('facing')
+    if short == 'water':
+        return plain('water_still', (0.25, 0.46, 0.89))
+    if short == 'bamboo':
+        return plain('bamboo_stalk')
+    if short.startswith('cave_vines'):
+        return plain(short + '_lit' if props.get('berries') == 'true' else short)
+    if short.endswith('_hanging_sign'):
+        wood = short[:-len('_hanging_sign')]
+        return plain('stripped_' + wood + ('_stem' if wood in ('warped', 'crimson') else '_log'))
+    if short == 'lily_pad':
+        return plain(short, FOLIAGE)
     if short in ALL:
         return plain(ALL[short])
     if short in ('short_grass', 'fern', 'tall_grass', 'large_fern'):
@@ -332,6 +351,21 @@ def shape_mask(state):
     if short == 'bamboo':
         _box(m, 1, 2, 0, 4, 1, 2)
         return m
+    if short == 'glow_lichen':
+        for d in ('north', 'south', 'east', 'west'):
+            if props.get(d) == 'true':
+                _side_plane(m, d)
+        return m
+    if short == 'spore_blossom':
+        m[:, 3, :] = True
+        return m
+    if short in ('cave_vines', 'cave_vines_plant'):
+        for i in range(4):
+            m[i, :, i] = True
+        return m
+    if short == 'lily_pad':
+        m[:, 0, :] = True
+        return m
     if short == 'vine':
         for d in ('north', 'south', 'east', 'west'):
             if props.get(d) == 'true':
@@ -399,7 +433,7 @@ def shape_mask(state):
     return m
 
 
-TRANSPARENT = ('glass', 'leaves', 'ice', '_pane', 'iron_bars', 'lantern', 'torch', 'candle', 'end_rod', 'chain', 'grass', 'fern', 'flower', 'door', 'trapdoor',
+TRANSPARENT = ('azalea', 'glow_lichen', 'cave_vines', 'spore', 'lily', 'glass', 'leaves', 'ice', '_pane', 'iron_bars', 'lantern', 'torch', 'candle', 'end_rod', 'chain', 'grass', 'fern', 'flower', 'door', 'trapdoor',
                'sapling', 'tulip', 'allium', 'bluet', 'cornflower', 'dandelion', 'poppy', 'peony', 'lilac', 'rose_bush', 'sign', 'banner', 'ladder', 'vine',
                'bamboo', 'carpet', 'rod', 'petals', 'bell', 'fence', 'wall', 'slab', 'stairs', 'button', 'plate', 'bud', 'cauldron', 'brewing', 'light', 'air',
                'pot', 'scaffolding', 'daisy', 'orchid', 'sunflower', 'pitcher', 'berry_bush', 'lectern', 'head', 'skull', 'bed', 'chest', 'campfire', 'anvil',

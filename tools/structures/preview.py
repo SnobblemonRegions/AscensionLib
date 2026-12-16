@@ -225,7 +225,7 @@ def render(scene, out, eye, target, fov=40.0, size=(900, 700), time='day', ortho
                 rgb[gs] = rgb[gs] * (1 - ov[:, 3:4] / 255) + ov[:, :3] * np.array(GRASS, np.float32)[None] * (ov[:, 3:4] / 255)
             alpha = texel[:, 3] / 255.0 * scene.alpha_scale[pidx]
             # light of the air the face looks into (or the block's own cell when it is open)
-            bx, by, bz = cx[s], cy[s], cz[s]
+            bx, by, bz = cx[s] // SUB, cy[s] // SUB, cz[s] // SUB                     # the ray walks quarter blocks; light is per block
             lx = np.where(ax == 0, sign, 0)
             ly = np.where(ax == 1, sign, 0)
             lz = np.where(ax == 2, sign, 0)
