@@ -6,6 +6,7 @@ The Blockbench model (art/blockbench/jirachi_statue.json) gives every face a fla
 texels to a model unit (the statue is drawn about five blocks tall, so a texel is a twentieth of a block): pearl-white glaze that is shaded as a rounded
 body and head though they are built of cubes, a faint cool shadow and a soft sheen; hammered gold and star-yellow metal; the belly's glowing third eye;
 paper wish tags with fibre; and ambient occlusion from rays cast against the model's own cubes.
+The pearl and the yellow carry a subtle pixel grain, and the rounded torso is painted against the game's face shading so its steps read as one curve.
 
     py -3 tools/jirachi_bake.py
     py -3 tools/jirachi_bake.py --preview out.png [yaw pitch [fov [x y z]]]
@@ -23,10 +24,11 @@ import jirachi_art as Jr  # noqa: E402
 
 D = B.D
 ACTIVE = {'head': None, 'body': None}
-PEARL = {'pearl': (244, 239, 227), 'cream': (226, 216, 194), 'white': (252, 250, 246)}
+PEARL = {'pearl': (231, 226, 214), 'cream': (214, 204, 182), 'white': (239, 237, 233)}      # below full brightness, so highlights and grain do not clip away
 METAL = {'gold': (240, 188, 48), 'gold_d': (178, 128, 28)}
 PAPER = {'blue': (144, 220, 200), 'blue_d': (96, 178, 160)}
-YELLOW = (255, 238, 128)                       # the hood: matte cartoon yellow, lit as a round form like the pearl
+STEP_TONE = {'up': 0.88, 'east': 1.09, 'west': 1.09}
+YELLOW = (240, 219, 108)                       # the hood: matte cartoon yellow, lit as a round form like the pearl
 
 
 def dome(c, center, light=(-0.35, 0.85, 0.5), amb=0.94, gain=0.22, power=26):
@@ -37,6 +39,27 @@ def dome(c, center, light=(-0.35, 0.85, 0.5), amb=0.94, gain=0.22, power=26):
     return np.round((amb + gain * lam) * 14) / 14, lam ** power
 
 
+def grain(c, rgb, amount, seed):
+    """A subtle pixel texture, the way the game's own blocks have one: soft patches a few texels across in three tones, and a sprinkle of single lighter
+    and darker texels. The patches follow model space, so they run on across neighbouring cubes."""
+    patch = np.clip(np.round((B.fbm(c.Pw * 1.7, seed) - 0.5) * 4), -1, 1)
+    speck = (c.rnd > 0.91).astype(float) - (c.rnd < 0.09)
+    return rgb * (1 + amount * (0.7 * patch + 0.8 * speck))[:, None]
+
+
+def falloff(c, rgb):
+    """Upright faces get a little darker towards their lower edge. Not the torso: there it would stripe every step."""
+    if c.dirn in ('up', 'down') or c.name.startswith('body_'):
+        return rgb
+    return rgb * (1.035 - 0.085 * c.fv)[:, None]
+
+
+def under_head(c, rgb):
+    """The soft shadow the big head casts on the neck and shoulders."""
+    y = c.Pw[:, 1]
+    return rgb * np.where(y > 6.0, 0.90, np.where(y > 5.4, 0.95, 1.0))[:, None]
+
+
 def pearl(c, name):
     """Glazed white: lit as a round form, cooler in the shade, with a faint glaze mottle and a soft sheen."""
     base = np.array(PEARL[name], float)
@@ -44,25 +67,35 @@ def pearl(c, name):
     own = c.name.startswith(('arm_',))
     if own or centre is None:
         centre = np.array(c.Pw).mean(axis=0) - np.array([0, 0.5, 0])
-    mult, spec = dome(c, centre)
-    cool = np.array([0.93, 0.96, 1.03])
+    torso = c.name.startswith('body_')
+    mult, spec = dome(c, centre, amb=0.86, gain=0.30) if torso else dome(c, centre, amb=0.89, gain=0.27)
+    cool = np.array([0.88, 0.93, 1.06])
     shade = np.clip(1.0 - mult, 0, 1)[:, None]
-    rgb = base[None, :] * mult[:, None] * (1 - shade * 0.35 + shade * 0.35 * cool[None, :])
-    rgb = rgb * (0.975 + 0.05 * B.fbm(c.P * 2.6, 211))[:, None] + spec[:, None] * 34
-    return rgb, 0.0
+    rgb = base[None, :] * mult[:, None] * (1 - shade + shade * cool[None, :])
+    rgb = grain(c, rgb, 0.040, 211) + spec[:, None] * 28
+    if torso:
+        rgb = under_head(c, rgb * STEP_TONE.get(c.dirn, 1.0))                   # even out the game's face shading, or every step of the round torso shows as a stripe
+    if c.name == 'head_core':                                                   # the hood's brow and cheeks shade the edges of the face
+        x, y = c.Pw[:, 0], c.Pw[:, 1]
+        rgb = rgb * (np.where(y > 10.9, 0.91, 1.0) * np.where(np.abs(x - 8) > 2.9, 0.95, 1.0))[:, None]
+    return falloff(c, rgb), 0.0
 
 
 def paint(c, mat, face, element_name):
     kind, name = mat
+    if element_name.startswith('body_'):                                        # a rounded torso of many strips: no rim round each, and little shadow in the steps
+        c.bevel, c.ao = 0.0, 0.45
     if name == 'white' and element_name.startswith('eye_hi'):                   # the glints in the eyes stay pure white
         return B.plain(c, (255, 255, 255), 0.0, 5)
     if name in PEARL:
         return pearl(c, name)
     if name == 'yellow':
-        rgb, e = B.plain(c, YELLOW, 0.06, 181)
+        rgb, e = B.plain(c, YELLOW, 0.0, 181)
         centre = ACTIVE['head'] if ACTIVE['head'] is not None else np.array(c.Pw).mean(axis=0)
-        mult, spec = dome(c, centre, amb=0.90, gain=0.24)
-        return rgb * mult[:, None] + spec[:, None] * 22, e
+        mult, spec = dome(c, centre, amb=0.83, gain=0.33)
+        shade = np.clip(1.0 - mult, 0, 1)[:, None]
+        rgb = rgb * mult[:, None] * (1 + shade * np.array([0.0, -0.45, -1.3]))      # shadows turn towards amber, not grey
+        return falloff(c, grain(c, rgb, 0.062, 181)) + spec[:, None] * 24, e
     if name in METAL:
         return B.metal(c, METAL[name], 1.1)
     if name == 'glow':
