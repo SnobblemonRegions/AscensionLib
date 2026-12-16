@@ -115,7 +115,13 @@ final class ShrineRite {
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PENDING.remove(handler.getPlayer().getUUID()));
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof Display && entity.getTags().contains(SHOW_TAG) && !LIVE.contains(entity.getUUID())) level.getServer().execute(entity::discard);
+            if (!(entity instanceof Display)) return;
+            if (entity.getTags().contains(SHOW_TAG) && !LIVE.contains(entity.getUUID())) level.getServer().execute(entity::discard);
+            // a shrine built into chunks still reading their entities cannot clear its old stones: their parts turn up beside the new ones
+            if (entity.getTags().contains(STONE_TAG)) level.getServer().execute(() -> {
+                if (!entity.isRemoved() && !level.getEntitiesOfClass(Display.class, entity.getBoundingBox().inflate(1),
+                        other -> other != entity && other.getTags().equals(entity.getTags())).isEmpty()) entity.discard();
+            });
         });
         ServerTickEvents.END_SERVER_TICK.register(ShrineRite::onTick);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
@@ -248,13 +254,15 @@ final class ShrineRite {
         if (!have.contains("cap")) stoneBlock(level, pos, "cap", capBlock(stone.tier()), -0.22f, 0.84f, -0.22f, 0.44f, 0.08f, 0.44f);
         if (!have.contains("label")) {
             var label = Component.literal(title(stone.tier())).withStyle(Style.EMPTY.withBold(true).withColor(TextColor.fromRgb(tierColour(stone.tier()))))
-                    .append(Component.literal("\n" + cost(stone.tier())).withStyle(Style.EMPTY.withBold(false).withColor(ChatFormatting.WHITE)));
-            var tag = entityTag(pos.getX() + 0.5, pos.getY() + 1.25, pos.getZ() + 0.5, STONE_TAG, STONE_AT + pos.asLong(), STONE_PART + "label");
+                    // one material to a line: the stones are three blocks apart, and a longer line runs into the next stone's
+                    .append(Component.literal("\n" + cost(stone.tier()).replace(" + ", "\n")).withStyle(Style.EMPTY.withBold(false).withColor(ChatFormatting.WHITE)));
+            // low, under the tags of a wish
+            var tag = entityTag(pos.getX() + 0.5, pos.getY() + 0.98, pos.getZ() + 0.5, STONE_TAG, STONE_AT + pos.asLong(), STONE_PART + "label");
             tag.putString("text", Component.Serializer.toJson(label, level.registryAccess()));
             tag.putString("billboard", "center");
             tag.putInt("background", 0x66000000);
             tag.putInt("line_width", 220);
-            tag.put("transformation", transformation(0, 0, 0, 0.7f, 0.7f, 0.7f));
+            tag.put("transformation", transformation(0, 0, 0, 0.65f, 0.65f, 0.65f));
             add(level, EntityType.TEXT_DISPLAY, tag);
         }
     }
@@ -443,7 +451,7 @@ final class ShrineRite {
         };
     }
 
-    /** A win: each prize rises out of the pool under the tags, and the crystals burst. */
+    /** A win: each prize rises out of the pool to just above the tags, clear of the stones' labels, and the crystals burst. */
     private static void celebrate(Show show, int now, Vec3 stage, WagerAltar.Outcome outcome, List<Entity> lamps) {
         var level = show.level;
         boolean small = outcome.prizeClass() == WagerAltar.PrizeClass.SMALL;
@@ -454,7 +462,7 @@ final class ShrineRite {
         for (int i = 0; i < n; i++) {
             var icon = icon(outcome.prizes().get(i));
             var rising = item(show, stage.add((i - (n - 1) / 2.0) * 1.2, -1.4, 0.8), icon.item(), icon.model(), 1.0f);
-            show.at(now + 2, () -> move(rising, new Vec3(0, 1.6, 0.8), 1.4f, 30));       // a tick later, so clients see it glide
+            show.at(now + 2, () -> move(rising, new Vec3(0, 4.4, 0), 1.3f, 34));       // a tick later, so clients see it glide
         }
     }
 
@@ -596,7 +604,8 @@ final class ShrineRite {
 
     private static Component face(Integer symbol) {
         var mark = symbol == null ? Component.literal(" ? ").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8A8272)))
-                : Component.literal(" " + RiteScript.SYMBOLS[symbol] + " ").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(RiteScript.INK[symbol])));
+                : Component.literal(" " + RiteScript.SYMBOLS[symbol] + " ")                  // bold: the comet and the moon are hairlines otherwise
+                        .withStyle(Style.EMPTY.withBold(true).withColor(TextColor.fromRgb(RiteScript.INK[symbol])));
         return Component.literal(" \n").append(mark).append(Component.literal("\n "));
     }
 

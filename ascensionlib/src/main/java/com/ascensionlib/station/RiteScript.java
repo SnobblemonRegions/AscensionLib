@@ -13,7 +13,7 @@ import java.util.Random;
  */
 final class RiteScript {
     static final int STAR = 0, COMET = 1, MOON = 2, CLOUD = 3, SPARK = 4;
-    static final String[] SYMBOLS = {"★", "☄", "☾", "☁", "✧"};
+    static final String[] SYMBOLS = {"★", "☄", "☾", "☁", "✦"};
     /** Ink on the tags' cream paper, one per symbol. */
     static final int[] INK = {0xB07A06, 0x136F8C, 0x3B3F8F, 0x6B6F78, 0xA8466B};
 
