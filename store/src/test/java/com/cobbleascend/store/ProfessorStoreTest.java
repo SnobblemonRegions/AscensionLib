@@ -145,12 +145,14 @@ class ProfessorStoreTest {
         var before = slot(store.professorBoard(alice, POOL), Period.DAILY, 1);
         store.rerollProfessorRequest(UUID.randomUUID(), alice, Period.DAILY, 1, POOL, CraftRequest.ANY_REVISION);
         assertEquals(900, dust(store, alice));
+        var between = slot(store.professorBoard(alice, POOL), Period.DAILY, 1);
+        assertNotEquals(before.request(), between.request());
         store.rerollProfessorRequest(UUID.randomUUID(), alice, Period.DAILY, 1, POOL, CraftRequest.ANY_REVISION);
         assertEquals(700, dust(store, alice));
         var after = slot(store.professorBoard(alice, POOL), Period.DAILY, 1);
         assertEquals(2, after.reroll());
         assertEquals(2, store.professorRerolls(alice, Period.DAILY));
-        assertNotEquals(before.request(), after.request());
+        assertNotEquals(between.request(), after.request());          // it may come back round to the first one, never stay the same
 
         store.turnInProfessorRequest(UUID.randomUUID(), alice, Period.WEEKLY, 0, pokemon(1, true), CATALOG);
         assertEquals(Code.REQUEST_REFUSED, assertThrows(StoreException.class,
@@ -159,6 +161,17 @@ class ProfessorStoreTest {
         long revision = store.wallet(alice).revision();
         assertEquals(Code.STALE_WALLET, assertThrows(StoreException.class,
                 () -> store.rerollProfessorRequest(UUID.randomUUID(), alice, Period.DAILY, 2, POOL, revision - 1)).code());
+    }
+
+    @Test void aPaidRerollNeverHandsBackTheRequestItReplaces() {
+        var store = open();
+        for (int i = 0; i < 100; i++) {                 // fixed players: with three species several of them draw the same request again by chance
+            var player = new UUID(7, i);
+            store.grant(UUID.randomUUID(), player, Map.of(MaterialId.RESONANCE_DUST, 1_000L), "t");
+            var before = slot(store.professorBoard(player, POOL), Period.DAILY, 1);
+            store.rerollProfessorRequest(UUID.randomUUID(), player, Period.DAILY, 1, POOL, CraftRequest.ANY_REVISION);
+            assertNotEquals(before.request(), slot(store.professorBoard(player, POOL), Period.DAILY, 1).request(), "player " + i);
+        }
     }
 
     @Test void itemRewardsWaitUntilDelivered() {

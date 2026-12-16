@@ -1923,8 +1923,12 @@ public final class ProgressionStore implements AutoCloseable {
             var cost = Map.of(MaterialId.RESONANCE_DUST, ProfessorRequests.rerollCost(period, counter(playerId, counter, number)));
             var after = before.debit(cost);
             int rank = loadStanding(playerId).rank();
-            var request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, have.reroll() + 1), period,
-                    ProfessorRequests.targetTier(period, slot, rank), pool);
+            var tier = ProfessorRequests.targetTier(period, slot, rank);
+            var request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, have.reroll() + 1), period, tier, pool);
+            // another seed can still draw the request being replaced (few species, a broad tier): draw again rather than charge for no change
+            for (int again = 1; again <= 32 && request.equals(have.request()); again++)
+                request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, have.reroll() + 1 + 1000 * again), period,
+                        tier, pool);
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             saveWallet(playerId, before, after);
             bumpCounter(playerId, counter, number, 1);

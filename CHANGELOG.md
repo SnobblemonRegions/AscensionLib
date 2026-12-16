@@ -16,6 +16,7 @@
   offering stones replace the Altar station there. Build it again on open flat ground (`/ascend admin build shrine`, 61 x 40 x 100); Wager Altars players placed earlier keep their page.
 
 ### Fixed
+- **A Professor's Request reroll always changes the request.** A reroll could draw the request it replaced and still charge the dust.
 - **Rebuilding a landmark from far away no longer leaves two statues.** A build into chunks that were still loading could not remove the old statue.
 - "an Ability Patch" and "an Unbinding Prism" no longer read "a Ability Patch".
 - **The Professor's boards keep their text inside the black panel.** With several studies running, the title and first names rose above it. The text is now centred on the panel however many lines it has;
