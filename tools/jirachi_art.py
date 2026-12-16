@@ -23,7 +23,19 @@ _spec.loader.exec_module(pixel_art)
 NAME = 'jirachi_statue'
 MODEL_NUMBER = 8301                       # on the knowledge book, like the desk (8121) and the altar (8122): never change
 HAPPY_MODEL_NUMBER = 8302                 # the statue standing and smiling, for a while after a wish (station/LandmarkProps): never change
-MOODS = ('calm', 'happy')                 # calm: meditating, what players walk up to. A state's face, arms and legs are named calm_* or happy_*; every other cube belongs to both
+PRESENT_MODEL_NUMBER = 8303               # standing with arms out, holding the cord of wish tags while a wish turns (station/ShrineRite): never change
+CHEER_MODEL_NUMBER = 8304                 # the same, smiling, once the tags have answered: never change
+
+# The statue's poses. calm: meditating, what players walk up to. happy: after a wish. present: eyes open, holding the wish tags' cord out. cheer: that, smiling.
+# A cube named calm_*, happy_* or present_* belongs to the poses whose prefixes below name it; every other cube belongs to all of them.
+_STANDING = ('happy_leg', 'happy_foot', 'happy_cuff', 'happy_mark')
+_HOLDING = ('present_arm', 'present_forearm', 'present_wrist', 'present_hand', 'present_thumb')
+POSES = {'calm': ('calm_',),
+         'happy': ('happy_',),
+         'present': _STANDING + _HOLDING + ('present_eye', 'present_mouth'),
+         'cheer': _STANDING + _HOLDING + ('happy_cheek', 'happy_eye', 'happy_mouth', 'happy_tongue')}
+MOODS = tuple(POSES)
+POSED = ('calm_', 'happy_', 'present_')   # what a cube's name starts with when it belongs to some poses only
 
 
 def rgb(h):
@@ -105,9 +117,8 @@ def export(ns='ascensionlib'):
 
 
 def face_of(elements, mood):
-    """The cubes of one state's model: the shared ones and its own face and limbs."""
-    others = tuple(f'{m}_' for m in MOODS if m != mood)
-    return [e for e in elements if not e['name'].startswith(others)]
+    """The cubes of one pose's model: the shared ones and its own face and limbs."""
+    return [e for e in elements if not e['name'].startswith(POSED) or e['name'].startswith(POSES[mood])]
 
 
 def model(ns='ascensionlib', mood='calm'):
@@ -122,8 +133,7 @@ def model(ns='ascensionlib', mood='calm'):
     data['elements'] = face_of(data['elements'], mood)
     for element in data['elements']:
         sprites = dict(baked_map['faces'].get(element['name'], {}))
-        if mood == 'happy':
-            sprites.update(baked_map['happy'].get(element['name'], {}))     # where the other face changes a shared cube's shading
+        sprites.update(baked_map.get(mood, {}).get(element['name'], {}))    # where this pose changes a cube's shading
         for face, uv in sprites.items():
             element['faces'][face] = {'uv': uv, 'texture': '#bake'}
     used = {spec['texture'][1:] for element in data['elements'] for spec in element['faces'].values()}

@@ -1,0 +1,41 @@
+{
+ "textures": {
+  "tag": "ascensionlib:item/wish_tag_rose_comet",
+  "particle": "ascensionlib:item/wish_tag_rose_comet"
+ },
+ "elements": [
+  {
+   "from": [
+    3,
+    -8,
+    7.9
+   ],
+   "to": [
+    13,
+    8,
+    8.1
+   ],
+   "shade": false,
+   "faces": {
+    "north": {
+     "uv": [
+      3,
+      0,
+      13,
+      16
+     ],
+     "texture": "#tag"
+    },
+    "south": {
+     "uv": [
+      3,
+      0,
+      13,
+      16
+     ],
+     "texture": "#tag"
+    }
+   }
+  }
+ ]
+}

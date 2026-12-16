@@ -15,6 +15,7 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
@@ -47,6 +48,11 @@ final class LandmarkProps {
 
     private record Smile(ResourceKey<Level> dimension, int until) {}
 
+    /** The model statues that are loaded, each with the tick its slow float counts from. Only touched on the server thread. */
+    private static final Map<Display.ItemDisplay, Integer> FLOATING = new HashMap<>();
+    /** The statues held at rest for a wish's show, and until which server tick. */
+    private static final Map<UUID, Integer> STILL = new HashMap<>();
+
     /** Turns a smiling statue calm again when its time is up, and one that was saved smiling (a restart, an unloaded chunk) when it loads. */
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -58,22 +64,115 @@ final class LandmarkProps {
                 if (statue != null) wear(statue, ItemModelOverrides.STATUE_MODEL);
                 it.remove();
             }
+            if (server.getTickCount() % Levitation.STEP == 0) floatStatues(server.getTickCount());
         });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof Display.ItemDisplay && entity.getTags().contains(MODEL_TAG) && !SMILING.containsKey(entity.getUUID()))
-                wear(entity, ItemModelOverrides.STATUE_MODEL);
+            if (!(entity instanceof Display.ItemDisplay statue) || !entity.getTags().contains(MODEL_TAG)) return;
+            FLOATING.put(statue, level.getServer().getTickCount());
+            if (!SMILING.containsKey(entity.getUUID())) wear(entity, ItemModelOverrides.STATUE_MODEL);
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> SMILING.clear());
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> FLOATING.remove(entity));
+        // a landmark built into chunks still reading their entities cannot clear the old prop: it turns up afterwards beside the new one
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof Display && entity.getTags().contains(TAG)) level.getServer().execute(() -> {
+                if (!entity.isRemoved() && !level.getEntitiesOfClass(Display.class, entity.getBoundingBox().inflate(0.5),
+                        other -> other != entity && other.getTags().equals(entity.getTags())).isEmpty()) entity.discard();
+            });
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            SMILING.clear();
+            FLOATING.clear();
+            STILL.clear();
+        });
     }
 
-    /** A wish was made at {@code altar}: the statues near it smile for a while. Returns how many did. */
+    /** Every statue rises and falls on its own power, except while it holds the wish tags or is held still for them. */
+    private static void floatStatues(int now) {
+        for (var entry : FLOATING.entrySet()) {
+            var statue = entry.getKey();
+            if (holding(statue) || now < STILL.getOrDefault(statue.getUUID(), 0))
+                entry.setValue(now + Levitation.STEP);                   // it starts again from rest, not from where it would have been
+            else {
+                float by = Levitation.at(now + Levitation.STEP - entry.getValue());
+                raise(statue, by, Levitation.STEP);
+                if (statue.level() instanceof ServerLevel level)
+                    ShrineMotes.aroundStatue(level, statue.position(), statue.getY() + Prop.JIRACHI.lift + by, now);
+            }
+        }
+    }
+
+    /** A wish's show begins: the statue comes down to rest and stays there for {@code ticks}, where the cord will meet its hands. */
+    static void still(ServerLevel level, Display.ItemDisplay statue, int ticks) {
+        STILL.put(statue.getUUID(), level.getServer().getTickCount() + ticks);
+        raise(statue, 0f, Levitation.SETTLE);
+    }
+
+    /** One hop of a laughing statue: up to {@code by} over {@code ticks}, or back down. */
+    static void hop(Display.ItemDisplay statue, float by, int ticks) {
+        if (!statue.isRemoved()) raise(statue, by, ticks);
+    }
+
+    /** Glides a statue's model to {@code by} blocks from its resting height over {@code ticks}. The entity itself never moves. */
+    private static void raise(Display.ItemDisplay statue, float by, int ticks) {
+        var tag = statue.saveWithoutId(new CompoundTag());
+        var now = tag.getCompound("transformation").getList("translation", Tag.TAG_FLOAT);
+        float y = height(Prop.JIRACHI) + by;
+        if (now.size() == 3 && Math.abs(now.getFloat(1) - y) < 0.001f) return;
+        tag.put("transformation", model(Prop.JIRACHI, y));
+        tag.putInt("interpolation_duration", ticks);
+        tag.putInt("start_interpolation", 0);
+        statue.load(tag);
+    }
+
+    private static float height(Prop prop) { return prop.lift + prop.scale * 0.5f; }
+
+    private static CompoundTag model(Prop prop, float y) {
+        return transformation(0f, y, 0f, prop.scale, prop.scale, prop.scale, (float) Math.PI);
+    }
+
+    private static List<Display.ItemDisplay> statues(ServerLevel level, BlockPos near) {
+        return level.getEntitiesOfClass(Display.ItemDisplay.class, new AABB(near).inflate(CHEER_REACH), e -> e.getTags().contains(MODEL_TAG));
+    }
+
+    /** The statue nearest {@code pos}, or null where there is none drawn as a model (no statue, or a server without the resource pack). */
+    static Display.ItemDisplay statue(ServerLevel level, BlockPos pos) {
+        return statues(level, pos).stream()
+                .min(java.util.Comparator.comparingDouble(s -> s.distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5))).orElse(null);
+    }
+
+    /** A wish was made at {@code altar}: the statues near it smile for a while, one holding the wish tags without letting go. Returns how many did. */
     static int cheer(ServerLevel level, BlockPos altar) {
-        var statues = level.getEntitiesOfClass(Display.ItemDisplay.class, new AABB(altar).inflate(CHEER_REACH), e -> e.getTags().contains(MODEL_TAG));
+        var statues = statues(level, altar);
         for (var statue : statues) {
-            wear(statue, ItemModelOverrides.STATUE_HAPPY_MODEL);
-            SMILING.put(statue.getUUID(), new Smile(level.dimension(), level.getServer().getTickCount() + HAPPY_TICKS));
+            wear(statue, holding(statue) ? ItemModelOverrides.STATUE_CHEER_MODEL : ItemModelOverrides.STATUE_HAPPY_MODEL);
+            smile(level, statue, HAPPY_TICKS);
         }
         return statues.size();
+    }
+
+    /**
+     * The statue holds the wish tags' cord out. {@code ticks} is the longest it can stay that way: if the show never lets it {@link #rest} (the shrine
+     * is rebuilt under it), it goes back to meditating then.
+     */
+    static void present(ServerLevel level, Display.ItemDisplay statue, int ticks) {
+        wear(statue, ItemModelOverrides.STATUE_PRESENT_MODEL);
+        smile(level, statue, ticks);
+    }
+
+    /** The tags are gone: the statue lets the cord go and stays smiling. */
+    static void rest(ServerLevel level, Display.ItemDisplay statue) {
+        if (statue.isRemoved()) return;
+        wear(statue, ItemModelOverrides.STATUE_HAPPY_MODEL);
+        smile(level, statue, HAPPY_TICKS);
+    }
+
+    private static void smile(ServerLevel level, Entity statue, int ticks) {
+        SMILING.put(statue.getUUID(), new Smile(level.dimension(), level.getServer().getTickCount() + ticks));
+    }
+
+    private static boolean holding(Entity statue) {
+        var model = statue.getSlot(0).get().get(DataComponents.CUSTOM_MODEL_DATA);
+        return model != null && (model.value() == ItemModelOverrides.STATUE_PRESENT_MODEL || model.value() == ItemModelOverrides.STATUE_CHEER_MODEL);
     }
 
     /** Gives a statue's item the model number, if it has another. */
@@ -205,7 +304,7 @@ final class LandmarkProps {
         item.put("components", components);
         tag.put("item", item);
         tag.putString("item_display", "none");
-        tag.put("transformation", transformation(0f, prop.lift + prop.scale * 0.5f, 0f, prop.scale, prop.scale, prop.scale, (float) Math.PI));
+        tag.put("transformation", model(prop, height(prop)));
         tag.put("brightness", light(13, 12));                       // a pearl statue that does not go dark at night
         add(level, EntityType.ITEM_DISPLAY, tag);
     }

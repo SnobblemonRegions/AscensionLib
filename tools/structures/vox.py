@@ -59,6 +59,7 @@ class Voxels:
         self.nbts = {}                                          # (x, y, z) -> block entity data
         self.stations = []                                      # {'kind', 'pos': (x, y, z), 'facing'}
         self.props = []                                         # {'kind', 'pos': (x, y, z), 'facing'}: model entities, not blocks
+        self.rite = None                                        # the Wishing Shrine's offering stones and show positions (station/ShrineRite)
 
     # ---- cells -------------------------------------------------------------------------------------------------------------------------------
 
@@ -239,7 +240,10 @@ class Voxels:
         if stations_path:
             import json
             with open(stations_path, 'w', encoding='utf-8', newline='\n') as f:
-                json.dump({'size': [X, Y, Z], 'anchor': list(anchor) if anchor else [0, 0, 0], 'stations': self.stations, 'props': self.props}, f, indent=1)
+                sidecar = {'size': [X, Y, Z], 'anchor': list(anchor) if anchor else [0, 0, 0], 'stations': self.stations, 'props': self.props}
+                if self.rite:
+                    sidecar['rite'] = self.rite
+                json.dump(sidecar, f, indent=1)
                 f.write('\n')
         return len(blocks)
 

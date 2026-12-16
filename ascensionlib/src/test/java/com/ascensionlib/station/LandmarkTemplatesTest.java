@@ -60,7 +60,34 @@ class LandmarkTemplatesTest {
                         assertTrue(at.get(axis).getAsInt() >= 0 && at.get(axis).getAsInt() < size.getInt(axis), landmark.template + ": a prop stands inside the template " + prop);
                 }
                 var stations = sidecar.getAsJsonArray("stations");
-                assertTrue(stations.size() >= 1, landmark.template + " has a station");
+                assertTrue(stations.size() >= 1 || sidecar.has("rite"), landmark.template + " has a station or a rite");
+                if (sidecar.has("rite")) {
+                    var rite = sidecar.getAsJsonObject("rite");
+                    var inside = new java.util.ArrayList<com.google.gson.JsonElement>();
+                    var tiers = new java.util.HashSet<String>();
+                    for (var entry : rite.getAsJsonArray("stones")) {
+                        var stone = entry.getAsJsonObject();
+                        tiers.add(stone.get("tier").getAsString().toUpperCase(java.util.Locale.ROOT));
+                        inside.add(stone.get("pos"));
+                        var p = stone.getAsJsonArray("pos");
+                        boolean barrier = false;
+                        for (int i = 0; i < blocks.size() && !barrier; i++) {
+                            var pos = blocks.getCompound(i).getList("pos", Tag.TAG_INT);
+                            if (pos.getInt(0) == p.get(0).getAsInt() && pos.getInt(1) == p.get(1).getAsInt() && pos.getInt(2) == p.get(2).getAsInt())
+                                barrier = palette.getCompound(blocks.getCompound(i).getInt("state")).getString("Name").equals("minecraft:barrier");
+                        }
+                        assertTrue(barrier, landmark.template + ": an offering stone stands on a barrier block " + stone);
+                    }
+                    assertEquals(java.util.Set.of("BRONZE", "SILVER", "GOLD"), tiers, landmark.template + ": one stone for each stake");
+                    inside.add(rite.get("stage"));
+                    inside.add(rite.get("comet"));
+                    rite.getAsJsonArray("lights").forEach(inside::add);
+                    for (var at : inside)
+                        for (int axis = 0; axis < 3; axis++) {
+                            int v = at.getAsJsonArray().get(axis).getAsInt();
+                            assertTrue(v >= 0 && v < size.getInt(axis), landmark.template + ": the rite stays inside the template " + at);
+                        }
+                }
                 for (var entry : stations) {
                     var s = entry.getAsJsonObject();
                     assertTrue(Station.byId(s.get("kind").getAsString()) != null || com.ascensionlib.research.ResearchBench.STATION_KIND.equals(s.get("kind").getAsString()), "a known station kind: " + s);

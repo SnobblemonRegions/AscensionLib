@@ -2,7 +2,23 @@
 
 ## 1.21.2+fabric (unreleased)
 
+### Added
+- **Wishes are made in the world.** Three offering stones (Bronze, Silver, Gold) stand at the shrine's pool. Right-click one to see its cost, every prize and the odds; click again (after a moment, so a
+  double click cannot spend) to make the wish. Your wish tag flies out over the water, the crystals light one by one, and Jirachi opens its eyes and holds out a golden cord with three paper wish tags. They flip and stop one by one: three Wishing Stars are a great wish,
+  three Comet Shards a bright one, three Crescent Moons a small one. Prizes arrive when the tags stop, everyone in the cavern can watch, and a great wish drops a comet through the roof and is told to
+  the whole server. Stakes, prizes and odds are unchanged.
+
+### Changed
+- **Jirachi floats.** While it waits, the statue slowly rises and falls on its own power. It comes down to rest before a wish's show and floats again once it lets the cord go.
+- **The shrine shimmers.** A few motes circle Jirachi and rise beneath it, and the pool and crystals glimmer. They pause while a wish plays.
+- **Jirachi teases a lost wish.** It giggles, hops and says "Maybe next time!" from a bubble over its head, and in your chat.
+- **The Jirachi Wishing Shrine is rebuilt** as a narrow canyon that opens into a ruined star cavern: what is left of an old shrine, a pool under a skylight, and Jirachi among crystal spires. The
+  offering stones replace the Altar station there. Build it again on open flat ground (`/ascend admin build shrine`, 61 x 40 x 100); Wager Altars players placed earlier keep their page.
+
 ### Fixed
+- **A Professor's Request reroll always changes the request.** A reroll could draw the request it replaced and still charge the dust.
+- **Rebuilding a landmark from far away no longer leaves two statues.** A build into chunks that were still loading could not remove the old statue.
+- "an Ability Patch" and "an Unbinding Prism" no longer read "a Ability Patch".
 - **The Professor's boards keep their text inside the black panel.** With several studies running, the title and first names rose above it. The text is now centred on the panel however many lines it has;
   boards already placed move by themselves, no rebuild needed.
 
@@ -10,7 +26,7 @@
 - **Lighter station models.** The Research Bench, the Professor's desk, the Wishing Shrine altar and the Jirachi statue are brighter with much softer painted shadow: Minecraft shades their faces again, and the two together
   looked far darker than the world around them. A server with a resource pack needs the new one.
 - **A rounder Jirachi statue.** Its torso is now built as one rounded shape instead of four square slabs, with a subtle pixel texture, warmer shadows on the yellow and soft shade under the hood and head.
-- **Jirachi reacts to a wish.** The statue waits in meditation: legs crossed, palms together, eyes closed. For 45 seconds after anyone stakes at the Wager Altar nearby it stands up with a smile, an open grin and pink cheeks. The teal marks
+- **Jirachi reacts to a wish.** The statue waits in meditation: legs crossed, palms together, eyes closed. For 45 seconds after anyone wishes or stakes at a Wager Altar nearby it stands up with a smile, an open grin and pink cheeks. The teal marks
   moved out to the cheeks, where they no longer look like tears.
 
 ## 1.21.1+fabric (2026-12-15)
