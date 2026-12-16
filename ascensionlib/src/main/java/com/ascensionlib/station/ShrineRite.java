@@ -393,8 +393,10 @@ final class ShrineRite {
 
         // the three tags: on a cord in Jirachi's hands, or as plain signs over the pool where no statue can hold them
         var statue = LandmarkProps.statue(level, shrine.stage());
-        if (statue != null) hung(show, statue, tags, prize);
-        else signs(show, stage, right, tags);
+        if (statue != null) {
+            LandmarkProps.still(level, statue, show.end);           // it comes down from its float before the cord appears
+            hung(show, statue, tags, prize);
+        } else signs(show, stage, right, tags);
 
         // the answer
         int reveal = RiteScript.revealAt(tags);

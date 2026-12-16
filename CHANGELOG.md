@@ -9,6 +9,7 @@
   the whole server. Stakes, prizes and odds are unchanged.
 
 ### Changed
+- **Jirachi floats.** While it waits, the statue slowly rises and falls on its own power. It comes down to rest before a wish's show and floats again once it lets the cord go.
 - **The Jirachi Wishing Shrine is rebuilt** as a narrow canyon that opens into a ruined star cavern: what is left of an old shrine, a pool under a skylight, and Jirachi among crystal spires. The
   offering stones replace the Altar station there. Build it again on open flat ground (`/ascend admin build shrine`, 61 x 40 x 100); Wager Altars players placed earlier keep their page.
 

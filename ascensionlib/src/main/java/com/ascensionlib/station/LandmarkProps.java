@@ -15,6 +15,7 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
@@ -47,6 +48,11 @@ final class LandmarkProps {
 
     private record Smile(ResourceKey<Level> dimension, int until) {}
 
+    /** The model statues that are loaded, each with the tick its slow float counts from. Only touched on the server thread. */
+    private static final Map<Display.ItemDisplay, Integer> FLOATING = new HashMap<>();
+    /** The statues held at rest for a wish's show, and until which server tick. */
+    private static final Map<UUID, Integer> STILL = new HashMap<>();
+
     /** Turns a smiling statue calm again when its time is up, and one that was saved smiling (a restart, an unloaded chunk) when it loads. */
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -58,11 +64,14 @@ final class LandmarkProps {
                 if (statue != null) wear(statue, ItemModelOverrides.STATUE_MODEL);
                 it.remove();
             }
+            if (server.getTickCount() % Levitation.STEP == 0) floatStatues(server.getTickCount());
         });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof Display.ItemDisplay && entity.getTags().contains(MODEL_TAG) && !SMILING.containsKey(entity.getUUID()))
-                wear(entity, ItemModelOverrides.STATUE_MODEL);
+            if (!(entity instanceof Display.ItemDisplay statue) || !entity.getTags().contains(MODEL_TAG)) return;
+            FLOATING.put(statue, level.getServer().getTickCount());
+            if (!SMILING.containsKey(entity.getUUID())) wear(entity, ItemModelOverrides.STATUE_MODEL);
         });
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> FLOATING.remove(entity));
         // a landmark built into chunks still reading their entities cannot clear the old prop: it turns up afterwards beside the new one
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (entity instanceof Display && entity.getTags().contains(TAG)) level.getServer().execute(() -> {
@@ -70,7 +79,45 @@ final class LandmarkProps {
                         other -> other != entity && other.getTags().equals(entity.getTags())).isEmpty()) entity.discard();
             });
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> SMILING.clear());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            SMILING.clear();
+            FLOATING.clear();
+            STILL.clear();
+        });
+    }
+
+    /** Every statue rises and falls on its own power, except while it holds the wish tags or is held still for them. */
+    private static void floatStatues(int now) {
+        for (var entry : FLOATING.entrySet()) {
+            var statue = entry.getKey();
+            if (holding(statue) || now < STILL.getOrDefault(statue.getUUID(), 0))
+                entry.setValue(now + Levitation.STEP);                   // it starts again from rest, not from where it would have been
+            else raise(statue, Levitation.at(now + Levitation.STEP - entry.getValue()), Levitation.STEP);
+        }
+    }
+
+    /** A wish's show begins: the statue comes down to rest and stays there for {@code ticks}, where the cord will meet its hands. */
+    static void still(ServerLevel level, Display.ItemDisplay statue, int ticks) {
+        STILL.put(statue.getUUID(), level.getServer().getTickCount() + ticks);
+        raise(statue, 0f, Levitation.SETTLE);
+    }
+
+    /** Glides a statue's model to {@code by} blocks from its resting height over {@code ticks}. The entity itself never moves. */
+    private static void raise(Display.ItemDisplay statue, float by, int ticks) {
+        var tag = statue.saveWithoutId(new CompoundTag());
+        var now = tag.getCompound("transformation").getList("translation", Tag.TAG_FLOAT);
+        float y = height(Prop.JIRACHI) + by;
+        if (now.size() == 3 && Math.abs(now.getFloat(1) - y) < 0.001f) return;
+        tag.put("transformation", model(Prop.JIRACHI, y));
+        tag.putInt("interpolation_duration", ticks);
+        tag.putInt("start_interpolation", 0);
+        statue.load(tag);
+    }
+
+    private static float height(Prop prop) { return prop.lift + prop.scale * 0.5f; }
+
+    private static CompoundTag model(Prop prop, float y) {
+        return transformation(0f, y, 0f, prop.scale, prop.scale, prop.scale, (float) Math.PI);
     }
 
     private static List<Display.ItemDisplay> statues(ServerLevel level, BlockPos near) {
@@ -247,7 +294,7 @@ final class LandmarkProps {
         item.put("components", components);
         tag.put("item", item);
         tag.putString("item_display", "none");
-        tag.put("transformation", transformation(0f, prop.lift + prop.scale * 0.5f, 0f, prop.scale, prop.scale, prop.scale, (float) Math.PI));
+        tag.put("transformation", model(prop, height(prop)));
         tag.put("brightness", light(13, 12));                       // a pearl statue that does not go dark at night
         add(level, EntityType.ITEM_DISPLAY, tag);
     }
