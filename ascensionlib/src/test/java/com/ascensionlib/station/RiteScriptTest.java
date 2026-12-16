@@ -52,4 +52,22 @@ class RiteScriptTest {
             }
         }
     }
+
+    @Test
+    void onlyALostWishStaysUpForTheLaugh() {
+        int[] won = {RiteScript.STAR, RiteScript.STAR, RiteScript.STAR}, lost = {RiteScript.STAR, RiteScript.STAR, RiteScript.MOON};
+        assertEquals(RiteScript.LINGER, RiteScript.endAt(won) - RiteScript.revealAt(won));
+        assertEquals(RiteScript.LINGER_LOST, RiteScript.endAt(lost) - RiteScript.revealAt(lost));
+        // the hops are over before the statue lets go of the cord
+        assertTrue(RiteScript.LAUGH_AFTER + RiteScript.HOPS * RiteScript.HOP_TICKS < RiteScript.LINGER_LOST - 1);
+        assertTrue(RiteScript.HOP <= 0.2f);
+    }
+
+    @Test
+    void everyTauntIsShortAndSaysMaybeNextTime() {
+        for (var line : RiteScript.BANTER) {
+            assertTrue(line.endsWith("Maybe next time!"), line);
+            assertTrue(line.length() <= 50, line);
+        }
+    }
 }

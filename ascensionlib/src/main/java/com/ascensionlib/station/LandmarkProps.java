@@ -107,6 +107,11 @@ final class LandmarkProps {
         raise(statue, 0f, Levitation.SETTLE);
     }
 
+    /** One hop of a laughing statue: up to {@code by} over {@code ticks}, or back down. */
+    static void hop(Display.ItemDisplay statue, float by, int ticks) {
+        if (!statue.isRemoved()) raise(statue, by, ticks);
+    }
+
     /** Glides a statue's model to {@code by} blocks from its resting height over {@code ticks}. The entity itself never moves. */
     private static void raise(Display.ItemDisplay statue, float by, int ticks) {
         var tag = statue.saveWithoutId(new CompoundTag());

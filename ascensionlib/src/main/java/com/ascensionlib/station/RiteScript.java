@@ -1,6 +1,7 @@
 package com.ascensionlib.station;
 
 import com.cobbleascend.domain.v1.WagerAltar;
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -23,7 +24,24 @@ final class RiteScript {
     /** The hung tags start flipping this long after the offering, and a flip takes this long. */
     static final int SPIN_FROM = TAGS_APPEAR + 6, FLIP = 5;
 
+    /** A lost wish stays up this long after the reveal instead, so Jirachi's laugh can be read. */
+    static final int LINGER_LOST = 90;
+    /** Jirachi starts laughing this long after a lost reveal, and hops this many times, this many ticks each. */
+    static final int LAUGH_AFTER = 8, HOPS = 5, HOP_TICKS = 8;
+    /** How high each hop of the laugh goes, in blocks: small, so the cord stays in its hands. */
+    static final float HOP = 0.15f;
+
+    /** What Jirachi says when a wish is lost, one at random. Short: each is read off a bubble over its head. */
+    static final List<String> BANTER = List.of(
+            "Teehee! Maybe next time!",
+            "So close! Well... not really. Maybe next time!",
+            "The stars were napping! Maybe next time!",
+            "Hehe, I'll look after that. Maybe next time!",
+            "Aww, don't pout! Maybe next time!");
+
     private RiteScript() {}
+
+    static boolean lost(int[] tags) { return tags[0] != tags[1] || tags[1] != tags[2]; }
 
     static int[] tags(WagerAltar.PrizeClass prize, Random random) {
         int match = switch (prize) {
@@ -61,5 +79,5 @@ final class RiteScript {
 
     static int revealAt(int[] tags) { return turnAt(tags, 2) + TO_REVEAL; }
 
-    static int endAt(int[] tags) { return revealAt(tags) + LINGER; }
+    static int endAt(int[] tags) { return revealAt(tags) + (lost(tags) ? LINGER_LOST : LINGER); }
 }

@@ -401,8 +401,9 @@ final class ShrineRite {
         // the answer
         int reveal = RiteScript.revealAt(tags);
         String name = player.getGameProfile().getName();
+        String banter = RiteScript.BANTER.get(level.getRandom().nextInt(RiteScript.BANTER.size()));
         String line = switch (prize) {
-            case NOTHING -> "The stars were quiet. Jirachi keeps your offering.";
+            case NOTHING -> "Jirachi keeps your offering and giggles: \"" + banter + "\"";
             case SMALL -> "A small wish. You receive " + String.join(", ", committed.prizes()) + ".";
             case BIG -> "A bright wish! You receive " + String.join(", ", committed.prizes()) + ".";
             case JACKPOT -> "A great wish!! You receive " + String.join(", ", committed.prizes()) + ".";
@@ -413,6 +414,7 @@ final class ShrineRite {
         // prizes come up in front of the tags, low enough to leave the symbols showing
         Vec3 prizes = statue == null ? stage.add(0, 3.0, 0.8) : byStatue(statue, 0, 0.45, WishCord.forward() + 1.3);
         if (prize == WagerAltar.PrizeClass.NOTHING) {
+            laugh(show, statue, stage, reveal, banter);
             show.at(reveal, () -> sound(level, stage, SoundEvents.FIRE_EXTINGUISH, 0.7f, 1.3f));
             for (int i = 0; i < shrine.lights().size(); i++) {
                 int n = i;
@@ -426,6 +428,38 @@ final class ShrineRite {
         }
         LOG.info("{} made a {} wish at the shrine: {} {} (tags {}{}{})", name, stone.tier(), prize.name().toLowerCase(Locale.ROOT), committed.prizes(),
                 RiteScript.SYMBOLS[tags[0]], RiteScript.SYMBOLS[tags[1]], RiteScript.SYMBOLS[tags[2]]);
+    }
+
+    /** A lost wish: Jirachi giggles, hops with it and teases the player from a bubble over its head (over the pool where there is no statue). */
+    private static void laugh(Show show, Display.ItemDisplay statue, Vec3 stage, int reveal, String banter) {
+        var level = show.level;
+        int from = reveal + RiteScript.LAUGH_AFTER;
+        // 7.9 blocks over the statue's position clears the point of its star
+        Vec3 at = statue == null ? stage.add(0, 4.6, 0) : byStatue(statue, 0, 7.9, 1.0);
+        var bubble = new Display[1];
+        show.at(from, () -> bubble[0] = speech(show, at, banter));
+        show.at(from + 2, () -> move(bubble[0], Vec3.ZERO, 2.4f, 4));          // a tick later, so clients see it pop open
+        for (int k = 0; k < 2 * RiteScript.HOPS; k++) {
+            boolean up = k % 2 == 0;
+            int n = k / 2;
+            show.at(from + k * RiteScript.HOP_TICKS / 2, () -> {
+                if (statue != null) LandmarkProps.hop(statue, up ? RiteScript.HOP : 0f, RiteScript.HOP_TICKS / 2);
+                if (up && n % 2 == 0) sound(level, at, SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM, 2f, 1.5f + 0.08f * n);
+            });
+        }
+    }
+
+    /** A speech bubble, still tiny. */
+    private static Display speech(Show show, Vec3 at, String words) {
+        var tag = entityTag(at.x, at.y, at.z, SHOW_TAG);
+        var text = Component.literal(words).withStyle(Style.EMPTY.withBold(true).withColor(TextColor.fromRgb(0xFFE9A8)));
+        tag.putString("text", Component.Serializer.toJson(text, show.level.registryAccess()));
+        tag.putString("billboard", "center");
+        tag.putInt("background", 0xD0201830);
+        tag.putInt("line_width", 140);
+        tag.put("transformation", transformation(0, 0, 0, 0.1f, 0.1f, 0.1f));
+        tag.put("brightness", fullBright());
+        return temporary(show, EntityType.TEXT_DISPLAY, tag);
     }
 
     /** The item that stands for a prize as it rises. */

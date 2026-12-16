@@ -11,6 +11,7 @@
 ### Changed
 - **Jirachi floats.** While it waits, the statue slowly rises and falls on its own power. It comes down to rest before a wish's show and floats again once it lets the cord go.
 - **The shrine shimmers.** A few motes circle Jirachi and rise beneath it, and the pool and crystals glimmer. They pause while a wish plays.
+- **Jirachi teases a lost wish.** It giggles, hops and says "Maybe next time!" from a bubble over its head, and in your chat.
 - **The Jirachi Wishing Shrine is rebuilt** as a narrow canyon that opens into a ruined star cavern: what is left of an old shrine, a pool under a skylight, and Jirachi among crystal spires. The
   offering stones replace the Altar station there. Build it again on open flat ground (`/ascend admin build shrine`, 61 x 40 x 100); Wager Altars players placed earlier keep their page.
 
