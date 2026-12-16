@@ -493,6 +493,15 @@ def animated(box, face, textures):
     return (mat[0] == 'swatch' and mat[1] in ('glow', 'flame', 'pulse')) or (mat[0] == 'art' and box.el['name'] in ('stele', 'altar_body'))
 
 
+# How strong the baked shadow is. Minecraft shades each face of an item model again when it draws it, so what is painted in here stays gentle, about as
+# deep as the game's own smooth lighting: a tucked-away texel keeps at least SHADE_FLOOR of its colour.
+AO_LOCAL, AO_FAR, SHADE_FLOOR = 0.36, 0.10, 0.70
+BEVEL_SHADE_BOTTOM, BEVEL_SHADE_RIGHT = 0.09, 0.06
+# A tone curve on every lit (not glowing) texel: below 1 it raises the dark and middle tones, which is where vanilla textures sit higher than a painter's
+# first instinct; white stays white. It is applied to brightness, scaling all three channels alike, so colours keep their saturation.
+LIFT, LIFT_MOST = 0.76, 1.5
+
+
 def bake_face(box, dirn, face, textures, boxes, fid, t=0.0, material_fn=None, paint_fn=None, size_fn=None):
     """One face's sprite. The three hooks let another model (tools/desk_bake.py) bring its own materials and sprite sizes to the same shading."""
     mat = (material_fn or material_of)(face, textures)
@@ -515,9 +524,15 @@ def bake_face(box, dirn, face, textures, boxes, fid, t=0.0, material_fn=None, pa
         grid = rgb.reshape(nv, nu, 3)
         grid[0, :] *= 1 + 0.16 * k
         grid[:, 0] *= 1 + 0.10 * k
-        grid[-1, :] *= 1 - 0.18 * k
-        grid[:, -1] *= 1 - 0.12 * k
+        grid[-1, :] *= 1 - BEVEL_SHADE_BOTTOM * k
+        grid[:, -1] *= 1 - BEVEL_SHADE_RIGHT * k
         rgb = grid.reshape(-1, 3)
+    if not emissive:
+        rgb = np.clip(rgb, 0, 255)
+        light = np.clip(rgb @ np.array([0.299, 0.587, 0.114]) / 255.0, 1e-3, 1.0)
+        gain = np.minimum(light ** (LIFT - 1.0), LIFT_MOST)
+        gain = np.minimum(gain, 255.0 / np.maximum(rgb.max(axis=1), 1.0))        # no channel clips, which would shift the hue
+        rgb = rgb * gain[:, None]
     # ambient occlusion
     Pw = np.array([box.to_world(p) for p in P0]) if abs(box.R - np.eye(3)).max() > 1e-9 else P0
     n = box.normal(dirn)
@@ -525,8 +540,8 @@ def bake_face(box, dirn, face, textures, boxes, fid, t=0.0, material_fn=None, pa
     if key not in _AO:
         _AO[key] = occlusion(Pw, n, boxes, box, c.rnd)               # computed once: the animated faces reuse it for every frame
     local, far = _AO[key]
-    shade = 1 - 0.78 * local - 0.30 * far
-    shade = np.round(np.clip(shade, 0.22, 1.0) * 14) / 14
+    shade = 1 - AO_LOCAL * local - AO_FAR * far
+    shade = np.round(np.clip(shade, SHADE_FLOOR, 1.0) * 20) / 20
     shade = 1 - (1 - shade) * (0.2 if emissive else 1.0)
     rgb = rgb * shade[:, None] + (1 - shade)[:, None] * np.array([10.0, 6.0, 26.0])[None, :]
     out = np.clip(rgb, 0, 255).reshape(nv, nu, 3).round().astype(np.uint8)
