@@ -73,14 +73,49 @@ final class LandmarkProps {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SMILING.clear());
     }
 
-    /** A wish was made at {@code altar}: the statues near it smile for a while. Returns how many did. */
+    private static List<Display.ItemDisplay> statues(ServerLevel level, BlockPos near) {
+        return level.getEntitiesOfClass(Display.ItemDisplay.class, new AABB(near).inflate(CHEER_REACH), e -> e.getTags().contains(MODEL_TAG));
+    }
+
+    /** The statue nearest {@code pos}, or null where there is none drawn as a model (no statue, or a server without the resource pack). */
+    static Display.ItemDisplay statue(ServerLevel level, BlockPos pos) {
+        return statues(level, pos).stream()
+                .min(java.util.Comparator.comparingDouble(s -> s.distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5))).orElse(null);
+    }
+
+    /** A wish was made at {@code altar}: the statues near it smile for a while, one holding the wish tags without letting go. Returns how many did. */
     static int cheer(ServerLevel level, BlockPos altar) {
-        var statues = level.getEntitiesOfClass(Display.ItemDisplay.class, new AABB(altar).inflate(CHEER_REACH), e -> e.getTags().contains(MODEL_TAG));
+        var statues = statues(level, altar);
         for (var statue : statues) {
-            wear(statue, ItemModelOverrides.STATUE_HAPPY_MODEL);
-            SMILING.put(statue.getUUID(), new Smile(level.dimension(), level.getServer().getTickCount() + HAPPY_TICKS));
+            wear(statue, holding(statue) ? ItemModelOverrides.STATUE_CHEER_MODEL : ItemModelOverrides.STATUE_HAPPY_MODEL);
+            smile(level, statue, HAPPY_TICKS);
         }
         return statues.size();
+    }
+
+    /**
+     * The statue holds the wish tags' cord out. {@code ticks} is the longest it can stay that way: if the show never lets it {@link #rest} (the shrine
+     * is rebuilt under it), it goes back to meditating then.
+     */
+    static void present(ServerLevel level, Display.ItemDisplay statue, int ticks) {
+        wear(statue, ItemModelOverrides.STATUE_PRESENT_MODEL);
+        smile(level, statue, ticks);
+    }
+
+    /** The tags are gone: the statue lets the cord go and stays smiling. */
+    static void rest(ServerLevel level, Display.ItemDisplay statue) {
+        if (statue.isRemoved()) return;
+        wear(statue, ItemModelOverrides.STATUE_HAPPY_MODEL);
+        smile(level, statue, HAPPY_TICKS);
+    }
+
+    private static void smile(ServerLevel level, Entity statue, int ticks) {
+        SMILING.put(statue.getUUID(), new Smile(level.dimension(), level.getServer().getTickCount() + ticks));
+    }
+
+    private static boolean holding(Entity statue) {
+        var model = statue.getSlot(0).get().get(DataComponents.CUSTOM_MODEL_DATA);
+        return model != null && (model.value() == ItemModelOverrides.STATUE_PRESENT_MODEL || model.value() == ItemModelOverrides.STATUE_CHEER_MODEL);
     }
 
     /** Gives a statue's item the model number, if it has another. */

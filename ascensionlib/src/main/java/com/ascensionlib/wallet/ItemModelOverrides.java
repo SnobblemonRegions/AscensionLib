@@ -42,6 +42,16 @@ public final class ItemModelOverrides {
     public static final int STATUE_MODEL = 8301;
     /** The statue standing and smiling (it otherwise meditates): it wears this for a while after a wish. A pack from before it shows the other one (numbers match "at least"). */
     public static final int STATUE_HAPPY_MODEL = 8302;
+    /** The statue holding the cord of wish tags out while a wish turns, eyes open; then the same, smiling. */
+    public static final int STATUE_PRESENT_MODEL = 8303;
+    public static final int STATUE_CHEER_MODEL = 8304;
+    /**
+     * The wish tags that hang from that cord (tools/wish_tag_art.py): a model per paper (left, middle, right) and face (the five symbols in
+     * station/RiteScript's order, then the blank one), numbered {@code FIRST + paper * faces + face}. Frozen; after the statue, as higher numbers go last.
+     */
+    public static final int WISH_TAG_FIRST_MODEL = 8311;
+    public static final java.util.List<String> WISH_TAG_PAPERS = java.util.List.of("teal", "gold", "rose");
+    public static final java.util.List<String> WISH_TAG_FACES = java.util.List.of("star", "comet", "moon", "cloud", "spark", "blank");
 
     private ItemModelOverrides() {}
 
@@ -71,6 +81,15 @@ public final class ItemModelOverrides {
         for (int i = 0; i < BENCH_STATES.size(); i++) states.add(entry(BENCH_STATE_FIRST_MODEL + i, "research_bench_" + BENCH_STATES.get(i)));
         byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_MODEL, "jirachi_statue"));
         byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_HAPPY_MODEL, "jirachi_statue_happy"));
+        byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_PRESENT_MODEL, "jirachi_statue_present"));
+        byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_CHEER_MODEL, "jirachi_statue_cheer"));
+        var tags = byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray());
+        for (int paper = 0; paper < WISH_TAG_PAPERS.size(); paper++) {
+            for (int face = 0; face < WISH_TAG_FACES.size(); face++) {
+                tags.add(entry(WISH_TAG_FIRST_MODEL + paper * WISH_TAG_FACES.size() + face,
+                        "wish_tag_" + WISH_TAG_PAPERS.get(paper) + "_" + WISH_TAG_FACES.get(face)));
+            }
+        }
         return byBase;
     }
 

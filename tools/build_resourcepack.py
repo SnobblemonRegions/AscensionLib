@@ -48,6 +48,9 @@ _spec_desk.loader.exec_module(desk_art)
 _spec_jirachi = importlib.util.spec_from_file_location('jirachi_art', pathlib.Path(__file__).resolve().parent / 'jirachi_art.py')
 jirachi_art = importlib.util.module_from_spec(_spec_jirachi)
 _spec_jirachi.loader.exec_module(jirachi_art)
+_spec_tags = importlib.util.spec_from_file_location('wish_tag_art', pathlib.Path(__file__).resolve().parent / 'wish_tag_art.py')
+wish_tag_art = importlib.util.module_from_spec(_spec_tags)
+_spec_tags.loader.exec_module(wish_tag_art)
 _spec_bench = importlib.util.spec_from_file_location('bench_art', pathlib.Path(__file__).resolve().parent / 'bench_art.py')
 bench_art = importlib.util.module_from_spec(_spec_bench)
 _spec_bench.loader.exec_module(bench_art)
@@ -224,9 +227,18 @@ def main():
             write(PACK / f'assets/{NS}/textures/block/{name}.png', data)
         for name in jirachi_art.STALE:
             (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
-        for mood, number, name in (('calm', jirachi_art.MODEL_NUMBER, 'jirachi_statue'), ('happy', jirachi_art.HAPPY_MODEL_NUMBER, 'jirachi_statue_happy')):
+        for mood, number, name in (('calm', jirachi_art.MODEL_NUMBER, 'jirachi_statue'), ('happy', jirachi_art.HAPPY_MODEL_NUMBER, 'jirachi_statue_happy'),
+                                   ('present', jirachi_art.PRESENT_MODEL_NUMBER, 'jirachi_statue_present'),
+                                   ('cheer', jirachi_art.CHEER_MODEL_NUMBER, 'jirachi_statue_cheer')):
             write(PACK / f'assets/{NS}/models/item/{name}.json', json.dumps(jirachi_art.model(NS, mood), indent=1) + '\n')
             overrides.setdefault('knowledge_book', []).append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
+    # the wish tags that hang from the statue's hands while a wish turns (tools/wish_tag_art.py); station/ShrineRite draws them with item displays
+    for paper, face in wish_tag_art.all_tags():
+        name = wish_tag_art.name(paper, face)
+        write(PACK / f'assets/{NS}/textures/item/{name}.png', pixel_art.png_bytes(wish_tag_art.texture(paper, face)))
+        write(PACK / f'assets/{NS}/models/item/{name}.json', json.dumps(wish_tag_art.model(NS, paper, face), indent=1) + '\n')
+        overrides.setdefault('knowledge_book', []).append(
+            {'predicate': {'custom_model_data': wish_tag_art.number(paper, face)}, 'model': f'{NS}:item/{name}'})
     # each base item's model gains the overrides; the base items are all plain generated items, so the override file is the whole model
     for base, entries in overrides.items():
         model = {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'minecraft:item/{base}'}, 'overrides': entries}

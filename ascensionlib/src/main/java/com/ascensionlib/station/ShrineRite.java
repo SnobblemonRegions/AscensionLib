@@ -2,6 +2,7 @@ package com.ascensionlib.station;
 
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.net.RateLimit;
+import com.ascensionlib.wallet.ItemModelOverrides;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.WagerAltar;
 import java.util.ArrayList;
@@ -390,21 +391,10 @@ final class ShrineRite {
             });
         }
 
-        // the three tags
-        var papers = new Display[3];
-        show.at(RiteScript.TAGS_APPEAR, () -> {
-            for (int i = 0; i < 3; i++) papers[i] = paper(show, stage.add(right.scale((i - 1) * 1.7)));
-        });
-        for (int i = 0; i < 3; i++) {
-            int n = i;
-            int at = RiteScript.turnAt(tags, i);
-            show.at(at - 4, () -> turnAway(papers[n]));
-            show.at(at, () -> {
-                turnBack(level, papers[n], tags[n]);
-                sound(level, papers[n].position(), SoundEvents.BOOK_PAGE_TURN, 2f, 0.9f + 0.1f * n);
-                sound(level, papers[n].position(), SoundEvents.AMETHYST_BLOCK_CHIME, 1.5f, 1f + 0.2f * n);
-            });
-        }
+        // the three tags: on a cord in Jirachi's hands, or as plain signs over the pool where no statue can hold them
+        var statue = LandmarkProps.statue(level, shrine.stage());
+        if (statue != null) hung(show, statue, tags, prize);
+        else signs(show, stage, right, tags);
 
         // the answer
         int reveal = RiteScript.revealAt(tags);
@@ -417,6 +407,9 @@ final class ShrineRite {
         };
         DUE.add(new Due(tick + reveal, player.getUUID(), name, line, prize == WagerAltar.PrizeClass.JACKPOT, committed.prizes()));
         show.at(reveal, () -> LandmarkProps.cheer(level, shrine.stage()));       // Jirachi smiles at a wish, whatever it brought
+        if (statue != null) show.at(show.end - 1, () -> LandmarkProps.rest(level, statue));
+        // prizes come up in front of the tags, low enough to leave the symbols showing
+        Vec3 prizes = statue == null ? stage.add(0, 3.0, 0.8) : byStatue(statue, 0, 0.45, WishCord.forward() + 1.3);
         if (prize == WagerAltar.PrizeClass.NOTHING) {
             show.at(reveal, () -> sound(level, stage, SoundEvents.FIRE_EXTINGUISH, 0.7f, 1.3f));
             for (int i = 0; i < shrine.lights().size(); i++) {
@@ -426,7 +419,7 @@ final class ShrineRite {
                 });
             }
         } else {
-            show.at(reveal, () -> celebrate(show, reveal, stage, outcome, lamps));
+            show.at(reveal, () -> celebrate(show, reveal, stage, prizes, outcome, lamps));
             if (prize == WagerAltar.PrizeClass.JACKPOT) comet(show, Vec3.atBottomCenterOf(shrine.comet()), stage, reveal);
         }
         LOG.info("{} made a {} wish at the shrine: {} {} (tags {}{}{})", name, stone.tier(), prize.name().toLowerCase(Locale.ROOT), committed.prizes(),
@@ -451,8 +444,8 @@ final class ShrineRite {
         };
     }
 
-    /** A win: each prize rises out of the pool to just above the tags, clear of the stones' labels, and the crystals burst. */
-    private static void celebrate(Show show, int now, Vec3 stage, WagerAltar.Outcome outcome, List<Entity> lamps) {
+    /** A win: each prize rises out of the pool to {@code to}, clear of the stones' labels, and the crystals burst. */
+    private static void celebrate(Show show, int now, Vec3 stage, Vec3 to, WagerAltar.Outcome outcome, List<Entity> lamps) {
         var level = show.level;
         boolean small = outcome.prizeClass() == WagerAltar.PrizeClass.SMALL;
         sound(level, stage, small ? SoundEvents.EXPERIENCE_ORB_PICKUP : SoundEvents.PLAYER_LEVELUP, 2f, 1f);
@@ -461,9 +454,170 @@ final class ShrineRite {
         int n = outcome.prizes().size();
         for (int i = 0; i < n; i++) {
             var icon = icon(outcome.prizes().get(i));
-            var rising = item(show, stage.add((i - (n - 1) / 2.0) * 1.2, -1.4, 0.8), icon.item(), icon.model(), 1.0f);
-            show.at(now + 2, () -> move(rising, new Vec3(0, 4.4, 0), 1.3f, 34));       // a tick later, so clients see it glide
+            var end = to.add((i - (n - 1) / 2.0) * 1.3, 0, 0);
+            var rising = item(show, new Vec3(end.x, stage.y - 1.4, end.z), icon.item(), icon.model(), 1.0f);
+            show.at(now + 2, () -> move(rising, new Vec3(0, end.y - (stage.y - 1.4), 0), 0.9f, 34));       // a tick later, so clients see it glide
         }
+    }
+
+    /** The three tags as signs of paper standing over the pool: what a server without the resource pack shows. */
+    private static void signs(Show show, Vec3 stage, Vec3 right, int[] tags) {
+        var level = show.level;
+        var papers = new Display[3];
+        show.at(RiteScript.TAGS_APPEAR, () -> {
+            for (int i = 0; i < 3; i++) papers[i] = paper(show, stage.add(right.scale((i - 1) * 1.7)));
+        });
+        for (int i = 0; i < 3; i++) {
+            int n = i;
+            int at = RiteScript.turnAt(tags, i);
+            show.at(at - 4, () -> turnAway(papers[n]));
+            show.at(at, () -> {
+                turnBack(level, papers[n], tags[n]);
+                turnSound(level, papers[n].position(), n);
+            });
+        }
+    }
+
+    private static void turnSound(ServerLevel level, Vec3 at, int n) {
+        sound(level, at, SoundEvents.BOOK_PAGE_TURN, 2f, 0.9f + 0.1f * n);
+        sound(level, at, SoundEvents.AMETHYST_BLOCK_CHIME, 1.5f, 1f + 0.2f * n);
+    }
+
+    /** A point by the statue: {@code x} to the viewer's right, {@code y} up and {@code z} out from where it stands. */
+    private static Vec3 byStatue(Entity statue, double x, double y, double z) {
+        double[] turned = WishCord.turned(x, z, statue.getYRot());
+        return statue.position().add(turned[0], y, turned[1]);
+    }
+
+    /**
+     * Jirachi opens its eyes and holds out a cord with the three wish tags on it. They flip over and over, stop one by one on what was drawn, swing, and
+     * the ones of a great, bright or small wish hop.
+     */
+    private static void hung(Show show, Display.ItemDisplay statue, int[] tags, WagerAltar.PrizeClass prize) {
+        var level = show.level;
+        float yaw = statue.getYRot();
+        var cards = new Display[3];
+        show.at(RiteScript.TAGS_APPEAR, () -> {
+            LandmarkProps.present(level, statue, show.end + LandmarkProps.HAPPY_TICKS);
+            cord(show, statue);
+            for (int i = 0; i < 3; i++) {
+                double x = WishCord.TAGS[i];
+                cards[i] = card(show, byStatue(statue, x, WishCord.height(x), WishCord.forward() + 0.06), yaw, tagModel(i, RiteScript.BLANK));
+            }
+            sound(level, statue.position().add(0, 2, 0), SoundEvents.AMETHYST_BLOCK_RESONATE, 2f, 1.2f);
+        });
+        // a tick later, so clients see them unfurl
+        for (int i = 0; i < 3; i++) {
+            int n = i;
+            show.at(RiteScript.TAGS_APPEAR + 2, () -> turn(cards[n], 0, 0, WishCord.TAG_SCALE, 4));
+            var spins = RiteScript.spins(tags, i);
+            for (int k = 0; k < spins.size(); k++) {
+                int face = RiteScript.spinFace(i, k);
+                flip(show, cards, i, spins.get(k), face, 2);
+                show.at(spins.get(k) + 2, () -> sound(level, cards[n].position(), SoundEvents.BOOK_PAGE_TURN, 0.5f, 1.4f));
+            }
+            int at = RiteScript.turnAt(tags, i);
+            flip(show, cards, i, at - 4, tags[i], 4);
+            show.at(at, () -> turnSound(level, cards[n].position(), n));
+            // it has landed: a swing that dies down
+            show.at(at + 5, () -> turn(cards[n], 0, 8, WishCord.TAG_SCALE, 3));
+            show.at(at + 9, () -> turn(cards[n], 0, -5, WishCord.TAG_SCALE, 4));
+            show.at(at + 14, () -> turn(cards[n], 0, 0, WishCord.TAG_SCALE, 4));
+        }
+        if (prize != WagerAltar.PrizeClass.NOTHING) {
+            int reveal = RiteScript.revealAt(tags);
+            for (int i = 0; i < 3; i++) {
+                int n = i;
+                show.at(reveal + 5, () -> turn(cards[n], 0, 0, WishCord.TAG_SCALE * 1.14f, 4));
+                show.at(reveal + 10, () -> turn(cards[n], 0, 0, WishCord.TAG_SCALE, 4));
+            }
+        }
+    }
+
+    /** Flips a tag over to {@code face}: {@code half} ticks to edge-on, where its face changes, and as many to come round. */
+    private static void flip(Show show, Display[] cards, int i, int at, int face, int half) {
+        show.at(at, () -> turn(cards[i], 90, 0, WishCord.TAG_SCALE, half));
+        show.at(at + half, () -> {
+            var tag = saved(cards[i]);
+            tag.getCompound("item").getCompound("components").putInt("minecraft:custom_model_data", tagModel(i, face));
+            tag.put("transformation", turned(-90, 0, WishCord.TAG_SCALE));
+            tag.putInt("interpolation_duration", 0);
+            tag.putInt("start_interpolation", 0);
+            cards[i].load(tag);
+        });
+        show.at(at + half + 1, () -> turn(cards[i], 0, 0, WishCord.TAG_SCALE, half));
+    }
+
+    private static int tagModel(int paper, int face) {
+        return ItemModelOverrides.WISH_TAG_FIRST_MODEL + paper * ItemModelOverrides.WISH_TAG_FACES.size() + face;
+    }
+
+    /** A wish tag on its string, hanging from where the display stands; it starts rolled up small. */
+    private static Display card(Show show, Vec3 at, float yaw, int model) {
+        var tag = entityTag(at.x, at.y, at.z, SHOW_TAG);
+        facing(tag, yaw);
+        var item = new CompoundTag();
+        item.putString("id", "minecraft:" + ItemModelOverrides.STATUE_BASE);
+        item.putInt("count", 1);
+        var components = new CompoundTag();
+        components.putInt("minecraft:custom_model_data", model);
+        item.put("components", components);
+        tag.put("item", item);
+        tag.putString("item_display", "none");
+        tag.put("transformation", turned(0, 0, 0.05f));
+        tag.put("brightness", fullBright());
+        return temporary(show, EntityType.ITEM_DISPLAY, tag);
+    }
+
+    /** The golden cord from hand to hand, in short straight lengths along its sag. */
+    private static void cord(Show show, Entity statue) {
+        int lengths = 18;
+        double half = WishCord.half(), step = 2 * half / lengths;
+        float thick = 0.07f;
+        for (int i = 0; i < lengths; i++) {
+            double x0 = -half + i * step, x1 = x0 + step;
+            double rise = WishCord.height(x1) - WishCord.height(x0);
+            float length = (float) Math.hypot(step, rise) + 0.02f;              // a hair long, so the joins do not gap
+            double slope = Math.atan2(rise, step);
+            var at = byStatue(statue, (x0 + x1) / 2, (WishCord.height(x0) + WishCord.height(x1)) / 2, WishCord.forward());
+            var tag = entityTag(at.x, at.y, at.z, SHOW_TAG);
+            facing(tag, statue.getYRot());
+            var state = new CompoundTag();
+            state.putString("Name", "minecraft:gold_block");
+            tag.put("block_state", state);
+            float cos = (float) Math.cos(slope), sin = (float) Math.sin(slope);
+            // a block display draws from its corner: bring the middle of the turned bar back onto the point
+            var shape = transformation(-(length / 2 * cos - thick / 2 * sin), -(length / 2 * sin + thick / 2 * cos), -thick / 2, length, thick, thick);
+            shape.put("left_rotation", floats(0f, 0f, (float) Math.sin(slope / 2), (float) Math.cos(slope / 2)));
+            tag.put("transformation", shape);
+            tag.put("brightness", fullBright());
+            temporary(show, EntityType.BLOCK_DISPLAY, tag);
+        }
+    }
+
+    /** A hung tag's shape: swung {@code sway} degrees about its string, then turned {@code flip} degrees about itself. */
+    private static CompoundTag turned(double flip, double sway, float scale) {
+        var t = transformation(0, 0, 0, scale, scale, scale);
+        double f = Math.toRadians(flip) / 2, s = Math.toRadians(sway) / 2;
+        // sway (about z) after flip (about y): q = qz * qy
+        t.put("left_rotation", floats((float) (-Math.sin(s) * Math.sin(f)), (float) (Math.cos(s) * Math.sin(f)),
+                (float) (Math.sin(s) * Math.cos(f)), (float) (Math.cos(s) * Math.cos(f))));
+        return t;
+    }
+
+    private static void turn(Display card, double flip, double sway, float scale, int ticks) {
+        var tag = saved(card);
+        tag.put("transformation", turned(flip, sway, scale));
+        tag.putInt("interpolation_duration", ticks);
+        tag.putInt("start_interpolation", 0);
+        card.load(tag);
+    }
+
+    private static void facing(CompoundTag tag, float yaw) {
+        var rotation = new ListTag();
+        rotation.add(FloatTag.valueOf(yaw));
+        rotation.add(FloatTag.valueOf(0f));
+        tag.put("Rotation", rotation);
     }
 
     /** A great wish: a comet falls through the skylight into the pool. */

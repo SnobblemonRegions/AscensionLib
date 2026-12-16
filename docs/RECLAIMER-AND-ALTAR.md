@@ -198,6 +198,9 @@ Owner decisions: at the shrine the in-world ritual replaces the page; every wish
   nothing: undelivered prizes arrive at the next login.
 - **The tags tell the truth.** A win shows its own symbol three times (Wishing Star, Comet Shard, Crescent Moon). A miss draws three tags uniformly from five symbols and only rejects three of a kind, so near
   misses are never staged. The third tag turns later when the first two match.
+- **Jirachi presents the tags.** While a wish turns, the statue takes its presenting pose (model 8303, smiling 8304 once the tags answer) with a cord of block displays from hand to hand
+  (`station/WishCord`, held to the model's hand cubes by `WishCordTest`) and three tag models hanging from it (`tools/wish_tag_art.py`, models 8311 to 8328: three papers by six faces). The pose ends with the
+  show; a show cut short leaves it to a timer. Where there is no statue model (a server without the resource pack) the tags are the plain text signs over the pool.
 - **One show at a time** at each shrine; a second wish is refused before anything is spent. Jirachi smiles after every wish.
 - **Cleanup.** Show entities are tagged `ascensionlib_rite` and discarded at the end, on shutdown, and on load if no show owns them. Stone parts are tagged `ascensionlib_offering` and remade if removed;
   clearing or breaking a stone's barrier takes the whole shrine's stones out of use.

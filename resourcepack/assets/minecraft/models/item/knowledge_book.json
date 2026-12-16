@@ -63,6 +63,126 @@
         "custom_model_data": 8302
       },
       "model": "ascensionlib:item/jirachi_statue_happy"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8303
+      },
+      "model": "ascensionlib:item/jirachi_statue_present"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8304
+      },
+      "model": "ascensionlib:item/jirachi_statue_cheer"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8311
+      },
+      "model": "ascensionlib:item/wish_tag_teal_star"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8312
+      },
+      "model": "ascensionlib:item/wish_tag_teal_comet"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8313
+      },
+      "model": "ascensionlib:item/wish_tag_teal_moon"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8314
+      },
+      "model": "ascensionlib:item/wish_tag_teal_cloud"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8315
+      },
+      "model": "ascensionlib:item/wish_tag_teal_spark"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8316
+      },
+      "model": "ascensionlib:item/wish_tag_teal_blank"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8317
+      },
+      "model": "ascensionlib:item/wish_tag_gold_star"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8318
+      },
+      "model": "ascensionlib:item/wish_tag_gold_comet"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8319
+      },
+      "model": "ascensionlib:item/wish_tag_gold_moon"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8320
+      },
+      "model": "ascensionlib:item/wish_tag_gold_cloud"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8321
+      },
+      "model": "ascensionlib:item/wish_tag_gold_spark"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8322
+      },
+      "model": "ascensionlib:item/wish_tag_gold_blank"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8323
+      },
+      "model": "ascensionlib:item/wish_tag_rose_star"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8324
+      },
+      "model": "ascensionlib:item/wish_tag_rose_comet"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8325
+      },
+      "model": "ascensionlib:item/wish_tag_rose_moon"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8326
+      },
+      "model": "ascensionlib:item/wish_tag_rose_cloud"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8327
+      },
+      "model": "ascensionlib:item/wish_tag_rose_spark"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8328
+      },
+      "model": "ascensionlib:item/wish_tag_rose_blank"
     }
   ]
 }

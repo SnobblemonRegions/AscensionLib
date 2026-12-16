@@ -4,7 +4,7 @@
 
 ### Added
 - **Wishes are made in the world.** Three offering stones (Bronze, Silver, Gold) stand at the shrine's pool. Right-click one to see its cost, every prize and the odds; click again (after a moment, so a
-  double click cannot spend) to make the wish. Your wish tag flies out over the water, the crystals light one by one, and three tags turn in front of Jirachi: three Wishing Stars are a great wish,
+  double click cannot spend) to make the wish. Your wish tag flies out over the water, the crystals light one by one, and Jirachi opens its eyes and holds out a golden cord with three paper wish tags. They flip and stop one by one: three Wishing Stars are a great wish,
   three Comet Shards a bright one, three Crescent Moons a small one. Prizes arrive when the tags stop, everyone in the cavern can watch, and a great wish drops a comet through the roof and is told to
   the whole server. Stakes, prizes and odds are unchanged.
 

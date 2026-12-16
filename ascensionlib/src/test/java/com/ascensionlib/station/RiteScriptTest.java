@@ -40,4 +40,16 @@ class RiteScriptTest {
         assertTrue(RiteScript.revealAt(pair) <= 20 * 9, "the answer comes within about eight seconds");
         assertTrue(RiteScript.TAGS_APPEAR > RiteScript.LIGHT_FROM + RiteScript.LIGHT_GAP * 5, "all six crystals are lit before the tags hang");
     }
+
+    @Test void theHungTagsStopFlippingBeforeTheyLand() {
+        for (int[] tags : new int[][] {{0, 0, 0}, {1, 2, 3}, {2, 2, 4}}) {
+            for (int i = 0; i < 3; i++) {
+                var spins = RiteScript.spins(tags, i);
+                assertTrue(spins.size() > 0, "tag " + i + " never flips");
+                assertTrue(spins.get(0) > RiteScript.TAGS_APPEAR + 2);
+                for (int n = 1; n < spins.size(); n++) assertTrue(spins.get(n) - spins.get(n - 1) >= RiteScript.FLIP, "flips run into each other");
+                assertTrue(spins.get(spins.size() - 1) + RiteScript.FLIP <= RiteScript.turnAt(tags, i) - 4, "still flipping as it lands");
+            }
+        }
+    }
 }
