@@ -44,6 +44,17 @@ class ResearchBoardTest {
     }
 
     @Test
+    void theTextStaysInsideThePanelHoweverMuchThereIs() {
+        assertEquals(3, ResearchBoard.lineCount("TITLE\n\nfooter"), "a blank line is a line");
+        assertEquals(3, ResearchBoard.lineCount("TITLE\nBoost: wild Crabominable 3x shiny till 22:47 UTC"), "a long line wraps");
+        for (int lines = 1; lines <= 13; lines++) {                        // title, five studies, "+n more", a gap, the goal's three lines (one of them wrapped), and one spare
+            double bottom = ResearchBoard.baseline(lines), top = bottom + lines * 0.25;
+            assertTrue(bottom >= -1.0 && top <= 3.0, lines + " lines run from " + bottom + " to " + top + "; the panel runs from -1 to 3");
+            assertEquals(1.0, (bottom + top) / 2, 1e-9, "centred on the panel");
+        }
+    }
+
+    @Test
     void onlyTheTwoBoardsAreBoards() {
         assertTrue(ResearchBoard.isBoard(ResearchBoard.STUDIES));
         assertTrue(ResearchBoard.isBoard(ResearchBoard.LEADERS));

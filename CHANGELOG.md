@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.2+fabric (unreleased)
+
+### Fixed
+- **The Professor's boards keep their text inside the black panel.** With several studies running, the title and first names rose above it. The text is now centred on the panel however many lines it has;
+  boards already placed move by themselves, no rebuild needed.
+
 ## 1.21.1+fabric (2026-12-15)
 
 ### Changed
