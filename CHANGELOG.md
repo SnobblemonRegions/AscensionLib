@@ -6,6 +6,10 @@
 - **The Professor's boards keep their text inside the black panel.** With several studies running, the title and first names rose above it. The text is now centred on the panel however many lines it has;
   boards already placed move by themselves, no rebuild needed.
 
+### Changed
+- **Lighter station models.** The Research Bench, the Professor's desk, the Wishing Shrine altar and the Jirachi statue are brighter with much softer painted shadow: Minecraft shades their faces again, and the two together
+  looked far darker than the world around them. A server with a resource pack needs the new one.
+
 ## 1.21.1+fabric (2026-12-15)
 
 ### Changed
