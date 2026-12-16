@@ -36,6 +36,7 @@ public final class AltarWeb {
     private AltarWeb() {}
 
     public static void register() {
+        LandmarkProps.register();
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> OPEN.remove(handler.getPlayer().getUUID()));
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
             tick++;
@@ -113,7 +114,8 @@ public final class AltarWeb {
     static Result play(ServerPlayer player, String tierName, long revision) {
         var store = AscensionApi.store().orElse(null);
         if (store == null) return new Result(false, "Ascension progression is not running.", "", List.of());
-        if (Stations.near(player, OPEN.get(player.getUUID()), Station.ALTAR) == null) return new Result(false, "Stand by the Wager Altar to stake.", "", List.of());
+        var altar = Stations.near(player, OPEN.get(player.getUUID()), Station.ALTAR);
+        if (altar == null) return new Result(false, "Stand by the Wager Altar to stake.", "", List.of());
         WagerAltar.Tier tier;
         try {
             tier = WagerAltar.Tier.valueOf(tierName.toUpperCase(Locale.ROOT));
@@ -146,7 +148,9 @@ public final class AltarWeb {
         var server = player.getServer();
         String who = player.getGameProfile().getName();
         var kind = outcome.prizeClass();
+        var wishedIn = player.serverLevel();
         later(() -> {
+            LandmarkProps.cheer(wishedIn, altar.pos());               // Jirachi smiles at a wish, whatever it brought
             switch (kind) {
                 case NOTHING -> level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.5f, 1.2f);
                 case SMALL -> level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.8f, 1f);

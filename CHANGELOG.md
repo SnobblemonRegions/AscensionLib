@@ -10,6 +10,8 @@
 - **Lighter station models.** The Research Bench, the Professor's desk, the Wishing Shrine altar and the Jirachi statue are brighter with much softer painted shadow: Minecraft shades their faces again, and the two together
   looked far darker than the world around them. A server with a resource pack needs the new one.
 - **A rounder Jirachi statue.** Its torso is now built as one rounded shape instead of four square slabs, with a subtle pixel texture, warmer shadows on the yellow and soft shade under the hood and head.
+- **Jirachi reacts to a wish.** The statue waits in meditation: legs crossed, palms together, eyes closed. For 45 seconds after anyone stakes at the Wager Altar nearby it stands up with a smile, an open grin and pink cheeks. The teal marks
+  moved out to the cheeks, where they no longer look like tears.
 
 ## 1.21.1+fabric (2026-12-15)
 

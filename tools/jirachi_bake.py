@@ -9,7 +9,7 @@ paper wish tags with fibre; and ambient occlusion from rays cast against the mod
 The pearl and the yellow carry a subtle pixel grain, and the rounded torso is painted against the game's face shading so its steps read as one curve.
 
     py -3 tools/jirachi_bake.py
-    py -3 tools/jirachi_bake.py --preview out.png [yaw pitch [fov [x y z]]]
+    py -3 tools/jirachi_bake.py --preview out.png [yaw pitch [fov [x y z]]] [--happy]
 """
 import json
 import pathlib
@@ -64,7 +64,8 @@ def pearl(c, name):
     """Glazed white: lit as a round form, cooler in the shade, with a faint glaze mottle and a soft sheen."""
     base = np.array(PEARL[name], float)
     centre = ACTIVE['head'] if c.name.startswith(('head_', 'eye', 'mouth', 'blush', 'crown')) else ACTIVE['body']
-    own = c.name.startswith(('arm_',))
+    part = c.name.split('_', 1)[1] if c.name.startswith(('calm_', 'happy_')) else c.name
+    own = part.startswith(('arm', 'forearm', 'shoulder', 'hand'))                 # an arm is its own round thing, apart from the torso
     if own or centre is None:
         centre = np.array(c.Pw).mean(axis=0) - np.array([0, 0.5, 0])
     torso = c.name.startswith('body_')
@@ -85,7 +86,7 @@ def paint(c, mat, face, element_name):
     kind, name = mat
     if element_name.startswith('body_'):                                        # a rounded torso of many strips: no rim round each, and little shadow in the steps
         c.bevel, c.ao = 0.0, 0.45
-    if name == 'white' and element_name.startswith('eye_hi'):                   # the glints in the eyes stay pure white
+    if name == 'white' and element_name.startswith('calm_eye_hi'):                   # the glints in the eyes stay pure white
         return B.plain(c, (255, 255, 255), 0.0, 5)
     if name in PEARL:
         return pearl(c, name)
@@ -124,28 +125,44 @@ def centre(boxes, prefixes):
     return np.mean(cs, axis=0) if cs else None
 
 
+def sprites_of(elements, tex):
+    """Every face of one mood's model, painted with that model's cubes casting the shadows. The shared cubes come first, so their grain is the same in
+    both moods and does not crawl when the face changes."""
+    boxes = [B.Box(e) for e in sorted(elements, key=lambda e: e['name'].startswith(tuple(f'{m}_' for m in Jr.MOODS)))]
+    ACTIVE['head'], ACTIVE['body'] = centre(boxes, ('head_',)), centre(boxes, ('body_', 'neck'))
+    B._AO.clear()
+    out, fid = {}, 0
+    for box in boxes:
+        for dirn, face in box.el['faces'].items():
+            out[(box.el['name'], dirn)] = B.bake_face(box, dirn, face, tex, boxes, fid, 0.0, material_of, paint)
+            fid += 1
+    return out
+
+
 def bake():
     data = Jr.export()
     tex = data['textures']
-    boxes = [B.Box(e) for e in data['elements']]
-    ACTIVE['head'], ACTIVE['body'] = centre(boxes, ('head_',)), centre(boxes, ('body_', 'neck'))
-    static, fid = {}, 0
-    for box in boxes:
-        for dirn, face in box.el['faces'].items():
-            static[(box.el['name'], dirn)] = B.bake_face(box, dirn, face, tex, boxes, fid, 0.0, material_of, paint)
-            fid += 1
+    static = sprites_of(Jr.face_of(data['elements'], 'calm'), tex)
+    for (name, dirn), sprite in sprites_of(Jr.face_of(data['elements'], 'happy'), tex).items():
+        if (name, dirn) not in static:
+            static[(name, dirn)] = sprite
+        elif not np.array_equal(static[(name, dirn)], sprite):
+            static[(name + '@happy', dirn)] = sprite                     # a shared face that the other face's cubes shade differently
     pos, height = B.pack(static)
     height = (height + 15) // 16 * 16
     atlas = np.zeros((height, B.ATLAS_W, 4), np.uint8)
     B.paste(atlas, static, pos)
     Image.fromarray(atlas, 'RGBA').save(Jr.BAKE_PNG, optimize=False)
+    uvs = B.uvs(static, pos, B.ATLAS_W, height)
     Jr.BAKE_MAP.write_text(json.dumps({'geometry': Jr.geometry_hash(data['elements']), 'texels_per_unit': D, 'atlas': [B.ATLAS_W, height],
-                                       'faces': B.uvs(static, pos, B.ATLAS_W, height)}, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+                                       'faces': {n: f for n, f in uvs.items() if not n.endswith('@happy')},
+                                       'happy': {n[:-len('@happy')]: f for n, f in uvs.items() if n.endswith('@happy')}},
+                                      indent=1, sort_keys=True) + '\n', encoding='utf-8')
     print(f'baked {len(static)} faces into {B.ATLAS_W}x{height} ({Jr.BAKE_PNG.stat().st_size // 1024} KB)')
 
 
-def preview(out, yaw=30.0, pitch=14.0, fov=34.0, tx=8.0, ty=9.0, tz=8.0):
-    model = Jr.model()
+def preview(out, yaw=30.0, pitch=14.0, fov=34.0, tx=8.0, ty=9.0, tz=8.0, mood='calm'):
+    model = Jr.model(mood=mood)
     sheets = {'bake': np.array(Image.open(Jr.BAKE_PNG).convert('RGB'))}
     B.render(model, sheets, out, yaw, pitch, 900, (tx, ty, tz), 60.0, fov)
     print('preview', out)
@@ -153,6 +170,7 @@ def preview(out, yaw=30.0, pitch=14.0, fov=34.0, tx=8.0, ty=9.0, tz=8.0):
 
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == '--preview':
-        preview(sys.argv[2], *(float(a) for a in sys.argv[3:]))
+        args = [a for a in sys.argv[3:] if a != '--happy']
+        preview(sys.argv[2], *(float(a) for a in args), mood='happy' if '--happy' in sys.argv else 'calm')
     else:
         bake()
