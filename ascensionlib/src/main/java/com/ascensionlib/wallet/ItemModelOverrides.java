@@ -40,6 +40,8 @@ public final class ItemModelOverrides {
      */
     public static final String STATUE_BASE = "knowledge_book";
     public static final int STATUE_MODEL = 8301;
+    /** The statue standing and smiling (it otherwise meditates): it wears this for a while after a wish. A pack from before it shows the other one (numbers match "at least"). */
+    public static final int STATUE_HAPPY_MODEL = 8302;
 
     private ItemModelOverrides() {}
 
@@ -68,6 +70,7 @@ public final class ItemModelOverrides {
         var states = byBase.computeIfAbsent(baseName(bench.baseItem()), k -> new JsonArray());
         for (int i = 0; i < BENCH_STATES.size(); i++) states.add(entry(BENCH_STATE_FIRST_MODEL + i, "research_bench_" + BENCH_STATES.get(i)));
         byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_MODEL, "jirachi_statue"));
+        byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_HAPPY_MODEL, "jirachi_statue_happy"));
         return byBase;
     }
 

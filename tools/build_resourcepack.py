@@ -224,8 +224,9 @@ def main():
             write(PACK / f'assets/{NS}/textures/block/{name}.png', data)
         for name in jirachi_art.STALE:
             (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
-        write(PACK / f'assets/{NS}/models/item/jirachi_statue.json', json.dumps(jirachi_art.model(NS), indent=1) + '\n')
-        overrides.setdefault('knowledge_book', []).append({'predicate': {'custom_model_data': jirachi_art.MODEL_NUMBER}, 'model': f'{NS}:item/jirachi_statue'})
+        for mood, number, name in (('calm', jirachi_art.MODEL_NUMBER, 'jirachi_statue'), ('happy', jirachi_art.HAPPY_MODEL_NUMBER, 'jirachi_statue_happy')):
+            write(PACK / f'assets/{NS}/models/item/{name}.json', json.dumps(jirachi_art.model(NS, mood), indent=1) + '\n')
+            overrides.setdefault('knowledge_book', []).append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
     # each base item's model gains the overrides; the base items are all plain generated items, so the override file is the whole model
     for base, entries in overrides.items():
         model = {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'minecraft:item/{base}'}, 'overrides': entries}

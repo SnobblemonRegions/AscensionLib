@@ -1,17 +1,28 @@
 package com.ascensionlib.station;
 
 import com.ascensionlib.wallet.ItemModelOverrides;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 
@@ -24,6 +35,57 @@ import net.minecraft.world.phys.AABB;
  */
 final class LandmarkProps {
     static final String TAG = "ascensionlib_landmark_prop";
+    /** The tag of a prop drawn as one model (not the vanilla-block fallback): only that has a face to change. */
+    private static final String MODEL_TAG = TAG + "_part.model";
+    /** How long the statue smiles after a wish: long enough to walk out of the hall and round to its face. */
+    static final int HAPPY_TICKS = 20 * 45;
+    /** How far from the Altar a statue hears the wish (blocks). */
+    private static final double CHEER_REACH = 48;
+
+    /** The statues smiling now, and until which server tick. Only touched on the server thread. */
+    private static final Map<UUID, Smile> SMILING = new HashMap<>();
+
+    private record Smile(ResourceKey<Level> dimension, int until) {}
+
+    /** Turns a smiling statue calm again when its time is up, and one that was saved smiling (a restart, an unloaded chunk) when it loads. */
+    static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (var it = SMILING.entrySet().iterator(); it.hasNext(); ) {
+                var smile = it.next();
+                if (server.getTickCount() < smile.getValue().until()) continue;
+                var level = server.getLevel(smile.getValue().dimension());
+                Entity statue = level == null ? null : level.getEntity(smile.getKey());
+                if (statue != null) wear(statue, ItemModelOverrides.STATUE_MODEL);
+                it.remove();
+            }
+        });
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof Display.ItemDisplay && entity.getTags().contains(MODEL_TAG) && !SMILING.containsKey(entity.getUUID()))
+                wear(entity, ItemModelOverrides.STATUE_MODEL);
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> SMILING.clear());
+    }
+
+    /** A wish was made at {@code altar}: the statues near it smile for a while. Returns how many did. */
+    static int cheer(ServerLevel level, BlockPos altar) {
+        var statues = level.getEntitiesOfClass(Display.ItemDisplay.class, new AABB(altar).inflate(CHEER_REACH), e -> e.getTags().contains(MODEL_TAG));
+        for (var statue : statues) {
+            wear(statue, ItemModelOverrides.STATUE_HAPPY_MODEL);
+            SMILING.put(statue.getUUID(), new Smile(level.dimension(), level.getServer().getTickCount() + HAPPY_TICKS));
+        }
+        return statues.size();
+    }
+
+    /** Gives a statue's item the model number, if it has another. */
+    private static void wear(Entity statue, int model) {
+        var slot = statue.getSlot(0);                                   // an item display's one slot is the item it shows
+        ItemStack shown = slot.get();
+        var current = shown.get(DataComponents.CUSTOM_MODEL_DATA);
+        if (shown.isEmpty() || current != null && current.value() == model) return;
+        ItemStack changed = shown.copy();
+        changed.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(model));
+        slot.set(changed);
+    }
 
     /** A prop kind: its sidecar word, the size the model is drawn at (blocks per model block), how far it floats above its cell, and its vanilla fallback. */
     enum Prop {

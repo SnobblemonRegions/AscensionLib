@@ -22,6 +22,8 @@ _spec.loader.exec_module(pixel_art)
 
 NAME = 'jirachi_statue'
 MODEL_NUMBER = 8301                       # on the knowledge book, like the desk (8121) and the altar (8122): never change
+HAPPY_MODEL_NUMBER = 8302                 # the statue standing and smiling, for a while after a wish (station/LandmarkProps): never change
+MOODS = ('calm', 'happy')                 # calm: meditating, what players walk up to. A state's face, arms and legs are named calm_* or happy_*; every other cube belongs to both
 
 
 def rgb(h):
@@ -102,16 +104,27 @@ def export(ns='ascensionlib'):
     return data
 
 
-def model(ns='ascensionlib'):
-    """The item model for the pack: the export with each baked face pointed at its sprite in the atlas."""
+def face_of(elements, mood):
+    """The cubes of one state's model: the shared ones and its own face and limbs."""
+    others = tuple(f'{m}_' for m in MOODS if m != mood)
+    return [e for e in elements if not e['name'].startswith(others)]
+
+
+def model(ns='ascensionlib', mood='calm'):
+    """An item model for the pack: the export in one state, each baked face pointed at its sprite in the atlas."""
     data = export(ns)
     if not BAKE_MAP.exists():
+        data['elements'] = face_of(data['elements'], mood)
         return data
     baked_map = json.loads(BAKE_MAP.read_text(encoding='utf-8'))
     if baked_map['geometry'] != geometry_hash(data['elements']):
         raise SystemExit(f'{EXPORT.name} changed since the bake: run  py -3 tools/jirachi_bake.py  (needs numpy) and commit the result')
+    data['elements'] = face_of(data['elements'], mood)
     for element in data['elements']:
-        for face, uv in baked_map['faces'].get(element['name'], {}).items():
+        sprites = dict(baked_map['faces'].get(element['name'], {}))
+        if mood == 'happy':
+            sprites.update(baked_map['happy'].get(element['name'], {}))     # where the other face changes a shared cube's shading
+        for face, uv in sprites.items():
             element['faces'][face] = {'uv': uv, 'texture': '#bake'}
     used = {spec['texture'][1:] for element in data['elements'] for spec in element['faces'].values()}
     data['textures'] = {k: v for k, v in data['textures'].items() if k in used or k == 'particle'}
