@@ -174,13 +174,17 @@ public final class WagerAltar {
     }
 
     private static String itemLabel(String item, int count) {
-        return count == 1 ? ("AEIOU".indexOf(item.toUpperCase(java.util.Locale.ROOT).charAt(0)) >= 0 ? "an " : "a ") + itemName(item, 1)
-                : count + " " + itemName(item, count);
+        return count == 1 ? article(itemName(item, 1)) : count + " " + itemName(item, count);
+    }
+
+    /** "a Master Ball", "an Ability Patch". */
+    public static String article(String name) {
+        return ("AEIOU".indexOf(Character.toUpperCase(name.charAt(0))) >= 0 ? "an " : "a ") + name;
     }
 
     private static Option material(MaterialId id, long amount) {
         String name = amount + " " + CurrencyItems.spec(id).name() + (amount == 1 || CurrencyItems.spec(id).name().endsWith("s") ? "" : "s");
-        String label = amount == 1 ? "a " + CurrencyItems.spec(id).name() : name;
+        String label = amount == 1 ? article(CurrencyItems.spec(id).name()) : name;
         return new Option(1, random -> List.of(Prize.material(id, amount)), false, label, label);
     }
 

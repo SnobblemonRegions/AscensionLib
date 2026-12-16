@@ -80,6 +80,7 @@ public final class LandmarkCommands {
             var box = template.get().getBoundingBox(settings, origin);
             int cleared = clearStations(level, box) + com.ascensionlib.research.ResearchBench.clearIn(level, box);
             LandmarkProps.clear(level, box);
+            cleared += ShrineRite.clear(level, box);
             com.ascensionlib.research.ResearchBoard.clearIn(level, box);
             long started = System.nanoTime();
             if (!template.get().placeInWorld(level, origin, origin, settings, level.getRandom(), FLAGS)) {
@@ -129,6 +130,25 @@ public final class LandmarkCommands {
                 BlockPos at = StructureTemplate.calculateRelativePosition(settings, new BlockPos(p.get(0).getAsInt(), p.get(1).getAsInt(), p.get(2).getAsInt())).offset(origin);
                 LandmarkProps.place(level, at, (yawOf(s.get("facing").getAsString()) + 90f * turns) % 360f, kind);
                 props++;
+            }
+            if (sidecar.has("rite")) {                                       // the Wishing Shrine's offering stones and the places the wish is shown
+                var rite = sidecar.getAsJsonObject("rite");
+                java.util.function.Function<com.google.gson.JsonElement, BlockPos> at = e -> {
+                    var q = e.getAsJsonArray();
+                    return StructureTemplate.calculateRelativePosition(settings, new BlockPos(q.get(0).getAsInt(), q.get(1).getAsInt(), q.get(2).getAsInt())).offset(origin);
+                };
+                var stones = new ArrayList<ShrineSites.Stone>();
+                for (var entry : rite.getAsJsonArray("stones")) {
+                    var s = entry.getAsJsonObject();
+                    stones.add(new ShrineSites.Stone(com.cobbleascend.domain.v1.WagerAltar.Tier.valueOf(s.get("tier").getAsString().toUpperCase(java.util.Locale.ROOT)),
+                            at.apply(s.get("pos"))));
+                    placed++;
+                }
+                var lights = new ArrayList<BlockPos>();
+                for (var entry : rite.getAsJsonArray("lights")) lights.add(at.apply(entry));
+                float yaw = (yawOf(rite.get("facing").getAsString()) + 90f * turns) % 360f;
+                ShrineRite.place(level, new ShrineSites.Shrine(level.dimension(), yaw, at.apply(rite.get("stage")), at.apply(rite.get("comet")),
+                        java.util.List.copyOf(lights), java.util.List.copyOf(stones)));
             }
             long ms = (System.nanoTime() - started) / 1_000_000;
             LOG.info("{} built {} at {} ({} turns, {} stations, {} props, {} replaced, {} ms)", source.getTextName(), landmark.title, origin.toShortString(), turns, placed, props, cleared, ms);

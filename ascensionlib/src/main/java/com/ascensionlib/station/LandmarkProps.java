@@ -63,6 +63,13 @@ final class LandmarkProps {
             if (entity instanceof Display.ItemDisplay && entity.getTags().contains(MODEL_TAG) && !SMILING.containsKey(entity.getUUID()))
                 wear(entity, ItemModelOverrides.STATUE_MODEL);
         });
+        // a landmark built into chunks still reading their entities cannot clear the old prop: it turns up afterwards beside the new one
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof Display && entity.getTags().contains(TAG)) level.getServer().execute(() -> {
+                if (!entity.isRemoved() && !level.getEntitiesOfClass(Display.class, entity.getBoundingBox().inflate(0.5),
+                        other -> other != entity && other.getTags().equals(entity.getTags())).isEmpty()) entity.discard();
+            });
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SMILING.clear());
     }
 

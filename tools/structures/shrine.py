@@ -239,8 +239,7 @@ def build():
                 v.set(x, GY, z, pick(['moss_carpet', 'moss_carpet', 'short_grass', 'fern', 'azalea'], x, z, 56))
 
     pool(v)
-    crystals(v)
-    altar(v)
+    offerings(v, crystals(v))
     ruins(v)
     canyon_dressing(v)
     cave_dressing(v, hollow)
@@ -292,17 +291,19 @@ def spire(v, x, z, height, lean_x=0.0, glass='light_blue_stained_glass', seed=0)
             for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 if h01(x, z, dx, dz, seed) * 0.6 + 0.2 > f:
                     v.set(px + dx, y, z + dz, 'calcite' if f < 0.2 else glass)
-    v.set(x + int(round(lean_x)), GY - 1 + height, z, 'amethyst_cluster[facing=up,waterlogged=false]')
+    tip = [x + int(round(lean_x)), GY - 1 + height, z]
+    v.set(*tip, 'amethyst_cluster[facing=up,waterlogged=false]')
+    return tip
 
 
 def crystals(v):
     """The crystal crown behind the island, and the comet beam rising between its two tallest points."""
-    spire(v, CX - 3, BEAM_Z, 11, -1.2, seed=1)
-    spire(v, CX + 3, BEAM_Z, 12, 1.2, seed=2)
-    spire(v, CX - 6, BEAM_Z + 2, 7, -1.0, glass='cyan_stained_glass', seed=3)
-    spire(v, CX + 6, BEAM_Z + 2, 8, 1.0, glass='cyan_stained_glass', seed=4)
-    spire(v, CX - 1, BEAM_Z - 3, 9, -0.8, seed=5)
-    spire(v, CX + 2, BEAM_Z - 3, 7, 0.8, glass='white_stained_glass', seed=6)
+    tips = [spire(v, CX - 3, BEAM_Z, 11, -1.2, seed=1),
+            spire(v, CX + 3, BEAM_Z, 12, 1.2, seed=2),
+            spire(v, CX - 6, BEAM_Z + 2, 7, -1.0, glass='cyan_stained_glass', seed=3),
+            spire(v, CX + 6, BEAM_Z + 2, 8, 1.0, glass='cyan_stained_glass', seed=4),
+            spire(v, CX - 1, BEAM_Z - 3, 9, -0.8, seed=5),
+            spire(v, CX + 2, BEAM_Z - 3, 7, 0.8, glass='white_stained_glass', seed=6)]
     for dx in (-1, 0, 1):                                                     # the beacon under the pool: a real beam, tinted by the glass over it
         for dz in (-1, 0, 1):
             v.set(CX + dx, GY - 3, BEAM_Z + dz, 'iron_block')
@@ -310,22 +311,27 @@ def crystals(v):
     v.set(CX, GY - 1, BEAM_Z, 'light_blue_stained_glass')
     for y in range(GY, Y):
         v.set(CX, y, BEAM_Z, 'air')
+    return [tips[i] for i in (2, 3, 4, 5, 0, 1)]                              # the order they light in: the front ones first, the crown last
 
 
-def altar(v):
-    """A stone tongue out into the pool, and the Altar on it, facing whoever comes: the wish is made face to face with Jirachi."""
-    for z in range(ALTAR_Z - 2, STATUE_Z + 1 + int(POOL_R) + 3):
-        for x in range(CX - 3, CX + 4):
-            if abs(x - CX) <= (2 if z > ALTAR_Z else 1) or (abs(x - CX) == 2 and h01(x, z, 71) > 0.5):
+def offerings(v, tips):
+    """A stone landing out into the pool with the three offering stones on it: the wish is made face to face with Jirachi (station/ShrineRite)."""
+    for z in range(ALTAR_Z - 1, STATUE_Z + 1 + int(POOL_R) + 3):
+        for x in range(CX - 5, CX + 6):
+            if abs(x - CX) <= (4 if z <= ALTAR_Z + 2 else 2) or (abs(x - CX) == (5 if z <= ALTAR_Z + 2 else 3) and h01(x, z, 71) > 0.55):
                 v.set(x, GY - 2, z, 'stone')
                 v.set(x, GY - 1, z, 'chiseled_tuff_bricks' if x == CX else old(x, 2, z))
                 v.set(x, GY, z, 'air')
-    v.station('wager_altar', CX, GY, ALTAR_Z, SOUTH)
-    for sx in (-2, 2):
+    stones = []
+    for tier, dx in (('bronze', -3), ('silver', 0), ('gold', 3)):
+        v.set(CX + dx, GY, ALTAR_Z, 'barrier')                                # the stone itself is display entities the build command adds
+        stones.append({'tier': tier, 'pos': [CX + dx, GY, ALTAR_Z]})
+    for sx in (-5, 5):
+        v.set(CX + sx, GY - 2, ALTAR_Z + 1, 'stone')
         v.set(CX + sx, GY - 1, ALTAR_Z + 1, 'chiseled_tuff_bricks')
         v.set(CX + sx, GY, ALTAR_Z + 1, 'tuff_brick_wall')
         v.set(CX + sx, GY + 1, ALTAR_Z + 1, 'lantern[hanging=false,waterlogged=false]')
-    v.set(CX + 2, GY, ALTAR_Z + 3, 'barrel[facing=up,open=false]')            # the old offering box
+    v.rite = {'facing': SOUTH, 'stones': stones, 'stage': [CX, GY + 1, STATUE_Z + 5], 'comet': [CX, GY + 24, BEAM_Z], 'lights': tips}
 
 
 def lantern(v, x, z, lit=True):
@@ -551,8 +557,9 @@ STATUE_SCALE, STATUE_LIFT = 5.5, 1.2    # station/LandmarkProps.Prop.JIRACHI
 
 def stand_ins(v):
     """For previews only: the altar as a plain block, the beacon's beam as a thin column, and the blocks the statue's colours are taken from."""
-    v.set(CX, GY, ALTAR_Z, 'purpur_block')
-    v.set(CX, GY + 1, ALTAR_Z, 'purpur_slab[type=bottom,waterlogged=false]')
+    for stone in v.rite['stones']:
+        x, y, z = stone['pos']
+        v.set(x, y, z, {'bronze': 'waxed_copper_block', 'silver': 'iron_block', 'gold': 'gold_block'}[stone['tier']])
     for y in range(GY, Y):
         v.set(CX, y, BEAM_Z, 'light_blue_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false]')
     for name in sorted(set(STAND_IN_COLOURS.values())):

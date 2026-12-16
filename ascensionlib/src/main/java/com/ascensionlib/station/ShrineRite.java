@@ -1,0 +1,677 @@
+package com.ascensionlib.station;
+
+import com.ascensionlib.AscensionApi;
+import com.ascensionlib.net.RateLimit;
+import com.cobbleascend.domain.v1.CurrencyItems;
+import com.cobbleascend.domain.v1.WagerAltar;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.FloatTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The wish at the Jirachi Wishing Shrine, made in the world instead of on a page. Three offering stones stand at the pool's edge. The first right-click
+ * on a stone shows its cost, every prize group and its odds; a second click makes the wish. The stake and the roll are the Altar's own single store
+ * transaction ({@link AltarWeb#commit}); what follows only shows the result: a wish tag flies out, the crystals light, three tags turn, and Jirachi
+ * answers. Prizes are handed over when the tags stop. A player who leaves before then gets them at the next login, like any undelivered prize.
+ *
+ * <p>One wish is shown at a time at each shrine, and everyone there sees it. The show's entities are temporary: they are tagged, and any one that is
+ * loaded without a running show (after a crash) is removed.
+ */
+final class ShrineRite {
+    private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/WishingShrine");
+    private static final String STONE_TAG = "ascensionlib_offering", STONE_AT = "ascensionlib_offering_at.", STONE_PART = "ascensionlib_offering_part.";
+    private static final String SHOW_TAG = "ascensionlib_rite";
+    /**
+     * A second click confirms only after this long, so a double click cannot spend, and only within the window. Real time, not ticks: after a lag spike
+     * the server runs ticks back to back, and twenty of them can pass between the two halves of a double click.
+     */
+    private static final long CONFIRM_AFTER = 1_000_000_000L, CONFIRM_WITHIN = 15_000_000_000L;       // nanoseconds
+    private static final int PAPER = 0xFFF3EEE2;
+
+    private record Pending(BlockPos stone, long asked, long revision) {}
+
+    private record Due(long tick, UUID player, String name, String line, boolean jackpot, List<String> prizes) {}
+
+    /** A running show: what happens at which tick after {@code from}, and the temporary entities it made. */
+    private static final class Show {
+        final long from;
+        final ServerLevel level;
+        final TreeMap<Integer, List<Runnable>> steps = new TreeMap<>();
+        final List<Entity> entities = new ArrayList<>();
+        int end;
+
+        Show(long from, ServerLevel level) {
+            this.from = from;
+            this.level = level;
+        }
+
+        void at(int tick, Runnable step) { steps.computeIfAbsent(tick, t -> new ArrayList<>()).add(step); }
+    }
+
+    private static final Map<UUID, Pending> PENDING = new HashMap<>();
+    private static final Map<String, Show> SHOWS = new LinkedHashMap<>();
+    private static final List<Due> DUE = new ArrayList<>();
+    private static final Set<UUID> LIVE = new HashSet<>();
+    private static long tick;
+
+    private ShrineRite() {}
+
+    static void register() {
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (world.isClientSide() || !(player instanceof ServerPlayer serverPlayer) || !(world instanceof ServerLevel level)) return InteractionResult.PASS;
+            var found = find(level, hit.getBlockPos());
+            if (found == null) return InteractionResult.PASS;
+            if (player.isSpectator()) return InteractionResult.FAIL;
+            if (hand == InteractionHand.MAIN_HAND && RateLimit.allow(serverPlayer.getUUID(), "shrine.stone", 4, 2)) click(serverPlayer, found.shrine(), found.stone());
+            return InteractionResult.SUCCESS;
+        });
+        PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {      // a creative break takes the whole shrine's stones out of use
+            if (!(world instanceof ServerLevel level)) return;
+            var found = find(level, pos);
+            if (found != null) forget(level, found.shrine());
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PENDING.remove(handler.getPlayer().getUUID()));
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof Display && entity.getTags().contains(SHOW_TAG) && !LIVE.contains(entity.getUUID())) level.getServer().execute(entity::discard);
+        });
+        ServerTickEvents.END_SERVER_TICK.register(ShrineRite::onTick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            SHOWS.values().forEach(ShrineRite::clean);
+            SHOWS.clear();
+            DUE.clear();                                                          // still recorded as undelivered: handed over at login
+            PENDING.clear();
+        });
+    }
+
+    private record Found(ShrineSites.Shrine shrine, ShrineSites.Stone stone) {}
+
+    private static Found find(ServerLevel level, BlockPos pos) {
+        for (var shrine : ShrineSites.of(level.getServer()).all()) {
+            if (!shrine.dimension().equals(level.dimension())) continue;
+            var stone = shrine.stoneAt(pos);
+            if (stone != null) return new Found(shrine, stone);
+        }
+        return null;
+    }
+
+    /** Test seam: a click on the nearest stone of this tier within reach. */
+    static boolean clickNearest(ServerPlayer player, WagerAltar.Tier tier) {
+        for (var shrine : ShrineSites.of(player.getServer()).all()) {
+            if (!shrine.dimension().equals(player.level().dimension())) continue;
+            for (var stone : shrine.stones())
+                if (stone.tier() == tier && player.blockPosition().closerThan(stone.pos(), Stations.REACH)) {
+                    click(player, shrine, stone);
+                    return true;
+                }
+        }
+        return false;
+    }
+
+    /**
+     * Test seam: the show for a made-up result of this class, at the nearest shrine within reach. Nothing is staked or given: the store never hears of
+     * it, so there is nothing to deliver.
+     */
+    static boolean preview(ServerPlayer player, WagerAltar.PrizeClass wanted) {
+        for (var shrine : ShrineSites.of(player.getServer()).all()) {
+            if (!shrine.dimension().equals(player.level().dimension()) || SHOWS.containsKey(shrine.key())) continue;
+            for (var stone : shrine.stones()) {
+                if (!player.blockPosition().closerThan(stone.pos(), Stations.REACH)) continue;
+                for (int i = 0; i < 100_000; i++) {
+                    var outcome = WagerAltar.roll("preview-" + i, player.getUUID(), stone.tier(), false);
+                    if (outcome.prizeClass() != wanted) continue;
+                    var prizes = new ArrayList<String>();
+                    for (var prize : outcome.prizes()) prizes.add(AltarWeb.describe(prize));
+                    perform(player, shrine, stone, new AltarWeb.Committed(null, outcome, List.copyOf(prizes)));
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // ---- building ------------------------------------------------------------------------------------------------------------------------------
+
+    static void place(ServerLevel level, ShrineSites.Shrine shrine) {
+        for (var stone : shrine.stones()) level.setBlock(stone.pos(), Blocks.BARRIER.defaultBlockState(), 3);
+        ShrineSites.of(level.getServer()).add(shrine);
+        for (var stone : shrine.stones()) dress(level, shrine, stone);
+    }
+
+    /** Removes the shrines with a stone inside the box (a landmark being built over itself). */
+    static int clear(ServerLevel level, BoundingBox box) {
+        int n = 0;
+        for (var shrine : ShrineSites.of(level.getServer()).all())
+            if (shrine.dimension().equals(level.dimension()) && shrine.stones().stream().anyMatch(s -> box.isInside(s.pos()))) {
+                forget(level, shrine);
+                n++;
+            }
+        return n;
+    }
+
+    private static void forget(ServerLevel level, ShrineSites.Shrine shrine) {
+        for (var stone : shrine.stones()) {
+            stoneParts(level, stone.pos()).forEach(Entity::discard);
+            if (level.getBlockState(stone.pos()).is(Blocks.BARRIER)) level.setBlock(stone.pos(), Blocks.AIR.defaultBlockState(), 3);
+        }
+        var show = SHOWS.remove(shrine.key());
+        if (show != null) clean(show);
+        ShrineSites.of(level.getServer()).remove(shrine);
+    }
+
+    // ---- the stones ----------------------------------------------------------------------------------------------------------------------------
+
+    private static List<Display> stoneParts(ServerLevel level, BlockPos pos) {
+        String at = STONE_AT + pos.asLong();
+        return level.getEntitiesOfClass(Display.class, new AABB(pos).inflate(2), e -> e.getTags().contains(at));
+    }
+
+    private static int tierColour(WagerAltar.Tier tier) {
+        return switch (tier) {
+            case BRONZE -> 0xD9925A;
+            case SILVER -> 0xD3DEE8;
+            case GOLD -> 0xF2C14E;
+        };
+    }
+
+    private static String capBlock(WagerAltar.Tier tier) {
+        return switch (tier) {
+            case BRONZE -> "minecraft:waxed_copper_block";
+            case SILVER -> "minecraft:iron_block";
+            case GOLD -> "minecraft:gold_block";
+        };
+    }
+
+    private static String cost(WagerAltar.Tier tier) {
+        var parts = new ArrayList<String>();
+        for (var entry : tier.stake().entrySet())
+            parts.add(String.format(Locale.ROOT, "%,d ", entry.getValue()) + AltarWeb.materialName(entry.getKey(), entry.getValue()));
+        return String.join(" + ", parts);
+    }
+
+    private static String title(WagerAltar.Tier tier) {
+        String id = tier.name().toLowerCase(Locale.ROOT);
+        return Character.toUpperCase(id.charAt(0)) + id.substring(1) + " offering";
+    }
+
+    /** Makes any missing part of a stone (parts are saved with the world; this heals a {@code /kill}). */
+    private static void dress(ServerLevel level, ShrineSites.Shrine shrine, ShrineSites.Stone stone) {
+        var have = new HashSet<String>();
+        for (var e : stoneParts(level, stone.pos()))
+            for (var t : e.getTags()) if (t.startsWith(STONE_PART) && !have.add(t.substring(STONE_PART.length()))) e.discard();
+        var pos = stone.pos();
+        if (!have.contains("foot")) stoneBlock(level, pos, "foot", "minecraft:chiseled_tuff_bricks", -0.42f, 0f, -0.42f, 0.84f, 0.22f, 0.84f);
+        if (!have.contains("shaft")) stoneBlock(level, pos, "shaft", "minecraft:mossy_stone_bricks", -0.30f, 0.22f, -0.30f, 0.60f, 0.48f, 0.60f);
+        if (!have.contains("top")) stoneBlock(level, pos, "top", "minecraft:chiseled_tuff_bricks", -0.40f, 0.70f, -0.40f, 0.80f, 0.14f, 0.80f);
+        if (!have.contains("cap")) stoneBlock(level, pos, "cap", capBlock(stone.tier()), -0.22f, 0.84f, -0.22f, 0.44f, 0.08f, 0.44f);
+        if (!have.contains("label")) {
+            var label = Component.literal(title(stone.tier())).withStyle(Style.EMPTY.withBold(true).withColor(TextColor.fromRgb(tierColour(stone.tier()))))
+                    .append(Component.literal("\n" + cost(stone.tier())).withStyle(Style.EMPTY.withBold(false).withColor(ChatFormatting.WHITE)));
+            var tag = entityTag(pos.getX() + 0.5, pos.getY() + 1.25, pos.getZ() + 0.5, STONE_TAG, STONE_AT + pos.asLong(), STONE_PART + "label");
+            tag.putString("text", Component.Serializer.toJson(label, level.registryAccess()));
+            tag.putString("billboard", "center");
+            tag.putInt("background", 0x66000000);
+            tag.putInt("line_width", 220);
+            tag.put("transformation", transformation(0, 0, 0, 0.7f, 0.7f, 0.7f));
+            add(level, EntityType.TEXT_DISPLAY, tag);
+        }
+    }
+
+    private static void stoneBlock(ServerLevel level, BlockPos pos, String part, String block, float x, float y, float z, float sx, float sy, float sz) {
+        var tag = entityTag(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, STONE_TAG, STONE_AT + pos.asLong(), STONE_PART + part);
+        var state = new CompoundTag();
+        state.putString("Name", block);
+        tag.put("block_state", state);
+        tag.put("transformation", transformation(x, y, z, sx, sy, sz));
+        add(level, EntityType.BLOCK_DISPLAY, tag);
+    }
+
+    // ---- making a wish -------------------------------------------------------------------------------------------------------------------------
+
+    private static void click(ServerPlayer player, ShrineSites.Shrine shrine, ShrineSites.Stone stone) {
+        var store = AscensionApi.store().orElse(null);
+        if (store == null) {
+            say(player, Component.literal("Ascension progression is not running.").withStyle(ChatFormatting.RED));
+            return;
+        }
+        var pending = PENDING.get(player.getUUID());
+        long waited = pending == null ? 0 : System.nanoTime() - pending.asked();
+        boolean asked = pending != null && pending.stone().equals(stone.pos()) && waited <= CONFIRM_WITHIN;
+        if (!asked) {
+            explain(player, stone, store.wallet(player.getUUID()));
+            return;
+        }
+        if (waited < CONFIRM_AFTER) return;                      // too soon after the first click to be meant
+        if (SHOWS.containsKey(shrine.key())) {
+            say(player, Component.literal("Jirachi is still hearing a wish. Wait for the tags to settle.").withStyle(ChatFormatting.YELLOW));
+            return;
+        }
+        PENDING.remove(player.getUUID());
+        AltarWeb.Committed committed;
+        try {
+            committed = AltarWeb.commit(player, stone.tier(), pending.revision());
+        } catch (RuntimeException failure) {
+            LOG.error("A wish for {} failed", player.getGameProfile().getName(), failure);
+            say(player, Component.literal("The stars flickered. Nothing was offered; try again.").withStyle(ChatFormatting.RED));
+            return;
+        }
+        if (committed.refusal() != null) {
+            say(player, Component.literal(committed.refusal()).withStyle(ChatFormatting.RED));
+            return;
+        }
+        perform(player, shrine, stone, committed);
+    }
+
+    /** The first click: what this stone costs, what it can grant, and the odds of each. Nothing is spent. */
+    private static void explain(ServerPlayer player, ShrineSites.Stone stone, com.cobbleascend.domain.v1.MaterialWallet wallet) {
+        var tier = stone.tier();
+        boolean cd = CobbleDollarsBridge.available();
+        var held = new ArrayList<String>();
+        var missing = new ArrayList<String>();
+        for (var entry : tier.stake().entrySet()) {
+            long have = wallet.balance(entry.getKey());
+            held.add(String.format(Locale.ROOT, "%,d ", have) + AltarWeb.materialName(entry.getKey(), have));
+            if (have < entry.getValue())
+                missing.add(String.format(Locale.ROOT, "%,d ", entry.getValue() - have) + AltarWeb.materialName(entry.getKey(), entry.getValue() - have));
+        }
+        say(player, Component.literal(title(tier) + ": " + cost(tier)).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(tierColour(tier))).withBold(true)));
+        say(player, Component.literal("You hold " + String.join(" and ", held) + ".").withStyle(ChatFormatting.GRAY));
+        odds(player, tier, WagerAltar.PrizeClass.JACKPOT, "★ Great wish", WagerAltar.JACKPOT_PERMILLE, cd, ChatFormatting.GOLD);
+        odds(player, tier, WagerAltar.PrizeClass.BIG, "☄ Bright wish", WagerAltar.BIG_PERMILLE, cd, ChatFormatting.AQUA);
+        odds(player, tier, WagerAltar.PrizeClass.SMALL, "☾ Small wish", WagerAltar.SMALL_PERMILLE, cd, ChatFormatting.BLUE);
+        int none = 1000 - WagerAltar.JACKPOT_PERMILLE - WagerAltar.BIG_PERMILLE - WagerAltar.SMALL_PERMILLE;
+        say(player, Component.literal("No wish " + percent(none) + ": the stars keep your offering.").withStyle(ChatFormatting.DARK_GRAY));
+        if (!missing.isEmpty()) {
+            PENDING.remove(player.getUUID());
+            say(player, Component.literal("You need " + String.join(" and ", missing) + " more.").withStyle(ChatFormatting.RED));
+            return;
+        }
+        PENDING.put(player.getUUID(), new Pending(stone.pos(), System.nanoTime(), wallet.revision()));
+        say(player, Component.literal("Right-click the stone again to make your wish.").withStyle(ChatFormatting.WHITE));
+    }
+
+    private static void odds(ServerPlayer player, WagerAltar.Tier tier, WagerAltar.PrizeClass prize, String name, int permille, boolean cd, ChatFormatting colour) {
+        MutableComponent line = Component.literal(name + " " + percent(permille) + ": ").withStyle(colour);
+        say(player, line.append(Component.literal(String.join(", or ", WagerAltar.preview(tier, prize, cd))).withStyle(ChatFormatting.GRAY)));
+    }
+
+    private static String percent(int permille) {
+        return (permille % 10 == 0 ? Integer.toString(permille / 10) : String.format(Locale.ROOT, "%.1f", permille / 10.0)) + "%";
+    }
+
+    private static void say(ServerPlayer player, Component line) { player.sendSystemMessage(line); }
+
+    // ---- the show ------------------------------------------------------------------------------------------------------------------------------
+
+    private static void perform(ServerPlayer player, ShrineSites.Shrine shrine, ShrineSites.Stone stone, AltarWeb.Committed committed) {
+        var level = player.serverLevel();
+        var outcome = committed.outcome();
+        var prize = outcome.prizeClass();
+        int[] tags = RiteScript.tags(prize, new Random(level.getRandom().nextLong()));
+        var show = new Show(tick, level);
+        show.end = RiteScript.endAt(tags);
+        SHOWS.put(shrine.key(), show);
+
+        Vec3 stage = Vec3.atBottomCenterOf(shrine.stage());
+        Vec3 from = Vec3.atBottomCenterOf(stone.pos()).add(0, 1.2, 0);
+        // the viewer's right, as the stones face: tags read left to right
+        Vec3 right = switch (Math.floorMod(Math.round(shrine.yaw() / 90f), 4)) {
+            case 1 -> new Vec3(0, 0, 1);
+            case 2 -> new Vec3(-1, 0, 0);
+            case 3 -> new Vec3(0, 0, -1);
+            default -> new Vec3(1, 0, 0);
+        };
+
+        // the offering: the wish tag leaves the stone and flies over the pool
+        sound(level, from, SoundEvents.AMETHYST_BLOCK_PLACE, 1f, 1.2f);
+        var wish = item(show, from, "minecraft:paper", 0, 0.7f);
+        show.at(2, () -> move(wish, stage.add(0, 3.2, 0).subtract(from), 0.7f, 40));
+        show.at(46, wish::discard);
+
+        // the crystals light, one after another
+        var lamps = new ArrayList<Entity>();
+        for (int i = 0; i < shrine.lights().size(); i++) {
+            var at = Vec3.atBottomCenterOf(shrine.lights().get(i)).add(0, 1.3, 0);
+            float pitch = 0.7f + 0.13f * i;
+            show.at(RiteScript.LIGHT_FROM + RiteScript.LIGHT_GAP * i, () -> {
+                lamps.add(item(show, at, "minecraft:nether_star", 0, 1.1f));
+                level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 14, 0.25, 0.25, 0.25, 0.03);
+                sound(level, at, SoundEvents.AMETHYST_BLOCK_CHIME, 2f, pitch);
+            });
+        }
+
+        // the three tags
+        var papers = new Display[3];
+        show.at(RiteScript.TAGS_APPEAR, () -> {
+            for (int i = 0; i < 3; i++) papers[i] = paper(show, stage.add(right.scale((i - 1) * 1.7)));
+        });
+        for (int i = 0; i < 3; i++) {
+            int n = i;
+            int at = RiteScript.turnAt(tags, i);
+            show.at(at - 4, () -> turnAway(papers[n]));
+            show.at(at, () -> {
+                turnBack(level, papers[n], tags[n]);
+                sound(level, papers[n].position(), SoundEvents.BOOK_PAGE_TURN, 2f, 0.9f + 0.1f * n);
+                sound(level, papers[n].position(), SoundEvents.AMETHYST_BLOCK_CHIME, 1.5f, 1f + 0.2f * n);
+            });
+        }
+
+        // the answer
+        int reveal = RiteScript.revealAt(tags);
+        String name = player.getGameProfile().getName();
+        String line = switch (prize) {
+            case NOTHING -> "The stars were quiet. Jirachi keeps your offering.";
+            case SMALL -> "A small wish. You receive " + String.join(", ", committed.prizes()) + ".";
+            case BIG -> "A bright wish! You receive " + String.join(", ", committed.prizes()) + ".";
+            case JACKPOT -> "A great wish!! You receive " + String.join(", ", committed.prizes()) + ".";
+        };
+        DUE.add(new Due(tick + reveal, player.getUUID(), name, line, prize == WagerAltar.PrizeClass.JACKPOT, committed.prizes()));
+        show.at(reveal, () -> LandmarkProps.cheer(level, shrine.stage()));       // Jirachi smiles at a wish, whatever it brought
+        if (prize == WagerAltar.PrizeClass.NOTHING) {
+            show.at(reveal, () -> sound(level, stage, SoundEvents.FIRE_EXTINGUISH, 0.7f, 1.3f));
+            for (int i = 0; i < shrine.lights().size(); i++) {
+                int n = i;
+                show.at(reveal + 6 + 6 * i, () -> {
+                    if (n < lamps.size()) lamps.get(n).discard();
+                });
+            }
+        } else {
+            show.at(reveal, () -> celebrate(show, reveal, stage, outcome, lamps));
+            if (prize == WagerAltar.PrizeClass.JACKPOT) comet(show, Vec3.atBottomCenterOf(shrine.comet()), stage, reveal);
+        }
+        LOG.info("{} made a {} wish at the shrine: {} {} (tags {}{}{})", name, stone.tier(), prize.name().toLowerCase(Locale.ROOT), committed.prizes(),
+                RiteScript.SYMBOLS[tags[0]], RiteScript.SYMBOLS[tags[1]], RiteScript.SYMBOLS[tags[2]]);
+    }
+
+    /** The item that stands for a prize as it rises. */
+    private record Icon(String item, int model) {}
+
+    private static Icon icon(WagerAltar.Prize prize) {
+        return switch (prize.kind()) {
+            case MATERIAL -> {
+                var spec = CurrencyItems.all().get(prize.material());
+                yield spec == null ? new Icon("minecraft:amethyst_shard", 0) : new Icon(spec.baseItem(), spec.model());
+            }
+            case CAPTURE_TICKET -> {
+                var spec = CurrencyItems.ticket(prize.floor());
+                yield spec == null ? new Icon("minecraft:paper", 0) : new Icon(spec.baseItem(), spec.model());
+            }
+            case ITEM -> new Icon("cobblemon:" + prize.item(), 0);
+            case COBBLEDOLLARS -> new Icon("minecraft:gold_nugget", 0);
+        };
+    }
+
+    /** A win: each prize rises out of the pool under the tags, and the crystals burst. */
+    private static void celebrate(Show show, int now, Vec3 stage, WagerAltar.Outcome outcome, List<Entity> lamps) {
+        var level = show.level;
+        boolean small = outcome.prizeClass() == WagerAltar.PrizeClass.SMALL;
+        sound(level, stage, small ? SoundEvents.EXPERIENCE_ORB_PICKUP : SoundEvents.PLAYER_LEVELUP, 2f, 1f);
+        for (var lamp : lamps) level.sendParticles(ParticleTypes.END_ROD, lamp.getX(), lamp.getY(), lamp.getZ(), 30, 0.2, 0.2, 0.2, 0.12);
+        level.sendParticles(ParticleTypes.FIREWORK, stage.x, stage.y + 1, stage.z, small ? 30 : 90, 1.6, 1.0, 0.6, 0.08);
+        int n = outcome.prizes().size();
+        for (int i = 0; i < n; i++) {
+            var icon = icon(outcome.prizes().get(i));
+            var rising = item(show, stage.add((i - (n - 1) / 2.0) * 1.2, -1.4, 0.8), icon.item(), icon.model(), 1.0f);
+            show.at(now + 2, () -> move(rising, new Vec3(0, 1.6, 0.8), 1.4f, 30));       // a tick later, so clients see it glide
+        }
+    }
+
+    /** A great wish: a comet falls through the skylight into the pool. */
+    private static void comet(Show show, Vec3 from, Vec3 stage, int at) {
+        var level = show.level;
+        var star = new Entity[1];
+        var fall = stage.add(0, 0.5, 0).subtract(from);
+        int flight = 36;
+        show.at(at, () -> {
+            star[0] = item(show, from, "minecraft:nether_star", 0, 2.6f);
+            sound(level, stage, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 2f, 1f);
+        });
+        show.at(at + 2, () -> move((Display) star[0], fall, 2.6f, flight));
+        for (int t = 2; t <= flight; t += 2) {
+            var where = from.add(fall.scale((t - 2) / (double) flight));
+            show.at(at + t, () -> {
+                level.sendParticles(ParticleTypes.END_ROD, where.x, where.y, where.z, 12, 0.2, 0.2, 0.2, 0.02);
+                level.sendParticles(ParticleTypes.FIREWORK, where.x, where.y, where.z, 6, 0.1, 0.1, 0.1, 0.02);
+            });
+        }
+        show.at(at + flight + 3, () -> {
+            var end = from.add(fall);
+            level.sendParticles(ParticleTypes.FIREWORK, end.x, end.y, end.z, 160, 0.3, 0.3, 0.3, 0.35);
+            sound(level, end, SoundEvents.FIREWORK_ROCKET_TWINKLE, 3f, 1f);
+            star[0].discard();
+        });
+    }
+
+    private static void onTick(MinecraftServer server) {
+        tick++;
+        for (var it = SHOWS.entrySet().iterator(); it.hasNext(); ) {
+            var show = it.next().getValue();
+            int now = (int) (tick - show.from);
+            try {
+                while (!show.steps.isEmpty() && show.steps.firstKey() <= now) show.steps.pollFirstEntry().getValue().forEach(Runnable::run);
+            } catch (RuntimeException failure) {
+                LOG.error("A wish's show failed; the prizes are not affected", failure);
+                show.end = 0;
+            }
+            if (now >= show.end) {
+                clean(show);
+                it.remove();
+            }
+        }
+        var later = new ArrayList<Due>();
+        for (var it = DUE.iterator(); it.hasNext(); ) {
+            var due = it.next();
+            if (due.tick() > tick) continue;
+            it.remove();
+            try {
+                if (!answer(server, due)) later.add(new Due(tick + 40, due.player(), due.name(), due.line(), false, due.prizes()));
+            } catch (RuntimeException failure) {
+                LOG.error("Handing over {}'s wish failed; it is delivered at the next login", due.name(), failure);
+            }
+        }
+        DUE.addAll(later);
+        if (tick % 20 != 0) return;
+        PENDING.values().removeIf(p -> System.nanoTime() - p.asked() > CONFIRM_WITHIN);
+        for (var shrine : ShrineSites.of(server).all()) {
+            var level = server.getLevel(shrine.dimension());
+            if (level == null) continue;
+            for (var stone : shrine.stones()) {
+                var pos = stone.pos();
+                if (!level.isLoaded(pos) || level.getNearestPlayer(pos.getX(), pos.getY(), pos.getZ(), 48, false) == null) continue;
+                if (!level.getBlockState(pos).is(Blocks.BARRIER)) {              // the stone was cleared away (a command, a world edit)
+                    forget(level, shrine);
+                    break;
+                }
+                dress(level, shrine, stone);
+            }
+        }
+    }
+
+    /**
+     * The tags have stopped: tell the player and hand the prizes over. False to try again: a dead player's inventory is about to be thrown away. A player
+     * who has left gets them at the next login.
+     */
+    private static boolean answer(MinecraftServer server, Due due) {
+        if (due.jackpot()) server.getPlayerList().broadcastSystemMessage(Component.literal("[Wishing Shrine] ").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(due.name() + " was granted a great wish: " + String.join(", ", due.prizes()) + "!").withStyle(ChatFormatting.YELLOW)), false);
+        var player = server.getPlayerList().getPlayer(due.player());
+        if (player == null) return true;
+        if (!player.isAlive()) return false;
+        AltarWeb.deliver(player);
+        say(player, Component.literal("[Wishing Shrine] ").withStyle(ChatFormatting.GOLD).append(Component.literal(due.line()).withStyle(ChatFormatting.WHITE)));
+        return true;
+    }
+
+    private static void clean(Show show) {
+        for (var entity : show.entities) {
+            entity.discard();
+            LIVE.remove(entity.getUUID());
+        }
+        show.entities.clear();
+    }
+
+    // ---- the show's entities (made from their saved form, as StationDisplays does) --------------------------------------------------------------
+
+    private static Display temporary(Show show, EntityType<?> type, CompoundTag tag) {
+        Entity entity = type.create(show.level);
+        if (entity == null) throw new IllegalStateException("cannot make " + type);
+        entity.load(tag);
+        LIVE.add(entity.getUUID());
+        show.entities.add(entity);
+        show.level.addFreshEntity(entity);
+        return (Display) entity;
+    }
+
+    private static Display item(Show show, Vec3 at, String id, int model, float scale) {
+        var tag = entityTag(at.x, at.y, at.z, SHOW_TAG);
+        var item = new CompoundTag();
+        item.putString("id", id);
+        item.putInt("count", 1);
+        if (model > 0) {
+            var components = new CompoundTag();
+            components.putInt("minecraft:custom_model_data", model);
+            item.put("components", components);
+        }
+        tag.put("item", item);
+        tag.putString("item_display", "fixed");
+        tag.putString("billboard", "vertical");
+        tag.put("transformation", transformation(0, 0, 0, scale, scale, scale));
+        tag.put("brightness", fullBright());
+        return temporary(show, EntityType.ITEM_DISPLAY, tag);
+    }
+
+    /** A wish tag: a tall strip of paper, blank until it turns. */
+    private static Display paper(Show show, Vec3 at) {
+        var tag = entityTag(at.x, at.y, at.z, SHOW_TAG);
+        tag.putString("text", Component.Serializer.toJson(face(null), show.level.registryAccess()));
+        tag.putString("billboard", "vertical");
+        tag.putInt("background", PAPER);
+        tag.putInt("line_width", 100);
+        tag.put("transformation", transformation(0, 0, 0, 3.2f, 3.2f, 3.2f));
+        tag.put("brightness", fullBright());
+        return temporary(show, EntityType.TEXT_DISPLAY, tag);
+    }
+
+    private static Component face(Integer symbol) {
+        var mark = symbol == null ? Component.literal(" ? ").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8A8272)))
+                : Component.literal(" " + RiteScript.SYMBOLS[symbol] + " ").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(RiteScript.INK[symbol])));
+        return Component.literal(" \n").append(mark).append(Component.literal("\n "));
+    }
+
+    private static void turnAway(Display paper) {
+        var tag = saved(paper);
+        tag.put("transformation", transformation(0, 0, 0, 0.1f, 3.2f, 3.2f));
+        tag.putInt("interpolation_duration", 4);
+        tag.putInt("start_interpolation", 0);
+        paper.load(tag);
+    }
+
+    private static void turnBack(ServerLevel level, Display paper, int symbol) {
+        var tag = saved(paper);
+        tag.putString("text", Component.Serializer.toJson(face(symbol), level.registryAccess()));
+        tag.put("transformation", transformation(0, 0, 0, 3.2f, 3.2f, 3.2f));
+        tag.putInt("interpolation_duration", 4);
+        tag.putInt("start_interpolation", 0);
+        paper.load(tag);
+    }
+
+    /** Glides a display by {@code by} over {@code ticks} ticks. */
+    private static void move(Display display, Vec3 by, float scale, int ticks) {
+        var tag = saved(display);
+        tag.put("transformation", transformation((float) by.x, (float) by.y, (float) by.z, scale, scale, scale));
+        tag.putInt("interpolation_duration", ticks);
+        tag.putInt("start_interpolation", 0);
+        display.load(tag);
+    }
+
+    private static CompoundTag saved(Entity e) { return e.saveWithoutId(new CompoundTag()); }
+
+    private static void add(ServerLevel level, EntityType<?> type, CompoundTag tag) {
+        Entity entity = type.create(level);
+        if (entity == null) return;
+        entity.load(tag);
+        level.addFreshEntity(entity);
+    }
+
+    private static CompoundTag entityTag(double x, double y, double z, String... tags) {
+        var tag = new CompoundTag();
+        var position = new ListTag();
+        position.add(DoubleTag.valueOf(x));
+        position.add(DoubleTag.valueOf(y));
+        position.add(DoubleTag.valueOf(z));
+        tag.put("Pos", position);
+        var list = new ListTag();
+        for (var t : tags) list.add(StringTag.valueOf(t));
+        tag.put("Tags", list);
+        tag.putFloat("view_range", 1.0f);
+        return tag;
+    }
+
+    private static CompoundTag transformation(float x, float y, float z, float sx, float sy, float sz) {
+        var t = new CompoundTag();
+        t.put("translation", floats(x, y, z));
+        t.put("scale", floats(sx, sy, sz));
+        t.put("left_rotation", floats(0f, 0f, 0f, 1f));
+        t.put("right_rotation", floats(0f, 0f, 0f, 1f));
+        return t;
+    }
+
+    private static ListTag floats(float... values) {
+        var list = new ListTag();
+        for (float v : values) list.add(FloatTag.valueOf(v));
+        return list;
+    }
+
+    private static CompoundTag fullBright() {
+        var light = new CompoundTag();
+        light.putInt("sky", 15);
+        light.putInt("block", 15);
+        return light;
+    }
+
+    private static void sound(ServerLevel level, Vec3 at, SoundEvent sound, float volume, float pitch) {
+        level.playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, volume, pitch);
+    }
+}

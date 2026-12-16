@@ -165,8 +165,9 @@ blocks. Both are `data/ascensionlib/recipe/*.json` and are meant to be tuned.
 **The Altar and the Professor's desk are operator-placed, and stand only at two generated landmarks.** The owner's direction: players reach these stations
 only at their designated places, not by crafting and placing them anywhere.
 
-- **The Jirachi Wishing Shrine** (`wishing_shrine`): an approach with two torii and lantern-lit path, a stepped embankment and stair up to a plaza with a
-  Jirachi statue (a Blockbench model drawn by a scaled item display, model number 8301, floating over a stepped plinth; vanilla block displays when the server sends no pack), and a hall behind it with the Wager Altar on a dais.
+- **The Jirachi Wishing Shrine** (`wishing_shrine`, 61 x 40 x 100, redesigned 2026-12-16): a winding canyon with a torii and hanging wish signs, opening into a ruined cavern with the remnants of an
+  older shrine, a pool under a skylight, crystal spires with a beacon between them, and the Jirachi statue (a Blockbench model drawn by a scaled item display, model number 8301; vanilla block
+  displays when the server sends no pack). Three offering stones stand at the pool's edge (see below).
 - **The Professor's research facility** (`professor_facility`): a forecourt, an atrium under a Poke Ball dome (red shell, black seam, white button) with a Poke Ball in its floor, which holds the Request
   Desk on a dais before a cork notice wall, a west gallery (shelves, display cases, a map table) and an east wing of four empty bays for players' Research
   Benches. The Bench stays craftable.
@@ -181,5 +182,24 @@ only at their designated places, not by crafting and placing them anywhere.
   structure, the anchor is inside it and every listed station stands on a barrier block.
 - A template's sidecar can also list `props` (model entities such as the statue). `LandmarkProps` places them with the build command and removes the old ones when
   a landmark is built again over itself; they are tagged `ascensionlib_landmark_prop`.
+- The sidecar's `rite` section (the shrine only) gives the three offering stones, where the tags hang, where a comet starts and the crystal tips. `LandmarkCommands` turns them with the template and
+  `ShrineRite` saves them with the world (`data/ascensionlib_shrines.dat`).
 - The Research Bench joins them: the sidecar's `stations` list may name `research_bench`, which `LandmarkCommands` hands to `ResearchBench.placeLandmark` (a Bench with
   no owner). The facility's four east-wing bays each hold one. Players can no longer place a Bench; their crafting recipe is gone.
+
+## The wish at the shrine (2026-12-16)
+
+Owner decisions: at the shrine the in-world ritual replaces the page; every wish plays the full show (no skipping); Jirachi's waking (a server-wide charge) is left for later.
+
+- **Stones.** A barrier block dressed in block displays, with a label naming the tier and its cost. The first right-click lists the cost, what the player holds, each prize group and its odds; a second click
+  on the same stone makes the wish. It counts only after 1 second (real time, so lag cannot shorten it) and within 15 seconds. A player who cannot pay is told what is missing.
+- **One transaction, shown afterwards.** `AltarWeb.commit` is the Altar's own play: stake, roll and records in one store transaction, taken before anything moves. The show cannot change the result. Items,
+  tickets and CobbleDollars are handed over when the tags stop (never to a dead player: it retries); wallet materials are already in the wallet. A player who leaves, or a server that stops, loses
+  nothing: undelivered prizes arrive at the next login.
+- **The tags tell the truth.** A win shows its own symbol three times (Wishing Star, Comet Shard, Crescent Moon). A miss draws three tags uniformly from five symbols and only rejects three of a kind, so near
+  misses are never staged. The third tag turns later when the first two match.
+- **One show at a time** at each shrine; a second wish is refused before anything is spent. Jirachi smiles after every wish.
+- **Cleanup.** Show entities are tagged `ascensionlib_rite` and discarded at the end, on shutdown, and on load if no show owns them. Stone parts are tagged `ascensionlib_offering` and remade if removed;
+  clearing or breaking a stone's barrier takes the whole shrine's stones out of use.
+- **Test commands** (only with `-Dascensionlib.testResearch=true`): `/ascendteststation <player> rite <bronze|silver|gold>` clicks a stone; `rite show_<nothing|small|big|jackpot>` plays a result's show,
+  spending and giving nothing.
