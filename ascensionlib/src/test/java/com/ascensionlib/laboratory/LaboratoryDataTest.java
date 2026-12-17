@@ -53,4 +53,46 @@ class LaboratoryDataTest {
             }
         }
     }
+
+    // ---- the Deep Campus (tools/laboratory_complex.py)
+    @Test void theCampusIsTheStructureTheJavaLooksUp() {
+        var structure = json("worldgen/structure/laboratory_complex.json");
+        assertEquals("minecraft:jigsaw", structure.get("type").getAsString());
+        assertEquals(Laboratories.Kind.CAMPUS.structure().location().toString(),
+                json("worldgen/structure_set/laboratory_complex.json").getAsJsonArray("structures").get(0).getAsJsonObject().get("structure").getAsString());
+        assertTrue(structure.get("max_distance_from_center").getAsInt() <= 128, "a jigsaw structure cannot reach further than 128 blocks");
+        assertTrue(structure.get("size").getAsInt() >= 10, "the Campus is up to eight pieces deep");
+        var placement = json("worldgen/structure_set/laboratory_complex.json").getAsJsonObject("placement");
+        assertTrue(placement.get("spacing").getAsInt() > placement.get("separation").getAsInt(), "spacing must exceed separation");
+        assertEquals(Laboratories.Kind.ANNEX.structure().location().toString(), placement.getAsJsonObject("exclusion_zone").get("other_set").getAsString()
+                .replace("laboratory", "laboratory"), "a Campus keeps clear of Annexes");
+        assertEquals(4, Laboratories.Kind.CAMPUS.guardTier());
+        assertEquals(Laboratories.GUARD_TIER, Laboratories.Kind.ANNEX.guardTier());
+    }
+
+    @Test void campusGuardsSpawnOnlyInsideTheCampus() {
+        for (var spawn : json("spawn_pool_world/laboratory_complex.json").getAsJsonArray("spawns")) {
+            var condition = spawn.getAsJsonObject().getAsJsonObject("condition");
+            var structures = condition.getAsJsonArray("structures");
+            assertEquals(1, structures.size());
+            assertEquals(Laboratories.Kind.CAMPUS.structure().location().toString(), structures.get(0).getAsString());
+            assertFalse(condition.get("canSeeSky").getAsBoolean(), "not on the surface pavilion's grass");
+        }
+    }
+
+    @Test void everyCampusPieceInThePoolsShipsInTheJar() {
+        for (var pool : new String[] {"start", "concourse", "reactor", "spine", "junction", "rooms", "ends", "plug7", "plug5"}) {
+            var body = json("worldgen/template_pool/laboratory_complex/" + pool + ".json");
+            assertFalse(body.getAsJsonArray("elements").isEmpty(), pool + " is empty");
+            var fallback = body.get("fallback").getAsString();
+            if (!fallback.equals("minecraft:empty"))
+                assertNotNull(getClass().getResourceAsStream("/data/ascensionlib/worldgen/template_pool/" + fallback.substring(fallback.indexOf(':') + 1) + ".json"),
+                        pool + " falls back to a pool that is not there: " + fallback);
+            for (var element : body.getAsJsonArray("elements")) {
+                var location = element.getAsJsonObject().getAsJsonObject("element").get("location").getAsString();
+                var path = "/data/ascensionlib/structure/" + location.substring(location.indexOf(':') + 1) + ".nbt";
+                assertNotNull(getClass().getResourceAsStream(path), "Missing template " + path);
+            }
+        }
+    }
 }

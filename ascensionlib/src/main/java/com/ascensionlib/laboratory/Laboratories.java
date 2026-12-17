@@ -15,7 +15,8 @@ import net.minecraft.world.level.levelgen.structure.Structure;
  * Abandoned Laboratories (docs/LABORATORY-DESIGN.md): an overworld structure from the mod's own datapack ({@code worldgen/structure/laboratory},
  * templates under {@code structure/laboratory/}). Its containers are recognised by a loot-table MARKER ({@code ascensionlib:laboratory/<kind>},
  * an empty table, so a hopper or an explosion that unpacks one yields nothing); a survival player cannot make a container that carries one.
- * Guards are Pokemon that spawn inside it ({@code spawn_pool_world/laboratory.json}); each is marked with {@link #GUARD_TIER} when it spawns.
+ * Guards are Pokemon that spawn inside it ({@code spawn_pool_world/laboratory.json}); each is marked with its structure's {@link Kind#guardTier()} when it spawns.
+ * The Deep Campus ({@code laboratory_complex}, docs/LABORATORY-DESIGN.md) shares the containers, marker tables and guards' rules.
  */
 public final class Laboratories {
     public static final String NAMESPACE = "ascensionlib";
@@ -25,8 +26,28 @@ public final class Laboratories {
     public static final String MARKER_PREFIX = "laboratory/";
     /** The vanilla filler each container also gives on its first search: {@code ascensionlib:chests/laboratory/<kind>}. */
     public static final String FILLER_PREFIX = "chests/laboratory/";
-    /** The profile tier a guard is rated at (the tier-3 row of the zone rarity table, {@code ZoneRarity}). Provisional, 2026-11-20. */
+    /** The profile tier an Annex guard is rated at (the tier-3 row of the zone rarity table, {@code ZoneRarity}). Provisional, 2026-11-20. */
     public static final int GUARD_TIER = 3;
+
+    /**
+     * The kinds of laboratory structure. The name is the structure's id under {@code ascensionlib:} (never rename: it is written into generated
+     * chunks) and the tier is what its wild guards are rated at. The Deep Campus is bigger and deeper than the Annex, so its guards are one tier up.
+     */
+    public enum Kind {
+        ANNEX("laboratory", GUARD_TIER),
+        CAMPUS("laboratory_complex", 4);
+
+        private final ResourceKey<Structure> structure;
+        private final int guardTier;
+
+        Kind(String id, int guardTier) {
+            this.structure = ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(NAMESPACE, id));
+            this.guardTier = guardTier;
+        }
+
+        public ResourceKey<Structure> structure() { return structure; }
+        public int guardTier() { return guardTier; }
+    }
 
     private Laboratories() {}
 
@@ -49,9 +70,18 @@ public final class Laboratories {
         return level.dimension().location() + "/" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
 
-    /** Whether the position lies inside one of a laboratory's pieces (not merely its outer bounds). The chunk must be loaded. */
+    /** Which laboratory the position lies inside, by its pieces (not merely its outer bounds). The chunk must be loaded. */
+    public static Optional<Kind> kindAt(ServerLevel level, BlockPos pos) {
+        var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        for (var kind : Kind.values()) {
+            Structure structure = registry.get(kind.structure());
+            if (structure != null && level.structureManager().getStructureWithPieceAt(pos, structure).isValid()) return Optional.of(kind);
+        }
+        return Optional.empty();
+    }
+
+    /** Whether the position lies inside any laboratory's pieces. */
     public static boolean isInside(ServerLevel level, BlockPos pos) {
-        Structure structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(STRUCTURE);
-        return structure != null && level.structureManager().getStructureWithPieceAt(pos, structure).isValid();
+        return kindAt(level, pos).isPresent();
     }
 }
