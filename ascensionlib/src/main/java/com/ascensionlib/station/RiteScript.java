@@ -28,6 +28,12 @@ final class RiteScript {
     static final int LINGER_LOST = 90;
     /** Jirachi starts laughing this long after a lost reveal, and hops this many times, this many ticks each. */
     static final int LAUGH_AFTER = 8, HOPS = 5, HOP_TICKS = 8;
+    /** How long the meter stays over a player's hotbar once it appears, in ticks: 15 seconds, then it fades. */
+    static final int BAR_TICKS = 15 * 20;
+
+    /** Whether a meter line first shown at tick {@code since} is still wanted at tick {@code now}. */
+    static boolean barShowing(long since, long now) { return now - since < BAR_TICKS; }
+
     /** Jirachi's waking show after the wish that fills the meter: lamps, a comet and a burst. */
     static final int WAKING_TICKS = 96;
 
