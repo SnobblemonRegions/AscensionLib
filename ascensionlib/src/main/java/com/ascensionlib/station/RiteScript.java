@@ -28,6 +28,9 @@ final class RiteScript {
     static final int LINGER_LOST = 90;
     /** Jirachi starts laughing this long after a lost reveal, and hops this many times, this many ticks each. */
     static final int LAUGH_AFTER = 8, HOPS = 5, HOP_TICKS = 8;
+    /** Jirachi's waking show after the wish that fills the meter: lamps, a comet and a burst. */
+    static final int WAKING_TICKS = 96;
+
     /** How high each hop of the laugh goes, in blocks: small, so the cord stays in its hands. */
     static final float HOP = 0.15f;
 

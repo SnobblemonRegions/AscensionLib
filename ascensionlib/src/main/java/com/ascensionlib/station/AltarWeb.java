@@ -121,7 +121,10 @@ public final class AltarWeb {
      * One play in one store transaction: the stake goes, wallet prizes arrive, and everything else is written down undelivered. The caller hands it
      * over with {@link #deliver} when the player has been shown the result.
      */
-    static Committed commit(ServerPlayer player, WagerAltar.Tier tier, long revision) {
+    static Committed commit(ServerPlayer player, WagerAltar.Tier tier, long revision) { return commit(player, tier, revision, false); }
+
+    /** {@link #commit(ServerPlayer, WagerAltar.Tier, long)} while Jirachi is {@code awake}: bright and great wishes are twice as likely. */
+    static Committed commit(ServerPlayer player, WagerAltar.Tier tier, long revision, boolean awake) {
         var store = AscensionApi.store().orElse(null);
         if (store == null) return Committed.refused("Ascension progression is not running.");
         var wallet = store.wallet(player.getUUID());
@@ -130,7 +133,7 @@ public final class AltarWeb {
         boolean cd = CobbleDollarsBridge.available();
         var op = UUID.randomUUID();
         try {
-            store.playAltar(op, player.getUUID(), tier, cd, revision <= 0 ? com.cobbleascend.store.CraftRequest.ANY_REVISION : revision);
+            store.playAltar(op, player.getUUID(), tier, cd, revision <= 0 ? com.cobbleascend.store.CraftRequest.ANY_REVISION : revision, awake);
         } catch (StoreException refused) {
             if (refused.code() == StoreException.Code.STALE_WALLET) return Committed.refused("Your wallet changed. Look again, then stake.");
             throw refused;
@@ -139,7 +142,7 @@ public final class AltarWeb {
                 return Committed.refused("You cannot cover the " + title(tier) + " stake.");
             throw short_;
         }
-        var outcome = com.cobbleascend.store.ProgressionStore.altarOutcome(op, player.getUUID(), tier, cd);
+        var outcome = com.cobbleascend.store.ProgressionStore.altarOutcome(op, player.getUUID(), tier, cd, awake);
         var prizes = new ArrayList<String>();
         for (var prize : outcome.prizes()) prizes.add(describe(prize));
         return new Committed(null, outcome, List.copyOf(prizes));

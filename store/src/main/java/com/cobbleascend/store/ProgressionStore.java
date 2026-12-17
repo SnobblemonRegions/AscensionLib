@@ -321,6 +321,20 @@ public final class ProgressionStore implements AutoCloseable {
                         created_at INTEGER NOT NULL,
                         PRIMARY KEY(play_id, idx)) STRICT""");
             statement.execute("CREATE INDEX IF NOT EXISTS altar_undelivered ON altar_plays(player_id, delivered)");
+            // Jirachi's waking meter (WishingHour): one row per UTC day with its target, charge and, once it fills, when the hour ends; who gave how much.
+            // Like the table above, an extra table with no version bump.
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS wishing_days(
+                        day INTEGER PRIMARY KEY,
+                        target INTEGER NOT NULL CHECK(target > 0),
+                        charge INTEGER NOT NULL DEFAULT 0 CHECK(charge >= 0),
+                        awake_until INTEGER NOT NULL DEFAULT 0) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS wishing_players(
+                        day INTEGER NOT NULL,
+                        player_id TEXT NOT NULL,
+                        n INTEGER NOT NULL CHECK(n >= 0),
+                        PRIMARY KEY(day, player_id)) STRICT""");
         }
     }
 
@@ -1737,12 +1751,20 @@ public final class ProgressionStore implements AutoCloseable {
      * marks them ({@link #markAltarPrizeDelivered}). {@code cobbleDollars} says whether this server can pay CobbleDollars; it is part of the request.
      */
     public synchronized Outcome playAltar(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars, long expectedWalletRevision) {
+        return playAltar(operationId, playerId, tier, cobbleDollars, expectedWalletRevision, false);
+    }
+
+    /**
+     * {@link #playAltar(UUID, UUID, WagerAltar.Tier, boolean, long)} while Jirachi is {@code awake} ({@link WishingHour}): the roll gives bright and great wishes
+     * twice the chance. Whether it was awake is part of the request, so a repeat of the same operation rolls the same way.
+     */
+    public synchronized Outcome playAltar(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars, long expectedWalletRevision, boolean awake) {
         Objects.requireNonNull(tier);
-        return run(operationId, "ALTAR|" + playerId + "|" + tier + "|" + cobbleDollars + "|" + expectedWalletRevision, () -> {
+        return run(operationId, "ALTAR|" + playerId + "|" + tier + "|" + cobbleDollars + "|" + expectedWalletRevision + (awake ? "|awake" : ""), () -> {
             var before = loadWallet(playerId);
             if (expectedWalletRevision != CraftRequest.ANY_REVISION && before.revision() != expectedWalletRevision)
                 throw new StoreException(Code.STALE_WALLET, "Wallet changed since it was shown");
-            var outcome = altarOutcome(operationId, playerId, tier, cobbleDollars);
+            var outcome = altarOutcome(operationId, playerId, tier, cobbleDollars, awake);
             var won = new EnumMap<MaterialId, Long>(MaterialId.class);
             for (var prize : outcome.prizes()) if (prize.kind() == WagerAltar.Kind.MATERIAL) won.merge(prize.material(), prize.amount(), Long::sum);
             var after = before.debit(tier.stake());
@@ -1771,7 +1793,91 @@ public final class ProgressionStore implements AutoCloseable {
 
     /** The outcome of the altar play with this operation id: the same seeded roll {@link #playAltar} made. */
     public static WagerAltar.Outcome altarOutcome(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars) {
-        return WagerAltar.roll(operationId.toString(), playerId, tier, cobbleDollars);
+        return altarOutcome(operationId, playerId, tier, cobbleDollars, false);
+    }
+
+    /** {@link #altarOutcome(UUID, UUID, WagerAltar.Tier, boolean)} for a play made while Jirachi was awake or not. */
+    public static WagerAltar.Outcome altarOutcome(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars, boolean awake) {
+        return WagerAltar.roll(operationId.toString(), playerId, tier, cobbleDollars, awake);
+    }
+
+    // ---- Jirachi's waking (WishingHour) -----------------------------------------------------------------------------------------------
+
+    /** Today's meter, created if this is the first call of the UTC day: its target comes from how many trainers wished yesterday. */
+    public synchronized WishingHour.State wishingHour() {
+        return read(() -> {
+            long now = options.clock().millis(), day = DailyGoal.dayOf(now);
+            ensureWishingDay(day);
+            return wishingState(day, now);
+        });
+    }
+
+    /**
+     * One wish at the shrine adds its charge to today's meter (at most {@link WishingHour#PLAYER_CAP} a trainer a day), unless Jirachi is awake or the meter is
+     * already full. The wish that fills it wakes Jirachi for {@link WishingHour#AWAKE_MILLIS}; {@code woke} is true for that wish only, so one caller announces it.
+     */
+    public synchronized WishingHour.Update chargeWishingHour(UUID playerId, WagerAltar.Tier tier) {
+        Objects.requireNonNull(tier);
+        return transaction(() -> {
+            long now = options.clock().millis(), day = DailyGoal.dayOf(now);
+            ensureWishingDay(day);
+            try (var statement = db.prepareStatement("INSERT OR IGNORE INTO wishing_players(day, player_id, n) VALUES(?, ?, 0)")) {   // a wisher counts for tomorrow's target even when nothing is added
+                statement.setLong(1, day);
+                statement.setString(2, playerId.toString());
+                statement.executeUpdate();
+            }
+            var before = wishingState(day, now);
+            if (before.awake(now) || before.full()) return new WishingHour.Update(before, 0, false);
+            int given = 0;
+            try (var statement = db.prepareStatement("SELECT n FROM wishing_players WHERE day = ? AND player_id = ?")) {
+                statement.setLong(1, day);
+                statement.setString(2, playerId.toString());
+                try (var rows = statement.executeQuery()) { if (rows.next()) given = rows.getInt(1); }
+            }
+            int added = Math.min(WishingHour.counted(given, WishingHour.charge(tier)), before.target() - before.charge());
+            if (added <= 0) return new WishingHour.Update(before, 0, false);
+            try (var statement = db.prepareStatement("UPDATE wishing_players SET n = n + ? WHERE day = ? AND player_id = ?")) {
+                statement.setInt(1, added);
+                statement.setLong(2, day);
+                statement.setString(3, playerId.toString());
+                statement.executeUpdate();
+            }
+            boolean woke = before.charge() + added >= before.target();
+            try (var statement = db.prepareStatement("UPDATE wishing_days SET charge = charge + ?, awake_until = MAX(awake_until, ?) WHERE day = ?")) {
+                statement.setInt(1, added);
+                statement.setLong(2, woke ? now + WishingHour.AWAKE_MILLIS : 0);
+                statement.setLong(3, day);
+                statement.executeUpdate();
+            }
+            return new WishingHour.Update(wishingState(day, now), added, woke);
+        });
+    }
+
+    private void ensureWishingDay(long day) throws SQLException {
+        int yesterday = 0;
+        try (var statement = db.prepareStatement("SELECT COUNT(*) FROM wishing_players WHERE day = ?")) {
+            statement.setLong(1, day - 1);
+            try (var rows = statement.executeQuery()) { if (rows.next()) yesterday = rows.getInt(1); }
+        }
+        try (var statement = db.prepareStatement("INSERT OR IGNORE INTO wishing_days(day, target) VALUES(?, ?)")) {
+            statement.setLong(1, day);
+            statement.setInt(2, WishingHour.targetFor(yesterday));
+            statement.executeUpdate();
+        }
+    }
+
+    private WishingHour.State wishingState(long day, long now) throws SQLException {
+        int target = WishingHour.MIN_TARGET, charge = 0;
+        try (var statement = db.prepareStatement("SELECT target, charge FROM wishing_days WHERE day = ?")) {
+            statement.setLong(1, day);
+            try (var rows = statement.executeQuery()) { if (rows.next()) { target = rows.getInt(1); charge = rows.getInt(2); } }
+        }
+        long until = 0;
+        try (var statement = db.prepareStatement("SELECT COALESCE(MAX(awake_until), 0) FROM wishing_days WHERE awake_until > ?")) {
+            statement.setLong(1, now);
+            try (var rows = statement.executeQuery()) { if (rows.next()) until = rows.getLong(1); }
+        }
+        return new WishingHour.State(day, target, charge, until);
     }
 
     /** The player's altar prizes never confirmed delivered (a crash, or CobbleDollars missing at the time), oldest first. */

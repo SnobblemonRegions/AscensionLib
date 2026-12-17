@@ -25,7 +25,7 @@ import org.slf4j.LoggerFactory;
  *   at the nearest station of that kind within reach had sent the JSON. {@code "slots":"1,3"} stands for those party slots' Pokemon in {@code ids}.
  *   The handlers log their answers.</li>
  *   <li>{@code /ascendteststation <player> rite <tier>} right-clicks that offering stone at the Wishing Shrine within reach;
- *   {@code rite show_<nothing|small|big|jackpot>} plays the show for a made-up result, spending and giving nothing.</li>
+ *   {@code rite show_<nothing|small|big|jackpot>} plays the show for a made-up result, spending and giving nothing; {@code rite show_wake} plays Jirachi's waking show.</li>
  * </ul>
  */
 public final class StationTestCommand {
@@ -80,6 +80,7 @@ public final class StationTestCommand {
     private static int rite(CommandSourceStack source, ServerPlayer player, String tierName) {
         for (var prize : com.cobbleascend.domain.v1.WagerAltar.PrizeClass.values())
             if (tierName.equalsIgnoreCase("show_" + prize.name()) && ShrineRite.preview(player, prize)) return 1;
+        if (tierName.equalsIgnoreCase("show_wake") && ShrineRite.previewWaking(player)) return 1;
         for (var tier : com.cobbleascend.domain.v1.WagerAltar.Tier.values())
             if (tier.name().equalsIgnoreCase(tierName) && ShrineRite.clickNearest(player, tier)) {
                 LoggerFactory.getLogger("AscensionLib/Test").info("Station test: {} clicked the {} stone", player.getGameProfile().getName(), tierName);

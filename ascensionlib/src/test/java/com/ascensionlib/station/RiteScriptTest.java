@@ -70,4 +70,10 @@ class RiteScriptTest {
             assertTrue(line.length() <= 50, line);
         }
     }
+
+    @Test
+    void theWakingShowOutlastsItsComet() {
+        // the comet starts 34 ticks in, flies 36 and bursts 3 later; the show must not end before the burst has been seen
+        assertTrue(RiteScript.WAKING_TICKS >= 34 + 36 + 3 + 10, "the waking show has room for its comet: " + RiteScript.WAKING_TICKS);
+    }
 }
