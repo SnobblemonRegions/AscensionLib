@@ -130,6 +130,7 @@ final class ShrineRite {
             SHOWS.clear();
             DUE.clear();                                                          // still recorded as undelivered: handed over at login
             PENDING.clear();
+            ShrineMotes.stop();
         });
     }
 
@@ -310,7 +311,13 @@ final class ShrineRite {
             say(player, Component.literal(committed.refusal()).withStyle(ChatFormatting.RED));
             return;
         }
-        perform(player, shrine, stone, committed);
+        try {
+            perform(player, shrine, stone, committed);
+        } catch (RuntimeException failure) {                    // the wish is paid and its prizes are booked: only the show is lost
+            LOG.error("The show for {}'s wish could not be drawn; the prizes still arrive", player.getGameProfile().getName(), failure);
+            var broken = SHOWS.remove(shrine.key());
+            if (broken != null) clean(broken);
+        }
     }
 
     /** The first click: what this stone costs, what it can grant, and the odds of each. Nothing is spent. */
@@ -363,6 +370,18 @@ final class ShrineRite {
         show.end = RiteScript.endAt(tags);
         SHOWS.put(shrine.key(), show);
 
+        // the answer is booked before anything is drawn: the wish is already paid for, so if the show cannot be drawn the prizes still arrive on time
+        int reveal = RiteScript.revealAt(tags);
+        String name = player.getGameProfile().getName();
+        String banter = RiteScript.BANTER.get(level.getRandom().nextInt(RiteScript.BANTER.size()));
+        String line = switch (prize) {
+            case NOTHING -> "Jirachi keeps your offering and giggles: \"" + banter + "\"";
+            case SMALL -> "A small wish. You receive " + String.join(", ", committed.prizes()) + ".";
+            case BIG -> "A bright wish! You receive " + String.join(", ", committed.prizes()) + ".";
+            case JACKPOT -> "A great wish!! You receive " + String.join(", ", committed.prizes()) + ".";
+        };
+        DUE.add(new Due(tick + reveal, player.getUUID(), name, line, prize == WagerAltar.PrizeClass.JACKPOT, committed.prizes()));
+
         Vec3 stage = Vec3.atBottomCenterOf(shrine.stage());
         Vec3 from = Vec3.atBottomCenterOf(stone.pos()).add(0, 1.2, 0);
         // the viewer's right, as the stones face: tags read left to right
@@ -399,16 +418,6 @@ final class ShrineRite {
         } else signs(show, stage, right, tags);
 
         // the answer
-        int reveal = RiteScript.revealAt(tags);
-        String name = player.getGameProfile().getName();
-        String banter = RiteScript.BANTER.get(level.getRandom().nextInt(RiteScript.BANTER.size()));
-        String line = switch (prize) {
-            case NOTHING -> "Jirachi keeps your offering and giggles: \"" + banter + "\"";
-            case SMALL -> "A small wish. You receive " + String.join(", ", committed.prizes()) + ".";
-            case BIG -> "A bright wish! You receive " + String.join(", ", committed.prizes()) + ".";
-            case JACKPOT -> "A great wish!! You receive " + String.join(", ", committed.prizes()) + ".";
-        };
-        DUE.add(new Due(tick + reveal, player.getUUID(), name, line, prize == WagerAltar.PrizeClass.JACKPOT, committed.prizes()));
         show.at(reveal, () -> LandmarkProps.cheer(level, shrine.stage()));       // Jirachi smiles at a wish, whatever it brought
         if (statue != null) show.at(show.end - 1, () -> LandmarkProps.rest(level, statue));
         // prizes come up in front of the tags, low enough to leave the symbols showing
@@ -710,6 +719,7 @@ final class ShrineRite {
             }
         }
         DUE.addAll(later);
+        ShrineMotes.step((int) tick);
         if (tick % 10 == 0) glimmer(server);
         if (tick % 20 != 0) return;
         PENDING.values().removeIf(p -> System.nanoTime() - p.asked() > CONFIRM_WITHIN);
@@ -738,6 +748,11 @@ final class ShrineRite {
             var tips = shrine.lights();
             ShrineMotes.aboutShrine(level, Vec3.atBottomCenterOf(stage),
                     tips.isEmpty() ? null : Vec3.atBottomCenterOf(tips.get(level.random.nextInt(tips.size()))));
+            if (!tips.isEmpty() && level.random.nextInt(14) == 0) ShrineMotes.chime(level, Vec3.atBottomCenterOf(tips.get(level.random.nextInt(tips.size()))));
+            if (level.random.nextInt(150) == 0) {                            // about one a minute and a quarter: a star slips down through the skylight
+                var to = Vec3.atBottomCenterOf(stage).add((level.random.nextDouble() * 2 - 1) * 3, 0, (level.random.nextDouble() * 2 - 1) * 3);
+                ShrineMotes.fall(level, Vec3.atBottomCenterOf(shrine.comet()).add((level.random.nextDouble() * 2 - 1) * 4, 0, 0), to, (int) tick);
+            }
         }
     }
 
