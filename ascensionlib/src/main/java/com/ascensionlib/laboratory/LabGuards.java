@@ -10,7 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Laboratory guards: a wild Pokemon that spawns inside a laboratory's pieces is marked with {@link Laboratories#GUARD_TIER} in its persistent
+ * Laboratory guards: a wild Pokemon that spawns inside a laboratory's pieces is marked with its laboratory's {@link Laboratories.Kind#guardTier()} in its persistent
  * data, so it is rated at that tier in a battle, by a Scouter and when caught ({@link ProfileZones#tierOf(com.cobblemon.mod.common.pokemon.Pokemon,
  * net.minecraft.resources.ResourceLocation)}), even after it wanders out. The lab-themed species come from {@code spawn_pool_world/laboratory.json};
  * anything else that happens to spawn inside is a guard too.
@@ -34,8 +34,10 @@ public final class LabGuards {
         if (!(entity.level() instanceof ServerLevel level)) return;
         var pokemon = entity.getPokemon();
         if (pokemon.getOwnerUUID() != null) return;
-        if (!Laboratories.isInside(level, entity.blockPosition())) return;
+        var kind = Laboratories.kindAt(level, entity.blockPosition());
+        if (kind.isEmpty()) return;
         var data = pokemon.getPersistentData();
-        if (data.getInt(ProfileZones.POKEMON_TIER_KEY) < Laboratories.GUARD_TIER) data.putInt(ProfileZones.POKEMON_TIER_KEY, Laboratories.GUARD_TIER);
+        int tier = kind.get().guardTier();
+        if (data.getInt(ProfileZones.POKEMON_TIER_KEY) < tier) data.putInt(ProfileZones.POKEMON_TIER_KEY, tier);
     }
 }

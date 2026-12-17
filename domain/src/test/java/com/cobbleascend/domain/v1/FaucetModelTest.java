@@ -79,6 +79,18 @@ class FaucetModelTest {
             LaboratoryLoot.roll(LaboratoryLoot.Container.TERMINAL, run + "/terminal", p).forEach((m, n) -> pile.merge(m, n, Long::sum));
             return pile;
         }));
+        // The Deep Campus (docs/LABORATORY-DESIGN.md): tools/laboratory_assemble.py laboratory_complex over 200 seeds gave a mean of 15.2 Supply Crates,
+        // 5.3 Specimen Lockers and 1.9 Research Terminals; modelled as 15, 5 and 2. About 175 x 175 blocks, drawn one in 2.8 times as often as an Annex.
+        out.add(new Source("Laboratory Campus (15 crates, 5 lockers, 2 terminals)", (run, p) -> {
+            var pile = new EnumMap<MaterialId, Long>(MaterialId.class);
+            for (int crate = 0; crate < 15; crate++)
+                LaboratoryLoot.roll(LaboratoryLoot.Container.SUPPLY, run + "/supply" + crate, p).forEach((m, n) -> pile.merge(m, n, Long::sum));
+            for (int locker = 0; locker < 5; locker++)
+                LaboratoryLoot.roll(LaboratoryLoot.Container.SPECIMEN, run + "/specimen" + locker, p).forEach((m, n) -> pile.merge(m, n, Long::sum));
+            for (int terminal = 0; terminal < 2; terminal++)
+                LaboratoryLoot.roll(LaboratoryLoot.Container.TERMINAL, run + "/terminal" + terminal, p).forEach((m, n) -> pile.merge(m, n, Long::sum));
+            return pile;
+        }));
         return out;
     }
 

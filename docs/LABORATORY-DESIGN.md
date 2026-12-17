@@ -118,3 +118,28 @@ integration server: `/place structure ascensionlib:laboratory` placed one whole,
 no jigsaw blocks were left and the containers kept their markers. `tools/laboratory_scene.py` + `tools/laboratory_view.html` draw any seed in
 3D without a client. Not yet seen in a real client (light levels and the cave-ins on real terrain).
 
+
+## The Deep Campus (2026-12-17)
+
+The owner asked for "more elaborate, highly detailed, massive abandoned laboratories, and guarded ones with active trainers". Two new structures
+sit beside the common Meridian Annex, which stays as it is. This section covers the first: **the Abandoned Complex, the Meridian Resonance
+Institute Deep Campus** (`ascensionlib:laboratory_complex`). The guarded Security Lab follows in its own change.
+
+- **Where:** rare. `random_spread`, spacing 80, separation 30 chunks, and it keeps 8 chunks clear of an Annex (`exclusion_zone`). It is an
+  underground structure; only a ruined surface pavilion shows. Allowed in the same biomes as the Annex (`has_structure/laboratory_complex`).
+- **Size:** about 175 x 95 x 175 blocks. The pavilion's shaft (a 60-rung ladder) drops to the Concourse, 26 blocks high and 41 across, under a
+  Poke Ball floor, with a mezzanine and a gallery. Four wings leave it in a cross, each in its own colour, as in the Annex: spine corridor
+  (clean, collapsed or flooded), then a junction plaza with two side rooms, then an end hall. A service ladder continues down to the Reactor hall.
+- **Pieces (22 templates):** pavilion, concourse, reactor, three spines, junction, nine side rooms (greenhouse, server hall, dormitory,
+  canteen, medical bay, workshop, archive, containment block, security) and four end halls (hangar, containment hall, grand lab, auditorium),
+  plus two blast-door plugs. Every doorway has a pool fallback to a plug, so no door ever opens into rock.
+- **Loot:** same three containers as the Annex, nothing new. Measured over 200 seeds with `tools/laboratory_assemble.py`: 15.2 Supply Crates,
+  5.3 Specimen Lockers and 1.9 Research Terminals per Campus. Each player gets one claim per container, as before. `FaucetModelTest` has a row
+  for it; about four times the dust of an Annex, a structure about 2.8 times rarer. Provisional: the owner sets reward numbers.
+- **Guards:** wild Pokemon spawn only in the Campus's own pieces, below the surface (`spawn_pool_world/laboratory_complex.json`, 17 machine and
+  ooze species), and are marked tier 4 on spawn. The Annex stays tier 3. `Laboratories.Kind` carries the id and tier of each structure.
+- **Tools:** `tools/lab_kit.py` (shared parts), `tools/laboratory_complex.py` and `tools/laboratory_complex_rooms.py` (the generator and its
+  `--peek <piece>` 3D renders), `tools/laboratory_assemble.py <structure> [seed] [count] [--png plan]` (assembles the structure from the shipped
+  pools like Minecraft's jigsaw placer: overlaps, open doorways, broken ladders, loot counts, a plan PNG). 200 seeds assemble with no failures.
+- **Checked live:** `/place structure ascensionlib:laboratory_complex` on the integration server: 0 jigsaw blocks left, 16 barrels, 8 chests,
+  36 wall signs, the ladder 60 rungs unbroken, a Supply Crate pays once per player.
