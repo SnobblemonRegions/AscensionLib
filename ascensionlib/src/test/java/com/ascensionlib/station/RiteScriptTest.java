@@ -76,4 +76,12 @@ class RiteScriptTest {
         // the comet starts 34 ticks in, flies 36 and bursts 3 later; the show must not end before the burst has been seen
         assertTrue(RiteScript.WAKING_TICKS >= 34 + 36 + 3 + 10, "the waking show has room for its comet: " + RiteScript.WAKING_TICKS);
     }
+
+    @Test
+    void theMeterLineFadesAfterFifteenSeconds() {
+        assertTrue(RiteScript.barShowing(1_000, 1_000));
+        assertTrue(RiteScript.barShowing(1_000, 1_299), "still there just before 15 seconds");
+        assertFalse(RiteScript.barShowing(1_000, 1_300), "gone at 15 seconds");
+        assertFalse(RiteScript.barShowing(1_000, 5_000));
+    }
 }

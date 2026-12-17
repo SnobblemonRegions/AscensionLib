@@ -100,6 +100,10 @@ final class ShrineRite {
     /** The shrines whose wish just woke Jirachi: the waking show follows the wish's show. */
     private static final Set<String> WAKING = new HashSet<>();
     private static long tick;
+    /** Who is reading the meter over their hotbar: which line, and since when. It is shown for {@link RiteScript#BAR_TICKS}, then left to fade. */
+    private record Bar(int kind, long since) {}
+
+    private static final Map<UUID, Bar> BAR = new HashMap<>();
     /** Today's waking meter, read at most once a second, and when. Null where progression is not running. */
     private static WishingHour.State meter;
     private static long meterAt = -1000;
@@ -142,6 +146,7 @@ final class ShrineRite {
             DUE.clear();                                                          // still recorded as undelivered: handed over at login
             PENDING.clear();
             WAKING.clear();
+            BAR.clear();
             meter = null;
             meterAt = -1000;
             ShrineMotes.stop();
@@ -822,9 +827,14 @@ final class ShrineRite {
 
     /** What players near the pool read over their hotbar: the dreams so far, or the hour left. */
     private static void meterBar(MinecraftServer server) {
-        if (ShrineSites.of(server).all().isEmpty()) return;
+        if (ShrineSites.of(server).all().isEmpty()) {
+            BAR.clear();
+            return;
+        }
         boolean awake = awake();
         if (meter == null) return;
+        int kind = awake ? 1 : meter.full() ? 2 : 0;                      // a new kind of line (it woke, it went back to sleep) shows again
+        var near = new HashSet<UUID>();
         Component bar = awake ? Component.literal("\u2726 Jirachi is awake: " + minutesLeft() + " min of doubled bright and great wishes \u2726").withStyle(ChatFormatting.GOLD)
                 : meter.full() ? Component.literal("\u2726 Jirachi sleeps until tomorrow \u2726").withStyle(ChatFormatting.GRAY)
                 : Component.literal("\u2726 Jirachi's dreams " + meter.charge() + " / " + meter.target() + " \u2726").withStyle(ChatFormatting.AQUA);
@@ -832,9 +842,15 @@ final class ShrineRite {
             var level = server.getLevel(shrine.dimension());
             if (level == null || SHOWS.containsKey(shrine.key())) continue;
             var stage = shrine.stage();
-            for (var player : level.players())
-                if (!player.isSpectator() && player.distanceToSqr(stage.getX() + 0.5, stage.getY(), stage.getZ() + 0.5) < 24 * 24) player.displayClientMessage(bar, true);
+            for (var player : level.players()) {
+                if (player.isSpectator() || player.distanceToSqr(stage.getX() + 0.5, stage.getY(), stage.getZ() + 0.5) >= 24 * 24) continue;
+                near.add(player.getUUID());
+                var shown = BAR.get(player.getUUID());
+                if (shown == null || shown.kind() != kind) BAR.put(player.getUUID(), shown = new Bar(kind, tick));
+                if (RiteScript.barShowing(shown.since(), tick)) player.displayClientMessage(bar, true);      // after 15 seconds it is simply not sent again, and fades
+            }
         }
+        BAR.keySet().retainAll(near);                                       // walk away and come back, and it shows again
     }
 
     /**
