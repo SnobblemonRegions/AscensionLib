@@ -1,14 +1,18 @@
 package com.ascensionlib.station;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * The quiet particles of the shrine while nobody's wish is playing: motes circling the floating Jirachi and rising under it, a glimmer on the pool and on
  * the crystal tips. Kept sparse on purpose (a few a second), and vanilla particles, so a client needs nothing for them. They stop for a wish's show, which
- * brings its own.
+ * brings its own. Now and then a crystal chimes, and a star slips down through the skylight into the pool.
  */
 final class ShrineMotes {
     /** Ticks for a mote to go once round the statue, and how far out it circles: just clear of the flaps. */
@@ -17,7 +21,52 @@ final class ShrineMotes {
     /** How far around the tags' place the pool glimmers, in blocks. */
     private static final double POOL = 6;
 
+    /** Ticks a falling star takes from the skylight to the pool. */
+    static final int FLIGHT = 28;
+    /** The pitches a crystal chimes at: a pentatonic run, so any two of them sound well together. */
+    static final float[] PITCHES = {0.84f, 1.0f, 1.122f, 1.26f, 1.498f, 1.682f};
+
+    private record Falling(ServerLevel level, Vec3 from, Vec3 to, int start) {}
+
+    /** The stars in flight now. Only touched on the server thread. */
+    private static final List<Falling> FALLING = new ArrayList<>();
+
     private ShrineMotes() {}
+
+    /** How far along its fall a star is {@code t} ticks in, 0 to 1: it gathers speed, like something dropped. */
+    static double fraction(int t) {
+        double f = Math.max(0, Math.min(1, t / (double) FLIGHT));
+        return f * f;
+    }
+
+    /** A crystal tip chimes, softly. */
+    static void chime(ServerLevel level, Vec3 tip) {
+        level.playSound(null, tip.x, tip.y + 1, tip.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.AMBIENT, 0.45f, PITCHES[level.random.nextInt(PITCHES.length)]);
+    }
+
+    /** A star starts down from {@code from} (in the skylight) to land in the pool at {@code to}. */
+    static void fall(ServerLevel level, Vec3 from, Vec3 to, int now) {
+        FALLING.add(new Falling(level, from, to, now));
+        level.playSound(null, to.x, to.y, to.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.AMBIENT, 0.5f, 1.6f);     // heard from the pool, not from the sky
+    }
+
+    /** Draws the stars in flight; called every tick. */
+    static void step(int now) {
+        for (var it = FALLING.iterator(); it.hasNext(); ) {
+            var star = it.next();
+            int t = now - star.start();
+            var at = star.from().add(star.to().subtract(star.from()).scale(fraction(t)));
+            star.level().sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 2, 0.06, 0.06, 0.06, 0.0);
+            star.level().sendParticles(ParticleTypes.WAX_ON, at.x, at.y + 0.4, at.z, 1, 0.1, 0.2, 0.1, 0.0);
+            if (t < FLIGHT) continue;
+            star.level().sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 14, 0.4, 0.15, 0.4, 0.04);
+            star.level().playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.AMBIENT, 0.6f, 1.9f);
+            it.remove();
+        }
+    }
+
+    /** Forgets the stars in flight (the server is stopping). */
+    static void stop() { FALLING.clear(); }
 
     /** Around a floating statue whose model's floor is {@code floor} above the world; called every {@link Levitation#STEP} ticks. */
     static void aroundStatue(ServerLevel level, Vec3 statue, double floor, int tick) {

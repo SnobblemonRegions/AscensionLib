@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.22.1+fabric (unreleased)
+
+### Added
+- **The star cavern sounds and moves.** Every so often a crystal chimes, one of six notes that always agree with each other, and now and then a star slips down through the skylight and lands in the pool with a sparkle and a high chime. They happen between wishes, near the shrine only.
+
+### Fixed
+- **A wish always pays out.** The prizes are now booked before the show is drawn, so if the show ever failed to draw, the wish still paid out on time.
+
 ## 1.22.0+fabric (2026-12-16)
 
 ### Added
