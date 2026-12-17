@@ -1,8 +1,11 @@
 # Changelog
 
-## 1.22.1+fabric (unreleased)
+## 1.23.0+fabric (unreleased)
 
 ### Added
+- **Jirachi wakes.** Every wish at the shrine, won or lost, adds to one server-wide meter for the UTC day: a Bronze wish adds 1, a Silver 3, a Gold 8, and one trainer adds at most 12 a day, so it takes company to fill it. The meter's target is 6 for each trainer who wished yesterday (never under 30).
+  When it fills, Jirachi wakes for an hour and says so to everyone: the six crystals light one after another, a comet falls through the skylight, and for the hour every wish at the shrine is twice as likely to be a bright or a great one (Great 0.2% to 0.4%, Bright 4% to 8%; the small wish and every prize stay as they are).
+  It wakes at most once a day. The meter shows over your hotbar near the pool and in the stone's text, a trainer who logs in during the hour is told, and while Jirachi is awake the cavern shines, chimes and drops stars more often.
 - **The star cavern sounds and moves.** Every so often a crystal chimes, one of six notes that always agree with each other, and now and then a star slips down through the skylight and lands in the pool with a sparkle and a high chime. They happen between wishes, near the shrine only.
 
 ### Fixed

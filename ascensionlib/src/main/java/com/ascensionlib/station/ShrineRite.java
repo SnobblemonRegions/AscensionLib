@@ -5,6 +5,7 @@ import com.ascensionlib.net.RateLimit;
 import com.ascensionlib.wallet.ItemModelOverrides;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.WagerAltar;
+import com.cobbleascend.domain.v1.WishingHour;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -74,7 +75,7 @@ final class ShrineRite {
 
     private record Pending(BlockPos stone, long asked, long revision) {}
 
-    private record Due(long tick, UUID player, String name, String line, boolean jackpot, List<String> prizes) {}
+    private record Due(long tick, UUID player, String name, String line, boolean jackpot, boolean woke, List<String> prizes) {}
 
     /** A running show: what happens at which tick after {@code from}, and the temporary entities it made. */
     private static final class Show {
@@ -96,7 +97,12 @@ final class ShrineRite {
     private static final Map<String, Show> SHOWS = new LinkedHashMap<>();
     private static final List<Due> DUE = new ArrayList<>();
     private static final Set<UUID> LIVE = new HashSet<>();
+    /** The shrines whose wish just woke Jirachi: the waking show follows the wish's show. */
+    private static final Set<String> WAKING = new HashSet<>();
     private static long tick;
+    /** Today's waking meter, read at most once a second, and when. Null where progression is not running. */
+    private static WishingHour.State meter;
+    private static long meterAt = -1000;
 
     private ShrineRite() {}
 
@@ -115,6 +121,11 @@ final class ShrineRite {
             if (found != null) forget(level, found.shrine());
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PENDING.remove(handler.getPlayer().getUUID()));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            if (!awake() || ShrineSites.of(server).all().isEmpty()) return;
+            handler.getPlayer().sendSystemMessage(Component.literal("[Wishing Shrine] ").withStyle(ChatFormatting.GOLD)
+                    .append(Component.literal("Jirachi is awake (" + minutesLeft() + " min left): bright and great wishes are twice as likely.").withStyle(ChatFormatting.YELLOW)));
+        });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (!(entity instanceof Display)) return;
             if (entity.getTags().contains(SHOW_TAG) && !LIVE.contains(entity.getUUID())) level.getServer().execute(entity::discard);
@@ -130,6 +141,9 @@ final class ShrineRite {
             SHOWS.clear();
             DUE.clear();                                                          // still recorded as undelivered: handed over at login
             PENDING.clear();
+            WAKING.clear();
+            meter = null;
+            meterAt = -1000;
             ShrineMotes.stop();
         });
     }
@@ -172,10 +186,21 @@ final class ShrineRite {
                     if (outcome.prizeClass() != wanted) continue;
                     var prizes = new ArrayList<String>();
                     for (var prize : outcome.prizes()) prizes.add(AltarWeb.describe(prize));
-                    perform(player, shrine, stone, new AltarWeb.Committed(null, outcome, List.copyOf(prizes)));
+                    perform(player, shrine, stone, new AltarWeb.Committed(null, outcome, List.copyOf(prizes)), false);
                     return true;
                 }
             }
+        }
+        return false;
+    }
+
+    /** Test seam: Jirachi's waking show at the nearest shrine within reach. Nothing is charged or announced. */
+    static boolean previewWaking(ServerPlayer player) {
+        for (var shrine : ShrineSites.of(player.getServer()).all()) {
+            if (!shrine.dimension().equals(player.level().dimension()) || SHOWS.containsKey(shrine.key())) continue;
+            if (!player.blockPosition().closerThan(shrine.stage(), 48)) continue;
+            awaken(player.getServer(), shrine.key());
+            return true;
         }
         return false;
     }
@@ -300,8 +325,9 @@ final class ShrineRite {
         }
         PENDING.remove(player.getUUID());
         AltarWeb.Committed committed;
+        boolean awake = awakeFresh();
         try {
-            committed = AltarWeb.commit(player, stone.tier(), pending.revision());
+            committed = AltarWeb.commit(player, stone.tier(), pending.revision(), awake);
         } catch (RuntimeException failure) {
             LOG.error("A wish for {} failed", player.getGameProfile().getName(), failure);
             say(player, Component.literal("The stars flickered. Nothing was offered; try again.").withStyle(ChatFormatting.RED));
@@ -311,9 +337,19 @@ final class ShrineRite {
             say(player, Component.literal(committed.refusal()).withStyle(ChatFormatting.RED));
             return;
         }
+        boolean woke = false;
+        try {                                                     // the wish charges Jirachi's meter; a failure here must not touch the wish itself
+            var update = store.chargeWishingHour(player.getUUID(), stone.tier());
+            meter = update.state();
+            meterAt = tick;
+            woke = update.woke();
+        } catch (RuntimeException failure) {
+            LOG.error("Charging Jirachi's meter for {} failed", player.getGameProfile().getName(), failure);
+        }
         try {
-            perform(player, shrine, stone, committed);
+            perform(player, shrine, stone, committed, woke);
         } catch (RuntimeException failure) {                    // the wish is paid and its prizes are booked: only the show is lost
+            WAKING.remove(shrine.key());
             LOG.error("The show for {}'s wish could not be drawn; the prizes still arrive", player.getGameProfile().getName(), failure);
             var broken = SHOWS.remove(shrine.key());
             if (broken != null) clean(broken);
@@ -334,11 +370,13 @@ final class ShrineRite {
         }
         say(player, Component.literal(title(tier) + ": " + cost(tier)).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(tierColour(tier))).withBold(true)));
         say(player, Component.literal("You hold " + String.join(" and ", held) + ".").withStyle(ChatFormatting.GRAY));
-        odds(player, tier, WagerAltar.PrizeClass.JACKPOT, "★ Great wish", WagerAltar.JACKPOT_PERMILLE, cd, ChatFormatting.GOLD);
-        odds(player, tier, WagerAltar.PrizeClass.BIG, "☄ Bright wish", WagerAltar.BIG_PERMILLE, cd, ChatFormatting.AQUA);
+        boolean awake = awakeFresh();
+        odds(player, tier, WagerAltar.PrizeClass.JACKPOT, "★ Great wish", WagerAltar.jackpotPermille(awake), cd, ChatFormatting.GOLD);
+        odds(player, tier, WagerAltar.PrizeClass.BIG, "☄ Bright wish", WagerAltar.bigPermille(awake), cd, ChatFormatting.AQUA);
         odds(player, tier, WagerAltar.PrizeClass.SMALL, "☾ Small wish", WagerAltar.SMALL_PERMILLE, cd, ChatFormatting.BLUE);
-        int none = 1000 - WagerAltar.JACKPOT_PERMILLE - WagerAltar.BIG_PERMILLE - WagerAltar.SMALL_PERMILLE;
+        int none = 1000 - WagerAltar.jackpotPermille(awake) - WagerAltar.bigPermille(awake) - WagerAltar.SMALL_PERMILLE;
         say(player, Component.literal("No wish " + percent(none) + ": the stars keep your offering.").withStyle(ChatFormatting.DARK_GRAY));
+        say(player, meterLine());
         if (!missing.isEmpty()) {
             PENDING.remove(player.getUUID());
             say(player, Component.literal("You need " + String.join(" and ", missing) + " more.").withStyle(ChatFormatting.RED));
@@ -361,7 +399,7 @@ final class ShrineRite {
 
     // ---- the show ------------------------------------------------------------------------------------------------------------------------------
 
-    private static void perform(ServerPlayer player, ShrineSites.Shrine shrine, ShrineSites.Stone stone, AltarWeb.Committed committed) {
+    private static void perform(ServerPlayer player, ShrineSites.Shrine shrine, ShrineSites.Stone stone, AltarWeb.Committed committed, boolean woke) {
         var level = player.serverLevel();
         var outcome = committed.outcome();
         var prize = outcome.prizeClass();
@@ -380,7 +418,8 @@ final class ShrineRite {
             case BIG -> "A bright wish! You receive " + String.join(", ", committed.prizes()) + ".";
             case JACKPOT -> "A great wish!! You receive " + String.join(", ", committed.prizes()) + ".";
         };
-        DUE.add(new Due(tick + reveal, player.getUUID(), name, line, prize == WagerAltar.PrizeClass.JACKPOT, committed.prizes()));
+        DUE.add(new Due(tick + reveal, player.getUUID(), name, line, prize == WagerAltar.PrizeClass.JACKPOT, woke, committed.prizes()));
+        if (woke) WAKING.add(shrine.key());
 
         Vec3 stage = Vec3.atBottomCenterOf(shrine.stage());
         Vec3 from = Vec3.atBottomCenterOf(stone.pos()).add(0, 1.2, 0);
@@ -693,8 +732,10 @@ final class ShrineRite {
 
     private static void onTick(MinecraftServer server) {
         tick++;
+        var woken = new ArrayList<String>();
         for (var it = SHOWS.entrySet().iterator(); it.hasNext(); ) {
-            var show = it.next().getValue();
+            var entry = it.next();
+            var show = entry.getValue();
             int now = (int) (tick - show.from);
             try {
                 while (!show.steps.isEmpty() && show.steps.firstKey() <= now) show.steps.pollFirstEntry().getValue().forEach(Runnable::run);
@@ -705,15 +746,17 @@ final class ShrineRite {
             if (now >= show.end) {
                 clean(show);
                 it.remove();
+                if (WAKING.remove(entry.getKey())) woken.add(entry.getKey());
             }
         }
+        for (var key : woken) awaken(server, key);
         var later = new ArrayList<Due>();
         for (var it = DUE.iterator(); it.hasNext(); ) {
             var due = it.next();
             if (due.tick() > tick) continue;
             it.remove();
             try {
-                if (!answer(server, due)) later.add(new Due(tick + 40, due.player(), due.name(), due.line(), false, due.prizes()));
+                if (!answer(server, due)) later.add(new Due(tick + 40, due.player(), due.name(), due.line(), false, false, due.prizes()));
             } catch (RuntimeException failure) {
                 LOG.error("Handing over {}'s wish failed; it is delivered at the next login", due.name(), failure);
             }
@@ -722,6 +765,7 @@ final class ShrineRite {
         ShrineMotes.step((int) tick);
         if (tick % 10 == 0) glimmer(server);
         if (tick % 20 != 0) return;
+        meterBar(server);
         PENDING.values().removeIf(p -> System.nanoTime() - p.asked() > CONFIRM_WITHIN);
         for (var shrine : ShrineSites.of(server).all()) {
             var level = server.getLevel(shrine.dimension());
@@ -738,6 +782,93 @@ final class ShrineRite {
         }
     }
 
+    // ---- Jirachi's waking ---------------------------------------------------------------------------------------------------------------------
+
+    private static void refresh() {
+        meterAt = tick;
+        try {
+            var store = AscensionApi.store().orElse(null);
+            meter = store == null ? null : store.wishingHour();
+        } catch (RuntimeException failure) {
+            meter = null;
+        }
+    }
+
+    /** Whether Jirachi is awake, from a meter read at most a second ago. */
+    private static boolean awake() {
+        if (tick - meterAt >= 20) refresh();
+        return meter != null && meter.awake(System.currentTimeMillis());
+    }
+
+    /** Whether Jirachi is awake, from a meter read now: for a wish that is about to be paid. */
+    private static boolean awakeFresh() {
+        refresh();
+        return meter != null && meter.awake(System.currentTimeMillis());
+    }
+
+    private static long minutesLeft() {
+        return meter == null ? 0 : Math.max(1, (meter.awakeUntilMillis() - System.currentTimeMillis() + 59_999) / 60_000);
+    }
+
+    /** The meter as one chat line: the dreams so far, or how long Jirachi stays awake, or that it has gone back to sleep for the day. */
+    private static Component meterLine() {
+        if (meter == null) return Component.empty();
+        if (meter.awake(System.currentTimeMillis()))
+            return Component.literal("Jirachi is awake (" + minutesLeft() + " min left): great and bright wishes are twice as likely.").withStyle(ChatFormatting.GOLD);
+        if (meter.full()) return Component.literal("Jirachi has gone back to sleep. Its dreams fill again tomorrow.").withStyle(ChatFormatting.GRAY);
+        return Component.literal("Jirachi's dreams: " + meter.charge() + " of " + meter.target() + ". Every wish adds to them, and when they are full it wakes for an hour.")
+                .withStyle(ChatFormatting.AQUA);
+    }
+
+    /** What players near the pool read over their hotbar: the dreams so far, or the hour left. */
+    private static void meterBar(MinecraftServer server) {
+        if (ShrineSites.of(server).all().isEmpty()) return;
+        boolean awake = awake();
+        if (meter == null) return;
+        Component bar = awake ? Component.literal("\u2726 Jirachi is awake: " + minutesLeft() + " min of doubled bright and great wishes \u2726").withStyle(ChatFormatting.GOLD)
+                : meter.full() ? Component.literal("\u2726 Jirachi sleeps until tomorrow \u2726").withStyle(ChatFormatting.GRAY)
+                : Component.literal("\u2726 Jirachi's dreams " + meter.charge() + " / " + meter.target() + " \u2726").withStyle(ChatFormatting.AQUA);
+        for (var shrine : ShrineSites.of(server).all()) {
+            var level = server.getLevel(shrine.dimension());
+            if (level == null || SHOWS.containsKey(shrine.key())) continue;
+            var stage = shrine.stage();
+            for (var player : level.players())
+                if (!player.isSpectator() && player.distanceToSqr(stage.getX() + 0.5, stage.getY(), stage.getZ() + 0.5) < 24 * 24) player.displayClientMessage(bar, true);
+        }
+    }
+
+    /**
+     * The wish that filled the meter has had its show: the six crystals light one after another, a comet falls through the skylight and Jirachi smiles. The
+     * hour itself is already running in the store; this is only what it looks like.
+     */
+    private static void awaken(MinecraftServer server, String key) {
+        for (var shrine : ShrineSites.of(server).all()) {
+            if (!shrine.key().equals(key)) continue;
+            var level = server.getLevel(shrine.dimension());
+            if (level == null || SHOWS.containsKey(key)) return;
+            var show = new Show(tick, level);
+            show.end = RiteScript.WAKING_TICKS;
+            SHOWS.put(key, show);
+            Vec3 stage = Vec3.atBottomCenterOf(shrine.stage());
+            show.at(0, () -> {
+                LandmarkProps.cheer(level, shrine.stage());
+                sound(level, stage, SoundEvents.BEACON_POWER_SELECT, 2f, 1.4f);
+            });
+            for (int i = 0; i < shrine.lights().size(); i++) {
+                var at = Vec3.atBottomCenterOf(shrine.lights().get(i)).add(0, 1.3, 0);
+                float pitch = 0.7f + 0.13f * i;
+                show.at(6 + 5 * i, () -> {
+                    item(show, at, "minecraft:nether_star", 0, 1.1f);
+                    level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 18, 0.3, 0.3, 0.3, 0.04);
+                    sound(level, at, SoundEvents.AMETHYST_BLOCK_CHIME, 2f, pitch);
+                });
+            }
+            comet(show, Vec3.atBottomCenterOf(shrine.comet()), stage, 34);
+            show.at(78, () -> sound(level, stage, SoundEvents.BEACON_ACTIVATE, 2.5f, 1.2f));
+            return;
+        }
+    }
+
     /** The pool and crystals of every shrine with a player in it, between wishes. */
     private static void glimmer(MinecraftServer server) {
         for (var shrine : ShrineSites.of(server).all()) {
@@ -746,10 +877,15 @@ final class ShrineRite {
             if (level == null || SHOWS.containsKey(shrine.key()) || !level.isLoaded(stage)
                     || level.getNearestPlayer(stage.getX(), stage.getY(), stage.getZ(), 48, false) == null) continue;
             var tips = shrine.lights();
+            boolean awake = awake();                                          // awake, the cavern shines, chimes and drops stars more often
             ShrineMotes.aboutShrine(level, Vec3.atBottomCenterOf(stage),
                     tips.isEmpty() ? null : Vec3.atBottomCenterOf(tips.get(level.random.nextInt(tips.size()))));
-            if (!tips.isEmpty() && level.random.nextInt(14) == 0) ShrineMotes.chime(level, Vec3.atBottomCenterOf(tips.get(level.random.nextInt(tips.size()))));
-            if (level.random.nextInt(150) == 0) {                            // about one a minute and a quarter: a star slips down through the skylight
+            if (awake) {
+                ShrineMotes.awakeColumns(level, tips.stream().map(Vec3::atBottomCenterOf).toList());
+                if (tick % 200 == 0) LandmarkProps.cheer(level, stage);       // it keeps smiling while it is awake
+            }
+            if (!tips.isEmpty() && level.random.nextInt(awake ? 5 : 14) == 0) ShrineMotes.chime(level, Vec3.atBottomCenterOf(tips.get(level.random.nextInt(tips.size()))));
+            if (level.random.nextInt(awake ? 40 : 150) == 0) {                            // about one a minute and a quarter: a star slips down through the skylight
                 var to = Vec3.atBottomCenterOf(stage).add((level.random.nextDouble() * 2 - 1) * 3, 0, (level.random.nextDouble() * 2 - 1) * 3);
                 ShrineMotes.fall(level, Vec3.atBottomCenterOf(shrine.comet()).add((level.random.nextDouble() * 2 - 1) * 4, 0, 0), to, (int) tick);
             }
@@ -763,6 +899,8 @@ final class ShrineRite {
     private static boolean answer(MinecraftServer server, Due due) {
         if (due.jackpot()) server.getPlayerList().broadcastSystemMessage(Component.literal("[Wishing Shrine] ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(due.name() + " was granted a great wish: " + String.join(", ", due.prizes()) + "!").withStyle(ChatFormatting.YELLOW)), false);
+        if (due.woke()) server.getPlayerList().broadcastSystemMessage(Component.literal("[Wishing Shrine] ").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal("Jirachi has woken! For the next hour every wish at the shrine is twice as likely to be bright or great.").withStyle(ChatFormatting.YELLOW)), false);
         var player = server.getPlayerList().getPlayer(due.player());
         if (player == null) return true;
         if (!player.isAlive()) return false;

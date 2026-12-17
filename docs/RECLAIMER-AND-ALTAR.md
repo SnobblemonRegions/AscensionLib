@@ -189,7 +189,7 @@ only at their designated places, not by crafting and placing them anywhere.
 
 ## The wish at the shrine (2026-12-16)
 
-Owner decisions: at the shrine the in-world ritual replaces the page; every wish plays the full show (no skipping); Jirachi's waking (a server-wide charge) is left for later.
+Owner decisions: at the shrine the in-world ritual replaces the page; every wish plays the full show (no skipping); Jirachi's waking (a server-wide charge) came next, see below.
 
 - **Stones.** A barrier block dressed in block displays, with a label naming the tier and its cost. The first right-click lists the cost, what the player holds, each prize group and its odds; a second click
   on the same stone makes the wish. It counts only after 1 second (real time, so lag cannot shorten it) and within 15 seconds. A player who cannot pay is told what is missing.
@@ -213,3 +213,14 @@ Owner decisions: at the shrine the in-world ritual replaces the page; every wish
   clearing or breaking a stone's barrier takes the whole shrine's stones out of use.
 - **Test commands** (only with `-Dascensionlib.testResearch=true`): `/ascendteststation <player> rite <bronze|silver|gold>` clicks a stone; `rite show_<nothing|small|big|jackpot>` plays a result's show,
   spending and giving nothing.
+
+## Jirachi's waking: the Wishing Hour (owner decisions 2026-12-16)
+
+Every wish at the shrine adds to one server-wide meter, and when the meter fills Jirachi wakes for an hour in which bright and great wishes are twice as likely. Owner picks: the reward is a "Wishing Hour" (not a server blessing, a prize drop or a show alone), and every wish charges it (not only lost ones, not a dust bowl).
+
+- **Rules** are pure in `domain/v1/WishingHour`: a Bronze wish charges 1, Silver 3, Gold 8; one trainer adds at most 12 a UTC day; the target is 6 per trainer who wished the day before, between 30 and 240; the meter resets with the UTC day; Jirachi wakes at most once a day, for one hour from the wish that fills it (a waking late in the day runs past midnight); wishes made while it is awake do not charge it. Great goes from 0.2% to 0.4% and Bright from 4% to 8% (`WagerAltar.jackpotPermille/bigPermille(awake)`); the lost wishes give up that share, the small wish keeps its 30%, and the prizes inside each class are unchanged.
+- **Store** (`ProgressionStore.wishingHour()`, `chargeWishingHour(player, tier)`): tables `wishing_days` (day, target, charge, awake_until) and `wishing_players` (day, player, n), created like `altar_plays` with no version bump. The charge is one transaction and `woke` is true for exactly one wish, so one caller announces it. A wisher is recorded even when nothing is added (capped, or awake), so tomorrow's target counts everyone who wished.
+- **The roll**: `playAltar(..., awake)` and `altarOutcome(..., awake)` roll with the boosted classes; `awake` is part of the request key, so a repeat of the same operation rolls the same way. `ShrineRite.click` reads the meter fresh just before it commits. The Wager Altar page (`AltarWeb.play`) is unchanged: no boost, no charge.
+- **What players see**: the stone's text ends with the meter ("Jirachi's dreams: 23 of 60...", the hour left, or "gone back to sleep"), and its odds lines show the doubled chances; players within 24 blocks of the pool read the meter over their hotbar once a second (not during a show); a login during the hour is told how long is left. The wish that fills the meter plays its own show, then `awaken`: the six crystals light one after another, a comet falls from the skylight and Jirachi smiles (`RiteScript.WAKING_TICKS`). The announcement goes to the whole server with the wish's prize message. While awake, the cavern's chimes come every few seconds, a star falls about every 20 seconds, a mote rises from every crystal tip and Jirachi's smile is kept up.
+- **Failure behaviour**: a failed charge is logged and the wish goes on; the broadcast is part of the booked delivery, so it does not depend on the show being drawn; if a show cannot be drawn the pending waking show is dropped.
+- **Test commands**: `rite show_wake` plays the waking show only. Bot checks (outside the repo, `trade-bots/`): `waking-check.mjs` (fresh trainers fill the meter, then the announcement, odds, login notice and hotbar are checked), `wake-show-check.mjs`.

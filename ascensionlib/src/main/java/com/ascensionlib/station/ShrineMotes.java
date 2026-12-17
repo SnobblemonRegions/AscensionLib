@@ -65,6 +65,11 @@ final class ShrineMotes {
         }
     }
 
+    /** While Jirachi is awake every crystal tip sends a mote of light up; called twice a second with the tips. */
+    static void awakeColumns(ServerLevel level, java.util.List<Vec3> tips) {
+        for (var tip : tips) one(level, ParticleTypes.END_ROD, tip.x + spread(level, 0.4), tip.y + 0.5, tip.z + spread(level, 0.4), 1, 0.06);
+    }
+
     /** Forgets the stars in flight (the server is stopping). */
     static void stop() { FALLING.clear(); }
 
