@@ -91,6 +91,17 @@ class FaucetModelTest {
                 LaboratoryLoot.roll(LaboratoryLoot.Container.TERMINAL, run + "/terminal" + terminal, p).forEach((m, n) -> pile.merge(m, n, Long::sum));
             return pile;
         }));
+        // The Guarded Security Lab (docs/LABORATORY-DESIGN.md): the supply crates and terminal are free to anyone who gets in; the three vault lockers only to a
+        // player who beat the Head of Security. Modelled as a player who did (the best case). Provisional, owner to set.
+        out.add(new Source("Guarded Lab, head beaten (4 crates, terminal, 3 vault lockers)", (run, p) -> {
+            var pile = new EnumMap<MaterialId, Long>(MaterialId.class);
+            for (int crate = 0; crate < 4; crate++)
+                LaboratoryLoot.roll(LaboratoryLoot.Container.SUPPLY, run + "/gsupply" + crate, p).forEach((m, n) -> pile.merge(m, n, Long::sum));
+            LaboratoryLoot.roll(LaboratoryLoot.Container.TERMINAL, run + "/gterminal", p).forEach((m, n) -> pile.merge(m, n, Long::sum));
+            for (int locker = 0; locker < 3; locker++)
+                LaboratoryLoot.roll(LaboratoryLoot.Container.VAULT, run + "/vault" + locker, p).forEach((m, n) -> pile.merge(m, n, Long::sum));
+            return pile;
+        }));
         return out;
     }
 
@@ -118,7 +129,7 @@ class FaucetModelTest {
         // Design rules the owner approved: Cores come only from the Tower, and a Tower completion out-earns a Dungeon run and a Trial of the same depth.
         double towerDust = means.get("Tower floor 10 completion, 0 cards").get(MaterialId.RESONANCE_DUST);
         for (var entry : means.entrySet()) {
-            if (entry.getKey().startsWith("Dungeon") || entry.getKey().startsWith("Trial") || entry.getKey().startsWith("Laboratory")) {
+            if (entry.getKey().startsWith("Dungeon") || entry.getKey().startsWith("Trial") || entry.getKey().startsWith("Laboratory") || entry.getKey().startsWith("Guarded Lab")) {
                 assertEquals(0.0, entry.getValue().getOrDefault(MaterialId.ASCENSION_CORE, 0.0), 0.0, entry.getKey() + " pays no Core");
                 assertTrue(entry.getValue().getOrDefault(MaterialId.RESONANCE_DUST, 0.0) < towerDust * 1.0 + 1e-9 || entry.getKey().contains("tier 10"),
                         entry.getKey() + " should not out-earn a Tower completion in dust");

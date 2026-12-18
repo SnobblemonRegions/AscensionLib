@@ -4,12 +4,14 @@
 
 ### Added
 - **The Deep Campus.** A new, rare underground laboratory: a ruined surface pavilion, then a 60-rung ladder down into the Meridian Resonance Institute's Deep Campus, about 175 blocks across. A grand concourse with a Poke Ball floor, a mezzanine and a gallery opens onto four wings, each in its own colour. Down the corridors are greenhouses, server halls, dormitories, a canteen, a medical bay, workshops, archives, a containment block, hangars, an auditorium and the Reactor hall below. It holds about fifteen Supply Crates, five Specimen Lockers and two Research Terminals, each of which you can search once. Its wild guards are tier 4. Only newly generated terrain gets one, and the common Annex is unchanged.
+- **The Security Lab.** A new, uncommon underground laboratory held by trainers: a fenced yard with a guard booth, a shaft down to an atrium, then a barracks, an armory and a command centre, with a vault behind it. Fourteen security trainers (guards, lieutenants and the Head of Security, Hale) stand watch or walk short patrols. A trainer who sees you shouts, walks up and challenges you to a battle, tier 4. They pay nothing. Beat the Head of Security once and the lab's three vault lockers open to you for good: each pays once with Resonance Dust, Facets, sometimes a Unique Fragment or an Ascension Sigil, never a Core.
 - **Jirachi wakes.** Every wish at the shrine, won or lost, adds to one server-wide meter for the UTC day: a Bronze wish adds 1, a Silver 3, a Gold 8, and one trainer adds at most 12 a day, so it takes company to fill it. The meter's target is 6 for each trainer who wished yesterday (never under 30).
   When it fills, Jirachi wakes for an hour and says so to everyone: the six crystals light one after another, a comet falls through the skylight, and for the hour every wish at the shrine is twice as likely to be a bright or a great one (Great 0.2% to 0.4%, Bright 4% to 8%; the small wish and every prize stay as they are).
   It wakes at most once a day. The meter shows over your hotbar for fifteen seconds when you walk up to the pool, and in the stone's text, a trainer who logs in during the hour is told, and while Jirachi is awake the cavern shines, chimes and drops stars more often.
 - **The star cavern sounds and moves.** Every so often a crystal chimes, one of six notes that always agree with each other, and now and then a star slips down through the skylight and lands in the pool with a sparkle and a high chime. They happen between wishes, near the shrine only.
 
 ### Fixed
+- **NPC trainers' Pokemon now fight with ascension effects.** Rating an NPC's party Pokemon was refused because they report the NPC as their owner, so every trainer battle started without effects.
 - **A wish always pays out.** The prizes are now booked before the show is drawn, so if the show ever failed to draw, the wish still paid out on time.
 
 ## 1.22.0+fabric (2026-12-16)

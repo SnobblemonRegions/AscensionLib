@@ -23,7 +23,9 @@ public final class LaboratoryLoot {
         /** A chest in a containment room. */
         SPECIMEN("specimen", "Specimen Locker", 10, 24),
         /** The chest at the core lab's research terminal: one per laboratory. */
-        TERMINAL("terminal", "Research Terminal", 25, 50);
+        TERMINAL("terminal", "Research Terminal", 25, 50),
+        /** A locker in a guarded laboratory's vault: only a player who has beaten that laboratory's Head of Security may search it (docs/LABORATORY-DESIGN.md). */
+        VAULT("vault", "Vault Locker", 40, 80);
 
         private final String id;
         private final String displayName;
@@ -55,6 +57,9 @@ public final class LaboratoryLoot {
     public static final int TERMINAL_SECOND_FACET_PERCENT = 50;
     public static final int TERMINAL_FRAGMENT_PERCENT = 12;
     public static final int TERMINAL_SIGIL_PERCENT = 3;
+    public static final int VAULT_THIRD_FACET_PERCENT = 50;
+    public static final int VAULT_FRAGMENT_PERCENT = 30;
+    public static final int VAULT_SIGIL_PERCENT = 8;
 
     /**
      * @param container    which kind of container
@@ -78,6 +83,11 @@ public final class LaboratoryLoot {
                 result.put(MaterialId.FACET, random.nextInt(100) < TERMINAL_SECOND_FACET_PERCENT ? 2L : 1L);
                 if (random.nextInt(100) < TERMINAL_FRAGMENT_PERCENT) result.put(MaterialId.UNIQUE_FRAGMENT, 1L);
                 if (random.nextInt(100) < TERMINAL_SIGIL_PERCENT) result.put(MaterialId.ASCENSION_SIGIL, 1L);
+            }
+            case VAULT -> {
+                result.put(MaterialId.FACET, random.nextInt(100) < VAULT_THIRD_FACET_PERCENT ? 3L : 2L);
+                if (random.nextInt(100) < VAULT_FRAGMENT_PERCENT) result.put(MaterialId.UNIQUE_FRAGMENT, 1L);
+                if (random.nextInt(100) < VAULT_SIGIL_PERCENT) result.put(MaterialId.ASCENSION_SIGIL, 1L);
             }
         }
         return Collections.unmodifiableMap(result);

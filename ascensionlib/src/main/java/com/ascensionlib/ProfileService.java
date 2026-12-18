@@ -302,6 +302,15 @@ public final class ProfileService {
     }
 
     /**
+     * The rating an opponent's Pokemon fights with in a battle: a wild Pokemon's, or an NPC trainer's (whose party Pokemon report the NPC as their
+     * owner, so {@link #previewWild} would refuse them). The rating only reads the Pokemon's uuid, types and level, so it is the same for a given
+     * Pokemon every time. Never for a player's own Pokemon: those have stored profiles.
+     */
+    public RankedProgression.WildRating previewOpponent(Pokemon opponent, int tier) {
+        return progression.rateWild(store.wildSecret(), opponent.getUuid(), typesOf(opponent), Math.max(1, opponent.getLevel()), Math.max(1, tier));
+    }
+
+    /**
      * Brings one Pokemon in line with the store: imports prototype data, rewrites a stale projection and
      * catches up level milestones. Returns the canonical profile, or empty when there is none (or quarantined).
      */

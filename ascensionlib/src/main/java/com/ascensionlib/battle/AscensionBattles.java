@@ -55,6 +55,8 @@ public final class AscensionBattles {
                     int tier = backed.getEntity() instanceof com.cobblemon.mod.common.entity.pokemon.PokemonEntity wildEntity
                             ? ProfileZones.tierOf(wildEntity.getPokemon(), backed.getEntity().level().dimension().location())
                             : ProfileZones.tierOf(backed.getEntity().level().dimension().location());
+                    // A laboratory's trainers carry their own tier (the Security Annex), rated at least that high wherever they stand.
+                    tier = Math.max(tier, com.ascensionlib.laboratory.GarrisonRuntime.tierOf(backed.getEntity()));
                     if (tier >= 1) {
                         profileZone = true;
                         zoneTier = Math.max(zoneTier, tier);
@@ -80,7 +82,7 @@ public final class AscensionBattles {
             Map<String, List<BattleFx.Effect>> plan = BattleFxPlanner.plan(actors, battle.isPvP(), raid, profileZone, armed,
                     pokemonId -> ownedByUuid.containsKey(pokemonId) ? service.get().snapshot(ownedByUuid.get(pokemonId)) : service.get().snapshot(pokemonId),
                     pokemonId -> Optional.ofNullable(wildByUuid.get(pokemonId)).map(wild -> {
-                        var rating = service.get().previewWild(wild, tierForWild);
+                        var rating = service.get().previewOpponent(wild, tierForWild);
                         return new CombatSnapshot(CombatSnapshot.Source.ENEMY, pokemonId.toString(), rating.rarity(),
                                 rules.catalogVersion(), rating.slots(), null);
                     }));

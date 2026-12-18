@@ -33,7 +33,7 @@ public final class AscensionCombatFx {
         if (p.isPlayerOwned()) {
             snapshot = service.get().snapshot(p);
         } else {
-            var rating = service.get().previewWild(p, Math.max(1, Math.min(10, tier)));
+            var rating = service.get().previewOpponent(p, Math.max(1, Math.min(10, tier)));
             snapshot = Optional.of(new CombatSnapshot(CombatSnapshot.Source.ENEMY, p.getUuid().toString(), rating.rarity(),
                     service.get().rules().catalogVersion(), rating.slots(), null));
         }
