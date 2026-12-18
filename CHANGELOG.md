@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4.1+fabric (2026-12-18)
+
+### Fixed
+- Battle messages from traits and Yuletide powers show as plain gold text instead of raw red code.
+- The auction guard no longer writes a new backup file again and again for a listing it cannot remove.
+
 ## 1.1.4+fabric (2026-12-05)
 
 ### New
