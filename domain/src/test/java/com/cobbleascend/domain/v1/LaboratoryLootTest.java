@@ -57,6 +57,32 @@ class LaboratoryLootTest {
         assertEquals(LaboratoryLoot.Container.SUPPLY, LaboratoryLoot.Container.fromId("supply"));
         assertEquals(LaboratoryLoot.Container.SPECIMEN, LaboratoryLoot.Container.fromId("specimen"));
         assertEquals(LaboratoryLoot.Container.TERMINAL, LaboratoryLoot.Container.fromId("terminal"));
+        assertEquals(LaboratoryLoot.Container.VAULT, LaboratoryLoot.Container.fromId("vault"));
         assertThrows(IllegalArgumentException.class, () -> LaboratoryLoot.Container.fromId("core"));
+    }
+
+    @Test void theVaultPaysTheBestOfTheLaboratoryButNeverACore() {
+        int samples = 20000;
+        long facets = 0, minFacets = 99;
+        int fragments = 0, sigils = 0;
+        for (int i = 0; i < samples; i++) {
+            var pile = LaboratoryLoot.roll(LaboratoryLoot.Container.VAULT, "v" + i, new UUID(i * 104729L, i));
+            long f = pile.get(MaterialId.FACET);
+            facets += f;
+            minFacets = Math.min(minFacets, f);
+            if (pile.containsKey(MaterialId.UNIQUE_FRAGMENT)) fragments++;
+            if (pile.containsKey(MaterialId.ASCENSION_SIGIL)) sigils++;
+            assertFalse(pile.containsKey(MaterialId.ASCENSION_CORE));
+            assertFalse(pile.containsKey(MaterialId.APEX_SHARD));
+        }
+        assertEquals(2, minFacets, "a vault locker always holds at least two Facets");
+        assertEquals(2.5, facets / (double) samples, 0.03);
+        assertEquals(0.30, fragments / (double) samples, 0.012);
+        assertEquals(0.08, sigils / (double) samples, 0.006);
+        // better than any other container, on dust and on Facets
+        for (var other : new LaboratoryLoot.Container[] {LaboratoryLoot.Container.SUPPLY, LaboratoryLoot.Container.SPECIMEN, LaboratoryLoot.Container.TERMINAL}) {
+            assertTrue(LaboratoryLoot.Container.VAULT.dustMin() > other.dustMin(), other + " dust floor");
+            assertTrue(LaboratoryLoot.Container.VAULT.dustMax() > other.dustMax(), other + " dust ceiling");
+        }
     }
 }

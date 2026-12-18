@@ -95,4 +95,47 @@ class LaboratoryDataTest {
             }
         }
     }
+
+    // ---- the Guarded Security Lab (tools/laboratory_guarded.py)
+    @Test void theGuardedLabIsTheStructureTheJavaLooksUp() {
+        var structure = json("worldgen/structure/laboratory_guarded.json");
+        assertEquals("minecraft:jigsaw", structure.get("type").getAsString());
+        assertEquals(Laboratories.Kind.GUARDED.structure().location().toString(),
+                json("worldgen/structure_set/laboratory_guarded.json").getAsJsonArray("structures").get(0).getAsJsonObject().get("structure").getAsString());
+        assertTrue(structure.get("max_distance_from_center").getAsInt() <= 128);
+        var placement = json("worldgen/structure_set/laboratory_guarded.json").getAsJsonObject("placement");
+        assertTrue(placement.get("spacing").getAsInt() > placement.get("separation").getAsInt());
+        assertEquals(4, Laboratories.Kind.GUARDED.guardTier());
+        assertNotNull(getClass().getResourceAsStream("/data/ascensionlib/tags/worldgen/biome/has_structure/laboratory_guarded.json"));
+    }
+
+    @Test void everyGuardedPieceInThePoolsShipsInTheJar() {
+        for (var pool : new String[] {"start", "hub", "barracks", "armory", "command", "vault", "plug5", "plug7"}) {
+            var body = json("worldgen/template_pool/laboratory_guarded/" + pool + ".json");
+            assertFalse(body.getAsJsonArray("elements").isEmpty(), pool + " is empty");
+            for (var element : body.getAsJsonArray("elements")) {
+                var location = element.getAsJsonObject().getAsJsonObject("element").get("location").getAsString();
+                var path = "/data/ascensionlib/structure/" + location.substring(location.indexOf(':') + 1) + ".nbt";
+                assertNotNull(getClass().getResourceAsStream(path), "Missing template " + path);
+            }
+        }
+    }
+
+    /** The runtime asks Cobblemon for the NPC class named after each rank; a rank without its JSON would leave the garrison empty. */
+    @Test void everyRankHasItsNpcClass() {
+        for (var rank : com.cobbleascend.domain.v1.Garrison.Rank.values()) {
+            var npc = json("npcs/lab_" + rank.id() + ".json");
+            assertTrue(npc.getAsJsonObject("battleConfiguration").get("canChallenge").getAsBoolean());
+            assertFalse(npc.get("canDespawn").getAsBoolean(), "a guard must not despawn");
+            assertTrue(npc.get("invulnerable").getAsBoolean());
+            assertEquals(0, npc.getAsJsonArray("ai").size(), "the runtime drives the guards, not Cobblemon's wander AI");
+            assertTrue(npc.has("party"));
+        }
+    }
+
+    @Test void theVaultHasItsTables() {
+        assertEquals(LaboratoryLoot.Container.VAULT.id(), "vault");
+        assertEquals(0, json("loot_table/laboratory/vault.json").getAsJsonArray("pools").size());
+        assertFalse(json("loot_table/chests/laboratory/vault.json").getAsJsonArray("pools").isEmpty());
+    }
 }

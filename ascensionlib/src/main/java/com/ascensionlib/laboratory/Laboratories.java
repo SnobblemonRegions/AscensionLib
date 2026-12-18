@@ -35,7 +35,9 @@ public final class Laboratories {
      */
     public enum Kind {
         ANNEX("laboratory", GUARD_TIER),
-        CAMPUS("laboratory_complex", 4);
+        CAMPUS("laboratory_complex", 4),
+        /** The Security Annex: held by trainers ({@link GarrisonRuntime}); no wild guards spawn there, its trainers are rated at this tier. */
+        GUARDED("laboratory_guarded", 4);
 
         private final ResourceKey<Structure> structure;
         private final int guardTier;
@@ -78,6 +80,19 @@ public final class Laboratories {
             if (structure != null && level.structureManager().getStructureWithPieceAt(pos, structure).isValid()) return Optional.of(kind);
         }
         return Optional.empty();
+    }
+
+    /**
+     * A guarded laboratory's identity: its dimension and start chunk, stable for the life of the world. Present only inside a {@link Kind#GUARDED}
+     * structure's pieces; the key {@link GarrisonRecords} files a beaten Head of Security under.
+     */
+    public static Optional<String> labKey(ServerLevel level, BlockPos pos) {
+        Structure structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(Kind.GUARDED.structure());
+        if (structure == null) return Optional.empty();
+        var start = level.structureManager().getStructureWithPieceAt(pos, structure);
+        if (!start.isValid()) return Optional.empty();
+        var chunk = start.getChunkPos();
+        return Optional.of(level.dimension().location() + "/" + chunk.x + "," + chunk.z);
     }
 
     /** Whether the position lies inside any laboratory's pieces. */

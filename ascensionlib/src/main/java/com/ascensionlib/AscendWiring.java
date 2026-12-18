@@ -151,6 +151,8 @@ final class AscendWiring {
             if (beaconTest != null) dispatcher.register(beaconTest);
             var stationTest = com.ascensionlib.station.StationTestCommand.node();
             if (stationTest != null) dispatcher.register(stationTest);
+            var garrisonTest = com.ascensionlib.laboratory.GarrisonTestCommand.node();
+            if (garrisonTest != null) dispatcher.register(garrisonTest);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }

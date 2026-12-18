@@ -1,0 +1,28 @@
+{
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Head of Security Hale"
+  ],
+  "skill": 5,
+  "party": {
+    "type": "simple",
+    "pokemon": [
+      "porygonz level=62",
+      "magnezone level=60",
+      "arcanine level=60",
+      "luxray level=60",
+      "steelix level=58",
+      "bisharp level=60"
+    ]
+  }
+}

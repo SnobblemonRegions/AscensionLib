@@ -36,6 +36,7 @@ public final class AscensionLib implements ModInitializer {
         // Abandoned Laboratories: per-player container searches and guard tiers (the structure itself is datapack data in the jar).
         com.ascensionlib.laboratory.LabContainers.register();
         com.ascensionlib.laboratory.LabGuards.register();
+        com.ascensionlib.laboratory.GarrisonRuntime.register();
         // Field Research: the species catalog, raid and Laboratory research, the Bench locks.
         com.ascensionlib.research.FieldResearchRuntime.register();
         // Optional: with Polymer installed, the item art joins its server resource pack (the class is not loaded otherwise).

@@ -72,6 +72,11 @@ public final class LabContainers {
                     .withStyle(ChatFormatting.GRAY), true);
             return;
         }
+        if (container == LaboratoryLoot.Container.VAULT && !vaultOpenTo(player, level, pos)) {
+            player.displayClientMessage(Component.literal("The vault locker is sealed. The Head of Security holds the key.").withStyle(ChatFormatting.RED), true);
+            level.playSound(null, pos, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.7f, 0.8f);
+            return;
+        }
         String key = Laboratories.containerKey(level, pos);
         var operation = LaboratoryLoot.claimOperation(key, player.getUUID());
         Map<MaterialId, Long> materials = LaboratoryLoot.roll(container, key, player.getUUID());
@@ -96,6 +101,12 @@ public final class LabContainers {
                 SoundSource.BLOCKS, 0.6f, 1.0f);
         player.sendSystemMessage(Component.literal("[Laboratory] " + container.displayName() + ": ").withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(describe(materials)).withStyle(ChatFormatting.WHITE)));
+    }
+
+    /** A vault locker opens only to a player who has beaten the Head of Security of the laboratory it stands in. */
+    static boolean vaultOpenTo(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        var lab = Laboratories.labKey(level, pos);
+        return lab.isPresent() && GarrisonRecords.get(level.getServer()).hasBeaten(lab.get(), player.getUUID());
     }
 
     private static void giveFiller(ServerPlayer player, ServerLevel level, BlockPos pos, LaboratoryLoot.Container container, long seed) {

@@ -134,6 +134,8 @@ def check(asm):
     for name, props, nbt in world.values():
         if nbt and "LootTable" in nbt: counts[nbt["LootTable"].rsplit("/", 1)[-1]] += 1
     jigsaws = [pos for pos, b in world.items() if b[0] == "minecraft:jigsaw"]
+    for name, props, nbt in world.values():
+        if name == "minecraft:light": counts["trainer_L" + str(props.get("level"))] += 1
     # the ladder: every ladder column must be unbroken (the shaft from the pavilion to the reactor is one column)
     columns = {}
     for (x, y, z), b in world.items():

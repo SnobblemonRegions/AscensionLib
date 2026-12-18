@@ -1,0 +1,92 @@
+{
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Lt. Varga",
+    "Lt. Ishikawa",
+    "Lt. Brandt",
+    "Lt. Moreau"
+  ],
+  "skill": 4,
+  "party": {
+    "type": "pool",
+    "minPokemon": 3,
+    "maxPokemon": 4,
+    "isStatic": true,
+    "pool": [
+      {
+        "pokemon": "arcanine",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "level": "48",
+        "levelVariation": "4"
+      },
+      {
+        "pokemon": "houndoom",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "level": "48",
+        "levelVariation": "4"
+      },
+      {
+        "pokemon": "manectric",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "level": "48",
+        "levelVariation": "4"
+      },
+      {
+        "pokemon": "magnezone",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "level": "48",
+        "levelVariation": "4"
+      },
+      {
+        "pokemon": "bisharp",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "level": "48",
+        "levelVariation": "4"
+      },
+      {
+        "pokemon": "scizor",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "level": "48",
+        "levelVariation": "4"
+      },
+      {
+        "pokemon": "luxray",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "level": "48",
+        "levelVariation": "4"
+      },
+      {
+        "pokemon": "steelix",
+        "weight": 5,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "level": "48",
+        "levelVariation": "4"
+      }
+    ]
+  }
+}
