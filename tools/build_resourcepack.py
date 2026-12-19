@@ -114,7 +114,9 @@ def main():
         }
         table = {'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
             {'type': 'minecraft:item', 'name': spec['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}
-        write(LOOT / f'{material}.json', json.dumps(table, indent=2) + '\n')
+        # Charter materials have none: a loose item is absorbed into the wallet, and these are only ever voucher items
+        if material not in ('surveyors_ink', 'cartographers_seal', 'black_ink'):
+            write(LOOT / f'{material}.json', json.dumps(table, indent=2) + '\n')
     # the tools: the AscensionDex and the Research Journal. Not currencies, so no icon list entry, but the same pack; each has a loot table
     # an operator can give (DexItem, ResearchJournal: the tag key is the item's identity, never rename it)
     for key, art, tag in (('dex', 'ascension_dex', 'dex'), ('journal', 'research_journal', 'research_journal'),
@@ -159,6 +161,20 @@ def main():
                       'key': {k: {'item': v} for k, v in ingredients.items()},
                       'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
             write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
+    # the Route Charter: a plain picture, then one per type with a ribbon in its colour. No loot table: a Charter is made with its record (charter/CharterItems), never by /loot
+    charter = DESIGN['charter']
+    image = icon_png('charter')
+    write(PACK / f'assets/{NS}/textures/item/charter.png', image)
+    write(ICONS / 'charter.png', image)
+    write(PACK / f'assets/{NS}/models/item/charter.json',
+          json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/charter'}}, indent=2) + '\n')
+    overrides.setdefault(charter['base'].split(':', 1)[1], []).append({'predicate': {'custom_model_data': charter['model']}, 'model': f'{NS}:item/charter'})
+    for number, type_name in enumerate(pixel_art.charter_types(), charter['model'] + 1):
+        art = f'charter_{type_name}'
+        write(PACK / f'assets/{NS}/textures/item/{art}.png', pixel_art.png_bytes(pixel_art.charter(type_name).rows()))
+        write(PACK / f'assets/{NS}/models/item/{art}.json',
+              json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{art}'}}, indent=2) + '\n')
+        overrides[charter['base'].split(':', 1)[1]].append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{art}'})
     # the capture tickets (Wager Altar prizes): one model and one loot table per floor, the lore shared with {floor} filled in (CaptureTickets
     # reads the tag; never rename it)
     tickets = DESIGN['capture_tickets']
@@ -206,6 +222,8 @@ def main():
             {'predicate': {'custom_model_data': bench_art.STATE_FIRST_MODEL + i}, 'model': f'{NS}:item/research_bench_{state}'})
     # each base item's model gains the overrides; the base items are all plain generated items, so the override file is the whole model
     for base, entries in overrides.items():
+        # Minecraft reads custom_model_data as "at least" and the last match wins, so the numbers must rise
+        entries.sort(key=lambda e: e['predicate']['custom_model_data'])
         model = {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'minecraft:item/{base}'}, 'overrides': entries}
         write(PACK / f'assets/minecraft/models/item/{base}.json', json.dumps(model, indent=2) + '\n')
     # a deterministic zip

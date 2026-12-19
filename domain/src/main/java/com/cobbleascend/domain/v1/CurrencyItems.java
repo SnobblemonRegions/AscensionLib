@@ -39,6 +39,7 @@ public final class CurrencyItems {
     private static final Map<MaterialId, Spec> SPECS = load();
     private static final DexSpec DEX = loadTool("dex");
     private static final DexSpec JOURNAL = loadTool("journal");
+    private static final DexSpec CHARTER = loadTool("charter");
     private static final DexSpec BENCH = loadTool("bench");
     private static final DexSpec RECLAIMER = loadTool("reclaimer");
     private static final DexSpec ALTAR = loadTool("altar");
@@ -49,6 +50,19 @@ public final class CurrencyItems {
 
     public static Spec spec(MaterialId material) {
         return SPECS.get(material);
+    }
+
+    /** The Route Charter item (not a currency): its record lives in the store, and its lore is written from that record. */
+    public static DexSpec charter() { return CHARTER; }
+
+    /**
+     * The model number of a Charter of this type: its ribbon is in the type's colour. They follow the plain Charter's number, in the order of
+     * {@code Rules.TYPES} (tools/pixel_art.py charter_types keeps the same order).
+     */
+    public static int charterModel(String type) {
+        int index = com.cobbleascend.domain.Rules.TYPES.indexOf(type);
+        if (index < 0) throw new IllegalArgumentException("Unknown type: " + type);
+        return CHARTER.model() + 1 + index;
     }
 
     /** The fee for withdrawing {@code amount} units: a percent ({@link Tunables#withdrawalFeePercent}, 3 by default) taken in the same material, rounded up, so any withdrawal of one or more units costs at least one when the fee is above zero. */

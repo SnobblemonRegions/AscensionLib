@@ -649,6 +649,8 @@ def voucher(name):
 
 
 def render_voucher(name):
+    if name in ('surveyors_ink', 'cartographers_seal', 'black_ink'):   # only ever voucher items: a tag would hide the picture
+        return render(name)
     return voucher(name).rows()
 
 
@@ -932,6 +934,180 @@ def star_core():
     return c
 
 
+INK_GLASS = ramp('0b1f26', '14404a', '2a6f7c', '57a7b0', 'bdeef0')
+INK_TEAL = ramp('052a30', '0a4a52', '0f6c73', '1f9a98', '6fe0d0')
+BRASS = ramp('3a2408', '6b4712', 'a8761f', 'd9a93c', 'ffe08a')
+CORK = ramp('3b2413', '6a4423', '96683a', 'bd8e58', 'dcb684')
+PARCHMENT = ramp('6b4f2a', 'a8864f', 'cdae74', 'e8d3a0', 'fbefc9')
+SEAL_RED = ramp('3a0608', '6e0f12', 'a81d1f', 'd9433a', 'ff8b72')
+NIGHT_INK = ramp('050308', '100a18', '211533', '3c2a63', '8d6fd6')
+
+
+BALL_RED = ramp('5c0b10', '96161c', 'cc2830', 'ee4a45', 'ff8f7a')
+BALL_WHITE = ramp('8d8fa0', 'b4b7c6', 'd8dbe6', 'f1f3f8', 'ffffff')
+CHARTER_LEAF = ramp('17321a', '27562a', '3f8438', '66ad45', 'a9dc6b')
+CHARTER_WATER = ramp('14406a', '1d5f95', '2f83c0', '55abdc', 'a6dcf2')
+SHINE = rgb('ffffff')
+
+
+def _over(base, layer):
+    """Gives a part its own dark edge, then lays it on top."""
+    layer.outline()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if layer.px[y][x] is not None:
+                base.px[y][x] = layer.px[y][x]
+
+
+def surveyors_ink():
+    c = Canvas()
+    # Surveyor's Ink: a plump round flask of teal ink with a cork hat and a sparkle.
+    c.disc(16, 20, 11, INK_GLASS[2], ry=10)
+    c.poly([(12, 7), (20, 7), (20, 12), (12, 12)], INK_GLASS[2])
+    for y in range(16, 32):                                            # the ink: a wavy surface, shaded to the lower right
+        for x in range(SIZE):
+            wave = 16 + (1 if (x // 3) % 2 else 0)
+            if y >= wave and ((x + 0.5 - 16) / 10) ** 2 + ((y + 0.5 - 20) / 9) ** 2 <= 1:
+                lit = ((x + 0.5 - 12) ** 2 + (y + 0.5 - 19) ** 2) ** 0.5
+                c.set(x, y, INK_TEAL[4] if y == wave else INK_TEAL[3] if lit < 8 else INK_TEAL[2] if lit < 13 else INK_TEAL[1])
+    for x, y in ((7, 16), (7, 17), (8, 14), (8, 15), (9, 13), (10, 12), (7, 18)):
+        c.set(x, y, INK_GLASS[4])                                      # the glass catches the light
+    c.set(9, 15, SHINE); c.set(24, 25, INK_TEAL[3]); c.set(23, 26, INK_TEAL[3])
+    c.poly([(11, 9), (21, 9), (21, 11), (11, 11)], INK_GLASS[3]); c.poly([(18, 9), (21, 9), (21, 11), (18, 11)], INK_GLASS[1])
+    cork = Canvas()
+    cork.disc(16, 6, 4.5, CORK[2], ry=4)
+    cork.poly([(12, 6), (20, 6), (19, 9), (13, 9)], CORK[2])
+    cork.disc(14.5, 4.5, 2, CORK[3], ry=1.5); cork.set(13, 4, CORK[4]); cork.set(14, 3, CORK[4])
+    cork.poly([(17, 6), (20, 6), (19, 9), (17, 9)], CORK[1])
+    _over(c, cork)
+    for x, y in ((27, 5), (27, 6), (27, 7), (26, 6), (28, 6)):         # a sparkle
+        c.set(x, y, INK_TEAL[4])
+    c.set(27, 6, SHINE)
+    c.outline()
+    return c
+
+
+def cartographers_seal():
+    c = Canvas()
+    # Cartographer's Seal: a chubby stamp with a round wooden head, having just pressed a heart into its wax.
+    c.disc(16, 26, 12, SEAL_RED[2], ry=5)
+    c.disc(11, 25, 4, SEAL_RED[3], ry=2)
+    for x, y, r in ((6, 27, 2), (26, 27, 2.2), (21, 29, 2), (11, 29, 1.6)):
+        c.disc(x, y, r, SEAL_RED[2])                                   # soft, rounded drips
+    for x, y in ((24, 28), (25, 28), (26, 28), (22, 29), (21, 30)):
+        c.set(x, y, SEAL_RED[1])
+    base = Canvas()
+    base.disc(16, 22.5, 8.5, BRASS[2], ry=3)
+    base.disc(14, 21.5, 5, BRASS[3], ry=1.6); base.set(10, 21, BRASS[4]); base.set(11, 20, BRASS[4]); base.set(12, 20, BRASS[4])
+    base.poly([(13, 16), (19, 16), (20, 21), (12, 21)], BRASS[2]); base.poly([(13, 16), (15, 16), (14, 21), (12, 21)], BRASS[3])
+    _over(c, base)
+    heart = ('.XX.XX.', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...')
+    for dy, row in enumerate(heart):
+        for dx, mark in enumerate(row):
+            if mark == 'X':
+                c.set(13 + dx, 26 + dy, SEAL_RED[4])
+    head = Canvas()
+    wood = ramp('8a5a2e', 'b67d45', 'd9a666', 'f0c88c', 'ffe6bd')              # pale wood
+    head.sphere(16, 10, 9, wood, ry=8)
+    head.set(12, 4, SHINE); head.set(12, 5, SHINE); head.set(13, 4, SHINE)
+    _over(c, head)
+    c.outline()
+    return c
+
+
+def black_ink():
+    c = Canvas()
+    # Black Ink: a squat little inkwell with a curl of ink for hair and a droplet for company.
+    c.disc(14, 21, 11.5, NIGHT_INK[2], ry=9)
+    c.disc(14, 23, 9, NIGHT_INK[1], ry=6.5)
+    for x, y in ((4, 19), (4, 20), (4, 21), (5, 17), (5, 18), (6, 16), (7, 15), (8, 14)):
+        c.set(x, y, NIGHT_INK[4])
+    for x, y in ((22, 25), (21, 27), (23, 23)):
+        c.set(x, y, NIGHT_INK[3])
+    rim = Canvas()
+    rim.disc(14, 11.5, 7, NIGHT_INK[3], ry=2.6)
+    rim.disc(14, 11, 5, NIGHT_INK[0], ry=1.4)
+    rim.set(9, 11, NIGHT_INK[4]); rim.set(10, 12, NIGHT_INK[4])
+    _over(c, rim)
+    curl = Canvas()                                                    # the curl of ink standing up out of the neck
+    for x, y in ((13, 10), (14, 10), (13, 9), (14, 9), (13, 8), (14, 8), (13, 7), (14, 6), (14, 7), (15, 5), (16, 4), (17, 4), (15, 6), (18, 5),
+                 (16, 5), (17, 5), (18, 6), (17, 7)):
+        curl.set(x, y, NIGHT_INK[3])
+    curl.set(15, 5, NIGHT_INK[4]); curl.set(16, 4, NIGHT_INK[4])
+    _over(c, curl)
+    drop = Canvas()
+    drop.disc(27, 26, 3.4, NIGHT_INK[3])
+    drop.poly([(25, 25), (27.5, 19), (30, 25)], NIGHT_INK[3])
+    drop.set(26, 24, NIGHT_INK[4]); drop.set(26, 23, NIGHT_INK[4])
+    _over(c, drop)
+    c.outline()
+    return c
+
+
+def _ball(c, cx, cy, r):
+    """A Poke Ball lit from the upper left."""
+    lx, ly = -0.55, -0.65
+    lz = math.sqrt(1 - lx * lx - ly * ly)
+    for y in range(SIZE):
+        for x in range(SIZE):
+            dx, dy = (x + 0.5 - cx) / r, (y + 0.5 - cy) / r
+            d2 = dx * dx + dy * dy
+            if d2 <= 1:
+                tone = min(4, int(max(0.0, dx * lx + dy * ly + math.sqrt(1 - d2) * lz) * 4.75 + 0.15))
+                color = BALL_RED[tone] if y + 0.5 < cy else BALL_WHITE[max(1, tone)]
+                c.set(x, y, OUTLINE if abs(y + 0.5 - cy) <= 1.0 else color)
+            elif math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r + 0.9:
+                c.set(x, y, OUTLINE)
+    c.disc(cx, cy, r * 0.38, OUTLINE)
+    c.disc(cx, cy, max(0.8, r * 0.2), SHINE)
+    c.set(int(cx - r * 0.5), int(cy - r * 0.6), SHINE)
+
+
+def charter(type_name=None):
+    c = Canvas()
+    # Route Charter: a map between two rollers with water, grass and a route to a cross, sealed with a Poke Ball. With a type, a ribbon in that
+    # type's colour hangs from the top roller.
+    c.poly([(6, 7), (26, 7), (25, 25), (7, 25)], PARCHMENT[3])
+    c.poly([(6, 7), (16, 7), (15, 25), (7, 25)], PARCHMENT[4])
+    c.poly([(22, 7), (26, 7), (25, 25), (21, 25)], PARCHMENT[2])
+    for y0, shades in ((4, (PARCHMENT[4], PARCHMENT[3], PARCHMENT[1])), (25, (PARCHMENT[1], PARCHMENT[3], PARCHMENT[2]))):
+        for i, shade in enumerate(shades):
+            for x in range(5, 27):
+                c.set(x, y0 + i, shade)
+        for x in (3, 4, 27, 28):                                       # the roller knobs
+            for i in range(3):
+                c.set(x, y0 + i, CORK[3] if x in (3, 27) else CORK[1])
+    c.poly([(8, 9), (13, 8), (16, 11), (13, 14), (9, 13)], CHARTER_WATER[2])
+    c.set(10, 10, CHARTER_WATER[4]); c.set(11, 10, CHARTER_WATER[4]); c.set(12, 12, CHARTER_WATER[3])
+    for tx, ty in ((8, 18), (18, 10)):                                 # tufts of tall grass
+        for dx, dy, shade in ((0, 0, 1), (1, -1, 3), (2, 0, 2), (3, -2, 3), (4, 0, 1), (1, 0, 2), (3, 0, 2), (3, -1, 2)):
+            c.set(tx + dx, ty + dy, CHARTER_LEAF[shade])
+    for x, y in ((9, 22), (11, 21), (13, 20), (14, 18), (16, 17), (18, 16), (20, 15), (21, 13)):
+        c.set(x, y, SEAL_RED[1]); c.set(x + 1, y, SEAL_RED[2])
+    for d in range(-2, 3):
+        c.set(23 + d, 11 + d, SEAL_RED[2]); c.set(23 + d, 11 - d, SEAL_RED[2])
+    if type_name:
+        base = rgb(charter_types()[type_name])
+        def toward(target, amount):
+            return tuple(int(base[i] + (target - base[i]) * amount) for i in range(3)) + (255,)
+        ribbon = Canvas()
+        ribbon.poly([(5, 6), (11, 6), (11, 20), (8, 17), (5, 20)], base)
+        ribbon.poly([(5, 6), (7, 6), (7, 18), (5, 20)], toward(255, 0.35))
+        ribbon.poly([(9, 6), (11, 6), (11, 20), (9, 18)], toward(0, 0.25))
+        _over(c, ribbon)
+    _ball(c, 22, 22, 6)
+    c.outline()
+    return c
+
+
+def charter_types():
+    """The type colours, shared with the affix art, in the order of Rules.TYPES (a Charter's model number is its place in this list)."""
+    import affix_art
+    order = ('normal', 'fire', 'water', 'electric', 'grass', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock',
+             'ghost', 'dragon', 'dark', 'steel', 'fairy')
+    return {name: affix_art.TYPE_COLOR[name] for name in order}
+
+
 ICONS = {
     'resonance_dust': resonance_dust,
     'facet': facet,
@@ -960,6 +1136,10 @@ ICONS = {
     'imprint_shard': imprint_shard,
     'voidglass': voidglass,
     'star_core': star_core,
+    'surveyors_ink': surveyors_ink,
+    'cartographers_seal': cartographers_seal,
+    'black_ink': black_ink,
+    'charter': charter,
 }
 
 

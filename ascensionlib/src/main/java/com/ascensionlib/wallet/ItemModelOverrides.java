@@ -56,6 +56,11 @@ public final class ItemModelOverrides {
         byBase.computeIfAbsent(baseName(altar.baseItem()), k -> new JsonArray()).add(entry(altar.model(), "wager_altar"));
         CurrencyItems.tickets().forEach((floor, ticket) -> byBase.computeIfAbsent(baseName(ticket.baseItem()), k -> new JsonArray())
                 .add(entry(ticket.model(), "capture_ticket_" + floor.name().toLowerCase(java.util.Locale.ROOT))));
+        // after the tickets, which share paper: the higher number goes last
+        var charter = CurrencyItems.charter();
+        var charters = byBase.computeIfAbsent(baseName(charter.baseItem()), k -> new JsonArray());
+        charters.add(entry(charter.model(), "charter"));
+        for (var type : com.cobbleascend.domain.Rules.TYPES) charters.add(entry(CurrencyItems.charterModel(type), "charter_" + type));
         var dome = byBase.computeIfAbsent(DOME_BASE, k -> new JsonArray());
         for (int variant = 0; variant < DOME_VARIANTS; variant++) dome.add(entry(DOME_FIRST_MODEL + variant, "world_event_dome_" + variant));
         var states = byBase.computeIfAbsent(baseName(bench.baseItem()), k -> new JsonArray());

@@ -58,7 +58,14 @@ public enum MaterialId {
      * The core of a fallen star, dropped by a meteor's celestial boss ({@link MeteorRewards}); the season material that crafting a star will spend
      * (docs/STARS-DESIGN.md). Until players can craft stars, an operator grants it. Tradable like the other loot currencies.
      */
-    STAR_CORE("star_core");
+    STAR_CORE("star_core"),
+    /**
+     * Route Charter crafting (docs/CHARTERS-DESIGN.md): reroll, raise the Charter tier, corrupt. Items only: they are spent from the voucher
+     * stack and cannot be deposited. Drops come with the Charter runs; until then an operator grants them.
+     */
+    SURVEYORS_INK("surveyors_ink"),
+    CARTOGRAPHERS_SEAL("cartographers_seal"),
+    BLACK_INK("black_ink");
 
     private final String id;
     MaterialId(String id) { this.id = id; }

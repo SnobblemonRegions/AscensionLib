@@ -14,6 +14,17 @@
     "rarity": "rare",
     "kind": "Tool"
   },
+  "charter": {
+    "base": "minecraft:paper",
+    "model": 8132,
+    "name": "Route Charter",
+    "color": "#e8d3a0",
+    "rarity": "rare",
+    "kind": "Charter",
+    "lore": [
+      "A map to a solo catching run."
+    ]
+  },
   "journal": {
     "base": "minecraft:knowledge_book",
     "model": 8119,
@@ -337,6 +348,42 @@
         "The ember heart of a fallen star, taken from a",
         "celestial boss. The season's material for",
         "crafting stars to set in a constellation."
+      ]
+    },
+    "surveyors_ink": {
+      "base": "minecraft:angler_pottery_sherd",
+      "model": 8129,
+      "name": "Surveyor's Ink",
+      "color": "#5fd6c8",
+      "rarity": "rare",
+      "kind": "Currency",
+      "lore": [
+        "Rolls every modifier on a Route Charter again.",
+        "Two hold one modifier where it is."
+      ]
+    },
+    "cartographers_seal": {
+      "base": "minecraft:explorer_pottery_sherd",
+      "model": 8130,
+      "name": "Cartographer's Seal",
+      "color": "#ffd36b",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "Raises a Route Charter by one tier,",
+        "adding a modifier."
+      ]
+    },
+    "black_ink": {
+      "base": "minecraft:skull_pottery_sherd",
+      "model": 8131,
+      "name": "Black Ink",
+      "color": "#a78bfa",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "One last gamble on a Route Charter. It may warp,",
+        "even out, ascend or be destroyed."
       ]
     }
   },

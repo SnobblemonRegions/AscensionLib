@@ -30,7 +30,21 @@ public final class CraftException extends IllegalArgumentException {
         /** Stars: a destroyed star cannot be used, set or corrupted. */
         STAR_DESTROYED,
         /** Stars: no star of this kind exists in the catalog. */
-        UNKNOWN_STAR
+        UNKNOWN_STAR,
+        /** Charters: the Charter was destroyed by a corruption. */
+        CHARTER_DESTROYED,
+        /** Charters: a corrupted Charter takes no more changes. */
+        CHARTER_CORRUPTED,
+        /** Charters: the Charter is already at the top Charter tier. */
+        CHARTER_MAX_TIER,
+        /** Charters: there is no modifier in that position to lock. */
+        CHARTER_UNKNOWN_MODIFIER,
+        /** Charters: no record has this id, so the item is forged. */
+        CHARTER_UNKNOWN,
+        /** Charters: the Charter already opened its run; this item is a copy or left over. */
+        CHARTER_USED,
+        /** Charters: the Charter changed since it was shown. */
+        CHARTER_CHANGED
     }
 
     private final Reason reason;

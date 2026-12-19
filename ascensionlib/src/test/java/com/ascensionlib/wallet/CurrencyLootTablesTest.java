@@ -2,6 +2,7 @@ package com.ascensionlib.wallet;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.MaterialId;
 import com.google.gson.JsonParser;
@@ -15,6 +16,10 @@ class CurrencyLootTablesTest {
         for (var material : MaterialId.values()) {
             var spec = CurrencyItems.spec(material);
             var stream = getClass().getResourceAsStream("/data/ascensionlib/loot_table/currency/" + material.id() + ".json");
+            if (CharterRules.MATERIALS.contains(material)) {
+                assertNull(stream, material.id() + " is only ever a voucher item: a loose one would be absorbed into the wallet");
+                continue;
+            }
             assertNotNull(stream, "Missing loot table for " + material.id() + "; run tools/build_resourcepack.py");
             var table = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
             var entry = table.getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("entries").get(0).getAsJsonObject();

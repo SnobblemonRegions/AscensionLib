@@ -82,6 +82,7 @@ public final class ProgressionStore implements AutoCloseable {
     private byte[] wildSecret;
     private final ImprintRules imprintRules = ImprintRules.defaults();
     private final StarRules starRules = StarRules.defaults();
+    private final CharterRules charterRules = CharterRules.defaults();
 
     private ProgressionStore(Path file, RankedRules rules, UUID authorityId, Options options, Connection db) {
         this.file = file;
@@ -261,6 +262,8 @@ public final class ProgressionStore implements AutoCloseable {
             createStarsTable();
             createStarItemsTable();
             createStarBookTables();
+            // Route Charters: likewise an extra table with no version bump.
+            createChartersTable();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -471,6 +474,30 @@ public final class ProgressionStore implements AutoCloseable {
                         player_id TEXT NOT NULL,
                         player_name TEXT NOT NULL,
                         found_at INTEGER NOT NULL) STRICT""");
+        }
+    }
+
+    /**
+     * One row per Charter, and the row is the Charter: the item in an inventory only names it, so a copy of the item changes and spends with it.
+     * {@code state} is held until the Charter opens its run (used) or a corruption destroys it.
+     */
+    private void createChartersTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS charters(
+                        charter_id TEXT PRIMARY KEY,
+                        type TEXT NOT NULL,
+                        tier INTEGER NOT NULL,
+                        modifiers TEXT NOT NULL,
+                        corruption TEXT,
+                        unique_mod TEXT,
+                        granted TEXT,
+                        state TEXT NOT NULL CHECK(state IN ('held', 'used', 'destroyed')),
+                        revision INTEGER NOT NULL,
+                        used_by TEXT,
+                        operation_id TEXT NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL) STRICT""");
         }
     }
 
@@ -1223,18 +1250,7 @@ public final class ProgressionStore implements AutoCloseable {
             throw new CraftException(CraftException.Reason.INVALID_AMOUNT, "That star takes " + cores + " Star Cores");
         return run(operationId, "STAR_CRAFT|" + playerId + "|" + starId + "|" + taken, () -> {
             options.faults().at(Faults.Point.AFTER_VALIDATION);
-            for (var entry : taken.entrySet()) {
-                var batch = loadVoucher(entry.getKey()).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
-                if (batch.material() != MaterialId.STAR_CORE)
-                    throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "That voucher is not Star Cores");
-                if (batch.outstanding() < entry.getValue())
-                    throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "Those Star Cores were already used");
-                try (var update = db.prepareStatement("UPDATE vouchers SET outstanding = outstanding - ? WHERE batch_id = ?")) {
-                    update.setLong(1, entry.getValue());
-                    update.setString(2, entry.getKey().toString());
-                    update.executeUpdate();
-                }
-            }
+            burnVouchers(taken, MaterialId.STAR_CORE, "Star Cores");
             try (var insert = db.prepareStatement("INSERT INTO star_items(item_id, star_id, state, minted_operation, created_at) VALUES(?, ?, 'minted', ?, ?)")) {
                 insert.setString(1, starItemId(operationId).toString());
                 insert.setString(2, starId);
@@ -1253,6 +1269,25 @@ public final class ProgressionStore implements AutoCloseable {
             var spent = Map.of(MaterialId.STAR_CORE, cores);
             return new Fresh(Kind.CRAFT_STAR, playerId, null, null, loadWallet(playerId), spent, 0).moved(spent, Map.of(), starId);
         });
+    }
+
+    /**
+     * Takes units out of voucher batches of one material: the items a player hands over. Only for use inside an operation, so a refusal (an
+     * unknown batch, another material, or units already spent by a copy of the stack) rolls back every batch taken before it.
+     */
+    private void burnVouchers(Map<UUID, Long> taken, MaterialId material, String name) throws SQLException {
+        for (var entry : taken.entrySet()) {
+            var batch = loadVoucher(entry.getKey()).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
+            if (batch.material() != material)
+                throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "That voucher is not " + name);
+            if (batch.outstanding() < entry.getValue())
+                throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "Those " + name + " were already used");
+            try (var update = db.prepareStatement("UPDATE vouchers SET outstanding = outstanding - ? WHERE batch_id = ?")) {
+                update.setLong(1, entry.getValue());
+                update.setString(2, entry.getKey().toString());
+                update.executeUpdate();
+            }
+        }
     }
 
     /** Adds a star to a player's book. Only for use inside an operation, so the finding commits with what earned it. */
@@ -1370,6 +1405,164 @@ public final class ProgressionStore implements AutoCloseable {
             return new Fresh(Kind.CORRUPT_STAR, playerId, pokemonId, bumped, after, cost, 0).moved(cost, Map.of(),
                     star.definitionId() + " " + result.outcome().id());
         });
+    }
+
+    // ---- Route Charters ------------------------------------------------------------------------------------
+
+    /** A saved Charter. {@code revision} goes up with every change, so a confirm can name the Charter it showed. */
+    public record CharterRecord(UUID id, Charter charter, String state, int revision) {
+        public boolean held() { return state.equals("held"); }
+    }
+
+    /** The id of the Charter a mint with this operation ID makes, so the caller (and a replay) knows it without asking the store. */
+    public static UUID charterId(UUID operationId) {
+        return UUID.nameUUIDFromBytes(("charter|" + operationId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    public synchronized Optional<CharterRecord> charter(UUID charterId) { return read(() -> loadCharter(charterId)); }
+
+    public CharterRules charterRules() { return charterRules; }
+
+    /** Rolls a new Charter. The caller then hands out the item; a crash in between leaves a row nobody holds. Idempotent per operation ID. */
+    public synchronized Outcome mintCharter(UUID operationId, String type, int tier) {
+        Objects.requireNonNull(type);
+        var id = charterId(operationId);
+        var charter = charterRules.roll(type, tier, charterRandom(operationId, id));   // a bad type or tier is refused before any write
+        return run(operationId, "CHARTER_MINT|" + type + "|" + tier, () -> {
+            try (var insert = db.prepareStatement("""
+                    INSERT INTO charters(charter_id, type, tier, modifiers, state, revision, operation_id, created_at, updated_at)
+                    VALUES(?, ?, ?, ?, 'held', 1, ?, ?, ?)""")) {
+                insert.setString(1, id.toString());
+                insert.setString(2, charter.type());
+                insert.setInt(3, charter.tier());
+                insert.setString(4, encodeModifiers(charter));
+                insert.setString(5, operationId.toString());
+                insert.setLong(6, options.clock().millis());
+                insert.setLong(7, options.clock().millis());
+                insert.executeUpdate();
+            }
+            return new Fresh(Kind.MINT_CHARTER, null, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), type + " " + tier);
+        });
+    }
+
+    /** Rolls the modifiers again (keeping the one at {@code locked}, null for none) for the Surveyor's Ink in {@code batches}. */
+    public synchronized Outcome rerollCharter(UUID operationId, UUID playerId, UUID charterId, int revision, Integer locked,
+                                              Map<UUID, Long> batches) {
+        return changeCharter(operationId, Kind.REROLL_CHARTER, "CHARTER_REROLL|" + locked, playerId, charterId, revision,
+                charterRules.rerollCost(locked), batches, held -> charterRules.reroll(held, locked, charterRandom(operationId, charterId)));
+    }
+
+    /** One Charter tier up for a Cartographer's Seal. */
+    public synchronized Outcome upgradeCharter(UUID operationId, UUID playerId, UUID charterId, int revision, Map<UUID, Long> batches) {
+        return changeCharter(operationId, Kind.UPGRADE_CHARTER, "CHARTER_UPGRADE", playerId, charterId, revision,
+                charterRules.upgradeCost(), batches, held -> charterRules.upgrade(held, charterRandom(operationId, charterId)));
+    }
+
+    /** The one gamble, for Black Ink. A destroyed Charter keeps its row, marked destroyed. */
+    public synchronized Outcome corruptCharter(UUID operationId, UUID playerId, UUID charterId, int revision, Map<UUID, Long> batches) {
+        return changeCharter(operationId, Kind.CORRUPT_CHARTER, "CHARTER_CORRUPT", playerId, charterId, revision,
+                charterRules.corruptCost(), batches, held -> charterRules.corrupt(held, charterRandom(operationId, charterId)));
+    }
+
+    /** Marks the Charter used: whoever opens a run does this first, and only a committed result may open anything. */
+    public synchronized Outcome useCharter(UUID operationId, UUID playerId, UUID charterId, int revision) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(charterId);
+        return run(operationId, "CHARTER_USE|" + playerId + "|" + charterId + "|" + revision, () -> {
+            var record = changeable(charterId, revision);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveCharter(record, record.charter(), "used", playerId, operationId);
+            return new Fresh(Kind.USE_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), record.charter().type());
+        });
+    }
+
+    private Outcome changeCharter(UUID operationId, Kind kind, String request, UUID playerId, UUID charterId, int revision,
+                                  CharterCost cost, Map<UUID, Long> batches, java.util.function.UnaryOperator<Charter> change) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(charterId);
+        var taken = new TreeMap<>(batches);
+        var material = MaterialId.fromId(cost.item());
+        if (taken.values().stream().anyMatch(units -> units < 1) || taken.values().stream().mapToLong(Long::longValue).sum() != cost.count())
+            throw new CraftException(CraftException.Reason.INVALID_AMOUNT, "That takes " + cost.count() + " " + CurrencyItems.spec(material).name());
+        return run(operationId, request + "|" + playerId + "|" + charterId + "|" + revision + "|" + taken, () -> {
+            var record = changeable(charterId, revision);
+            var next = change.apply(record.charter());
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            burnVouchers(taken, material, CurrencyItems.spec(material).name());
+            saveCharter(record, next, next.corruption() == CharterCorruption.DESTROYED ? "destroyed" : "held", null, operationId);
+            var spent = Map.of(material, (long) cost.count());
+            return new Fresh(kind, playerId, null, null, null, spent, 0).moved(spent, Map.of(), next.type());
+        });
+    }
+
+    /** The row, if it is real, still held (or only corrupted) and unchanged since it was shown. */
+    private CharterRecord changeable(UUID charterId, int revision) throws SQLException {
+        var record = loadCharter(charterId)
+                .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
+        if (record.state().equals("used")) throw new CraftException(CraftException.Reason.CHARTER_USED, "This Charter was already used");
+        if (record.state().equals("destroyed"))
+            throw new CraftException(CraftException.Reason.CHARTER_DESTROYED, "This Charter was destroyed");
+        if (record.revision() != revision)
+            throw new CraftException(CraftException.Reason.CHARTER_CHANGED, "This Charter changed since it was shown");
+        return record;
+    }
+
+    private Optional<CharterRecord> loadCharter(UUID charterId) throws SQLException {
+        try (var statement = db.prepareStatement(
+                "SELECT type, tier, modifiers, corruption, unique_mod, granted, state, revision FROM charters WHERE charter_id = ?")) {
+            statement.setString(1, charterId.toString());
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) return Optional.empty();
+                try {
+                    var modifiers = new ArrayList<CharterModifier>();
+                    for (var part : rows.getString(3).split(",")) {
+                        var pair = part.split(":");
+                        modifiers.add(new CharterModifier(pair[0], Integer.parseInt(pair[1])));
+                    }
+                    var charter = new Charter(rows.getString(1), rows.getInt(2), modifiers,
+                            rows.getString(4) == null ? null : CharterCorruption.valueOf(rows.getString(4)),
+                            rows.getString(5) == null ? null : CharterUnique.valueOf(rows.getString(5)),
+                            rows.getString(6) == null ? null : CharterReward.valueOf(rows.getString(6)));
+                    return Optional.of(new CharterRecord(charterId, charter, rows.getString(7), rows.getInt(8)));
+                } catch (RuntimeException exception) {
+                    throw new StoreException(Code.STORED_DATA_INVALID, "Stored Charter failed validation (preserved)", exception);
+                }
+            }
+        }
+    }
+
+    private void saveCharter(CharterRecord record, Charter next, String state, UUID usedBy, UUID operationId) throws SQLException {
+        try (var update = db.prepareStatement("""
+                UPDATE charters SET tier = ?, modifiers = ?, corruption = ?, unique_mod = ?, granted = ?, state = ?, revision = ?,
+                    used_by = ?, operation_id = ?, updated_at = ? WHERE charter_id = ? AND revision = ?""")) {
+            update.setInt(1, next.tier());
+            update.setString(2, encodeModifiers(next));
+            update.setString(3, next.corruption() == null ? null : next.corruption().name());
+            update.setString(4, next.unique() == null ? null : next.unique().name());
+            update.setString(5, next.granted() == null ? null : next.granted().name());
+            update.setString(6, state);
+            update.setInt(7, record.revision() + 1);
+            update.setString(8, usedBy == null ? null : usedBy.toString());
+            update.setString(9, operationId.toString());
+            update.setLong(10, options.clock().millis());
+            update.setString(11, record.id().toString());
+            update.setInt(12, record.revision());
+            if (update.executeUpdate() != 1)
+                throw new CraftException(CraftException.Reason.CHARTER_CHANGED, "This Charter changed since it was shown");
+        }
+    }
+
+    private static String encodeModifiers(Charter charter) {
+        var text = new StringBuilder();
+        for (var modifier : charter.modifiers())
+            text.append(text.length() == 0 ? "" : ",").append(modifier.id()).append(':').append(modifier.level());
+        return text.toString();
+    }
+
+    /** The operation ID and the Charter pick the roll, mixed with the store's secret so nobody outside can work it out ahead. */
+    private java.util.random.RandomGenerator charterRandom(UUID operationId, UUID charterId) {
+        var digest = sha256(HexFormat.of().formatHex(wildSecret) + "|charter|" + operationId + "|" + charterId);
+        return new SplittableRandom(Long.parseUnsignedLong(digest.substring(0, 16), 16));
     }
 
     // ---- vouchers: wallet currency as tradable items -------------------------------------------------------
@@ -1512,6 +1705,9 @@ public final class ProgressionStore implements AutoCloseable {
                     batch = readVoucher(rows);
                 }
             }
+            if (CharterRules.MATERIALS.contains(batch.material()))
+                throw new CraftException(CraftException.Reason.INVALID_AMOUNT,
+                        CurrencyItems.spec(batch.material()).name() + " stays an item and cannot be deposited");
             long credit = Math.min(amount, batch.outstanding());
             var before = loadWallet(redeemerId);
             if (credit < 1) return new Fresh(Kind.REDEEM_VOUCHER, redeemerId, null, null, before, Map.of(), 0);
@@ -3090,6 +3286,14 @@ public final class ProgressionStore implements AutoCloseable {
             }
         }
         for (var id : MaterialId.values()) {
+            if (leftOutOfWallet(id, after)) {
+                try (var statement = db.prepareStatement("DELETE FROM wallet_balances WHERE player_id = ? AND material_id = ?")) {
+                    statement.setString(1, playerId.toString());
+                    statement.setString(2, id.id());
+                    statement.executeUpdate();
+                }
+                continue;
+            }
             try (var statement = db.prepareStatement("""
                     INSERT INTO wallet_balances(player_id, material_id, amount) VALUES(?, ?, ?)
                     ON CONFLICT(player_id, material_id) DO UPDATE SET amount = excluded.amount""")) {
@@ -3099,6 +3303,14 @@ public final class ProgressionStore implements AutoCloseable {
                 statement.executeUpdate();
             }
         }
+    }
+
+    /**
+     * A jar from before Charters refuses a stored wallet naming a material it does not know. The Charter materials live as items and are almost
+     * never held as a balance, so they are written only while there is one.
+     */
+    private static boolean leftOutOfWallet(MaterialId id, MaterialWallet wallet) {
+        return wallet.balance(id) == 0 && CharterRules.MATERIALS.contains(id);
     }
 
     private Recorded lookupOperation(UUID operationId) throws SQLException {
@@ -3124,7 +3336,8 @@ public final class ProgressionStore implements AutoCloseable {
             var wallet = new JsonObject();
             wallet.addProperty("revision", fresh.wallet().revision());
             var balances = new JsonObject();
-            for (var id : MaterialId.values()) balances.addProperty(id.id(), fresh.wallet().balance(id));
+            for (var id : MaterialId.values())
+                if (!leftOutOfWallet(id, fresh.wallet())) balances.addProperty(id.id(), fresh.wallet().balance(id));
             wallet.add("balances", balances);
             root.add("wallet", wallet);
         }

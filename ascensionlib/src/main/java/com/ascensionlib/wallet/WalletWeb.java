@@ -62,6 +62,8 @@ public final class WalletWeb {
         var carried = WalletItems.carriedVouchers(player);
         var lines = new ArrayList<Line>();
         for (var material : MaterialId.values()) {
+            // Charter materials live as items and are never part of a player's wallet
+            if (com.cobbleascend.domain.v1.CharterRules.MATERIALS.contains(material)) continue;
             var spec = CurrencyItems.spec(material);
             lines.add(new Line(material.id(), spec.name(), String.format("#%06x", spec.color()), wallet.balance(material), carried.getOrDefault(material, 0L), spec.tradable()));
         }
