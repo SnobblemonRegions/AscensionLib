@@ -936,8 +936,8 @@ def star_core():
 
 INK_GLASS = ramp('0b1f26', '14404a', '2a6f7c', '57a7b0', 'bdeef0')
 INK_TEAL = ramp('052a30', '0a4a52', '0f6c73', '1f9a98', '6fe0d0')
-BRASS = ramp('3a2408', '6b4712', 'a8761f', 'd9a93c', 'ffe08a')
-CORK = ramp('3b2413', '6a4423', '96683a', 'bd8e58', 'dcb684')
+CHARTER_BRASS = ramp('3a2408', '6b4712', 'a8761f', 'd9a93c', 'ffe08a')
+CHARTER_CORK = ramp('3b2413', '6a4423', '96683a', 'bd8e58', 'dcb684')
 PARCHMENT = ramp('6b4f2a', 'a8864f', 'cdae74', 'e8d3a0', 'fbefc9')
 SEAL_RED = ramp('3a0608', '6e0f12', 'a81d1f', 'd9433a', 'ff8b72')
 NIGHT_INK = ramp('050308', '100a18', '211533', '3c2a63', '8d6fd6')
@@ -975,10 +975,10 @@ def surveyors_ink():
     c.set(9, 15, SHINE); c.set(24, 25, INK_TEAL[3]); c.set(23, 26, INK_TEAL[3])
     c.poly([(11, 9), (21, 9), (21, 11), (11, 11)], INK_GLASS[3]); c.poly([(18, 9), (21, 9), (21, 11), (18, 11)], INK_GLASS[1])
     cork = Canvas()
-    cork.disc(16, 6, 4.5, CORK[2], ry=4)
-    cork.poly([(12, 6), (20, 6), (19, 9), (13, 9)], CORK[2])
-    cork.disc(14.5, 4.5, 2, CORK[3], ry=1.5); cork.set(13, 4, CORK[4]); cork.set(14, 3, CORK[4])
-    cork.poly([(17, 6), (20, 6), (19, 9), (17, 9)], CORK[1])
+    cork.disc(16, 6, 4.5, CHARTER_CORK[2], ry=4)
+    cork.poly([(12, 6), (20, 6), (19, 9), (13, 9)], CHARTER_CORK[2])
+    cork.disc(14.5, 4.5, 2, CHARTER_CORK[3], ry=1.5); cork.set(13, 4, CHARTER_CORK[4]); cork.set(14, 3, CHARTER_CORK[4])
+    cork.poly([(17, 6), (20, 6), (19, 9), (17, 9)], CHARTER_CORK[1])
     _over(c, cork)
     for x, y in ((27, 5), (27, 6), (27, 7), (26, 6), (28, 6)):         # a sparkle
         c.set(x, y, INK_TEAL[4])
@@ -997,9 +997,9 @@ def cartographers_seal():
     for x, y in ((24, 28), (25, 28), (26, 28), (22, 29), (21, 30)):
         c.set(x, y, SEAL_RED[1])
     base = Canvas()
-    base.disc(16, 22.5, 8.5, BRASS[2], ry=3)
-    base.disc(14, 21.5, 5, BRASS[3], ry=1.6); base.set(10, 21, BRASS[4]); base.set(11, 20, BRASS[4]); base.set(12, 20, BRASS[4])
-    base.poly([(13, 16), (19, 16), (20, 21), (12, 21)], BRASS[2]); base.poly([(13, 16), (15, 16), (14, 21), (12, 21)], BRASS[3])
+    base.disc(16, 22.5, 8.5, CHARTER_BRASS[2], ry=3)
+    base.disc(14, 21.5, 5, CHARTER_BRASS[3], ry=1.6); base.set(10, 21, CHARTER_BRASS[4]); base.set(11, 20, CHARTER_BRASS[4]); base.set(12, 20, CHARTER_BRASS[4])
+    base.poly([(13, 16), (19, 16), (20, 21), (12, 21)], CHARTER_BRASS[2]); base.poly([(13, 16), (15, 16), (14, 21), (12, 21)], CHARTER_BRASS[3])
     _over(c, base)
     heart = ('.XX.XX.', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...')
     for dy, row in enumerate(heart):
@@ -1076,7 +1076,7 @@ def charter(type_name=None):
                 c.set(x, y0 + i, shade)
         for x in (3, 4, 27, 28):                                       # the roller knobs
             for i in range(3):
-                c.set(x, y0 + i, CORK[3] if x in (3, 27) else CORK[1])
+                c.set(x, y0 + i, CHARTER_CORK[3] if x in (3, 27) else CHARTER_CORK[1])
     c.poly([(8, 9), (13, 8), (16, 11), (13, 14), (9, 13)], CHARTER_WATER[2])
     c.set(10, 10, CHARTER_WATER[4]); c.set(11, 10, CHARTER_WATER[4]); c.set(12, 12, CHARTER_WATER[3])
     for tx, ty in ((8, 18), (18, 10)):                                 # tufts of tall grass
