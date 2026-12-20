@@ -84,7 +84,7 @@ public final class AtlasIsland {
                 && player.getY() >= ring.getY() - 0.1 && player.getY() < ring.getY() + 1;
         if (inRing) { home(player); return; }
         if (player.tickCount % 10 == 0) AtlasDisplays.animate((ServerLevel) player.level(), ring, homeId(slot), 10);
-        if (player.getY() < LOST) {
+        if (player.getY() < LOST && !player.isCreative()) {                           // an admin may fly under an island
             var mine = AscensionApi.store().flatMap(store -> store.atlasIsland(player.getUUID()));
             if (mine.isPresent() && arrive(player, mine.get().slot())) return;
             home(player);

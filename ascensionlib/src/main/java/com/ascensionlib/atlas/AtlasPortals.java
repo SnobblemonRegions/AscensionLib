@@ -232,7 +232,7 @@ public final class AtlasPortals {
         var atlas = server.getLevel(AtlasIsland.DIMENSION);
         if (atlas != null)
             for (var player : List.copyOf(atlas.players()))
-                if (!player.isSpectator() && !player.isCreative()) AtlasIsland.tick(player);
+                if (!player.isSpectator()) AtlasIsland.tick(player);
         if (ticks % 20 == 0)
             for (var id : List.copyOf(WAITING)) {
                 var player = server.getPlayerList().getPlayer(id);
