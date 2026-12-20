@@ -93,7 +93,7 @@ public final class CharterRules {
 
     public static CharterRules parse(JsonObject catalog) { return new CharterRules(catalog); }
 
-    /** One modifier as a player reads it: "Blind II", what it takes, and what it pays. */
+    /** One modifier as a player reads it: "Blind II", what it takes, and what it pays. The last two are short: they share a tooltip row. */
     public record Line(String title, String price, String reward) {}
 
     public Line line(CharterModifier held) {
@@ -101,17 +101,17 @@ public final class CharterRules {
         int value = modifier.values().get(held.level() - 1);
         int reward = modifier.rewards().get(held.level() - 1);
         var price = switch (modifier.id()) {
-            case "blind" -> value < 0 ? "Scouting costs double" : value == 0 ? "No Scouters" : value + " scouts only";
-            case "thin_herd" -> value + " fewer wild Pokemon";
-            case "spooked" -> "A knockout scares off " + value;
-            case "skittish" -> "Wild Pokemon flee after " + value + " turns";
-            case "few_balls" -> value + " balls";
-            case "short_night" -> value + " minutes";
+            case "blind" -> value < 0 ? "Scouting costs 2x" : value == 0 ? "No Scouters" : "Only " + value + " scouts";
+            case "thin_herd" -> value + " fewer wild";
+            case "spooked" -> "KO scares off " + value;
+            case "skittish" -> "Flee after " + value + " turns";
+            case "few_balls" -> "Only " + value + " balls";
+            case "short_night" -> value + " minute limit";
             default -> throw new IllegalStateException("No wording for modifier " + modifier.id());
         };
         var pays = switch (modifier.reward()) {
-            case RARITY -> "+" + halves(reward) + " rarity tier";
-            case WILDS -> "+" + reward + " wild Pokemon";
+            case RARITY -> "+" + halves(reward) + " rarity";
+            case WILDS -> "+" + reward + " wild";
             case CATCHES -> "+" + reward + (reward == 1 ? " catch" : " catches");
         };
         return new Line(modifier.name() + " " + List.of("I", "II", "III", "IV").get(held.level() - 1), price, pays);

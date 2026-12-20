@@ -1,13 +1,10 @@
 package com.ascensionlib.charter;
 
-import com.cobbleascend.domain.v1.CharterCorruption;
 import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.store.ProgressionStore.CharterRecord;
-import java.util.ArrayList;
 import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -46,25 +43,7 @@ public final class CharterItems {
         var plain = Style.EMPTY.withItalic(false);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(capital(charter.type()) + " Charter")
                 .withStyle(plain.withColor(TextColor.fromRgb(spec.color()))));
-        var lore = new ArrayList<Component>();
-        var corrupted = charter.corruption();
-        lore.add(Component.literal("CHARTER").withStyle(plain.withBold(true).withColor(TextColor.fromRgb(0xFFD36B)))
-                .append(Component.literal(" · Tier " + "I".repeat(charter.tier())
-                        + (corrupted == null ? "" : " · " + capital(corrupted.id()))).withStyle(plain.withBold(false)
-                        .withColor(corrupted == null ? ChatFormatting.GRAY : ChatFormatting.LIGHT_PURPLE))));
-        lore.add(Component.literal(run.wilds() + " wild · " + run.catches() + " catches · rarity tier " + CharterRules.halves(run.rarityHalves())
-                + " · boss chance " + run.bossPercent() + "%").withStyle(plain.withColor(ChatFormatting.WHITE)));
-        for (var modifier : charter.modifiers()) add(lore, rules.line(modifier), ChatFormatting.AQUA);
-        if (charter.unique() != null) add(lore, charter.unique().line(), ChatFormatting.LIGHT_PURPLE);
-        if (corrupted == CharterCorruption.EVENED)
-            lore.add(Component.literal("Evened: no traits or stars, levels capped").withStyle(plain.withColor(ChatFormatting.RED)));
-        // the modifiers above do not explain the jump an Ascended Charter took, so say which number it was
-        if (charter.granted() != null)
-            lore.add(Component.literal("Ascended: " + switch (charter.granted()) {
-                case RARITY -> "the highest rarity tier";
-                case WILDS -> "the most wild Pokemon";
-                case CATCHES -> "the most catches";
-            }).withStyle(plain.withColor(ChatFormatting.LIGHT_PURPLE)));
+        var lore = CharterTooltip.charter(charter, run, rules);
         stack.set(DataComponents.LORE, new ItemLore(lore));
         return stack;
     }
@@ -81,13 +60,6 @@ public final class CharterItems {
         } catch (IllegalArgumentException malformed) {
             return Optional.empty();
         }
-    }
-
-    private static void add(ArrayList<Component> lore, CharterRules.Line line, ChatFormatting color) {
-        var plain = Style.EMPTY.withItalic(false);
-        lore.add(Component.literal(line.title()).withStyle(plain.withColor(color))
-                .append(Component.literal("  " + line.reward()).withStyle(plain.withColor(ChatFormatting.GREEN))));
-        lore.add(Component.literal("  " + line.price()).withStyle(plain.withColor(ChatFormatting.GRAY)));
     }
 
     private static String capital(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }

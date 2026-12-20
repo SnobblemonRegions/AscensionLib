@@ -1,6 +1,7 @@
 package com.ascensionlib.wallet;
 
 import com.ascensionlib.AscensionApi;
+import com.ascensionlib.charter.CharterTooltip;
 import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.MaterialId;
@@ -72,12 +73,14 @@ public final class WalletItems {
         stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(batch == null ? spec.model() : spec.model() + CurrencyItems.VOUCHER_MODEL_OFFSET));
         var plain = Style.EMPTY.withItalic(false);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(spec.name()).withStyle(plain.withColor(TextColor.fromRgb(spec.color()))));
+        if (CharterRules.MATERIALS.contains(material)) {                  // shown as the Charter's own kind of table
+            stack.set(DataComponents.LORE, new ItemLore(CharterTooltip.material(material)));
+            return stack;
+        }
         var lore = new ArrayList<Component>();
         lore.add(rarityLine(spec.rarity(), spec.kind()));
         for (var line : spec.lore()) lore.add(Component.literal(line).withStyle(plain.withColor(net.minecraft.ChatFormatting.GRAY)));
-        if (CharterRules.MATERIALS.contains(material)) {
-            lore.add(Component.literal("Spent from this stack on a Route Charter. Tradable.").withStyle(plain.withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
-        } else if (batch == null) {
+        if (batch == null) {
             lore.add(Component.literal("Joins your wallet when you carry it.").withStyle(plain.withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
         } else {
             lore.add(Component.literal("Right-click to deposit into your wallet,").withStyle(plain.withColor(net.minecraft.ChatFormatting.YELLOW)));

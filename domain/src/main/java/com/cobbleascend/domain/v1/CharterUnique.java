@@ -4,10 +4,10 @@ import java.util.Locale;
 
 /** The extra modifier every Charter that survives corruption gains. Each costs something and pays in a way ordinary modifiers cannot. */
 public enum CharterUnique {
-    ONE_THROW("One Throw", "One ball each; a miss and it flees", "Every catch is at least Epic"),
-    LONE_HUNTER("Lone Hunter", "Bring a single Pokemon", "Triple shiny odds"),
-    ALL_OR_NOTHING("All or Nothing", "A knocked-out team loses every catch", "Catches doubled"),
-    HUNTED("Hunted", "A boss stalks the whole run", "A boss is certain");
+    ONE_THROW("One Throw", "One ball each", "Epic or better"),
+    LONE_HUNTER("Lone Hunter", "Only 1 Pokemon", "3x shiny odds"),
+    ALL_OR_NOTHING("All or Nothing", "Wipe loses all", "2x catches"),
+    HUNTED("Hunted", "A boss stalks you", "sure boss");
 
     private final String title, price, reward;
 

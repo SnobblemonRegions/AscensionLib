@@ -49,6 +49,9 @@ _spec_bench.loader.exec_module(bench_art)
 _spec_bar = importlib.util.spec_from_file_location('bossbar_art', pathlib.Path(__file__).resolve().parent / 'bossbar_art.py')
 bossbar_art = importlib.util.module_from_spec(_spec_bar)
 _spec_bar.loader.exec_module(bossbar_art)
+_spec_tip = importlib.util.spec_from_file_location('tooltip_art', pathlib.Path(__file__).resolve().parent / 'tooltip_art.py')
+tooltip_art = importlib.util.module_from_spec(_spec_tip)
+_spec_tip.loader.exec_module(tooltip_art)
 BLOCKBENCH = ROOT / 'art/blockbench'
 ATLAS_PART_BASE = 'leather_horse_armor'      # keep in step with ItemModelOverrides.ATLAS_PART_BASE, its first model number and its parts
 ATLAS_PART_FIRST_MODEL = 8301
@@ -187,6 +190,12 @@ def main():
         write(PACK / f'assets/{NS}/models/item/{art}.json',
               json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{art}'}}, indent=2) + '\n')
         overrides[charter['base'].split(':', 1)[1]].append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{art}'})
+    # the pictures inside Charter tooltips (tools/tooltip_art.py): a font, and the widths charter/TooltipFont lines text up with
+    textures, font, metrics = tooltip_art.build(NS, pixel_art.charter_types(), {r: DESIGN['rarities'][r]['color'] for r in ('rare', 'epic')})
+    for name, grid in textures.items():
+        write(PACK / f'assets/{NS}/textures/font/tooltip/{name}.png', pixel_art.png_bytes(grid))
+    write(PACK / f'assets/{NS}/font/tooltip.json', json.dumps(font, indent=1) + '\n')
+    write(ROOT / 'ascensionlib/src/main/resources/data' / NS / 'tooltip/glyphs.json', json.dumps(metrics, indent=1) + '\n')
     # the capture tickets (Wager Altar prizes): one model and one loot table per floor, the lore shared with {floor} filled in (CaptureTickets
     # reads the tag; never rename it)
     tickets = DESIGN['capture_tickets']

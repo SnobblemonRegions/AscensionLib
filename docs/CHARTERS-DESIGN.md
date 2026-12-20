@@ -15,6 +15,31 @@ value are protected.
 
 Not built: the island run, drops, the charting device and its screen.
 
+## Tooltips
+
+"You face, you get": one row per thing the run takes, with what it pays on the right and four bars for the level. Modifier names are not shown.
+The Charter and its three materials use the same table. The server cannot restyle the tooltip box, so the icons, chips and row stripes are
+glyphs in the resource pack font `ascensionlib:tooltip` (tools/tooltip_art.py; charter/TooltipLine places them). A player without the server
+pack sees missing-character boxes. A new type, outcome or long wording needs `CharterTooltipTest` to pass: it fails when a row's words collide.
+
+## Threat model
+
+- **Inputs:** operator commands (give, reroll, upgrade, corrupt); later the charting device and a run's entrance.
+- **The client sends:** nothing but the command. The id is read from the item in the server's own inventory.
+
+| Exploit | What stops it |
+| --- | --- |
+| A copied Charter (creative, a dupe bug, a restored backup) | Both copies name one row, so they are one Charter. A change to either changes it (the other keeps old text); once used, neither works |
+| A forged item with made-up modifiers | The item's text is never read back. An id with no row is refused |
+| A repeated or replayed request | One operation ID, one result; the same ID with a different request is refused |
+| Confirming against an older Charter than the one shown | Every change names the revision it saw |
+| Rerolling for free with copied or spent materials | Materials are voucher batches, burned in the same transaction as the change |
+| Predicting a corruption | The server picks the operation ID and mixes in the store's secret |
+| Gambling again on a corrupted or destroyed Charter | The row refuses every further change |
+
+**Accepted:** a crash after the store commits and before the world saves the player's inventory can return the spent material items to the
+inventory. Their batches are already burned, so they buy nothing. A run's entrance must take the row as used before it opens anything.
+
 ## Charting Atlas
 
 A placed device (`station/Station.ATLAS`; `/ascend admin charter atlas` gives one) opens the page `ascensionlib_atlas`: 18 stars in three
