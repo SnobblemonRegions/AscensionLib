@@ -17,6 +17,9 @@ public enum Kind {
     PLACE_STAR, PRY_STAR, CORRUPT_STAR, MINT_STAR, CRAFT_STAR,
     /** Route Charters (docs/CHARTERS-DESIGN.md): a new Charter, the three paid changes, and opening its run. */
     MINT_CHARTER, REROLL_CHARTER, UPGRADE_CHARTER, CORRUPT_CHARTER, USE_CHARTER,
-    /** Charting Atlas: a portal opened (the Charter is used), stepped through (the star is lit), or closed unused (the Charter comes back). */
-    OPEN_ATLAS, CHART_STAR, RETURN_CHARTER
+    /**
+     * Charting Atlas: a portal opened (the Charter is used), stepped through (the star is lit, or for a hunt not yet: ENTER_ATLAS), a hunt finished
+     * (the star is lit: CHART_STAR), or the portal closed unused (the Charter comes back).
+     */
+    OPEN_ATLAS, CHART_STAR, ENTER_ATLAS, RETURN_CHARTER
 }

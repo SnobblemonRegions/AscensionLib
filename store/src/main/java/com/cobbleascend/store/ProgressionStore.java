@@ -1568,19 +1568,55 @@ public final class ProgressionStore implements AutoCloseable {
             var record = loadCharter(charterId)
                     .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
             options.faults().at(Faults.Point.AFTER_VALIDATION);
-            try (var upsert = db.prepareStatement("""
-                    INSERT INTO atlas_stars(player_id, star_id, type, charted_at) VALUES(?, ?, ?, ?)
-                    ON CONFLICT(player_id, star_id) DO UPDATE SET type = excluded.type, charted_at = excluded.charted_at""")) {
-                upsert.setString(1, playerId.toString());
-                upsert.setString(2, portal.starId());
-                upsert.setString(3, record.charter().type());
-                upsert.setLong(4, options.clock().millis());
-                upsert.executeUpdate();
-            }
+            lightStar(playerId, portal.starId(), record.charter().type());
             deletePortal(charterId);
             return new Fresh(Kind.CHART_STAR, playerId, null, null, null, Map.of(), 0)
                     .moved(Map.of(), Map.of(), portal.starId() + " " + record.charter().type());
         });
+    }
+
+    /**
+     * The owner stepped through to a hunt: the portal is gone and the Charter stays used, but the star stays dark until the hunt is finished
+     * ({@link #chartAtlasStar}). Returns the star the portal was set in, so the run can light it.
+     */
+    public synchronized Outcome enterAtlasPortalForHunt(UUID operationId, UUID playerId, UUID charterId) {
+        return run(operationId, "ATLAS_ENTER_HUNT|" + playerId + "|" + charterId, () -> {
+            var portal = openPortalOf(playerId, charterId);
+            var record = loadCharter(charterId)
+                    .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            deletePortal(charterId);
+            return new Fresh(Kind.ENTER_ATLAS, playerId, null, null, null, Map.of(), 0)
+                    .moved(Map.of(), Map.of(), portal.starId() + " " + record.charter().type());
+        });
+    }
+
+    /**
+     * A hunt was finished: the star lights in the type's colour. Server code only, once the run itself has seen the Quarry caught or beaten; one
+     * operation ID per Charter makes a second call change nothing.
+     */
+    public synchronized Outcome chartAtlasStar(UUID operationId, UUID playerId, String starId, String type) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(type);
+        return run(operationId, "ATLAS_CHART|" + playerId + "|" + starId + "|" + type, () -> {
+            atlasRules.star(starId);
+            if (type.isBlank()) throw new CraftException(CraftException.Reason.ATLAS_STAR, "A star is charted in a type");
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            lightStar(playerId, starId, type);
+            return new Fresh(Kind.CHART_STAR, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), starId + " " + type);
+        });
+    }
+
+    private void lightStar(UUID playerId, String starId, String type) throws SQLException {
+        try (var upsert = db.prepareStatement("""
+                INSERT INTO atlas_stars(player_id, star_id, type, charted_at) VALUES(?, ?, ?, ?)
+                ON CONFLICT(player_id, star_id) DO UPDATE SET type = excluded.type, charted_at = excluded.charted_at""")) {
+            upsert.setString(1, playerId.toString());
+            upsert.setString(2, starId);
+            upsert.setString(3, type);
+            upsert.setLong(4, options.clock().millis());
+            upsert.executeUpdate();
+        }
     }
 
     /** The portal closed unused: the Charter is held again (as a new revision) and waits to be handed back. */

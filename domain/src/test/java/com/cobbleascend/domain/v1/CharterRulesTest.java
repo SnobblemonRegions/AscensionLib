@@ -141,7 +141,7 @@ class CharterRulesTest {
         assertEquals(new CharterRules.Line("Blind I", "Scouting costs 2x", "+0.5 rarity"), rules.line(mod("blind", 1)));
         assertEquals(new CharterRules.Line("Blind III", "No Scouters", "+1.5 rarity"), rules.line(mod("blind", 3)));
         assertEquals(new CharterRules.Line("Thin Herd I", "4 fewer wild", "+0.5 rarity"), rules.line(mod("thin_herd", 1)));
-        assertEquals(new CharterRules.Line("Spooked I", "KO scares off 1", "+5 wild"), rules.line(mod("spooked", 1)));
+        assertEquals(new CharterRules.Line("Spooked I", "KO/miss scares 1", "+5 wild"), rules.line(mod("spooked", 1)));
         assertEquals(new CharterRules.Line("Skittish III", "Flee after 3 turns", "+15 wild"), rules.line(mod("skittish", 3)));
         assertEquals(new CharterRules.Line("Few Balls I", "Only 15 balls", "+1 catch"), rules.line(mod("few_balls", 1)));
         assertEquals(new CharterRules.Line("Short Night IV", "8 minute limit", "+4 catches"), rules.line(mod("short_night", 4)));

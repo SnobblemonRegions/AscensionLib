@@ -63,6 +63,26 @@ class AtlasStoreTest {
         assertEquals(Map.of("a2", "fire"), store.atlasStars(PLAYER));
     }
 
+    @Test void aHuntLightsItsStarOnlyWhenItIsFinished() {
+        var store = open(Faults.NONE);
+        var id = mint(store, "grass", 1);
+        store.openAtlasPortal(UUID.randomUUID(), PLAYER, id, 1, "a3");
+        assertEquals(Kind.ENTER_ATLAS, store.enterAtlasPortalForHunt(UUID.randomUUID(), PLAYER, id).kind());
+        assertTrue(store.atlasPortal(PLAYER).isEmpty(), "the portal is gone");
+        assertEquals("used", store.charter(id).orElseThrow().state());
+        assertTrue(store.atlasStars(PLAYER).isEmpty(), "the star waits for the hunt");
+        assertEquals(Reason.ATLAS_NO_PORTAL, reasonOf(() -> store.enterAtlasPortalForHunt(UUID.randomUUID(), PLAYER, id)),
+                "a portal can be stepped through once");
+
+        var chart = UUID.randomUUID();
+        assertEquals(Kind.CHART_STAR, store.chartAtlasStar(chart, PLAYER, "a3", "grass").kind());
+        assertEquals(Map.of("a3", "grass"), store.atlasStars(PLAYER));
+        assertTrue(store.chartAtlasStar(chart, PLAYER, "a3", "grass").replayed(), "the same operation changes nothing twice");
+        assertTrue(store.atlasStars(OTHER).isEmpty());
+        assertEquals(Reason.ATLAS_STAR, reasonOf(() -> store.chartAtlasStar(UUID.randomUUID(), PLAYER, "z9", "grass")));
+        assertEquals(Reason.ATLAS_STAR, reasonOf(() -> store.chartAtlasStar(UUID.randomUUID(), PLAYER, "a3", " ")));
+    }
+
     @Test void aPortalNobodyEntersGivesTheCharterBack() {
         var store = open(Faults.NONE);
         var id = mint(store, "grass", 1);

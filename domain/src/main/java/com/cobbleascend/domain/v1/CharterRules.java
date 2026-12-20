@@ -103,7 +103,7 @@ public final class CharterRules {
         var price = switch (modifier.id()) {
             case "blind" -> value < 0 ? "Scouting costs 2x" : value == 0 ? "No Scouters" : "Only " + value + " scouts";
             case "thin_herd" -> value + " fewer wild";
-            case "spooked" -> "KO scares off " + value;
+            case "spooked" -> "KO/miss scares " + value;
             case "skittish" -> "Flee after " + value + " turns";
             case "few_balls" -> "Only " + value + " balls";
             case "short_night" -> value + " minute limit";

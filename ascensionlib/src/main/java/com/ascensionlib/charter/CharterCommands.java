@@ -2,6 +2,7 @@ package com.ascensionlib.charter;
 
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.ProfileService;
+import com.ascensionlib.atlas.AtlasIsland;
 import com.ascensionlib.wallet.WalletItems;
 import com.cobbleascend.domain.Rules;
 import com.cobbleascend.domain.v1.CharterCorruption;
@@ -32,7 +33,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * {@code /ascend admin charter give <type> <tier>}, and {@code reroll [lock <n>]}, {@code upgrade} and {@code corrupt} on the Charter in hand,
- * paid with the material stacks carried. Operator commands: players set Charters in stars at the Charting Atlas, which {@code charter atlas}
+ * paid with the material stacks carried; {@code visit <type>} goes to that type's island. Operator commands: players set Charters in stars at the Charting Atlas, which {@code charter atlas}
  * gives; crafting at it is not built.
  */
 public final class CharterCommands {
@@ -50,6 +51,10 @@ public final class CharterCommands {
                     com.ascensionlib.station.Stations.give(ctx.getSource().getPlayerOrException(), com.ascensionlib.station.Station.ATLAS);
                     return done(ctx.getSource(), "Gave a Charting Atlas.");
                 }))
+                .then(Commands.literal("visit")
+                        .then(Commands.argument("type", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(Rules.TYPES, builder))
+                                .executes(ctx -> visit(ctx.getSource(), StringArgumentType.getString(ctx, "type")))))
                 .then(Commands.literal("give")
                         .then(Commands.argument("type", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(Rules.TYPES, builder))
@@ -86,6 +91,12 @@ public final class CharterCommands {
         } catch (StoreException | CraftException | IllegalStateException exception) {
             return fail(source, exception.getMessage());
         }
+    }
+
+    private static int visit(CommandSourceStack source, String type) throws CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        if (!Rules.TYPES.contains(type)) return fail(source, "Unknown type: " + type);
+        return AtlasIsland.visit(player, type) ? done(source, "Visiting the " + type + " island.") : fail(source, "The island could not be raised.");
     }
 
     private static int reroll(CommandSourceStack source, Integer locked) throws CommandSyntaxException {

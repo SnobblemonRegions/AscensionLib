@@ -13,7 +13,8 @@ value are protected.
   Materials come from `/ascend admin grant <player> <material> <amount>`, then `/ascend admin wallet withdraw <material> <amount>`.
 - The materials have no loot table and no row on the wallet page: whatever drops them later must hand out voucher items.
 
-Not built: the island run, drops, the charting device and its screen.
+The Charting Atlas and the Grass run are described below, with its hunt (tracks, a Quarry, and the star lighting only when the Quarry is
+caught or beaten). Not built: drops, the other types' expeditions, and the Field Kit. The draft for the rest is `docs/CHARTERS-HUNT-DRAFT.md`.
 
 ## Tooltips
 
@@ -47,9 +48,123 @@ tiers on the player's own sky (`domain/AtlasRules`). A Charter set in a star ope
 minutes. Stepping through lights the star in the Charter's type colour; a portal nobody stepped through returns the Charter (on close,
 expiry, logout or restart). A Charter's tier must be at least the star's, and a star is reachable from home or from a lit star.
 
-The portal leads to one plain test island (`atlas/AtlasIsland`, dimension `ascensionlib:atlas`). There is no run yet: no wild Pokemon, catch
-limit or modifiers, so the star lights on stepping through. The page is in the Snobblemon GUI (`tools/gen_ui_atlas.py`, art
+A Grass Charter leads to an **expedition**: fifteen different islands (camp, great tree, shrine, tanglewood, hollow log,
+gorge, highland, caverns, mushrooms, orchard, lily pond, bamboo, watchtower, terraces, ruins), one structure each
+(`data/ascensionlib/structure/atlas/grass/`, written by `tools/atlas_grass.py`), joined by railed bridges. Each Charter
+lays them out afresh (`atlas/ExpeditionLayout`, seeded by the Charter's id): every island reachable, a few loops, the camp
+(arrival and way home) at the south, the great tree as many bridges away as any island is. The ground is built from when the
+portal opens (`atlas/AtlasExpedition`): old blocks cleared, islands set a strip per tick, then bridges, about 7 seconds in
+all; a player who steps in sooner is held until it is done. One expedition is built at a time.
+
+Fire and Water Charters still lead to one island each (`atlas_islands.py`), about 48 blocks across, placed once per player
+and type; a changed design does not replace one already placed. The other 15 types lead to the plain test island. Every
+island has its own biome and an unseen barrier fence; fire and fall damage are off for players there. Time of day is fixed
+per dimension, so there are three atlas worlds: `ascensionlib:atlas` (night), `atlas_day` (Grass, Water) and `atlas_dusk`
+(Fire). `/ascend admin charter visit <type>` goes to a type's ground without a Charter, with a new Grass layout each time.
+Still to do: the other types' expeditions. The page is in the Snobblemon GUI (`tools/gen_ui_atlas.py`, art
 `tools/atlas_art.py`) and needs Snobblemon Client 2.28.0 for the sideways-panning area; deploy all three jars together.
+
+### The wild Pokemon
+
+Arriving on an expedition starts a run (`atlas/ExpeditionWilds`). The Charter's wild count of Pokemon of its type are set on the islands,
+one on each before any island has two, none at the camp. They are drawn from the species that spawn in the wild (no Legendary, Mythical,
+Ultra Beast or Paradox), common 60, uncommon 28, rare 10, ultra-rare 2, a species at most three times, each at a level from 50 to 100. The
+places are the walkable open ground `tools/atlas_grass.py` finds (`data/ascensionlib/atlas/grass_spots.json`). The Charter's rarity is
+their profile tier (two half tiers to a tier; a half left over is a coin toss for each). They stay until caught or knocked out, are put
+back if they wander more than 20 blocks, and go when their owner takes the way home. `admin charter visit grass` hunts as a Charter with
+no modifiers: 20 wild, 5 catches, ordinary rarity.
+
+#### Threat model: the hunt
+- **Inputs:** balls thrown (right-click, or in a battle), Poke Rods, commands that bring a player in or take one out.
+- **Client sends:** nothing of its own; Cobblemon's ball throw.
+- **Exploits considered → mitigation**
+  - Two balls in the air for the last catch → a catch is reserved when a ball's result is rolled, and given back if the ball vanishes.
+  - A captured Pokemon also saved with its chunk after a crash, or wilds left from an old run → each carries its run's tag and is removed
+    as it loads unless that run is running. Runs are in memory only.
+  - A wild made twice → each is set down once and never again.
+  - Another player brought in by command → only the run's owner can capture its wilds.
+  - Extra Pokemon from the open world → no natural spawning and no Poke Rod in the atlas worlds.
+- **Accepted risks:** a restart or crash ends every run; the Charter is already used, and the player is not repaid. Another player on the
+  islands could knock a wild out.
+
+#### The hunt: tracks and a Quarry
+
+A Grass run has one Quarry. Three tracks stand on three different islands (never the camp's or the Quarry's, at each island's landmark place); the
+owner reads one by standing next to it, in any order. The clues come in reading order: how its name starts and how long it is, which way it lies and
+about how far, and the island it waits on. The third also sets the Quarry down (until then it is not in the world). Gold beams mark unread tracks
+and a red one the Quarry, glowing once out; all of it is sent to the owner alone. Wilds that rate Epic or better sparkle in their rarity colour for
+the owner, within 32 blocks. The Quarry is a rare or ultra-rare spawn species at level 100 (never Legendary or Mythical) whose rating is never below
+Rare on a tier I Charter and Epic on a higher one: a lower draw is raised to the floor, a higher one stands, so the odds of the rarest are what the
+tier gives. The floor is a mark on the Pokemon next to its tier mark (`ascensionlib_rarity_floor`), so the Scouter, the battle and the capture agree.
+It has a catch of its own on top of the Charter's, so a spent Charter can still land it. Catching or knocking it out lights the star (the portal no
+longer does), with a title, once; leaving, the night ending, a fled Quarry or a restart leave the star dark and the Charter spent. Spooked never
+scares the Quarry; a Skittish Quarry lasts twice the turns.
+
+#### Threat model: the Quarry and the star
+- **Inputs:** walking up to a track, balls and battles against the Quarry, leaving, a restart.
+- **Client sends:** nothing of its own. A track is read by the server seeing the owner's position; the Quarry's rarity comes from the server.
+- **Exploits considered → mitigation**
+  - Lighting a star without finishing → the star is lit by the server callback when the run itself saw the Quarry caught or beaten, and the
+    store refuses an unknown star or type; the portal's step-through lights nothing for an expedition.
+  - Lighting it twice, or running the callback again → one operation ID per Charter; a repeat changes nothing.
+  - Two balls both catching the Quarry's own catch → one reservation, as for the Charter's catches; given back if a ball vanishes.
+  - Reading a track twice or another player's, or skipping a clue → each is read once, by the owner, and the clue is the next in line.
+  - The Quarry set down early or twice → it joins the waiting wilds only when the last track is read, and a wild is set down once.
+  - Spooked scaring away or Skittish ending the Quarry too soon → neither can scare it; Skittish takes twice as long.
+  - A floor that makes the rarest odds likelier → it raises a lower draw and never redraws (tested: the same Pokemon are Radiant with or without it).
+  - A knocked-out Quarry paying twice → once finished it is finished; the Charter's catches are counted separately.
+- **Accepted risks:** another player on the islands could knock the Quarry out (the owner's star still lights); a restart or crash loses the
+  hunt and the Charter is not repaid; the Quarry's catch can be thrown for even with no Charter catches left, by design.
+
+#### The hunt panel and markers (Field journal)
+
+The owner sees the hunt on a right-edge panel (the tower tracker's plum and gold, mockup `docs/concepts/hunt-tracker-concepts.html`, option A): the star and
+type, the Quarry's name as far as it is known (first letter and length once the first track is read), its rarity floor and level, three track rows
+(read: green tick and the clue; next: the island, distance to the nearest 5 m and a compass way; unread: "?"), the Quarry's distance and way once it is out,
+the catches as pips, the Short Night's clock, and a star line (dark, lit, or the Quarry got away). It is a HUD layer of the Snobblemon GUI (page
+`ascensionlib_hunt`, layout `tools/gen_ui_hunt.py`, view `HuntViews`), opened by the run on its first send and updated at most once a second, only when it
+changed. A player without the Snobblemon Client (2.27 or newer) has no panel and the chat lines say the same. It needs the Snobblemon Server jar with the
+page; without it the layer simply does not open.
+
+The world markers: an unread track is a gold shaft (bright foot, pale top) with a ring turning on the ground, the Quarry a red one with a small gem of dust in
+its floor's rarity colour over it and the glow, and reading a track bursts a ring and rays. All are particles sent to the owner alone, redrawn every 4
+ticks (a dust speck lives about a second), thinner for players on calm effects. Not built: the paw icon and the distance label over a track (the panel
+carries the distance) and a floating "Quarry" label.
+
+#### Threat model: the hunt panel
+- **Inputs:** none: the panel has no buttons and sends nothing back.
+- **Client sends:** nothing. The server decides what each row says.
+- **Exploits considered → mitigation**
+  - Reading the Quarry's name from the data → the species is never in it; only the letter slots the first clue earned (first letter, length). Tested.
+  - Reading a track's position early → only the nearest unread track's island, distance (to 5 m) and compass way go out, which its beam already shows.
+  - A modified client faking a read or a catch → there is no message to fake; a track is read by the server seeing the owner.
+  - Packet spam → one update a second at most, only when the JSON differs, capped in length, and nothing at all for a player who is not in the run's dimension.
+- **Accepted risks:** a modified client could draw the panel more informatively than shown (it holds nothing more than the owner was told).
+
+#### The modifiers' costs
+
+The run takes the whole `CharterRun`, so each cost below applies to a Charter that rolled it. The player is told them on arrival.
+
+| Modifier | In the run |
+| --- | --- |
+| Thin Herd | Fewer wilds are set down |
+| Few Balls | Every ball that leaves the hand counts, hit or miss, in a battle or out. At the limit a right-click is refused and the ball is kept |
+| Spooked | A wild knocked out in battle, or a ball that hits a wild and fails, takes others with it: ones not yet set down first, then those farthest from the player (never the wild the ball was thrown at) |
+| Skittish | A wild that has fought that many turns, added up over every battle, breaks off and is gone. A ball that hits it and fails outside battle is a turn too; in battle the throw already is one |
+| Short Night | Counted from arrival, with warnings at 5 minutes, 1 minute and 10 seconds. Then the battle stops and the wilds go; the player walks out |
+| Blind | Scouting costs two Scouters, or only five different wilds can be scouted, or none. Asked inside `ScoutEncounters.use`, so every way of scouting obeys it |
+
+- **Threat model: the costs**
+  - A ball that was never counted (thrown after the limit by another route) → it cannot capture.
+  - Leaving a battle before a Skittish wild flees → its turns are kept.
+  - Logging out to stop the Short Night clock → the clock runs on the server whether the player is there or not.
+  - A scared-off or fled wild whose chunk was unloaded → remembered, and removed when it loads.
+  - Catching without ever battling, to dodge Spooked and Skittish → a ball that hits and fails counts for both, once it has broken open (so the
+    message does not give away the result while it shakes). A ball that hits nothing counts for neither.
+  - **Accepted:** hitting a wild in the world scares nothing, and pays nothing. A Master Ball never misses, so it never pays either cost.
+
+**Not built:** the uniques, the boss and the Catalyst drop. All or Nothing gives its doubled catches without its cost, and a boss chance on a
+Charter does nothing. Do not give Charters to players before these are built.
 
 Removing the mod's atlas dimension again (rolling back the jar) logs one "Failed to decode value" error at start; the world still loads.
 

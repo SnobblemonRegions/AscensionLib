@@ -101,6 +101,18 @@ public final class WebUi {
         return SnobbleLink.openHud(player, page);
     }
 
+    /** Opens a HUD layer (drawn beside the main HUD, no mouse). False when it cannot be shown: no Snobblemon Client, an old one, or no such layout. */
+    public static boolean openLayer(ServerPlayer player, String page) { return canShow(player) && SnobbleLink.openLayer(player, page); }
+
+    /** Sends one JSON event to a named page the player has open as a layer. */
+    public static void emitTo(ServerPlayer player, String page, String event, String json) {
+        if (!bound() || json.length() > MAX_EVENT) return;
+        SnobbleLink.emitTo(player, page, event, json);
+    }
+
+    /** Takes a layer down. */
+    public static void closeLayer(ServerPlayer player, String page) { if (bound()) SnobbleLink.closeLayer(player, page); }
+
     /** Whether this player's client can show our pages (it has the Snobblemon Client). */
     public static boolean canShow(ServerPlayer player) {
         return bound() && SnobbleLink.canShow(player);

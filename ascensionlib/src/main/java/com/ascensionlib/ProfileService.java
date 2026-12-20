@@ -118,7 +118,8 @@ public final class ProfileService {
         return register(pokemon, (id, level, types) -> {
             // Wild captures use the rating fixed for that Pokemon, so a Scouter preview equals the result.
             if (rollRarity && (origin.kind().equals("wild_capture") || origin.kind().equals("external_grant")))
-                return progression.createWild(store.wildSecret(), id, runtime.authority(), origin, level, types, Math.max(1, tier));
+                return progression.createWildWithFloor(store.wildSecret(), id, runtime.authority(), origin, level, types, Math.max(1, tier),
+                        com.ascensionlib.battle.ProfileZones.floorOf(pokemon));
             Rarity rarity = rollRarity ? rules.base().rollRarity(random) : Rarity.COMMON;
             return progression.create(id, runtime.authority(), rarity, origin, level, types, random);
         });
@@ -502,7 +503,8 @@ public final class ProfileService {
     public RankedProgression.WildRating previewWild(Pokemon wild, int tier) {
         if (wild.getOwnerUUID() != null || wild.isBattleClone())
             throw new IllegalArgumentException("Only an unowned wild Pokemon can be previewed");
-        return progression.rateWild(store.wildSecret(), wild.getUuid(), typesOf(wild), Math.max(1, wild.getLevel()), Math.max(1, tier));
+        return progression.rateWildWithFloor(store.wildSecret(), wild.getUuid(), typesOf(wild), Math.max(1, wild.getLevel()), Math.max(1, tier),
+                com.ascensionlib.battle.ProfileZones.floorOf(wild));
     }
 
     /**

@@ -120,7 +120,7 @@ public final class AtlasWeb {
         if (site == null) return "Stand by the Charting Atlas.";
         if (!player.isAlive() || player.isSpectator()) return "You cannot open a portal now.";
         if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) return "Finish your battle first.";
-        if (player.level().dimension().equals(AtlasIsland.DIMENSION)) return "An atlas cannot open a portal from the sky world.";
+        if (AtlasIsland.isAtlas(player.level())) return "An atlas cannot open a portal from the sky world.";
         int slot = slotOf(player, charterId);
         if (slot < 0) return "You are not carrying that Charter.";
         var level = (ServerLevel) player.level();

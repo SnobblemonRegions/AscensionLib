@@ -94,6 +94,7 @@ public final class AtlasPortals {
 
     public static void register() {
         AtlasIsland.register();
+        ExpeditionWilds.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             try {
                 tick(server);
@@ -118,6 +119,8 @@ public final class AtlasPortals {
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             PORTALS.clear();
+            AtlasExpedition.forget();
+            ExpeditionWilds.forget();
             WAITING.clear();
             TOLD.clear();
             recovered = false;
@@ -176,9 +179,23 @@ public final class AtlasPortals {
             close(server, standing, "The portal could not form.");
             return;
         }
+        prepare(player, standing);
         level.playSound(null, spot.pos(), SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.2f, 0.7f);
         player.displayClientMessage(Component.literal("Your portal is open. Step through within 2 minutes.").withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} opened an atlas portal at {} ({} on star {}, charter {})", standing.ownerName, spot.pos().toShortString(), type, starId, charterId);
+    }
+
+    /** The layout a Charter's expedition has. */
+    private static long seed(UUID charterId) { return charterId.getMostSignificantBits() ^ charterId.getLeastSignificantBits(); }
+
+    /** An expedition starts forming as soon as its portal opens. */
+    private static void prepare(ServerPlayer player, Standing standing) {
+        AscensionApi.store().ifPresent(store -> {
+            var mine = store.atlasIsland(standing.owner, player.level().dimension().location().toString(),
+                    player.getX(), player.getY(), player.getZ(), player.getYRot());
+            var island = AtlasIsland.Island.of(mine.slot(), standing.type);
+            if (island.expedition()) AtlasExpedition.prepare(island, seed(standing.charterId), null);
+        });
     }
 
     /** Closes the player's standing portal, handing the Charter back. */
@@ -228,11 +245,15 @@ public final class AtlasPortals {
                 if (server.getPlayerList().getPlayer(left.playerId()) != null) WAITING.add(left.playerId());
             }
         }
+        AtlasExpedition.tick(server);
+        ExpeditionWilds.tick(server);
         for (var standing : new ArrayList<>(PORTALS.values())) step(server, standing);
-        var atlas = server.getLevel(AtlasIsland.DIMENSION);
-        if (atlas != null)
+        for (var sky : AtlasIsland.Sky.values()) {
+            var atlas = server.getLevel(sky.dimension);
+            if (atlas == null) continue;
             for (var player : List.copyOf(atlas.players()))
                 if (!player.isSpectator()) AtlasIsland.tick(player);
+        }
         if (ticks % 20 == 0)
             for (var id : List.copyOf(WAITING)) {
                 var player = server.getPlayerList().getPlayer(id);
@@ -268,20 +289,40 @@ public final class AtlasPortals {
         var store = AscensionApi.store().orElseThrow();
         var server = player.getServer();
         var level = (ServerLevel) player.level();
-        if (server.getLevel(AtlasIsland.DIMENSION) == null) {
+        var dimension = AtlasIsland.Island.of(0, standing.type).sky().dimension;
+        if (server.getLevel(dimension) == null) {
             close(server, standing, "The sky world is missing. Your Charter is back.");
-            LOG.error("The dimension {} is not loaded: atlas portals cannot be used", AtlasIsland.DIMENSION.location());
+            LOG.error("The dimension {} is not loaded: atlas portals cannot be used", dimension.location());
             return;
         }
         // where the way home leads: here, turned to face away from where the portal stood
         var island = store.atlasIsland(standing.owner, level.dimension().location().toString(),
                 player.getX(), player.getY(), player.getZ(), player.getYRot());
-        store.enterAtlasPortal(UUID.randomUUID(), standing.owner, standing.charterId);
+        var there = AtlasIsland.Island.of(island.slot(), standing.type);
+        if (there.expedition() && !AtlasExpedition.ready(island.slot(), seed(standing.charterId))) {
+            AtlasExpedition.prepare(there, seed(standing.charterId), null);
+            player.displayClientMessage(Component.literal("The islands are still forming...").withStyle(ChatFormatting.AQUA), true);
+            return;
+        }
+        // an expedition's star lights when its Quarry is caught or beaten, not on the way in; the rest light at the door
+        if (there.expedition()) store.enterAtlasPortalForHunt(UUID.randomUUID(), standing.owner, standing.charterId);
+        else store.enterAtlasPortal(UUID.randomUUID(), standing.owner, standing.charterId);
         PORTALS.remove(standing.owner);
         AtlasDisplays.remove(level, standing.spot, standing.id());
         level.playSound(null, standing.spot, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.2f);
-        AtlasIsland.arrive(player, island.slot());
-        player.displayClientMessage(Component.literal("A new star is charted. Walk into the gold gate to go home.").withStyle(ChatFormatting.AQUA), true);
+        if (!AtlasIsland.arrive(player, island.slot(), standing.type)) {
+            player.displayClientMessage(Component.literal("The island could not be raised.").withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        if (there.expedition()) store.charter(standing.charterId).ifPresent(record -> {
+            // one operation per Charter: however many times the callback runs, the star lights once
+            var chart = UUID.nameUUIDFromBytes(("chart|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            ExpeditionWilds.start(player, there, seed(standing.charterId), store.charterRules().run(record.charter()), record.charter().tier(),
+                    () -> store.chartAtlasStar(chart, standing.owner, standing.starId, standing.type), standing.starId);
+        });
+        String way = AtlasIsland.DESIGNED.containsKey(standing.type) ? "The gold gate behind you leads home." : "Walk into the gold gate to go home.";
+        player.displayClientMessage(Component.literal((there.expedition() ? "Hunt the Quarry to chart this star. " : "A new star is charted. ") + way)
+                .withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} stepped through to island {} (star {}, charter {})", standing.ownerName, island.slot(), standing.starId, standing.charterId);
     }
 
