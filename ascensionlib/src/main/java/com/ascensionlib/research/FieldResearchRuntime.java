@@ -56,6 +56,7 @@ public final class FieldResearchRuntime {
         com.ascensionlib.station.Stations.register();
         com.ascensionlib.station.ReclaimerWeb.register();
         com.ascensionlib.station.AltarWeb.register();
+        com.ascensionlib.atlas.AtlasWeb.register();
         com.ascensionlib.station.CaptureTickets.register();
     }
 

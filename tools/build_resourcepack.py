@@ -34,6 +34,7 @@ _spec.loader.exec_module(pixel_art)
 _spec_affix = importlib.util.spec_from_file_location('affix_art', pathlib.Path(__file__).resolve().parent / 'affix_art.py')
 affix_art = importlib.util.module_from_spec(_spec_affix)
 _spec_affix.loader.exec_module(affix_art)
+sys.modules['affix_art'] = affix_art   # pixel_art.charter_types() imports it by name, which -I would not find
 
 
 _spec_dome = importlib.util.spec_from_file_location('dome_art', pathlib.Path(__file__).resolve().parent / 'dome_art.py')
@@ -48,6 +49,12 @@ _spec_bench.loader.exec_module(bench_art)
 _spec_bar = importlib.util.spec_from_file_location('bossbar_art', pathlib.Path(__file__).resolve().parent / 'bossbar_art.py')
 bossbar_art = importlib.util.module_from_spec(_spec_bar)
 _spec_bar.loader.exec_module(bossbar_art)
+BLOCKBENCH = ROOT / 'art/blockbench'
+ATLAS_PART_BASE = 'leather_horse_armor'      # keep in step with ItemModelOverrides.ATLAS_PART_BASE, its first model number and its parts
+ATLAS_PART_FIRST_MODEL = 8301
+ATLAS_PARTS = ['atlas_isle', 'atlas_glow', 'atlas_water', 'atlas_lid', 'atlas_globe', 'atlas_orbit', 'atlas_stars', 'atlas_beam', 'atlas_gate',
+               'atlas_gate_glow', 'atlas_gate_shards', 'atlas_gate_vortex', 'atlas_gate_window',
+               'atlas_isle_side', 'atlas_lid_side', 'atlas_gate_side']
 DOME_BASE = 'ender_eye'      # keep in step with ItemModelOverrides.DOME_BASE
 DOME_FIRST_MODEL = 8201      # and ItemModelOverrides.DOME_FIRST_MODEL; variants 0 to 2 swirl, the last is the crossing flash
 
@@ -121,7 +128,7 @@ def main():
     # an operator can give (DexItem, ResearchJournal: the tag key is the item's identity, never rename it)
     for key, art, tag in (('dex', 'ascension_dex', 'dex'), ('journal', 'research_journal', 'research_journal'),
                           ('bench', 'research_bench', 'research_bench'), ('reclaimer', 'reclaimer', 'reclaimer'),
-                          ('altar', 'wager_altar', 'wager_altar')):
+                          ('altar', 'wager_altar', 'wager_altar'), ('atlas', 'charting_atlas', 'charting_atlas')):
         tool = DESIGN[key]
         image = icon_png(art)
         write(ICONS / f'{art}.png', image)
@@ -134,6 +141,11 @@ def main():
             for name, grid in maker.textures().items():
                 write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
             write(PACK / f'assets/{NS}/models/item/{art}.json', json.dumps(maker.model(NS), indent=1) + '\n')
+        elif key == 'atlas':
+            # the Charting Atlas and its gate are modelled in Blockbench (tools/atlas_model.py, atlas_blockbench.py): the pack takes the
+            # exports and their textures as they are
+            (PACK / f'assets/{NS}/textures/item/{art}.png').unlink(missing_ok=True)
+            write(PACK / f'assets/{NS}/models/item/{art}.json', (BLOCKBENCH / f'{art}.json').read_bytes())
         else:
             write(PACK / f'assets/{NS}/textures/item/{art}.png', image)
             write(PACK / f'assets/{NS}/models/item/{art}.json',
@@ -205,6 +217,11 @@ def main():
         write(PACK / f'assets/{NS}/models/item/{name}.json', dome_art.model(f'{NS}:item/{name}'))
         overrides.setdefault(DOME_BASE, []).append({'predicate': {'custom_model_data': DOME_FIRST_MODEL + variant}, 'model': f'{NS}:item/{name}'})
     # the World Boss bar: replaces vanilla's PINK boss bar sprites and the 20-notch overlay (CobbleRaids shows the World Boss as PINK, NOTCHED_20)
+    for source in sorted((BLOCKBENCH / 'textures').glob('atlas_*')):
+        write(PACK / f'assets/{NS}/textures/block/{source.name}', source.read_bytes())
+    for number, name in enumerate(ATLAS_PARTS, ATLAS_PART_FIRST_MODEL):
+        write(PACK / f'assets/{NS}/models/item/{name}.json', (BLOCKBENCH / f'{name}.json').read_bytes())
+        overrides.setdefault(ATLAS_PART_BASE, []).append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
     for name, grid in bossbar_art.sprites().items():
         write(PACK / 'assets/minecraft/textures/gui/sprites/boss_bar' / name, pixel_art.png_bytes(grid))
     # the mod's own icon (shown by mod menus and launchers): the Ascension Sigil at 128x128 on the dark tablet colour

@@ -103,6 +103,7 @@ public final class Stations {
         switch (site.kind()) {
             case RECLAIMER -> ReclaimerWeb.open(player, site);
             case ALTAR -> AltarWeb.open(player, site);
+            case ATLAS -> com.ascensionlib.atlas.AtlasWeb.open(player, site);
         }
     }
 
@@ -173,7 +174,7 @@ public final class Stations {
         var site = StationSites.of(level.getServer()).add(kind, level.dimension(), target, player.getUUID(), player.getGameProfile().getName(), yaw);
         if (!player.isCreative()) stack.shrink(1);
         StationDisplays.sync(level, target, site.yaw(), kind, label(site), level.getGameTime());
-        level.playSound(null, target, kind == Station.ALTAR ? SoundEvents.AMETHYST_BLOCK_PLACE : SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 1f, 0.8f);
+        level.playSound(null, target, kind != Station.RECLAIMER ? SoundEvents.AMETHYST_BLOCK_PLACE : SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 1f, 0.8f);
         player.displayClientMessage(Component.literal(kind.title + " placed. " + kind.hint).withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} placed a {} at {} {}", player.getGameProfile().getName(), kind.title, level.dimension().location(), target.toShortString());
     }
@@ -230,7 +231,7 @@ public final class Stations {
     }
 
     /** The station the player has open, if it still exists and they stand within reach of it. */
-    static StationSites.Site near(ServerPlayer player, String key, Station kind) {
+    public static StationSites.Site near(ServerPlayer player, String key, Station kind) {
         var server = player.getServer();
         if (server == null || key == null) return null;
         var site = StationSites.of(server).byKey(key);

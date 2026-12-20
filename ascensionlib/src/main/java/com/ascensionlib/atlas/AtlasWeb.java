@@ -1,0 +1,212 @@
+package com.ascensionlib.atlas;
+
+import com.ascensionlib.AscensionApi;
+import com.ascensionlib.charter.CharterItems;
+import com.ascensionlib.net.RateLimit;
+import com.ascensionlib.station.Station;
+import com.ascensionlib.station.StationSites;
+import com.ascensionlib.station.Stations;
+import com.ascensionlib.web.WebUi;
+import com.cobblemon.mod.common.battles.BattleRegistry;
+import com.cobbleascend.domain.v1.AtlasRules;
+import com.cobbleascend.domain.v1.CharterCorruption;
+import com.cobbleascend.domain.v1.CharterRules;
+import com.cobbleascend.domain.v1.CraftException;
+import com.cobbleascend.store.ProgressionStore;
+import com.cobbleascend.store.StoreException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The Charting Atlas page ({@code atlas.html}, the native page {@code ascensionlib_atlas}): the player's own stars, the Charters they carry,
+ * and two requests, setting a Charter in a star and closing the portal. The page decides nothing: every request is checked here and again by
+ * the store.
+ */
+public final class AtlasWeb {
+    private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
+    /** Charters listed on the page, and no more: it keeps the event well under the page's size limit. */
+    private static final int LISTED = 27;
+
+    /** The atlas each player has open. */
+    private static final Map<UUID, String> OPEN = new ConcurrentHashMap<>();
+    public static final Map<String, WebUi.PageHandler> HANDLERS = new ConcurrentHashMap<>();
+
+    public record RowView(String price, String reward) {}
+
+    /** A carried Charter as the page shows it. */
+    public record CharterView(String id, int revision, String type, String name, int tier, List<RowView> face, RowView unique,
+                              String wilds, String catches, String rarity, String boss) {}
+
+    public record PortalView(String star, String type, int secondsLeft) {}
+
+    /**
+     * {@code stars}: each star's state ("lit", "open" or "locked"; home is always lit) and {@code types} the type a lit one took.
+     * {@code routes}, keyed {@code a1_a4}: "charted" between two lit stars, "open" from a lit one, else "locked".
+     */
+    public record View(int charted, Map<String, String> stars, Map<String, String> types, Map<String, String> routes,
+                       List<CharterView> charters, PortalView portal) {}
+
+    private AtlasWeb() {}
+
+    public static void register() {
+        AtlasPortals.register();
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> OPEN.remove(handler.getPlayer().getUUID()));
+        on("ascension_atlas_ready", (player, o) -> {
+            if (RateLimit.allow(player.getUUID(), "atlas.view", 6, 3)) send(player);
+        });
+        on("ascension_atlas_open", (player, o) -> {
+            if (!RateLimit.allow(player.getUUID(), "atlas.act", 2, 1)) return;
+            String refusal = openPortal(player, WebUi.id(o, "operationId"), WebUi.id(o, "charterId"), WebUi.num(o, "revision"),
+                    WebUi.str(o, "star", 8));
+            if (refusal != null) {
+                player.sendSystemMessage(Component.literal("[Charting Atlas] ").withStyle(ChatFormatting.AQUA)
+                        .append(Component.literal(refusal).withStyle(ChatFormatting.RED)));
+                send(player);
+            }
+        });
+        on("ascension_atlas_close", (player, o) -> {
+            if (!RateLimit.allow(player.getUUID(), "atlas.act", 2, 1)) return;
+            if (near(player) != null) AtlasPortals.cancel(player);
+            send(player);
+        });
+    }
+
+    private static void on(String channel, WebUi.PageHandler handler) {
+        HANDLERS.put(channel, handler);
+        WebUi.listen(channel, handler);
+    }
+
+    public static void open(ServerPlayer player, StationSites.Site site) {
+        if (AscensionApi.store().isEmpty()) {
+            player.displayClientMessage(Component.literal("Ascension progression is not running.").withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        OPEN.put(player.getUUID(), site.key());
+        if (!WebUi.open(player, "atlas.html"))
+            player.displayClientMessage(Component.literal("The Charting Atlas page needs the Snobblemon client.").withStyle(ChatFormatting.RED), true);
+    }
+
+    /** Test seam: as if the player had opened this atlas's page. */
+    public static void openForTest(ServerPlayer player, StationSites.Site site) { OPEN.put(player.getUUID(), site.key()); }
+
+    private static StationSites.Site near(ServerPlayer player) {
+        return Stations.near(player, OPEN.get(player.getUUID()), Station.ATLAS);
+    }
+
+    /** Sets a Charter in a star and raises its portal; the answer is why it was refused, or null. */
+    private static String openPortal(ServerPlayer player, String operationText, String charterText, long revision, String star) {
+        var store = AscensionApi.store().orElse(null);
+        if (store == null) return "Progression is unavailable.";
+        UUID operation, charterId;
+        try {
+            operation = UUID.fromString(operationText);
+            charterId = UUID.fromString(charterText);
+        } catch (IllegalArgumentException malformed) {
+            return "That is not a Charter.";
+        }
+        var site = near(player);
+        if (site == null) return "Stand by the Charting Atlas.";
+        if (!player.isAlive() || player.isSpectator()) return "You cannot open a portal now.";
+        if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) return "Finish your battle first.";
+        if (player.level().dimension().equals(AtlasIsland.DIMENSION)) return "An atlas cannot open a portal from the sky world.";
+        int slot = slotOf(player, charterId);
+        if (slot < 0) return "You are not carrying that Charter.";
+        var level = (ServerLevel) player.level();
+        var spot = AtlasPortals.spot(level, site);
+        if (spot == null) return "The portal needs an open space with a floor beside the Atlas.";
+        try {
+            var record = store.charter(charterId).orElse(null);
+            if (record == null) return "This Charter is not real.";
+            var outcome = store.openAtlasPortal(operation, player.getUUID(), charterId, (int) revision, star);
+            if (outcome.replayed()) return null;                                 // a repeated request: its portal is already up, or gone
+            // Only after the row is used does the item leave the inventory: a refusal above changed nothing and the player keeps it.
+            player.getInventory().getItem(slot).shrink(1);
+            player.inventoryMenu.broadcastChanges();
+            AtlasPortals.raise(player, level, site, spot, charterId, record.charter().type(), star);
+            return null;
+        } catch (CraftException | StoreException refused) {
+            return refused.getMessage();
+        } catch (RuntimeException failure) {
+            LOG.error("Opening an atlas portal for {} failed", player.getGameProfile().getName(), failure);
+            return "Something went wrong; nothing changed.";
+        }
+    }
+
+    private static int slotOf(ServerPlayer player, UUID charterId) {
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++)
+            if (CharterItems.parse(inventory.getItem(i)).filter(charterId::equals).isPresent()) return i;
+        return -1;
+    }
+
+    private static void send(ServerPlayer player) {
+        var store = AscensionApi.store().orElse(null);
+        if (store == null || near(player) == null) return;
+        try {
+            WebUi.emit(player, "atlasView", view(player, store));
+        } catch (RuntimeException failure) {
+            LOG.error("The atlas view for {} failed", player.getGameProfile().getName(), failure);
+        }
+    }
+
+    private static View view(ServerPlayer player, ProgressionStore store) {
+        var rules = store.atlasRules();
+        var lit = store.atlasStars(player.getUUID());
+        var stars = starStates(rules, lit.keySet());
+        var charters = new ArrayList<CharterView>();
+        var seen = new HashSet<UUID>();
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize() && charters.size() < LISTED; i++) {
+            var id = CharterItems.parse(inventory.getItem(i)).orElse(null);
+            if (id == null || !seen.add(id)) continue;
+            store.charter(id).filter(ProgressionStore.CharterRecord::held)
+                    .ifPresent(record -> charters.add(charterView(record, store.charterRules())));
+        }
+        return new View(lit.size(), stars, new LinkedHashMap<>(lit), routeStates(rules, lit.keySet()), charters, AtlasPortals.standing(player));
+    }
+
+    static Map<String, String> starStates(AtlasRules rules, java.util.Set<String> lit) {
+        var out = new LinkedHashMap<String, String>();
+        for (var star : rules.stars())
+            out.put(star.id(), star.tier() == 0 || lit.contains(star.id()) ? "lit" : rules.reachable(star.id(), lit) ? "open" : "locked");
+        return out;
+    }
+
+    static Map<String, String> routeStates(AtlasRules rules, java.util.Set<String> lit) {
+        var out = new LinkedHashMap<String, String>();
+        for (var route : rules.routes()) {
+            boolean from = route.from().equals(AtlasRules.HOME) || lit.contains(route.from());
+            boolean to = route.to().equals(AtlasRules.HOME) || lit.contains(route.to());
+            out.put(route.from() + "_" + route.to(), from && to ? "charted" : from || to ? "open" : "locked");
+        }
+        return out;
+    }
+
+    private static CharterView charterView(ProgressionStore.CharterRecord record, CharterRules rules) {
+        var charter = record.charter();
+        var run = rules.run(charter);
+        var face = new ArrayList<RowView>();
+        for (var modifier : charter.modifiers()) {
+            var line = rules.line(modifier);
+            face.add(new RowView(line.price(), line.reward()));
+        }
+        if (charter.corruption() == CharterCorruption.EVENED) face.add(new RowView("No traits or stars, capped levels", ""));
+        var unique = charter.unique() == null ? null : new RowView(charter.unique().line().price(), charter.unique().line().reward());
+        String type = charter.type();
+        return new CharterView(record.id().toString(), record.revision(), type, Character.toUpperCase(type.charAt(0)) + type.substring(1),
+                charter.tier(), face, unique, Integer.toString(run.wilds()), Integer.toString(run.catches()),
+                CharterRules.halves(run.rarityHalves()), run.bossPercent() + "%");
+    }
+}

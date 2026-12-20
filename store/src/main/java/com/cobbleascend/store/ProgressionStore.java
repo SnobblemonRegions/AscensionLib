@@ -83,6 +83,7 @@ public final class ProgressionStore implements AutoCloseable {
     private final ImprintRules imprintRules = ImprintRules.defaults();
     private final StarRules starRules = StarRules.defaults();
     private final CharterRules charterRules = CharterRules.defaults();
+    private final AtlasRules atlasRules = AtlasRules.defaults();
 
     private ProgressionStore(Path file, RankedRules rules, UUID authorityId, Options options, Connection db) {
         this.file = file;
@@ -264,6 +265,8 @@ public final class ProgressionStore implements AutoCloseable {
             createStarBookTables();
             // Route Charters: likewise an extra table with no version bump.
             createChartersTable();
+            // Charting Atlas: likewise extra tables with no version bump.
+            createAtlasTables();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -498,6 +501,34 @@ public final class ProgressionStore implements AutoCloseable {
                         operation_id TEXT NOT NULL,
                         created_at INTEGER NOT NULL,
                         updated_at INTEGER NOT NULL) STRICT""");
+        }
+    }
+
+    private void createAtlasTables() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_stars(
+                        player_id TEXT NOT NULL,
+                        star_id TEXT NOT NULL,
+                        type TEXT NOT NULL,
+                        charted_at INTEGER NOT NULL,
+                        PRIMARY KEY(player_id, star_id)) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_portals(
+                        charter_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        star_id TEXT NOT NULL,
+                        state TEXT NOT NULL CHECK(state IN ('open', 'returning')),
+                        opened_at INTEGER NOT NULL) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_islands(
+                        player_id TEXT PRIMARY KEY,
+                        slot INTEGER NOT NULL UNIQUE,
+                        return_dim TEXT NOT NULL,
+                        return_x REAL NOT NULL,
+                        return_y REAL NOT NULL,
+                        return_z REAL NOT NULL,
+                        return_yaw REAL NOT NULL) STRICT""");
         }
     }
 
@@ -1474,6 +1505,184 @@ public final class ProgressionStore implements AutoCloseable {
             saveCharter(record, record.charter(), "used", playerId, operationId);
             return new Fresh(Kind.USE_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), record.charter().type());
         });
+    }
+
+    // ---- Charting Atlas --------------------------------------------------------------------------------------
+
+    /** A Charter set in a star. {@code state} is "open" while its portal stands, "returning" until the Charter is handed back. */
+    public record AtlasPortal(UUID charterId, UUID playerId, String starId, String state) {}
+
+    /** A player's island in the atlas world and where its way back leads. */
+    public record AtlasIsland(int slot, String returnDim, double returnX, double returnY, double returnZ, float returnYaw) {}
+
+    public AtlasRules atlasRules() { return atlasRules; }
+
+    /** The stars this player has lit, each with the type of the last Charter run there. Home is not listed. */
+    public synchronized Map<String, String> atlasStars(UUID playerId) { return read(() -> loadAtlasStars(playerId)); }
+
+    public synchronized Optional<AtlasPortal> atlasPortal(UUID playerId) {
+        return read(() -> portals("state = 'open' AND player_id = ?", playerId.toString()).stream().findFirst());
+    }
+
+    /** Every portal standing, for closing them all when the server comes back. */
+    public synchronized List<AtlasPortal> atlasOpenPortals() { return read(() -> portals("state = 'open'", null)); }
+
+    /** The Charters waiting to be handed back to this player. */
+    public synchronized List<AtlasPortal> atlasReturning(UUID playerId) {
+        return read(() -> portals("state = 'returning' AND player_id = ?", playerId.toString()));
+    }
+
+    /**
+     * Sets a Charter in a star: marks it used and records the open portal, in one change. Only a committed result may open anything.
+     * One portal per player at a time.
+     */
+    public synchronized Outcome openAtlasPortal(UUID operationId, UUID playerId, UUID charterId, int revision, String starId) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(charterId);
+        Objects.requireNonNull(starId);
+        return run(operationId, "ATLAS_OPEN|" + playerId + "|" + charterId + "|" + revision + "|" + starId, () -> {
+            var record = changeable(charterId, revision);
+            if (!portals("state = 'open' AND player_id = ?", playerId.toString()).isEmpty())
+                throw new CraftException(CraftException.Reason.ATLAS_BUSY, "You already have a portal open");
+            atlasRules.check(starId, record.charter().tier(), loadAtlasStars(playerId).keySet());
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveCharter(record, record.charter(), "used", playerId, operationId);
+            // a used Charter has no row here: one handed back and set again replaces nothing
+            try (var insert = db.prepareStatement("""
+                    INSERT OR REPLACE INTO atlas_portals(charter_id, player_id, star_id, state, opened_at) VALUES(?, ?, ?, 'open', ?)""")) {
+                insert.setString(1, charterId.toString());
+                insert.setString(2, playerId.toString());
+                insert.setString(3, starId);
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
+            return new Fresh(Kind.OPEN_ATLAS, playerId, null, null, null, Map.of(), 0)
+                    .moved(Map.of(), Map.of(), starId + " " + record.charter().type());
+        });
+    }
+
+    /** The owner stepped through: the star lights in the Charter's type colour and the portal is gone. */
+    public synchronized Outcome enterAtlasPortal(UUID operationId, UUID playerId, UUID charterId) {
+        return run(operationId, "ATLAS_ENTER|" + playerId + "|" + charterId, () -> {
+            var portal = openPortalOf(playerId, charterId);
+            var record = loadCharter(charterId)
+                    .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            try (var upsert = db.prepareStatement("""
+                    INSERT INTO atlas_stars(player_id, star_id, type, charted_at) VALUES(?, ?, ?, ?)
+                    ON CONFLICT(player_id, star_id) DO UPDATE SET type = excluded.type, charted_at = excluded.charted_at""")) {
+                upsert.setString(1, playerId.toString());
+                upsert.setString(2, portal.starId());
+                upsert.setString(3, record.charter().type());
+                upsert.setLong(4, options.clock().millis());
+                upsert.executeUpdate();
+            }
+            deletePortal(charterId);
+            return new Fresh(Kind.CHART_STAR, playerId, null, null, null, Map.of(), 0)
+                    .moved(Map.of(), Map.of(), portal.starId() + " " + record.charter().type());
+        });
+    }
+
+    /** The portal closed unused: the Charter is held again (as a new revision) and waits to be handed back. */
+    public synchronized Outcome closeAtlasPortal(UUID operationId, UUID playerId, UUID charterId) {
+        return run(operationId, "ATLAS_CLOSE|" + playerId + "|" + charterId, () -> {
+            var portal = openPortalOf(playerId, charterId);
+            var record = loadCharter(charterId)
+                    .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveCharter(record, record.charter(), "held", null, operationId);
+            try (var update = db.prepareStatement("UPDATE atlas_portals SET state = 'returning' WHERE charter_id = ?")) {
+                update.setString(1, charterId.toString());
+                update.executeUpdate();
+            }
+            return new Fresh(Kind.RETURN_CHARTER, playerId, null, null, null, Map.of(), 0)
+                    .moved(Map.of(), Map.of(), portal.starId() + " " + record.charter().type());
+        });
+    }
+
+    /**
+     * The Charter item is back in the player's hands. Handing it out and calling this are not one step, and need not be: a second item for the
+     * same record is worthless, since only one can ever be set.
+     */
+    public synchronized void atlasReturned(UUID playerId, UUID charterId) {
+        transaction(() -> {
+            try (var delete = db.prepareStatement("DELETE FROM atlas_portals WHERE charter_id = ? AND player_id = ? AND state = 'returning'")) {
+                delete.setString(1, charterId.toString());
+                delete.setString(2, playerId.toString());
+                delete.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    /** This player's island (the next free one the first time), now leading back to where they are about to leave from. */
+    public synchronized AtlasIsland atlasIsland(UUID playerId, String dim, double x, double y, double z, float yaw) {
+        transaction(() -> {
+            try (var upsert = db.prepareStatement("""
+                    INSERT INTO atlas_islands(player_id, slot, return_dim, return_x, return_y, return_z, return_yaw)
+                    VALUES(?, (SELECT COALESCE(MAX(slot) + 1, 0) FROM atlas_islands), ?, ?, ?, ?, ?)
+                    ON CONFLICT(player_id) DO UPDATE SET return_dim = excluded.return_dim, return_x = excluded.return_x,
+                        return_y = excluded.return_y, return_z = excluded.return_z, return_yaw = excluded.return_yaw""")) {
+                upsert.setString(1, playerId.toString());
+                upsert.setString(2, dim);
+                upsert.setDouble(3, x);
+                upsert.setDouble(4, y);
+                upsert.setDouble(5, z);
+                upsert.setDouble(6, yaw);
+                upsert.executeUpdate();
+            }
+            return null;
+        });
+        return atlasIsland(playerId).orElseThrow();
+    }
+
+    public synchronized Optional<AtlasIsland> atlasIsland(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement(
+                    "SELECT slot, return_dim, return_x, return_y, return_z, return_yaw FROM atlas_islands WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() ? Optional.of(new AtlasIsland(rows.getInt(1), rows.getString(2), rows.getDouble(3), rows.getDouble(4),
+                            rows.getDouble(5), rows.getFloat(6))) : Optional.<AtlasIsland>empty();
+                }
+            }
+        });
+    }
+
+    private Map<String, String> loadAtlasStars(UUID playerId) throws SQLException {
+        var out = new TreeMap<String, String>();
+        try (var statement = db.prepareStatement("SELECT star_id, type FROM atlas_stars WHERE player_id = ?")) {
+            statement.setString(1, playerId.toString());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) out.put(rows.getString(1), rows.getString(2));
+            }
+        }
+        return out;
+    }
+
+    private List<AtlasPortal> portals(String where, String argument) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT charter_id, player_id, star_id, state FROM atlas_portals WHERE " + where)) {
+            if (argument != null) statement.setString(1, argument);
+            try (var rows = statement.executeQuery()) {
+                var out = new ArrayList<AtlasPortal>();
+                while (rows.next()) out.add(new AtlasPortal(UUID.fromString(rows.getString(1)), UUID.fromString(rows.getString(2)),
+                        rows.getString(3), rows.getString(4)));
+                return out;
+            }
+        }
+    }
+
+    private AtlasPortal openPortalOf(UUID playerId, UUID charterId) throws SQLException {
+        return portals("state = 'open' AND player_id = ?", playerId.toString()).stream()
+                .filter(portal -> portal.charterId().equals(charterId)).findFirst()
+                .orElseThrow(() -> new CraftException(CraftException.Reason.ATLAS_NO_PORTAL, "That portal has closed"));
+    }
+
+    private void deletePortal(UUID charterId) throws SQLException {
+        try (var delete = db.prepareStatement("DELETE FROM atlas_portals WHERE charter_id = ?")) {
+            delete.setString(1, charterId.toString());
+            delete.executeUpdate();
+        }
     }
 
     private Outcome changeCharter(UUID operationId, Kind kind, String request, UUID playerId, UUID charterId, int revision,

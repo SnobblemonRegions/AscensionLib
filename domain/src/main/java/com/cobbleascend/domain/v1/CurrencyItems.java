@@ -43,6 +43,7 @@ public final class CurrencyItems {
     private static final DexSpec BENCH = loadTool("bench");
     private static final DexSpec RECLAIMER = loadTool("reclaimer");
     private static final DexSpec ALTAR = loadTool("altar");
+    private static final DexSpec ATLAS = loadTool("atlas");
     private static final Map<com.cobbleascend.domain.Rarity, DexSpec> TICKETS = loadTickets();
     private static final Map<String, Rarity> RARITIES = loadRarities();
 
@@ -98,6 +99,11 @@ public final class CurrencyItems {
     /** The Wager Altar: a tool item that places the altar station. */
     public static DexSpec altar() {
         return ALTAR;
+    }
+
+    /** The Charting Atlas: a tool item that places the atlas station, where Charters are set in stars. */
+    public static DexSpec atlas() {
+        return ATLAS;
     }
 
     /** The capture ticket of a floor (Rare, Epic or Legendary), or null for any other rarity: there is no ticket for it. */

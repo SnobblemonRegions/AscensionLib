@@ -45,7 +45,27 @@ public enum Station {
             new StationDisplays.Part("gem", "minecraft:redstone_block", -0.05f, 0.41f, 0.375f, 0.10f, 0.05f, 0.02f, true),
             new StationDisplays.Part("candle_l", "minecraft:white_candle", -0.40f, 0.66f, -0.40f, 0.22f, 0.30f, 0.22f, false),
             new StationDisplays.Part("candle_r", "minecraft:white_candle", 0.18f, 0.66f, 0.18f, 0.22f, 0.30f, 0.22f, false)),
-            new StationDisplays.Spin("orb", "minecraft:gold_block", 0.98f, 0.26f), false, 1.35f);
+            new StationDisplays.Spin("orb", "minecraft:gold_block", 0.98f, 0.26f), false, 1.35f),
+    ATLAS("charting_atlas", "Charting Atlas", CurrencyItems::atlas, "ascensionlib_atlas", 0x8fb4ff,
+            "Right-click it to set a Route Charter in a star.", List.of(
+            // a stepped stone plinth, a brass-rimmed table of night sky, and a few stars on it
+            new StationDisplays.Part("step", "minecraft:polished_deepslate", -0.46f, 0f, -0.46f, 0.92f, 0.14f, 0.92f, false),
+            new StationDisplays.Part("pillar", "minecraft:deepslate_tiles", -0.24f, 0.14f, -0.24f, 0.48f, 0.48f, 0.48f, false),
+            new StationDisplays.Part("collar", "minecraft:gold_block", -0.28f, 0.56f, -0.28f, 0.56f, 0.06f, 0.56f, false),
+            new StationDisplays.Part("rim", "minecraft:gold_block", -0.50f, 0.62f, -0.50f, 1.00f, 0.12f, 1.00f, false),
+            new StationDisplays.Part("sky", "minecraft:blue_concrete", -0.42f, 0.74f, -0.42f, 0.84f, 0.012f, 0.84f, true),
+            new StationDisplays.Part("cloud", "minecraft:purple_concrete", -0.30f, 0.752f, -0.10f, 0.44f, 0.004f, 0.30f, true),
+            new StationDisplays.Part("route_a", "minecraft:yellow_concrete", -0.24f, 0.756f, 0.10f, 0.30f, 0.006f, 0.025f, true),
+            new StationDisplays.Part("route_b", "minecraft:yellow_concrete", 0.06f, 0.756f, -0.18f, 0.025f, 0.006f, 0.30f, true),
+            new StationDisplays.Part("star_a", "minecraft:sea_lantern", -0.28f, 0.756f, 0.075f, 0.07f, 0.03f, 0.07f, true),
+            new StationDisplays.Part("star_b", "minecraft:sea_lantern", 0.035f, 0.756f, 0.075f, 0.07f, 0.03f, 0.07f, true),
+            new StationDisplays.Part("star_c", "minecraft:sea_lantern", 0.035f, 0.756f, -0.22f, 0.07f, 0.03f, 0.07f, true),
+            new StationDisplays.Part("post_l", "minecraft:gold_block", -0.47f, 0.74f, -0.03f, 0.04f, 0.44f, 0.06f, false),
+            new StationDisplays.Part("post_r", "minecraft:gold_block", 0.43f, 0.74f, -0.03f, 0.04f, 0.44f, 0.06f, false),
+            new StationDisplays.Part("ring_top", "minecraft:gold_block", -0.43f, 1.18f, -0.02f, 0.86f, 0.035f, 0.04f, false)),
+            new StationDisplays.Spin("armillary", "minecraft:nether_star", 1.04f, 0.34f),
+            // with the resource pack: the floating isle and its open Ball (atlas/AtlasModels), in place of all of the above
+            true, 1.62f);
 
     /** The tag key on the station's item and its saved id. */
     public final String id;
@@ -78,6 +98,16 @@ public enum Station {
     }
 
     public CurrencyItems.DexSpec spec() { return item.get(); }
+
+    /** The models that draw a modelled station part by part, or none when one model of its own item does. */
+    List<com.ascensionlib.atlas.AtlasModels.Part> pieces() {
+        return this == ATLAS ? com.ascensionlib.atlas.AtlasModels.DEVICE : List.of();
+    }
+
+    /** How high the name floats above the block: the modelled atlas stands taller than its plinth of blocks. */
+    float labelHeight(boolean modelled) {
+        return this == ATLAS && modelled ? 2.45f : labelY;
+    }
 
     static Station byId(String id) {
         for (var s : values()) if (s.id.equals(id)) return s;

@@ -41,15 +41,16 @@ class ItemModelOverridesTest {
         var numbers = new HashSet<Integer>();
         required.values().forEach(list -> list.forEach(e -> assertTrue(numbers.add(e.getAsJsonObject().getAsJsonObject("predicate").get("custom_model_data").getAsInt()),
                 "a custom model number is used twice")));
-        // the Dex, the Research Journal, the Research Bench, the Reclaimer, the Wager Altar, the Route Charter (plain and one per type) and the
-        // capture tickets, the dome panels, and every material with its voucher, and the placed Bench's state models
-        int expected = 6 + com.cobbleascend.domain.Rules.TYPES.size() + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + ItemModelOverrides.BENCH_STATES.size() + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
+        // the Dex, the Research Journal, the Research Bench, the Reclaimer, the Wager Altar, the Charting Atlas, the Route Charter (plain and one per type) and the
+        // capture tickets, the dome panels, and every material with its voucher, and the placed Bench's state models, and the atlas's and its gate's parts
+        int expected = 7 + com.cobbleascend.domain.Rules.TYPES.size() + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + ItemModelOverrides.BENCH_STATES.size() + ItemModelOverrides.ATLAS_PARTS.size() + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
         assertEquals(expected, numbers.size());
         assertTrue(numbers.contains(CurrencyItems.dex().model()));
         assertTrue(numbers.contains(CurrencyItems.journal().model()));
         assertTrue(numbers.contains(CurrencyItems.bench().model()));
         assertTrue(numbers.contains(CurrencyItems.reclaimer().model()));
         assertTrue(numbers.contains(CurrencyItems.altar().model()));
+        assertTrue(numbers.contains(CurrencyItems.atlas().model()));
         assertEquals(3, CurrencyItems.tickets().size(), "Rare, Epic and Legendary: no Mythical ticket");
         CurrencyItems.tickets().values().forEach(t -> assertTrue(numbers.contains(t.model())));
         assertTrue(numbers.contains(CurrencyItems.charter().model()));

@@ -32,7 +32,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * {@code /ascend admin charter give <type> <tier>}, and {@code reroll [lock <n>]}, {@code upgrade} and {@code corrupt} on the Charter in hand,
- * paid with the material stacks carried. Operator commands: the charting device players will use is not built.
+ * paid with the material stacks carried. Operator commands: players set Charters in stars at the Charting Atlas, which {@code charter atlas}
+ * gives; crafting at it is not built.
  */
 public final class CharterCommands {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Charters");
@@ -45,6 +46,10 @@ public final class CharterCommands {
 
     public static LiteralArgumentBuilder<CommandSourceStack> admin() {
         return Commands.literal("charter")
+                .then(Commands.literal("atlas").executes(ctx -> {
+                    com.ascensionlib.station.Stations.give(ctx.getSource().getPlayerOrException(), com.ascensionlib.station.Station.ATLAS);
+                    return done(ctx.getSource(), "Gave a Charting Atlas.");
+                }))
                 .then(Commands.literal("give")
                         .then(Commands.argument("type", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(Rules.TYPES, builder))

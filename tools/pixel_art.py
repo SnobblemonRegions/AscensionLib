@@ -824,6 +824,35 @@ def wager_altar():
     return c
 
 
+def charting_atlas():
+    """The Charting Atlas: a brass-rimmed table of night sky on a stone foot, three stars joined by a route, and two brass rings above it."""
+    c = Canvas()
+    brass = ramp('5a3a0e', '8a5f1c', 'c08a2e', 'e8b84e', 'fde39a')
+    stone = ramp('1c1a2c', '2b2842', '3d3960', '57527f', '7a74a6')
+    sky = ramp('0d0a26', '18113f', '251b5e', '382a82', '5443a8')
+    # the foot and the pillar
+    c.poly([(8, 27), (24, 27), (25, 30), (7, 30)], stone[1])
+    for x in range(8, 24): c.set(x, 27, stone[3])
+    c.poly([(12, 20), (20, 20), (21, 27), (11, 27)], stone[2])
+    for y in range(21, 27): c.set(12, y, stone[3]); c.set(19, y, stone[1])
+    # the table top, seen a little from above
+    c.disc(16, 17.5, 14, brass[2], ry=6.5)
+    c.disc(16, 16.8, 14, brass[3], ry=6)
+    c.disc(16, 16.8, 11.6, sky[1], ry=4.6)
+    c.disc(15, 16.2, 8, sky[2], ry=3)
+    c.line(10, 18, 15, 15, brass[4]); c.line(15, 15, 22, 17, brass[4])
+    for x, y in ((10, 18), (15, 15), (22, 17)):
+        c.sparkle(x, y, rgb('bfe0ff'), arm=1, core=rgb('ffffff'))
+    # the armillary rings floating over it, with a star at their heart
+    c.ring(16, 8, 6.6, 1.2, brass[3])
+    c.ring(16, 8, 6.6, 1.1, brass[4], ry=2.4)
+    c.ring(16, 8, 2.8, 1.0, brass[2], ry=6.6)
+    c.sparkle(16, 8, rgb('9fd0ff'), arm=2, core=rgb('ffffff'))
+    c.sparkle(27, 5, rgb('fff3b0'), arm=1, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
 TICKET_BANDS = {'rare': ramp('1d3f6e', '2f6fb5', '5aa9ff', '9fd0ff', 'e6f6ff'),
                 'epic': ramp('3a1f6b', '6a3fb0', 'af69ff', 'd2aaff', 'f3eaff'),
                 'legendary': ramp('7a4f12', 'b07a1e', 'ffb02e', 'ffd27a', 'fff3b0')}
@@ -1130,6 +1159,7 @@ ICONS = {
     'research_bench': research_bench,
     'reclaimer': reclaimer,
     'wager_altar': wager_altar,
+    'charting_atlas': charting_atlas,
     'capture_ticket_rare': lambda: capture_ticket('rare'),
     'capture_ticket_epic': lambda: capture_ticket('epic'),
     'capture_ticket_legendary': lambda: capture_ticket('legendary'),

@@ -43,6 +43,16 @@ public final class CraftException extends IllegalArgumentException {
         CHARTER_UNKNOWN,
         /** Charters: the Charter already opened its run; this item is a copy or left over. */
         CHARTER_USED,
+        /** Charting Atlas: no star has this id. */
+        ATLAS_STAR,
+        /** Charting Atlas: no route joins the star to a lit one. */
+        ATLAS_UNREACHABLE,
+        /** Charting Atlas: the star asks for a higher Charter tier. */
+        ATLAS_TIER,
+        /** Charting Atlas: the player already has a portal open. */
+        ATLAS_BUSY,
+        /** Charting Atlas: there is no portal of theirs to step through or close. */
+        ATLAS_NO_PORTAL,
         /** Charters: the Charter changed since it was shown. */
         CHARTER_CHANGED
     }

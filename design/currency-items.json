@@ -14,6 +14,19 @@
     "rarity": "rare",
     "kind": "Tool"
   },
+  "atlas": {
+    "base": "minecraft:knowledge_book",
+    "model": 8151,
+    "name": "Charting Atlas",
+    "color": "#8fb4ff",
+    "lore": [
+      "Place it on a block, then right-click it",
+      "to chart your stars with Route Charters.",
+      "Sneak and right-click with an empty hand to pick it up."
+    ],
+    "rarity": "epic",
+    "kind": "Tool"
+  },
   "charter": {
     "base": "minecraft:paper",
     "model": 8132,

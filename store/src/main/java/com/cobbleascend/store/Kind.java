@@ -16,5 +16,7 @@ public enum Kind {
     /** Stars (Season Design Bible): set a crafted star in a socket, pry one out (it is destroyed), corrupt one with a Voidglass. */
     PLACE_STAR, PRY_STAR, CORRUPT_STAR, MINT_STAR, CRAFT_STAR,
     /** Route Charters (docs/CHARTERS-DESIGN.md): a new Charter, the three paid changes, and opening its run. */
-    MINT_CHARTER, REROLL_CHARTER, UPGRADE_CHARTER, CORRUPT_CHARTER, USE_CHARTER
+    MINT_CHARTER, REROLL_CHARTER, UPGRADE_CHARTER, CORRUPT_CHARTER, USE_CHARTER,
+    /** Charting Atlas: a portal opened (the Charter is used), stepped through (the star is lit), or closed unused (the Charter comes back). */
+    OPEN_ATLAS, CHART_STAR, RETURN_CHARTER
 }

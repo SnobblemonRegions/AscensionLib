@@ -15,20 +15,33 @@ value are protected.
 
 Not built: the island run, drops, the charting device and its screen.
 
-## Threat model
+## Charting Atlas
 
-- **Inputs:** operator commands (give, reroll, upgrade, corrupt); later the charting device and a run's entrance.
-- **The client sends:** nothing but the command. The id is read from the item in the server's own inventory.
+A placed device (`station/Station.ATLAS`; `/ascend admin charter atlas` gives one) opens the page `ascensionlib_atlas`: 18 stars in three
+tiers on the player's own sky (`domain/AtlasRules`). A Charter set in a star opens a portal beside the device for that player only, for two
+minutes. Stepping through lights the star in the Charter's type colour; a portal nobody stepped through returns the Charter (on close,
+expiry, logout or restart). A Charter's tier must be at least the star's, and a star is reachable from home or from a lit star.
 
-| Exploit | What stops it |
-| --- | --- |
-| A copied Charter (creative, a dupe bug, a restored backup) | Both copies name one row, so they are one Charter. A change to either changes it (the other keeps old text); once used, neither works |
-| A forged item with made-up modifiers | The item's text is never read back. An id with no row is refused |
-| A repeated or replayed request | One operation ID, one result; the same ID with a different request is refused |
-| Confirming against an older Charter than the one shown | Every change names the revision it saw |
-| Rerolling for free with copied or spent materials | Materials are voucher batches, burned in the same transaction as the change |
-| Predicting a corruption | The server picks the operation ID and mixes in the store's secret |
-| Gambling again on a corrupted or destroyed Charter | The row refuses every further change |
+The portal leads to one plain test island (`atlas/AtlasIsland`, dimension `ascensionlib:atlas`). There is no run yet: no wild Pokemon, catch
+limit or modifiers, so the star lights on stepping through. The page is in the Snobblemon GUI (`tools/gen_ui_atlas.py`, art
+`tools/atlas_art.py`) and needs Snobblemon Client 2.28.0 for the sideways-panning area; deploy all three jars together.
 
-**Accepted:** a crash after the store commits and before the world saves the player's inventory can return the spent material items to the
-inventory. Their batches are already burned, so they buy nothing. A run's entrance must take the row as used before it opens anything.
+Removing the mod's atlas dimension again (rolling back the jar) logs one "Failed to decode value" error at start; the world still loads.
+
+### The models
+
+With the server resource pack (Polymer), the device is a floating isle holding an opened Ball with the star chart in its mouth, and the portal
+is a ring of eight carved stones round a window onto the far isle. The window, runes and crystals take the Charter's colour. Without Polymer
+both fall back to vanilla blocks. The source is `tools/atlas_model.py` (geometry and paint); `tools/atlas_blockbench.py` builds it in
+Blockbench and saves `art/blockbench/atlas_*` and `charting_atlas.*`, which `tools/build_resourcepack.py` copies into the pack.
+
+Each part that moves is its own model on its own item display (`atlas/AtlasModels`): the lid, stars and shards bob, the globe, orbit and
+window swirl turn. The grey parts are on `leather_horse_armor` so the display's dye colours them (model numbers 8301 to 8316, frozen).
+
+**The painted Ball.** An item display's faces are lit by the way they look: tops 1.0, north and south 0.74, east and west 0.5, undersides
+0.4. The Ball's paint is the colour to be seen on a smooth glossy sphere, divided by the light each face will get, so steps come out
+alike. Paint alone cannot hide sideways slivers across a voxel ball's front, so the placed Ball is built of twelve-sided layers (a turned
+face is lit as it was before its turn). The lid's lean is its display's, not the boxes'. A device facing east or west takes a second
+picture (`<part>_side`), a shade dimmer. The item in hand and inventory is still the blocky voxel model.
+
+The gate is two blocks wide. It stands two blocks from the atlas, beside it first, and faces the way the atlas does (`AtlasPortals.spot`).

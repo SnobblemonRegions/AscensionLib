@@ -34,6 +34,17 @@ public final class ItemModelOverrides {
     public static final int BENCH_STATE_FIRST_MODEL = 8211;
     public static final java.util.List<String> BENCH_STATES = java.util.List.of("idle", "studying", "ready");
 
+    /**
+     * The models of the Charting Atlas and its gate (tools/atlas_model.py), one per part that is drawn or moved by itself, as item displays of
+     * this item (atlas/AtlasModels). Leather horse armour because the game colours its model by the item's dye: the gate's grey parts take the
+     * Charter's colour. Frozen numbers, in this order.
+     */
+    public static final String ATLAS_PART_BASE = "leather_horse_armor";
+    public static final int ATLAS_PART_FIRST_MODEL = 8301;
+    public static final java.util.List<String> ATLAS_PARTS = java.util.List.of("atlas_isle", "atlas_glow", "atlas_water", "atlas_lid",
+            "atlas_globe", "atlas_orbit", "atlas_stars", "atlas_beam", "atlas_gate", "atlas_gate_glow", "atlas_gate_shards",
+            "atlas_gate_vortex", "atlas_gate_window", "atlas_isle_side", "atlas_lid_side", "atlas_gate_side");
+
     private ItemModelOverrides() {}
 
     /** The overrides AscensionLib needs, by base item name (without the namespace): every material, its voucher form when tradable, the Dex and the Research Journal. */
@@ -54,6 +65,8 @@ public final class ItemModelOverrides {
         byBase.computeIfAbsent(baseName(reclaimer.baseItem()), k -> new JsonArray()).add(entry(reclaimer.model(), "reclaimer"));
         var altar = CurrencyItems.altar();
         byBase.computeIfAbsent(baseName(altar.baseItem()), k -> new JsonArray()).add(entry(altar.model(), "wager_altar"));
+        var atlas = CurrencyItems.atlas();
+        byBase.computeIfAbsent(baseName(atlas.baseItem()), k -> new JsonArray()).add(entry(atlas.model(), "charting_atlas"));
         CurrencyItems.tickets().forEach((floor, ticket) -> byBase.computeIfAbsent(baseName(ticket.baseItem()), k -> new JsonArray())
                 .add(entry(ticket.model(), "capture_ticket_" + floor.name().toLowerCase(java.util.Locale.ROOT))));
         // after the tickets, which share paper: the higher number goes last
@@ -65,6 +78,8 @@ public final class ItemModelOverrides {
         for (int variant = 0; variant < DOME_VARIANTS; variant++) dome.add(entry(DOME_FIRST_MODEL + variant, "world_event_dome_" + variant));
         var states = byBase.computeIfAbsent(baseName(bench.baseItem()), k -> new JsonArray());
         for (int i = 0; i < BENCH_STATES.size(); i++) states.add(entry(BENCH_STATE_FIRST_MODEL + i, "research_bench_" + BENCH_STATES.get(i)));
+        var parts = byBase.computeIfAbsent(ATLAS_PART_BASE, k -> new JsonArray());
+        for (int i = 0; i < ATLAS_PARTS.size(); i++) parts.add(entry(ATLAS_PART_FIRST_MODEL + i, ATLAS_PARTS.get(i)));
         return byBase;
     }
 

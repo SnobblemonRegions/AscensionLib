@@ -1,0 +1,104 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/leather_horse_armor"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 8301
+      },
+      "model": "ascensionlib:item/atlas_isle"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8302
+      },
+      "model": "ascensionlib:item/atlas_glow"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8303
+      },
+      "model": "ascensionlib:item/atlas_water"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8304
+      },
+      "model": "ascensionlib:item/atlas_lid"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8305
+      },
+      "model": "ascensionlib:item/atlas_globe"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8306
+      },
+      "model": "ascensionlib:item/atlas_orbit"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8307
+      },
+      "model": "ascensionlib:item/atlas_stars"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8308
+      },
+      "model": "ascensionlib:item/atlas_beam"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8309
+      },
+      "model": "ascensionlib:item/atlas_gate"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8310
+      },
+      "model": "ascensionlib:item/atlas_gate_glow"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8311
+      },
+      "model": "ascensionlib:item/atlas_gate_shards"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8312
+      },
+      "model": "ascensionlib:item/atlas_gate_vortex"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8313
+      },
+      "model": "ascensionlib:item/atlas_gate_window"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8314
+      },
+      "model": "ascensionlib:item/atlas_isle_side"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8315
+      },
+      "model": "ascensionlib:item/atlas_lid_side"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8316
+      },
+      "model": "ascensionlib:item/atlas_gate_side"
+    }
+  ]
+}

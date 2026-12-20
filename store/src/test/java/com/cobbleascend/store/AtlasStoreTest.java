@@ -1,0 +1,130 @@
+package com.cobbleascend.store;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.cobbleascend.domain.v1.*;
+import com.cobbleascend.domain.v1.CraftException.Reason;
+import java.nio.file.Path;
+import java.util.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Charting Atlas: a Charter is used by the portal, comes back if nobody steps through, and lights its star if someone does. */
+class AtlasStoreTest {
+    private static final UUID AUTH = UUID.fromString("9d6bb263-d230-42d7-a9d0-ea4710df4bb5");
+    private static final UUID PLAYER = UUID.fromString("0a0a0a0a-1111-4222-8333-444455556666");
+    private static final UUID OTHER = UUID.fromString("0b0b0b0b-1111-4222-8333-444455556666");
+
+    @TempDir Path dir;
+    private final List<ProgressionStore> opened = new ArrayList<>();
+
+    @AfterEach void close() {
+        for (var store : opened) try { store.close(); } catch (RuntimeException ignored) { }
+    }
+
+    private ProgressionStore open(Faults faults) {
+        var store = ProgressionStore.open(dir.resolve("world").resolve("progression.db"), RankedRules.defaults(), AUTH,
+                ProgressionStore.Options.defaults().withRandom(new Random(1)).withFaults(faults));
+        opened.add(store);
+        return store;
+    }
+
+    private UUID mint(ProgressionStore store, String type, int tier) {
+        var op = UUID.randomUUID();
+        store.mintCharter(op, type, tier);
+        return ProgressionStore.charterId(op);
+    }
+
+    private static Reason reasonOf(Runnable action) {
+        return assertThrows(CraftException.class, action::run).reason();
+    }
+
+    @Test void theWholeTripUsesTheCharterAndLightsTheStar() {
+        var store = open(Faults.NONE);
+        var id = mint(store, "water", 1);
+        var op = UUID.randomUUID();
+        assertEquals(Kind.OPEN_ATLAS, store.openAtlasPortal(op, PLAYER, id, 1, "a2").kind());
+        assertTrue(store.openAtlasPortal(op, PLAYER, id, 1, "a2").replayed());
+        assertEquals("used", store.charter(id).orElseThrow().state());
+        assertEquals("a2", store.atlasPortal(PLAYER).orElseThrow().starId());
+        assertTrue(store.atlasStars(PLAYER).isEmpty(), "nothing is lit until someone steps through");
+
+        store.enterAtlasPortal(UUID.randomUUID(), PLAYER, id);
+        assertEquals(Map.of("a2", "water"), store.atlasStars(PLAYER));
+        assertTrue(store.atlasPortal(PLAYER).isEmpty());
+        assertEquals("used", store.charter(id).orElseThrow().state());
+        assertTrue(store.atlasStars(OTHER).isEmpty());
+
+        // a lit star can be run again, and takes the new type
+        var fire = mint(store, "fire", 2);
+        store.openAtlasPortal(UUID.randomUUID(), PLAYER, fire, 1, "a2");
+        store.enterAtlasPortal(UUID.randomUUID(), PLAYER, fire);
+        assertEquals(Map.of("a2", "fire"), store.atlasStars(PLAYER));
+    }
+
+    @Test void aPortalNobodyEntersGivesTheCharterBack() {
+        var store = open(Faults.NONE);
+        var id = mint(store, "grass", 1);
+        store.openAtlasPortal(UUID.randomUUID(), PLAYER, id, 1, "a1");
+        store.closeAtlasPortal(UUID.randomUUID(), PLAYER, id);
+        var record = store.charter(id).orElseThrow();
+        assertTrue(record.held());
+        assertEquals(3, record.revision(), "a page showing the Charter from before cannot set it again");
+        assertEquals(List.of(id), store.atlasReturning(PLAYER).stream().map(ProgressionStore.AtlasPortal::charterId).toList());
+        assertEquals(Reason.ATLAS_NO_PORTAL, reasonOf(() -> store.enterAtlasPortal(UUID.randomUUID(), PLAYER, id)));
+        assertEquals(Reason.ATLAS_NO_PORTAL, reasonOf(() -> store.closeAtlasPortal(UUID.randomUUID(), PLAYER, id)));
+        assertTrue(store.atlasStars(PLAYER).isEmpty());
+
+        // set again before the item is handed back: the new portal replaces the waiting row, so nothing is handed back twice
+        store.openAtlasPortal(UUID.randomUUID(), PLAYER, id, 3, "a1");
+        assertTrue(store.atlasReturning(PLAYER).isEmpty());
+        store.closeAtlasPortal(UUID.randomUUID(), PLAYER, id);
+        store.atlasReturned(OTHER, id);
+        assertEquals(1, store.atlasReturning(PLAYER).size(), "only its owner's hand-back clears it");
+        store.atlasReturned(PLAYER, id);
+        assertTrue(store.atlasReturning(PLAYER).isEmpty());
+    }
+
+    @Test void aRefusedPortalLeavesTheCharterAlone() {
+        var store = open(Faults.NONE);
+        var low = mint(store, "fire", 1);
+        assertEquals(Reason.ATLAS_UNREACHABLE, reasonOf(() -> store.openAtlasPortal(UUID.randomUUID(), PLAYER, low, 1, "a4")));
+        assertEquals(Reason.CHARTER_CHANGED, reasonOf(() -> store.openAtlasPortal(UUID.randomUUID(), PLAYER, low, 2, "a1")));
+        assertEquals(Reason.CHARTER_UNKNOWN, reasonOf(() -> store.openAtlasPortal(UUID.randomUUID(), PLAYER, UUID.randomUUID(), 1, "a1")));
+        var other = mint(store, "water", 1);
+        store.openAtlasPortal(UUID.randomUUID(), PLAYER, other, 1, "a1");
+        assertEquals(Reason.ATLAS_BUSY, reasonOf(() -> store.openAtlasPortal(UUID.randomUUID(), PLAYER, low, 1, "a2")));
+        assertEquals(Reason.CHARTER_USED, reasonOf(() -> store.openAtlasPortal(UUID.randomUUID(), OTHER, other, 1, "a1")));
+        assertTrue(store.charter(low).orElseThrow().held());
+        assertEquals(1, store.charter(low).orElseThrow().revision());
+        // someone else can neither step through nor close it
+        assertEquals(Reason.ATLAS_NO_PORTAL, reasonOf(() -> store.enterAtlasPortal(UUID.randomUUID(), OTHER, other)));
+        assertEquals(Reason.ATLAS_NO_PORTAL, reasonOf(() -> store.closeAtlasPortal(UUID.randomUUID(), OTHER, other)));
+    }
+
+    @Test void aCrashWhileOpeningLeavesTheCharterInHand() {
+        var id = mint(open(Faults.NONE), "water", 1);
+        opened.get(0).close();
+        var failing = open(point -> { if (point == Faults.Point.AFTER_VALIDATION) throw new IllegalStateException("crash"); });
+        assertThrows(RuntimeException.class, () -> failing.openAtlasPortal(UUID.randomUUID(), PLAYER, id, 1, "a1"));
+        failing.close();
+        var store = open(Faults.NONE);
+        assertTrue(store.charter(id).orElseThrow().held());
+        assertTrue(store.atlasPortal(PLAYER).isEmpty());
+    }
+
+    @Test void anOpenPortalAndAnIslandSurviveARestart() {
+        var store = open(Faults.NONE);
+        var id = mint(store, "water", 1);
+        store.openAtlasPortal(UUID.randomUUID(), PLAYER, id, 1, "a3");
+        assertEquals(0, store.atlasIsland(PLAYER, "minecraft:overworld", 1, 2, 3, 90f).slot());
+        assertEquals(1, store.atlasIsland(OTHER, "minecraft:overworld", 1, 2, 3, 0f).slot());
+        var moved = store.atlasIsland(PLAYER, "minecraft:the_end", 4, 5, 6, 0f);
+        assertEquals(0, moved.slot(), "an island is for keeps");
+        store.close();
+        var again = open(Faults.NONE);
+        assertEquals(1, again.atlasOpenPortals().size());
+        assertEquals(moved, again.atlasIsland(PLAYER).orElseThrow());
+    }
+}

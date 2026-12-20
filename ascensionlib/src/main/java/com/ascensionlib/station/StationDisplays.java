@@ -1,5 +1,6 @@
 package com.ascensionlib.station;
 
+import com.ascensionlib.atlas.AtlasModels;
 import java.util.HashMap;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -68,7 +69,16 @@ final class StationDisplays {
             else byPart.put(part, e);
         }
         var known = new java.util.HashSet<String>();
-        if (modelled(kind)) {
+        boolean modelled = modelled(kind);
+        boolean pieced = modelled && !kind.pieces().isEmpty();
+        if (pieced) {
+            for (var piece : kind.pieces()) {
+                known.add(piece.name());
+                var display = byPart.get(piece.name());
+                if (display == null) spawnPiece(level, pos, yaw, piece, gameTime);
+                else if (piece.moves()) movePiece(display, piece, gameTime);
+            }
+        } else if (modelled) {
             known.add(MODEL);
             if (!byPart.containsKey(MODEL)) spawnModel(level, pos, yaw, kind);
         } else {
@@ -77,7 +87,7 @@ final class StationDisplays {
                 if (!byPart.containsKey(part.name())) spawnBlock(level, pos, yaw, part);
             }
         }
-        if (kind.spin != null) {
+        if (kind.spin != null && !pieced) {
             known.add(kind.spin.name());
             float angle = (float) ((gameTime % 200L) / 200.0 * Math.PI * 2);
             var spin = byPart.get(kind.spin.name());
@@ -87,10 +97,11 @@ final class StationDisplays {
         known.add("label");
         var text = byPart.get("label");
         String json = Component.Serializer.toJson(label, level.registryAccess());
-        if (text == null) spawnLabel(level, pos, json, kind.labelY);
+        float labelY = kind.labelHeight(modelled);
+        if (text == null) spawnLabel(level, pos, json, labelY);
         else {
             if (!saved(text).getString("text").equals(json)) setText(text, json);
-            if (Math.abs(text.getY() - (pos.getY() + kind.labelY)) > 1e-3) text.setPos(pos.getX() + 0.5, pos.getY() + kind.labelY, pos.getZ() + 0.5);
+            if (Math.abs(text.getY() - (pos.getY() + labelY)) > 1e-3) text.setPos(pos.getX() + 0.5, pos.getY() + labelY, pos.getZ() + 0.5);
         }
         // a part this kind no longer has (an older build's): remove it
         byPart.forEach((name, e) -> { if (!known.contains(name)) e.discard(); });
@@ -174,6 +185,24 @@ final class StationDisplays {
         add(level, EntityType.ITEM_DISPLAY, tag);
     }
 
+    private static void spawnPiece(ServerLevel level, BlockPos pos, float yaw, AtlasModels.Part piece, long gameTime) {
+        var tag = base(pos, yaw, 0, piece.name());
+        tag.put("item", AtlasModels.item(piece, 0, yaw));
+        tag.putString("item_display", "none");
+        tag.put("transformation", AtlasModels.transformation(piece, gameTime, 1f));
+        if (piece.glow()) tag.put("brightness", fullBright());
+        add(level, EntityType.ITEM_DISPLAY, tag);
+    }
+
+    /** Where a moving part should be a second from now, which clients ease into until then. */
+    private static void movePiece(Display e, AtlasModels.Part piece, long gameTime) {
+        var tag = saved(e);
+        tag.put("transformation", AtlasModels.transformation(piece, gameTime + 20, 1f));
+        tag.putInt("interpolation_duration", 21);
+        tag.putInt("start_interpolation", 0);
+        e.load(tag);
+    }
+
     private static CompoundTag spinTransform(Spin spin, float angle) {
         return transformation(0f, spin.y(), 0f, spin.scale(), spin.scale(), spin.scale(), angle);
     }
@@ -195,6 +224,7 @@ final class StationDisplays {
         var tag = base(pos, 0f, y, "label");
         tag.putString("text", json);
         tag.putString("billboard", "center");
+        tag.putString("alignment", "center");                                       // left out, the game logs an error
         tag.putInt("background", 0x55000000);
         tag.putInt("line_width", 160);
         tag.putFloat("view_range", 0.4f);
