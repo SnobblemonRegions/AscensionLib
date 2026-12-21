@@ -10,6 +10,7 @@ import json
 import math
 
 from atlas_islands import CROSS, OUT, World as Base, check, lamp, nbt, noise
+from atlas_join import join
 
 PIECE_ORIGIN = (-32, -32, -32)                                           # AtlasExpedition places every island from here
 D = 18                                                                   # how far out the docks are
@@ -236,8 +237,8 @@ def wild_spots(w, reach):
             return False
         if any(math.hypot(x - dx, z - dz) < 7 for dx, dz in DOCKS):
             return False
-        if any((x, int(h) + k, z) in w and base_name(w[(x, int(h) + k, z)]) not in HOLLOW - {'water'} for k in range(3)):
-            return False
+        if any((x, int(h) + k, z) in w and base_name(w[(x, int(h) + k, z)]) not in HOLLOW - {'water', 'amethyst_cluster', 'turtle_egg'} for k in range(3)):
+            return False                                                          # a player steps round a crystal; a Pokemon would stand in it
         return all(any(abs(n - h) <= 0.5 for n in level.get((x + dx, z + dz), ())) for dx in (-1, 0, 1) for dz in (-1, 0, 1))
 
     free = sorted(spot for spot in reach if open_ground(*spot))
@@ -718,6 +719,7 @@ def write(kind, pieces, prepare=None):
         w = build()
         if prepare:
             prepare(w)
+        join(w)
         places[name] = finish(name, w)
         data = nbt(w, PIECE_ORIGIN)
         (folder / f'{name}.nbt').write_bytes(data)

@@ -1,5 +1,5 @@
 """A top-down picture of the expedition islands, to look at a design before the game does: `python tools/atlas_preview.py fire out.png`
-(or water, grass, electric, ice, ghost, dragon, fairy, rock, poison, steel). Each island is one tile, shaded by height; a red dot is a place a wild Pokemon may stand, a white one a dock or a
+(or any other type). Each island is one tile, shaded by height; a red dot is a place a wild Pokemon may stand, a white one a dock or a
 point of interest. It reads the same builders the structures are written from, so it needs no game."""
 import hashlib
 import struct
