@@ -1,5 +1,5 @@
 """A top-down picture of the expedition islands, to look at a design before the game does: `python tools/atlas_preview.py fire out.png`
-(or water, or grass). Each island is one tile, shaded by height; a red dot is a place a wild Pokemon may stand, a white one a dock or a
+(or water, grass, electric, ice, ghost, dragon, fairy, rock, poison, steel). Each island is one tile, shaded by height; a red dot is a place a wild Pokemon may stand, a white one a dock or a
 point of interest. It reads the same builders the structures are written from, so it needs no game."""
 import hashlib
 import struct
@@ -13,6 +13,14 @@ COLOURS = {
     'soul_soil': (80, 62, 50), 'soul_sand': (90, 72, 58), 'crimson_nylium': (150, 30, 50), 'warped_nylium': (30, 120, 120), 'obsidian': (20, 12, 36),
     'sand': (225, 210, 150), 'red_sand': (190, 105, 50), 'sandstone': (215, 200, 140), 'prismarine': (90, 160, 140),
     'prismarine_bricks': (100, 175, 155), 'dark_prismarine': (50, 100, 85), 'stone': (125, 125, 125), 'gravel': (130, 125, 125),
+    'tuff': (88, 88, 82), 'deepslate': (60, 60, 66), 'andesite': (130, 130, 128), 'calcite': (225, 225, 220), 'amethyst_block': (140, 100, 200),
+    'waxed_exposed_cut_copper': (190, 140, 110), 'waxed_cut_copper': (200, 110, 80), 'waxed_copper_block': (210, 105, 75),
+    'waxed_weathered_cut_copper': (100, 150, 120), 'waxed_oxidized_cut_copper': (60, 170, 150), 'light_gray_wool': (170, 170, 170),
+    'gray_wool': (110, 110, 110), 'white_wool': (240, 240, 240), 'raw_iron_block': (190, 150, 120), 'raw_copper_block': (180, 100, 70),
+    'yellow_concrete': (240, 190, 20), 'glowstone': (250, 210, 110), 'yellow_stained_glass': (240, 210, 90),
+    'snow_block': (240, 245, 250), 'packed_ice': (150, 190, 240), 'blue_ice': (90, 150, 230), 'stone_bricks': (130, 130, 130),
+    'smooth_quartz': (235, 230, 225), 'quartz_block': (235, 230, 225), 'bone_block': (225, 220, 195), 'spruce_planks': (110, 80, 50),
+    'light_blue_stained_glass': (140, 200, 250), 'iron_block': (210, 210, 210), 'tuff': (88, 88, 82),
     'barrier': None,
 }
 LEAVES = ('_leaves', '_wart_block', '_planks', '_log', '_stem')
@@ -96,7 +104,7 @@ def sheet(tiles, columns=5, gap=2):
 if __name__ == '__main__':
     import importlib
     kind, out = sys.argv[1], sys.argv[2]
-    module = importlib.import_module({'grass': 'atlas_grass', 'fire': 'atlas_fire', 'water': 'atlas_water'}[kind])
+    module = importlib.import_module({'grass': 'atlas_grass', 'fire': 'atlas_fire', 'water': 'atlas_water', 'electric': 'atlas_electric', 'ice': 'atlas_ice', 'ghost': 'atlas_ghost', 'dragon': 'atlas_dragon', 'fairy': 'atlas_fairy', 'rock': 'atlas_rock', 'poison': 'atlas_poison', 'steel': 'atlas_steel'}[kind])
     tiles = []
     for build in module.PIECES:
         w = build()

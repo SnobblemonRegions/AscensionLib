@@ -20,7 +20,7 @@ record ExpeditionLayout(List<Placed> islands, List<Bridge> bridges) {
 
     /**
      * The islands of one type's expedition: the camp every one starts on, the {@code finale} the boss island at the far end, and the
-     * {@code others} between (tools/atlas_grass.py, atlas_fire.py and atlas_water.py write one structure for each, under
+     * {@code others} between (tools/atlas_grass.py, atlas_fire.py, atlas_water.py, atlas_electric.py, atlas_ice.py, atlas_ghost.py, atlas_dragon.py, atlas_fairy.py, atlas_rock.py, atlas_poison.py and atlas_steel.py write one structure for each, under
      * structure/atlas/&lt;type&gt;/). Names are unique across types, so one table can say what players call them.
      */
     record Roster(String finale, List<String> others) {
@@ -36,13 +36,29 @@ record ExpeditionLayout(List<Placed> islands, List<Bridge> bridges) {
         }
     }
 
-    static final Map<String, Roster> ROSTERS = Map.of(
-            "grass", new Roster("elder", List.of("shrine", "tanglewood", "hollow_log", "gorge", "highland", "caverns", "mushrooms", "orchard",
-                    "lilypond", "bamboo", "watchtower", "terraces", "ruins")),
-            "fire", new Roster("caldera", List.of("obsidian_spires", "lava_lake", "old_forge", "ember_grove", "ash_dunes", "magma_terraces",
-                    "fossil_pit", "burnt_ruins", "glow_caverns", "cinder_chasm", "brazier_tower", "cinder_ridge", "sulphur_flats")),
-            "water", new Roster("tidal_spire", List.of("coral_reef", "kelp_forest", "shipwreck", "tide_pools", "lagoon", "cascades", "mangrove",
-                    "waterwheel", "pier", "lighthouse", "hot_spring", "drowned_ruins", "sea_arch")));
+    static final Map<String, Roster> ROSTERS = Map.ofEntries(
+            Map.entry("grass", new Roster("elder", List.of("shrine", "tanglewood", "hollow_log", "gorge", "highland", "caverns", "mushrooms", "orchard",
+                    "lilypond", "bamboo", "watchtower", "terraces", "ruins"))),
+            Map.entry("fire", new Roster("caldera", List.of("obsidian_spires", "lava_lake", "old_forge", "ember_grove", "ash_dunes", "magma_terraces",
+                    "fossil_pit", "burnt_ruins", "glow_caverns", "cinder_chasm", "brazier_tower", "cinder_ridge", "sulphur_flats"))),
+            Map.entry("water", new Roster("tidal_spire", List.of("coral_reef", "kelp_forest", "shipwreck", "tide_pools", "lagoon", "cascades", "mangrove",
+                    "waterwheel", "pier", "lighthouse", "hot_spring", "drowned_ruins", "sea_arch"))),
+            Map.entry("electric", new Roster("thunderhead", List.of("pylon_field", "generator", "static_meadow", "tesla_coils", "needle_hill",
+                    "crystal_hollow", "struck_forest", "magnet_quarry", "glass_dunes", "storm_cloud", "scrapyard", "lab", "battery_stacks"))),
+            Map.entry("ice", new Roster("glacier_peak", List.of("frozen_lake", "snow_forest", "ice_cave", "igloo_village", "ice_spires", "aurora_ridge",
+                    "snowman_garden", "lodge", "frozen_falls", "frozen_ship", "observatory", "mammoth_bones", "snow_drifts"))),
+            Map.entry("ghost", new Roster("bell_tower", List.of("graveyard", "haunted_manor", "dead_forest", "crypt", "wisp_marsh", "pumpkin_patch",
+                    "chapel_ruins", "witch_hut", "carnival", "library", "seance_circle", "lantern_walk", "old_well"))),
+            Map.entry("dragon", new Roster("roost", List.of("dragon_skull", "treasure_hoard", "egg_nest", "rib_cage", "obsidian_pillars", "purpur_ruins",
+                    "scale_ridge", "meteor_crater", "dragon_shrine", "amethyst_fangs", "battle_ruins", "slayer_camp", "dragon_gate"))),
+            Map.entry("fairy", new Roster("castle", List.of("mushroom_ring", "flower_meadow", "cherry_grove", "wishing_well", "fairy_houses", "rainbow_arch",
+                    "sweet_grove", "moon_garden", "giant_stump", "maypole", "gem_garden", "tea_party", "fountain_court"))),
+            Map.entry("rock", new Roster("monolith", List.of("mesa", "stone_arch", "balanced_rocks", "canyon", "boulder_field", "stone_quarry", "cave_mouth",
+                    "fossil_dig", "stone_circle", "zen_garden", "totem_poles", "cliff_houses", "watch_ruin"))),
+            Map.entry("poison", new Roster("venom_spire", List.of("toxic_pools", "spore_forest", "mangrove_bog", "spider_den", "alchemy_lab", "gas_vents",
+                    "giant_cauldron", "herb_garden", "boardwalk", "frog_pond", "trash_heap", "sludge_falls", "swamp_hut"))),
+            Map.entry("steel", new Roster("citadel", List.of("gear_works", "foundry", "rail_yard", "radar_station", "crane_dock", "turbine_field",
+                    "bunker", "pipe_maze", "solar_field", "searchlight_tower", "robot_yard", "suspension_span", "boiler_room"))));
 
     /** The roster of a type that has an expedition. */
     static Roster roster(String type) {

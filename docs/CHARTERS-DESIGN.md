@@ -48,8 +48,8 @@ tiers on the player's own sky (`domain/AtlasRules`). A Charter set in a star ope
 minutes. Stepping through lights the star in the Charter's type colour; a portal nobody stepped through returns the Charter (on close,
 expiry, logout or restart). A Charter's tier must be at least the star's, and a star is reachable from home or from a lit star.
 
-A Grass, Fire or Water Charter leads to an **expedition**: fifteen different islands, one structure each
-(`data/ascensionlib/structure/atlas/<type>/`, written by `tools/atlas_grass.py`, `atlas_fire.py` and `atlas_water.py`), joined by
+A Grass, Fire, Water, Electric, Ice, Ghost, Dragon, Fairy, Rock, Poison or Steel Charter leads to an **expedition**: fifteen different islands, one structure each
+(`data/ascensionlib/structure/atlas/<type>/`, written by `tools/atlas_grass.py`, `atlas_fire.py`, `atlas_water.py`, `atlas_electric.py`, `atlas_ice.py`, `atlas_ghost.py`, `atlas_dragon.py`, `atlas_fairy.py`, `atlas_rock.py`, `atlas_poison.py` and `atlas_steel.py`), joined by
 railed bridges. Each type has a roster (`atlas/ExpeditionLayout.ROSTERS`): a camp, a finale and thirteen themed islands.
 
 | Type | Finale (farthest from camp) | Other islands |
@@ -57,17 +57,25 @@ railed bridges. Each type has a roster (`atlas/ExpeditionLayout.ROSTERS`): a cam
 | Grass | the Elder (great tree) | shrine, tanglewood, hollow log, gorge, highland, caverns, mushrooms, orchard, lily pond, bamboo, watchtower, terraces, ruins |
 | Fire | the Caldera | obsidian spires, lava lake, old forge, ember grove, ash dunes, magma terraces, fossil pit, burnt ruins, glow caverns, cinder chasm, brazier tower, cinder ridge, sulphur flats |
 | Water | the Tidal Spire | coral reef, kelp forest, shipwreck, tide pools, lagoon, cascades, mangrove, waterwheel, pier, lighthouse, hot spring, drowned ruins, sea arch |
+| Electric | the Thunderhead | pylon field, generator hall, static meadow, Tesla coils, needle hill, crystal hollow, struck forest, magnet quarry, glass dunes, storm cloud, scrapyard, lab, battery stacks |
+| Ice | the Glacier Peak | frozen lake, snow forest, ice cave, igloo village, ice spires, aurora ridge, snowman garden, lodge, frozen falls, frozen ship, observatory, mammoth bones, snowdrifts |
+| Ghost | the Bell Tower | graveyard, haunted manor, dead forest, crypt, wisp marsh, pumpkin patch, chapel ruins, witch's hut, carnival, library, seance circle, lantern walk, old well |
+| Dragon | the Dragon's Roost | dragon skull, treasure hoard, egg nest, rib cage, obsidian pillars, purpur ruins, scale ridge, meteor crater, dragon shrine, amethyst fangs, battle ruins, slayer camp, dragon gate |
+| Fairy | the Fairy Castle | mushroom ring, flower meadow, cherry grove, wishing well, fairy houses, rainbow arch, sweet grove, moon garden, giant stump, maypole, gem garden, tea party, fountain court |
+| Rock | the Monolith | mesa, stone arch, balanced rocks, canyon, boulder field, stone quarry, cave mouth, fossil dig, stone circle, zen garden, totem poles, cliff houses, watch ruin |
+| Poison | the Venom Spire | toxic pools, spore forest, mangrove bog, spider den, alchemy lab, gas vents, giant cauldron, herb garden, boardwalk, frog pond, trash heap, sludge falls, swamp hut |
+| Steel | the Steel Citadel | gear works, foundry, rail yard, radar station, crane dock, turbine field, bunker, pipe maze, solar field, searchlight tower, robot yard, suspension span, boiler room |
 
 Each Charter lays the roster out afresh (`atlas/ExpeditionLayout`, seeded by the Charter's id): every island reachable, a few
 loops, the camp (arrival and way home) at the south, the finale as many bridges away as any island is. The ground is built
 from when the portal opens (`atlas/AtlasExpedition`): old blocks cleared, islands set a strip per tick, then bridges, about 7
 seconds in all; a player who steps in sooner is held until it is done. One expedition is built at a time.
 
-The other 15 types lead to the plain test island. Every island has its own biome and an unseen barrier fence; fire and fall
+The other 7 types lead to the plain test island. Every island has its own biome and an unseen barrier fence; fire and fall
 damage are off for players there, so Fire's lava and magma are scenery (no road crosses lava, and nothing flammable stands
 within three blocks of it). Blocks that keep what is put in them (campfires, furnaces, barrels, chests) are not used in the
 builds and cannot be used there, so nothing a traveller leaves is lost when the ground is cleared. Time of day is fixed per
-dimension, so there are three atlas worlds: `ascensionlib:atlas` (night), `atlas_day` (Grass, Water) and `atlas_dusk` (Fire).
+dimension, so there are three atlas worlds: `ascensionlib:atlas` (night; the plain island, Electric, Dragon and Steel), `atlas_day` (Grass, Water, Ice, Fairy, Rock) and `atlas_dusk` (Fire, Ghost, Poison).
 `/ascend admin charter visit <type>` goes to a type's ground without a Charter, with a new layout each time.
 
 Every island is checked when it is generated (`tools/atlas_grass.py` `walkable`, run by each type's script) and again by
@@ -76,8 +84,12 @@ island has at least four wild spots of open flat ground, seven or more blocks fr
 wild spots are dry ground only (water spots are a possible later change). `tools/atlas_preview.py` draws a top-down sheet of a
 type's fifteen islands (`python atlas_preview.py fire out.png`), with wild spots in red and docks in white.
 
-Still to do: the other fifteen types' expeditions. The page is in the Snobblemon GUI (`tools/gen_ui_atlas.py`, art
+Electric is built of waxed copper (so it never weathers), lightning rods, glass and amethyst on tuff, with an `electric_spark` particle in its biome; crystals stop a body, so no wild Pokemon is set down in one. Ice is bright: snow, packed and blue ice, spruce and stone brick, with a `snowflake` particle in its biome. Nothing there can melt (no plain ice or snow layers, only soul lanterns for light) and roads are stone brick, since ice is slippery. Ghost is a haunted archipelago at dusk: podzol and mud ground, mossy and cracked stone brick, dark oak, purple glass, candles and pumpkins, with a slow `soul` particle in its biome. Nothing there holds items or burns (soul lanterns, candles and jack o'lanterns only; cobwebs hang above head height). The finale is the Bell Tower, a ruined belfry with a stair up its flank to the boss ledge. Dragon is a mountain lair under the night sky: blackstone and deepslate ground, obsidian and crying obsidian, purpur, bone, gold and amethyst, with a slow `portal` particle in its biome. Nothing holds items and nothing burns (no fire or lava; shroomlight, end rods and crying obsidian give the light). The finale is the Dragon's Roost, a tall spire with a stair to the boss ledge and a crown of gold and bone. Fairy is a pastel storybook country on the day world: grass and moss, cherry wood and blossom, pink, white and sky-blue concrete and wool, quartz and pearlescent froglight, with drifting `cherry_leaves` in its biome. Nothing holds items or burns (froglight, lanterns and end rods give the light). The finale is the Fairy Castle, a pink-banded white tower with a stair to the boss ledge and small turrets on bridges. Rock is a canyon country on the day world: banded terracotta, red sandstone, granite, andesite and stone brick. Nothing holds items or burns, there are no ores (a placed ore could be mined for an item) and no sand or gravel on show (they fall); the light is lanterns and torches. The finale is the Monolith, a banded stone spire with a stair to the boss ledge and a granite boulder balanced on top. Poison is a toxic swamp at dusk: mud and moss, purple and green clay, mangrove, mossy stone brick and verdant froglight, its pools turned the colour of poison by the biome's water colour, with drifting spores. Nothing holds items or burns; there are no berry bushes (they can be picked), no brewing stands, and no slime or honey (they bounce and stick). The finale is the Venom Spire, a banded purple tower with a stair to the boss ledge and a spotted mushroom cap. The roster and sky maps are `Map.ofEntries` from here on, since `Map.of` stops at ten pairs. Steel is a lit industrial yard under the night sky: smooth stone, andesite, iron and gray and white concrete, with sea lanterns in every frame and a slow `white_ash` particle. Nothing there holds items or burns: no furnaces, anvils or ores, and the crucible in the Foundry is black stone under orange concrete rather than lava. The finale is the Steel Citadel, a riveted tower with a stair to the boss ledge, a mast and a ring of lamps. Still to do: the other seven types' expeditions. The page is in the Snobblemon GUI (`tools/gen_ui_atlas.py`, art
 `tools/atlas_art.py`) and needs Snobblemon Client 2.28.0 for the sideways-panning area; deploy all three jars together.
+
+### The Director (concept, not built)
+
+The fixed fifteen-island expedition is to become a generated one. A Charter's seed rolls five dice: a map **layout** (8 shapes), three **regions** each with a **habitat** worked out from species base stats, a **contract** (7 goals; the hunt is one), 2 to 3 **rumors** (optional side objectives) and one **twist**. Tier sets the size (proposed 20, 30 and 45 isles). The habitat of a region is the targeting: its wild spots draw mostly from it. The full board, with three concept maps for each of the 18 types, the Survey Card, the dials and the Party Planner, is `docs/concepts/charter-expeditions-concepts.html`. Build order: the Director, a Fire slice, island kits, the Atlas UI, then the rest. Open calls are listed at the foot of the board. Nothing in this section is built.
 
 ### The wild Pokemon
 

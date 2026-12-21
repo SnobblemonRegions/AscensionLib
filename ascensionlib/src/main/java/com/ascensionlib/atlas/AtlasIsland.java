@@ -36,7 +36,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 /**
  * The atlas worlds and their islands. A Charter of a designed type ({@link #DESIGNED}) leads to an expedition of fifteen islands under the
  * type's own biome and sky, laid out afresh for each Charter ({@link AtlasExpedition}, {@code tools/atlas_grass.py}, {@code atlas_fire.py},
- * {@code atlas_water.py}). The other types still lead to one plain test island. An expedition has the Charter's wild Pokemon, catch limit and rarity ({@link ExpeditionWilds});
+ * {@code atlas_water.py}, {@code atlas_electric.py}, {@code atlas_ice.py}, {@code atlas_ghost.py}, {@code atlas_dragon.py}, {@code atlas_fairy.py}, {@code atlas_rock.py}, {@code atlas_poison.py}, {@code atlas_steel.py}). The other types still lead to one plain test island. An expedition has the Charter's wild Pokemon, catch limit and rarity ({@link ExpeditionWilds});
  * the rest of a run (its other limits, boss and rewards) is not built. Each player has
  * their own ground for each type, a long way from the next, in void worlds with one fixed time of day each. Nothing on an island can be
  * broken or built.
@@ -54,7 +54,18 @@ public final class AtlasIsland {
         Sky(String path) { dimension = ResourceKey.create(Registries.DIMENSION, id(path)); }
     }
 
-    static final Map<String, Sky> DESIGNED = Map.of("grass", Sky.DAY, "water", Sky.DAY, "fire", Sky.DUSK);
+    static final Map<String, Sky> DESIGNED = Map.ofEntries(
+            Map.entry("grass", Sky.DAY),
+            Map.entry("water", Sky.DAY),
+            Map.entry("fire", Sky.DUSK),
+            Map.entry("electric", Sky.NIGHT),
+            Map.entry("ice", Sky.DAY),
+            Map.entry("ghost", Sky.DUSK),
+            Map.entry("dragon", Sky.NIGHT),
+            Map.entry("fairy", Sky.DAY),
+            Map.entry("rock", Sky.DAY),
+            Map.entry("poison", Sky.DUSK),
+            Map.entry("steel", Sky.NIGHT));
     static final int SPACING = 1024, FLOOR = 64;
     private static final int RADIUS = 13;
     /** Below this a player has fallen off. */

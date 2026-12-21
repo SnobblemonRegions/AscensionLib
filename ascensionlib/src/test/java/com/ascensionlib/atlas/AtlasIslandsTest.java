@@ -122,7 +122,8 @@ class AtlasIslandsTest {
             for (int[] off : new int[][] {{0, 0}, {-32, -32}, {31, 31}, {-east, -north}, {east, 31}})
                 assertEquals(island, AtlasIsland.Island.at(centre.getX() + off[0], centre.getZ() + off[1]), type);
         }
-        assertEquals(new AtlasIsland.Island(3, null), AtlasIsland.Island.of(3, "ice"), "a type with no design of its own gets the plain island");
+        var plain = Rules.TYPES.stream().filter(t -> !AtlasIsland.DESIGNED.containsKey(t)).findFirst().orElseThrow();
+        assertEquals(new AtlasIsland.Island(3, null), AtlasIsland.Island.of(3, plain), "a type with no design of its own gets the plain island");
     }
 
     private static InputStream resource(String path) {
