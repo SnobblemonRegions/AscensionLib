@@ -258,6 +258,19 @@ record ExpeditionLayout(List<Placed> islands, List<Bridge> bridges, List<Secret>
                 .filter(c -> Math.max(Math.abs(c.x() - middle.x()), Math.abs(c.z() - middle.z())) == r).toList();
     }
 
+    /** The square with its corners taken in, as near to a circle as a grid of bridges comes. */
+    private static List<Cell> round(Cell middle, int r) {
+        var out = new ArrayList<Cell>();
+        for (var c : square(middle, r)) {
+            int dx = c.x() - middle.x(), dz = c.z() - middle.z(), x = Math.abs(dx), z = Math.abs(dz);
+            int cut = r > 3 ? 2 : 1;
+            if (x + z > 2 * r - cut) out.add(new Cell(middle.x() + Integer.signum(dx) * (z == r && x == r ? r - 1 : z == r ? r - cut : r - 1),
+                    middle.z() + Integer.signum(dz) * (z == r && x == r ? r - 1 : z == r ? r - 1 : r - cut)));
+            else out.add(c);
+        }
+        return out;
+    }
+
     private static void around(Draft d, Collection<Cell> square) {
         for (var a : square)
             for (var b : square)
@@ -268,18 +281,19 @@ record ExpeditionLayout(List<Placed> islands, List<Bridge> bridges, List<Secret>
         int r = small ? 3 : 4;
         var middle = new Cell(0, -r);
         var d = new Draft();
-        around(d, square(middle, r));
+        var rim = round(middle, r);
+        around(d, rim);
         for (int[] way : new int[][] {{-1, 0}, {1, 0}, {0, -1}}) {
             var chord = new ArrayList<Cell>();
             for (int k = r; k >= 0; k--) chord.add(new Cell(middle.x() + way[0] * k, middle.z() + way[1] * k));
             d.road(chord);
         }
         // the ring is broken once, off the camp's side, so that round one way is not as good as round the other
-        var breaks = d.links.stream().filter(l -> square(middle, r).containsAll(List.of(l.from(), l.to())) && !l.touches(HOME)
+        var breaks = d.links.stream().filter(l -> rim.containsAll(List.of(l.from(), l.to())) && !l.touches(HOME)
                 && l.from().z() < 0 && l.to().z() < 0).toList();
         d.links.remove(breaks.get(random.nextInt(breaks.size())));
         for (var cell : d.cells)
-            d.region.put(cell, Math.max(Math.abs(cell.x()), Math.abs(cell.z() - middle.z())) < r ? 2 : cell.z() >= middle.z() ? 0 : 1);
+            d.region.put(cell, !rim.contains(cell) ? 2 : cell.z() >= middle.z() ? 0 : 1);
         d.finale = middle;
         return d;
     }
