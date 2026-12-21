@@ -62,6 +62,8 @@ public final class AtlasPortals {
         int raisedAt;
         /** Set once the owner has been outside the portal: one opened around them does not swallow them. */
         boolean armed;
+        AtlasDirector.Dials dials = AtlasDirector.Dials.NONE;
+        private AtlasDirector.Plan plan;
 
         Standing(UUID owner, String ownerName, UUID charterId, String type, String starId, ResourceKey<Level> dimension, Spot spot,
                  String siteKey, int closesAt) {
@@ -78,6 +80,12 @@ public final class AtlasPortals {
         }
 
         String id() { return charterId.toString(); }
+
+        /** Worked out once, and the same however often the portal is closed and opened: the seed is the Charter's id. */
+        AtlasDirector.Plan plan() {
+            if (plan == null) plan = AtlasDirector.plan(AtlasMaps.seed(charterId), type, dials);
+            return plan;
+        }
     }
 
     /** Where a portal can stand and which way it faces. */
@@ -185,16 +193,13 @@ public final class AtlasPortals {
         LOG.info("{} opened an atlas portal at {} ({} on star {}, charter {})", standing.ownerName, spot.pos().toShortString(), type, starId, charterId);
     }
 
-    /** The layout a Charter's expedition has. */
-    private static long seed(UUID charterId) { return charterId.getMostSignificantBits() ^ charterId.getLeastSignificantBits(); }
-
     /** An expedition starts forming as soon as its portal opens. */
     private static void prepare(ServerPlayer player, Standing standing) {
         AscensionApi.store().ifPresent(store -> {
             var mine = store.atlasIsland(standing.owner, player.level().dimension().location().toString(),
                     player.getX(), player.getY(), player.getZ(), player.getYRot());
             var island = AtlasIsland.Island.of(mine.slot(), standing.type);
-            if (island.expedition()) AtlasExpedition.prepare(island, seed(standing.charterId), null);
+            if (island.expedition()) AtlasExpedition.prepare(island, standing.plan(), null);
         });
     }
 
@@ -299,8 +304,8 @@ public final class AtlasPortals {
         var island = store.atlasIsland(standing.owner, level.dimension().location().toString(),
                 player.getX(), player.getY(), player.getZ(), player.getYRot());
         var there = AtlasIsland.Island.of(island.slot(), standing.type);
-        if (there.expedition() && !AtlasExpedition.ready(island.slot(), seed(standing.charterId))) {
-            AtlasExpedition.prepare(there, seed(standing.charterId), null);
+        if (there.expedition() && !AtlasExpedition.ready(island.slot(), standing.plan())) {
+            AtlasExpedition.prepare(there, standing.plan(), null);
             player.displayClientMessage(Component.literal("The islands are still forming...").withStyle(ChatFormatting.AQUA), true);
             return;
         }
@@ -317,7 +322,7 @@ public final class AtlasPortals {
         if (there.expedition()) store.charter(standing.charterId).ifPresent(record -> {
             // one operation per Charter: however many times the callback runs, the star lights once
             var chart = UUID.nameUUIDFromBytes(("chart|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            ExpeditionWilds.start(player, there, seed(standing.charterId), store.charterRules().run(record.charter()), record.charter().tier(),
+            ExpeditionWilds.start(player, there, AtlasExpedition.ground(there.slot()), store.charterRules().run(record.charter()), record.charter().tier(),
                     () -> store.chartAtlasStar(chart, standing.owner, standing.starId, standing.type), standing.starId);
         });
         String way = AtlasIsland.DESIGNED.containsKey(standing.type) ? "The gold gate behind you leads home." : "Walk into the gold gate to go home.";

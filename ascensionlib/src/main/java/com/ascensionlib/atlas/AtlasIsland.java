@@ -69,7 +69,7 @@ public final class AtlasIsland {
     static final int SPACING = 1024, FLOOR = 64;
     private static final int RADIUS = 13;
     /** Below this a player has fallen off. */
-    static final int LOST = 40;
+    static final int LOST = 10;
 
     private AtlasIsland() {}
 
@@ -153,7 +153,7 @@ public final class AtlasIsland {
                 player.getX(), player.getY(), player.getZ(), player.getYRot());
         var island = Island.of(mine.slot(), type);
         if (!island.expedition()) return arrive(player, island);
-        AtlasExpedition.prepare(island, player.getRandom().nextLong(), player.getUUID());
+        AtlasExpedition.prepare(island, AtlasDirector.plan(player.getRandom().nextLong(), type), player.getUUID());
         player.displayClientMessage(Component.literal("The islands are forming. You will be taken there."), true);
         return true;
     }

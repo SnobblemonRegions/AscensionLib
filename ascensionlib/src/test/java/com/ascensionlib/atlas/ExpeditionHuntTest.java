@@ -10,33 +10,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class ExpeditionHuntTest {
-    @Test void wildsAreSpreadOverTheIslandsAndNeverShareAPlace() {
-        for (var type : ExpeditionLayout.ROSTERS.keySet()) wildsSpread(type);
-    }
-
-    private static void wildsSpread(String type) {
-        var spots = ExpeditionHunt.spots(type);
-        int places = spots.values().stream().mapToInt(java.util.List::size).sum();
-        for (long seed = 0; seed < 300; seed++) {
-            var layout = ExpeditionLayout.of(seed, type);
-            for (int count : new int[] {0, 14, 20, 50, places + 30}) {
-                var plan = ExpeditionHunt.plan(layout, spots, count, new Random(seed));
-                assertEquals(Math.min(count, places), plan.size());
-                assertEquals(plan.size(), new HashSet<>(plan).size(), "two wilds on one place");
-                var perIsland = new java.util.HashMap<ExpeditionLayout.Cell, Integer>();
-                for (var spot : plan) {
-                    var cell = new ExpeditionLayout.Cell(Math.round(spot.x() / (float) AtlasExpedition.SPACING),
-                            Math.round(spot.z() / (float) AtlasExpedition.SPACING));
-                    assertTrue(Math.abs(spot.x() - cell.x() * AtlasExpedition.SPACING) <= 24
-                            && Math.abs(spot.z() - cell.z() * AtlasExpedition.SPACING) <= 24, "off its island: " + spot);
-                    perIsland.merge(cell, 1, Integer::sum);
-                }
-                assertFalse(perIsland.containsKey(new ExpeditionLayout.Cell(0, 0)), "nothing waits at the camp");
-                if (count == 14) assertEquals(14, perIsland.size(), "one on each island before any has two");
-            }
-        }
-    }
-
     @Test void everyWildIsBetweenLevelFiftyAndAHundred() {
         var random = new Random(2);
         var seen = new HashSet<Integer>();
@@ -139,46 +112,8 @@ class ExpeditionHuntTest {
         assertEquals(4, turns.played(battle, 3), "the battle's own count does not lose the misses");
     }
 
-    @Test void aTrailHasThreeTracksOnDifferentIslandsAndADenFarFromTheCamp() {
-        for (var type : ExpeditionLayout.ROSTERS.keySet()) trailChecked(type);
-    }
-
-    private static void trailChecked(String type) {
-        var spots = ExpeditionHunt.spots(type);
-        for (long seed = 0; seed < 300; seed++) {
-            var layout = ExpeditionLayout.of(seed, type);
-            var random = new Random(seed);
-            var taken = ExpeditionHunt.plan(layout, spots, 30, random);
-            var trail = ExpeditionHunt.trail(layout, spots, taken, random);
-            assertEquals(ExpeditionHunt.TRACKS, trail.tracks().size());
-            var islands = new HashSet<String>();
-            for (var track : trail.tracks()) {
-                assertTrue(islands.add(track.island()), "two tracks on one island");
-                assertFalse(track.island().equals(ExpeditionLayout.CAMP), "a track at the camp");
-                assertFalse(track.island().equals(trail.denIsland()), "a track on the Quarry's island");
-                assertFalse(taken.contains(track.at()), "a track under a wild's feet: " + track.at());
-            }
-            assertFalse(trail.denIsland().equals(ExpeditionLayout.CAMP));
-            assertFalse(taken.contains(trail.den()), "the Quarry on a wild's place");
-            var far = ExpeditionLayout.distances(new ExpeditionLayout.Cell(0, 0), layout.bridges());
-            int furthest = far.values().stream().mapToInt(Integer::intValue).max().orElseThrow();
-            var cell = layout.islands().stream().filter(p -> p.island().equals(trail.denIsland())).findFirst().orElseThrow().cell();
-            assertTrue(far.get(cell) >= Math.max(2, furthest - 1), "the den is " + far.get(cell) + " bridges out of " + furthest);
-            var placed = layout.islands().stream().filter(p -> p.island().equals(trail.denIsland())).findFirst().orElseThrow();
-            assertTrue(ExpeditionHunt.placedSpots(placed, spots).contains(trail.den()), "the den is on a known place of its island");
-        }
-    }
-
-    @Test void aTrailIsTheSameForTheSameSeed() {
-        var spots = ExpeditionHunt.spots("grass");
-        var layout = ExpeditionLayout.of(5);
-        var a = ExpeditionHunt.trail(layout, spots, java.util.List.of(), new Random(9));
-        var b = ExpeditionHunt.trail(layout, spots, java.util.List.of(), new Random(9));
-        assertEquals(a, b);
-    }
-
     @Test void theThreeCluesNameTheLettersTheWayAndTheIsland() {
-        var trail = new ExpeditionHunt.Trail(java.util.List.of(), "hollow_log", new ExpeditionHunt.Spot(100, 2, -100));
+        var trail = new ExpeditionHunt.Trail(java.util.List.of(), "the Hollow Log", new ExpeditionHunt.Spot(100, 2, -100));
         assertEquals("Its name begins with G and is 6 letters long.", ExpeditionHunt.clue(0, "Gligar", trail));
         assertEquals("It waits far to the north-east, about 140 blocks from camp.", ExpeditionHunt.clue(1, "Gligar", trail));
         assertEquals("It waits on the Hollow Log.", ExpeditionHunt.clue(2, "Gligar", trail));

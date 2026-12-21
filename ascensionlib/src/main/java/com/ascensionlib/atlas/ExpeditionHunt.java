@@ -55,7 +55,7 @@ final class ExpeditionHunt {
         var here = new ArrayList<Spot>();
         for (var spot : spots.getOrDefault(placed.island(), List.of())) {
             var turned = new BlockPos(spot.x(), 0, spot.z()).rotate(placed.turn());
-            here.add(new Spot(placed.cell().x() * AtlasExpedition.SPACING + turned.getX(), spot.y(),
+            here.add(new Spot(placed.cell().x() * AtlasExpedition.SPACING + turned.getX(), placed.height() + spot.y(),
                     placed.cell().z() * AtlasExpedition.SPACING + turned.getZ()));
         }
         return here;
@@ -65,7 +65,7 @@ final class ExpeditionHunt {
     static List<Spot> plan(ExpeditionLayout layout, Map<String, List<Spot>> spots, int count, Random random) {
         var queues = new ArrayList<List<Spot>>();
         for (var placed : layout.islands()) {
-            var here = placedSpots(placed, spots);
+            var here = layout.secret(placed.cell()) ? List.<Spot>of() : placedSpots(placed, spots);
             if (!here.isEmpty()) {
                 Collections.shuffle(here, random);
                 queues.add(here);
@@ -161,7 +161,7 @@ final class ExpeditionHunt {
         var far = ExpeditionLayout.distances(camp, layout.bridges());
         var open = new ArrayList<ExpeditionLayout.Placed>();
         for (var placed : layout.islands())
-            if (!placed.island().equals(ExpeditionLayout.CAMP) && !placedSpots(placed, spots).isEmpty()) open.add(placed);
+            if (!placed.camp() && !layout.secret(placed.cell()) && !placedSpots(placed, spots).isEmpty()) open.add(placed);
         if (open.isEmpty()) return null;
         int furthest = open.stream().mapToInt(p -> far.getOrDefault(p.cell(), 0)).max().orElse(0);
         var dens = open.stream().filter(p -> far.getOrDefault(p.cell(), 0) >= Math.max(2, furthest - 1)).toList();
@@ -174,12 +174,12 @@ final class ExpeditionHunt {
         for (var placed : rest.subList(0, Math.min(TRACKS, rest.size()))) {
             var at = landmark(placed, spots, used);
             used.add(at);
-            tracks.add(new Track(placed.island(), at));
+            tracks.add(new Track(placed.name(), at));
         }
         var free = new ArrayList<>(placedSpots(den, spots));
         free.removeAll(used);
         var denSpots = free.isEmpty() ? placedSpots(den, spots) : free;
-        return new Trail(List.copyOf(tracks), den.island(), denSpots.get(random.nextInt(denSpots.size())));
+        return new Trail(List.copyOf(tracks), den.name(), denSpots.get(random.nextInt(denSpots.size())));
     }
 
     /** The place on an island nearest its middle, one that is not {@code used} if any is free. */
@@ -207,7 +207,7 @@ final class ExpeditionHunt {
             case 0 -> "Its name begins with " + Character.toUpperCase(species.charAt(0)) + " and is " + species.length() + " letters long.";
             case 1 -> "It waits far to the " + compass(trail.den().x(), trail.den().z()) + ", about "
                     + Math.max(10, Math.round(Math.hypot(trail.den().x(), trail.den().z()) / 10.0) * 10) + " blocks from camp.";
-            default -> "It waits on " + islandName(trail.denIsland()) + ".";
+            default -> "It waits on " + trail.denIsland() + ".";
         };
     }
 

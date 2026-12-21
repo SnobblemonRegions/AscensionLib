@@ -117,7 +117,7 @@ final class ExpeditionWilds {
     private static final class Run {
         final UUID owner;
         final AtlasIsland.Island where;
-        final long seed;
+        final AtlasExpedition.Ground ground;
         final CharterRun terms;
         final String tag = TAG + UUID.randomUUID();
         final ResourceKey<Level> dimension;
@@ -160,10 +160,10 @@ final class ExpeditionWilds {
         final Map<UUID, Miss> missed = new LinkedHashMap<>();
         int ticks;
 
-        Run(UUID owner, AtlasIsland.Island where, long seed, CharterRun terms, int charterTier, Runnable onCharted) {
+        Run(UUID owner, AtlasIsland.Island where, AtlasExpedition.Ground ground, CharterRun terms, int charterTier, Runnable onCharted) {
             this.owner = owner;
             this.where = where;
-            this.seed = seed;
+            this.ground = ground;
             this.terms = terms;
             this.charterTier = charterTier;
             this.onCharted = onCharted;
@@ -226,15 +226,15 @@ final class ExpeditionWilds {
     }
 
     /** An operator's visit: a hunt as a tier I Charter with no modifiers would be, and no star to light. */
-    static void start(ServerPlayer player, AtlasIsland.Island where, long seed, CharterRun terms) {
-        start(player, where, seed, terms, 1, null, null);
+    static void start(ServerPlayer player, AtlasIsland.Island where, AtlasExpedition.Ground ground, CharterRun terms) {
+        start(player, where, ground, terms, 1, null, null);
     }
 
     /**
      * Begins a run for the player standing on their expedition, ending the one they had. {@code onCharted} lights the star the Charter was set in;
      * it runs once, when the Quarry is caught or beaten, and never otherwise.
      */
-    static void start(ServerPlayer player, AtlasIsland.Island where, long seed, CharterRun terms, int charterTier, Runnable onCharted, String starId) {
+    static void start(ServerPlayer player, AtlasIsland.Island where, AtlasExpedition.Ground ground, CharterRun terms, int charterTier, Runnable onCharted, String starId) {
         end(player.getServer(), player.getUUID());
         var candidates = candidates(where.type());
         if (candidates.isEmpty()) {
@@ -242,12 +242,12 @@ final class ExpeditionWilds {
             return;
         }
         var random = new Random();
-        var run = new Run(player.getUUID(), where, seed, terms, Math.max(1, charterTier), onCharted);
+        var run = new Run(player.getUUID(), where, ground, terms, Math.max(1, charterTier), onCharted);
         run.starId = starId;
         var drawn = new HashMap<Species, Integer>();
         var camp = where.centre();
-        var layout = ExpeditionLayout.of(seed, where.type());
-        var spots = ExpeditionHunt.spots(where.type());
+        var layout = ground.plan().layout();
+        var spots = ground.spots();
         var planned = ExpeditionHunt.plan(layout, spots, terms.wilds(), random);
         for (var spot : planned) {
             var pick = draw(candidates, drawn, random);
@@ -376,7 +376,7 @@ final class ExpeditionWilds {
     static boolean restart(ServerPlayer player, UnaryOperator<CharterRun> change) {
         var run = RUNS.get(player.getUUID());
         if (run == null) return false;
-        start(player, run.where, run.seed, change.apply(run.terms), run.charterTier, run.onCharted, run.starId);
+        start(player, run.where, run.ground, change.apply(run.terms), run.charterTier, run.onCharted, run.starId);
         return true;
     }
 
@@ -385,7 +385,7 @@ final class ExpeditionWilds {
         var run = RUNS.get(player.getUUID());
         if (run == null) return false;
         var owner = player.getUUID();
-        start(player, run.where, run.seed, run.terms, run.charterTier, () -> AscensionApi.store().ifPresent(store ->
+        start(player, run.where, run.ground, run.terms, run.charterTier, () -> AscensionApi.store().ifPresent(store ->
                 store.chartAtlasStar(UUID.nameUUIDFromBytes(("test-chart|" + owner + "|" + star).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                         owner, star, type)), star);
         return true;
@@ -542,7 +542,7 @@ final class ExpeditionWilds {
                 if (d < best) { best = d; nearest = run.tracks.get(i); }
             }
             if (nearest != null) {
-                island = ExpeditionHunt.islandName(nearest.island());
+                island = nearest.island();
                 metres = HuntPanel.metres(Math.sqrt(best));
                 way = ExpeditionHunt.compass((int) (nearest.at().x - player.getX()), (int) (nearest.at().z - player.getZ()));
             }
