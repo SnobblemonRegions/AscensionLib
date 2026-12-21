@@ -540,6 +540,14 @@ public final class ProgressionStore implements AutoCloseable {
                         type TEXT NOT NULL,
                         habitat TEXT NOT NULL,
                         PRIMARY KEY(player_id, seat)) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_stakes(
+                        pokemon_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        run_id TEXT NOT NULL,
+                        data BLOB NOT NULL,
+                        state TEXT NOT NULL CHECK(state IN ('held', 'returned', 'lost')),
+                        held_at INTEGER NOT NULL) STRICT""");
         }
     }
 
@@ -1760,6 +1768,68 @@ public final class ProgressionStore implements AutoCloseable {
                 insert.executeUpdate();
             }
             return null;
+        });
+    }
+
+    /** A Pokemon caught on an All or Nothing run, kept here until the run says whose it is. {@code data} is the Pokemon as its game saves it. */
+    public record Stake(UUID pokemonId, String runId, byte[] data) {}
+
+    private static final long STAKE_KEPT = 30L * 24 * 60 * 60 * 1000;
+
+    /** Takes a caught Pokemon into keeping. The caller has already taken it from the player. Rows long settled are cleared on the way. */
+    public synchronized void holdStake(UUID playerId, String runId, UUID pokemonId, byte[] data) {
+        long now = options.clock().millis();
+        transaction(() -> {
+            try (var old = db.prepareStatement("DELETE FROM atlas_stakes WHERE state <> 'held' AND held_at < ?")) {
+                old.setLong(1, now - STAKE_KEPT);
+                old.executeUpdate();
+            }
+            // a Pokemon given back once can be caught again only as itself, so its settled row may be written over; a held one never is
+            try (var insert = db.prepareStatement("""
+                    INSERT INTO atlas_stakes(pokemon_id, player_id, run_id, data, state, held_at) VALUES(?, ?, ?, ?, 'held', ?)
+                    ON CONFLICT(pokemon_id) DO UPDATE SET player_id = excluded.player_id, run_id = excluded.run_id, data = excluded.data,
+                        state = 'held', held_at = excluded.held_at WHERE atlas_stakes.state <> 'held'""")) {
+                insert.setString(1, pokemonId.toString());
+                insert.setString(2, playerId.toString());
+                insert.setString(3, runId);
+                insert.setBytes(4, data);
+                insert.setLong(5, now);
+                if (insert.executeUpdate() != 1) throw new IllegalStateException("Already held: " + pokemonId);
+            }
+            return null;
+        });
+    }
+
+    /** What is held for this player, over every run, oldest first. */
+    public synchronized List<Stake> stakes(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT pokemon_id, run_id, data FROM atlas_stakes WHERE player_id = ? AND state = 'held' ORDER BY held_at, rowid")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    var out = new ArrayList<Stake>();
+                    while (rows.next()) out.add(new Stake(UUID.fromString(rows.getString(1)), rows.getString(2), rows.getBytes(3)));
+                    return out;
+                }
+            }
+        });
+    }
+
+    /**
+     * Marks a held Pokemon as given back; true for the one call that did it. Give it to the player only after that: a crash in between can then lose
+     * one (its row still has it, for an operator), and can never make two.
+     */
+    public synchronized boolean returnStake(UUID pokemonId) { return settleStakes("returned", "pokemon_id", pokemonId.toString()) == 1; }
+
+    /** The run was lost: everything still held for it is gone. Says how many that was. */
+    public synchronized int loseStakes(String runId) { return settleStakes("lost", "run_id", runId); }
+
+    private int settleStakes(String state, String column, String key) {
+        return transaction(() -> {
+            try (var update = db.prepareStatement("UPDATE atlas_stakes SET state = ? WHERE state = 'held' AND " + column + " = ?")) {
+                update.setString(1, state);
+                update.setString(2, key);
+                return update.executeUpdate();
+            }
         });
     }
 

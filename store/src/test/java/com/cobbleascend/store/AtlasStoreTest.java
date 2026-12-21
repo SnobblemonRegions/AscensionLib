@@ -159,4 +159,27 @@ class AtlasStoreTest {
         assertEquals(1, again.atlasOpenPortals().size());
         assertEquals(moved, again.atlasIsland(PLAYER).orElseThrow());
     }
+
+    @Test void aHeldCatchIsGivenBackOnceOrLostWithItsRun() {
+        var store = open(Faults.NONE);
+        UUID one = UUID.randomUUID(), two = UUID.randomUUID(), three = UUID.randomUUID();
+        store.holdStake(PLAYER, "run-1", one, new byte[]{1, 2, 3});
+        store.holdStake(PLAYER, "run-1", two, new byte[]{4});
+        store.holdStake(OTHER, "run-2", three, new byte[]{5});
+        assertThrows(RuntimeException.class, () -> store.holdStake(PLAYER, "run-1", one, new byte[]{9}), "a held Pokemon is never written over");
+        store.close();
+
+        var again = open(Faults.NONE);                                                     // a restart keeps them
+        assertEquals(List.of(one, two), again.stakes(PLAYER).stream().map(ProgressionStore.Stake::pokemonId).toList());
+        assertArrayEquals(new byte[]{1, 2, 3}, again.stakes(PLAYER).get(0).data());
+        assertTrue(again.returnStake(one));
+        assertFalse(again.returnStake(one), "given back once");
+        assertEquals(1, again.loseStakes("run-1"), "only what is still held can be lost");
+        assertEquals(0, again.loseStakes("run-1"));
+        assertFalse(again.returnStake(two), "a lost catch does not come back");
+        assertTrue(again.stakes(PLAYER).isEmpty());
+        assertEquals(1, again.stakes(OTHER).size(), "another player's run is not touched");
+        again.holdStake(PLAYER, "run-3", one, new byte[]{7});                              // it went back, so it can be staked again
+        assertEquals("run-3", again.stakes(PLAYER).get(0).runId());
+    }
 }

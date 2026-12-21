@@ -4,6 +4,7 @@ import com.ascensionlib.research.RaidResearchTestCommand;
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.scout.ScoutEncounters;
 import com.cobbleascend.domain.v1.CharterRun;
+import com.cobbleascend.domain.v1.CharterUnique;
 import com.cobblemon.mod.common.battles.BattleBuilder;
 import com.cobblemon.mod.common.battles.BattleRegistry;
 import com.cobblemon.mod.common.battles.InBattleMove;
@@ -96,6 +97,20 @@ public final class ExpeditionTestCommand {
                                     + " on " + wild.isle.name());
                             return 1;
                         }))
+                        .then(Commands.literal("unique").then(word("name").executes(ctx -> {
+                            var name = StringArgumentType.getString(ctx, "name").toUpperCase(Locale.ROOT);
+                            var asked = Arrays.stream(CharterUnique.values()).filter(u -> u.name().equals(name)).findFirst().orElse(null);
+                            boolean done = ExpeditionWilds.restart(EntityArgument.getPlayer(ctx, "player"), old -> new CharterRun(old.wilds(),
+                                    asked == CharterUnique.ALL_OR_NOTHING ? old.catches() * 2 : old.catches(), old.rarityHalves(), old.bossPercent(), old.scoutCost(),
+                                    old.scoutLimit(), old.wildsPerKnockout(), old.fleeAfterTurns(), old.ballLimit(), old.minuteLimit(), name.equals("EVENED"), asked));
+                            return say(ctx.getSource(), done ? "Hunting again: " + (name.equals("EVENED") ? "evened" : String.valueOf(asked)) : "No run");
+                        })))
+                        .then(Commands.literal("hurry").executes(ctx -> {
+                            var run = ExpeditionWilds.of(EntityArgument.getPlayer(ctx, "player").getUUID());
+                            if (run == null || !(run.unique instanceof ExpeditionStalker hunter)) return say(ctx.getSource(), "Nothing hunts here");
+                            hunter.hurry(run);
+                            return say(ctx.getSource(), run.state());
+                        }))
                         .then(Commands.literal("state").executes(ctx ->
                                 say(ctx.getSource(), ExpeditionWilds.state(EntityArgument.getPlayer(ctx, "player").getUUID())))));
     }
@@ -131,6 +146,7 @@ public final class ExpeditionTestCommand {
     private static int rehearse(CommandSourceStack source, int seeds) {
         int runs = 0, wrong = 0;
         long started = System.nanoTime(), worst = 0;
+        var hunters = new java.util.TreeMap<String, java.util.Set<String>>();
         var forged = new HashMap<IsleForge.Kind, List<ExpeditionHunt.Spot>>();             // one of each kind will do for all of them
         for (var map : AtlasMaps.ALL) {
             Map<String, List<ExpeditionHunt.Spot>> landmarks;
@@ -153,9 +169,10 @@ public final class ExpeditionTestCommand {
                         for (var link : plan.layout().bridges()) bridges.put(link, ExpeditionBridge.of(plan, link));
                         var ground = AtlasExpedition.Ground.of(plan, spots, bridges);
                         long begun = System.nanoTime();
-                        var run = new ExpeditionRun(new UUID(0, runs), where, ground, habitats, ExpeditionWilds.PLAIN, 1 + seed % 5, null, null);
+                        var run = new ExpeditionRun(new UUID(0, runs), where, ground, habitats, corrupted(seed), 1 + seed % 5, null, null);
                         run.begin();
                         worst = Math.max(worst, System.nanoTime() - begun);
+                        if (run.unique instanceof ExpeditionStalker hunter) hunters.computeIfAbsent(map.type(), t -> new java.util.TreeSet<>()).add(hunter.name());
                         runs++;
                         var bad = check(run);
                         if (bad != null) { wrong++; say(source, "WRONG " + map.name() + " " + contract + " seed " + seed + ": " + bad + " | " + run.state()); }
@@ -165,7 +182,16 @@ public final class ExpeditionTestCommand {
                     }
                 }
         }
+        hunters.forEach((type, names) -> say(source, "Hunters " + type + ": " + String.join(", ", names)));
         return say(source, "Rehearsed " + runs + " runs, " + wrong + " wrong, in " + (System.nanoTime() - started) / 1_000_000 + " ms; the slowest to set up took " + worst / 1_000_000 + " ms");
+    }
+
+    /** Plain terms with each unique in turn, and one run in five with none; every other one is Evened as well. */
+    private static CharterRun corrupted(int seed) {
+        var p = ExpeditionWilds.PLAIN;
+        int which = seed % (CharterUnique.values().length + 1);
+        return new CharterRun(p.wilds(), p.catches(), p.rarityHalves(), p.bossPercent(), p.scoutCost(), p.scoutLimit(), p.wildsPerKnockout(), p.fleeAfterTurns(),
+                p.ballLimit(), p.minuteLimit(), seed % 2 == 1, which == 0 ? null : CharterUnique.values()[which - 1]);
     }
 
     private static String check(ExpeditionRun run) {
@@ -176,6 +202,9 @@ public final class ExpeditionTestCommand {
         if (run.quest.total() < least) return "only " + run.quest.total() + " steps";
         for (var site : run.sites.all) if (site.place != null && !walk.contains(site.place.isle().cell())) return "a site out of reach on " + site.place.name();
         for (var wild : run.about()) if (wild.role == ExpeditionRun.Role.GUARDIAN && !walk.contains(wild.isle.cell())) return "a guardian out of reach";
+        if (run.unique instanceof ExpeditionStalker hunter && (hunter.isle().camp() || !walk.contains(hunter.isle().cell()))) return "the hunter starts on " + hunter.isle().name();
+        if (run.terms.unique() == CharterUnique.ONE_THROW)
+            for (var wild : run.about()) if (wild.floor == null || wild.floor.ordinal() < com.cobbleascend.domain.Rarity.EPIC.ordinal()) return "a " + wild.role + " without a floor";
         long wilds = run.about().stream().filter(w -> w.role != ExpeditionRun.Role.GUARDIAN).count();
         if (wilds < run.terms.wilds() / 2 || wilds > run.terms.wilds() + 12) return wilds + " wilds for " + run.terms.wilds();
         for (var part : run.parts) if (part.told() != null && part.told().contains("null")) return part.told();

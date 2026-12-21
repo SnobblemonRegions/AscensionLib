@@ -58,6 +58,29 @@ record SurveyCard(String map, String shape, int isles, List<Region> regions, Str
                 plan.twist().label, plan.twist().line, read.stream().map(r -> new Fact(r.label, r.line)).toList(), unread(plan, bought),
                 plan.contract().prize + ": " + AtlasDirector.prizeFloor(charterTier, plan.dials()).displayName() + " or better",
                 terms.wilds() + " wilds, " + terms.catches() + " catches, " + "rarity +" + CharterRules.halves(terms.rarityHalves()),
-                ExpeditionRun.costs(terms), plan.dials(), List.copyOf(chart), List.copyOf(links));
+                face(terms), plan.dials(), List.copyOf(chart), List.copyOf(links));
+    }
+
+    /** How much of {@link #face} the page has room for: three lines. */
+    static final int FACE_ROOM = 150;
+
+    /** What the run takes, in few words, a corruption's cost first; {@link ExpeditionRun#costs} says it in full on arrival. */
+    static List<String> face(CharterRun terms) {
+        var out = new ArrayList<String>();
+        if (terms.unique() != null) out.add(switch (terms.unique()) {
+            case ONE_THROW -> "One ball for each wild.";
+            case LONE_HUNTER -> "Only your first Pokemon fights.";
+            case ALL_OR_NOTHING -> "A wipe loses every catch.";
+            case HUNTED -> "A boss hunts you.";
+        });
+        if (terms.evened()) out.add("No traits or stars.");
+        if (terms.minuteLimit() > 0) out.add(terms.minuteLimit() + " minutes.");
+        if (terms.ballLimit() > 0) out.add(terms.ballLimit() + " balls.");
+        if (terms.fleeAfterTurns() > 0) out.add("Wilds flee after " + terms.fleeAfterTurns() + " turns.");
+        if (terms.wildsPerKnockout() > 0) out.add("Knockouts and misses scare " + terms.wildsPerKnockout() + " away.");
+        if (terms.scoutLimit() == 0) out.add("No Scouters.");
+        else if (terms.scoutLimit() > 0) out.add("Scout " + terms.scoutLimit() + " wilds.");
+        else if (terms.scoutCost() > 1) out.add("Scouting costs " + terms.scoutCost() + ".");
+        return out;
     }
 }

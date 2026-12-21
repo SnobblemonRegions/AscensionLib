@@ -141,6 +141,19 @@ final class Habitats {
         return pool.get(random.nextInt(pool.size()));
     }
 
+    /** One to be feared: fully grown, from the quarter of the type that hits hardest and moves fastest. */
+    Candidate hunter(Random random) {
+        var grown = all.stream().filter(c -> c.homes().contains(Habitat.ELDER) || c.homes().contains(Habitat.LONE))
+                .sorted(java.util.Comparator.comparingInt((Candidate c) -> -bite(c.species())).thenComparing(c -> c.species().getName())).toList();
+        if (grown.isEmpty()) return prize(Habitat.ELDER, random);
+        return grown.get(random.nextInt(Math.min(grown.size(), Math.max(4, grown.size() / 4))));
+    }
+
+    private static int bite(Species species) {
+        var stats = species.getBaseStats();
+        return Math.max(stats.getOrDefault(Stats.ATTACK, 0), stats.getOrDefault(Stats.SPECIAL_ATTACK, 0)) + stats.getOrDefault(Stats.SPEED, 0) / 2;
+    }
+
     /** One with a whole line above it: the first stage of a species that evolves, or null when the type has none in the wild. */
     Candidate line(Random random) {
         var young = all.stream().filter(c -> c.homes().contains(Habitat.SPROUT) && !last(c.species()).equals(c.species())).toList();

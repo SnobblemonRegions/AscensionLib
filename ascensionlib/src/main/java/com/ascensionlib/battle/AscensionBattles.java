@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,7 +33,12 @@ public final class AscensionBattles {
     private static final Logger LOG = LoggerFactory.getLogger(AscensionLib.MOD_ID);
     static final String FIELD = "ascensionFx";
 
+    private static Predicate<UUID> plain = player -> false;
+
     private AscensionBattles() {}
+
+    /** Which players' Pokemon fight without anything of ours just now: no traits, Haunting, Imprints or stars. Their opponents keep theirs. */
+    public static void plainTeams(Predicate<UUID> players) { plain = players; }
 
     public static Map<String, String> fieldsFor(UUID battleId, List<UUID> playerIds) {
         if (BattleNormalization.isSuppressed(battleId)) return BattleNormalization.fieldsFor(battleId);
@@ -78,8 +84,9 @@ public final class AscensionBattles {
             var rules = service.get().rules();
             // PvP is native for both sides until there is data to balance it (the planner returns nothing for it).
             var armed = ScoutEncounters.armedEnemies(playerIds);
+            boolean bare = playerIds.stream().anyMatch(plain);
             Map<String, List<BattleFx.Effect>> plan = BattleFxPlanner.plan(actors, battle.isPvP(), raid, profileZone, armed,
-                    pokemonId -> ownedByUuid.containsKey(pokemonId) ? service.get().snapshot(ownedByUuid.get(pokemonId)) : service.get().snapshot(pokemonId),
+                    pokemonId -> bare && ownedByUuid.containsKey(pokemonId) ? Optional.empty() : ownedByUuid.containsKey(pokemonId) ? service.get().snapshot(ownedByUuid.get(pokemonId)) : service.get().snapshot(pokemonId),
                     pokemonId -> Optional.ofNullable(wildByUuid.get(pokemonId)).map(wild -> {
                         var rating = service.get().previewWild(wild, tierForWild);
                         return new CombatSnapshot(CombatSnapshot.Source.ENEMY, pokemonId.toString(), rating.rarity(),
@@ -87,7 +94,7 @@ public final class AscensionBattles {
                     }));
 
             // A Haunting acts wherever the ranked effects act: never in PvP, and only in a raid, an armed encounter or a profile zone.
-            if (!battle.isPvP() && (raid || profileZone || armed != null)) {
+            if (!battle.isPvP() && !bare && (raid || profileZone || armed != null)) {
                 plan = BattleFxPlanner.withHauntings(plan, actors, pokemonId -> service.get().hauntingOf(pokemonId));
                 // Imprints follow the same rule. A player's Pokemon only; the store is read once per Pokemon, and an id this build does not know is skipped.
                 var imprintRules = service.get().imprintRules();

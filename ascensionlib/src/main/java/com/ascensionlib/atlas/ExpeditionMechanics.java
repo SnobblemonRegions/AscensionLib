@@ -1010,7 +1010,7 @@ final class ExpeditionMechanics {
             int changed = 0;
             for (var wild : run.about()) {
                 if (wild.isle.region() != region || wild.role != Role.WILD || run.quest.wants(run, wild) || !run.dismiss(player.serverLevel(), wild, false)) continue;
-                var next = new Wild(run.draw(region).species(), wild.level, Role.WILD, wild.tier, null);
+                var next = run.make(run.draw(region).species(), wild.level, Role.WILD, wild.tier, null);
                 next.at = wild.at;
                 next.isle = wild.isle;
                 next.raised = wild.raised;

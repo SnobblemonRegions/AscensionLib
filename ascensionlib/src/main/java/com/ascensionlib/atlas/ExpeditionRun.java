@@ -12,6 +12,7 @@ import com.ascensionlib.battle.ProfileZones;
 import com.ascensionlib.web.WebUi;
 import com.cobbleascend.domain.Rarity;
 import com.cobbleascend.domain.v1.CharterRun;
+import com.cobbleascend.domain.v1.CharterUnique;
 import com.cobblemon.mod.common.CobblemonEntities;
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
 import com.cobblemon.mod.common.battles.BattleRegistry;
@@ -89,6 +90,10 @@ final class ExpeditionRun {
         int tier;
         Rarity floor;
         boolean raised, glows;
+        /** Shiny whatever its own roll says. */
+        boolean lucky;
+        /** It has broken a ball that was the only one for it. */
+        boolean wary;
         UUID body;
         Pokemon pokemon;
         Rarity rated;
@@ -111,6 +116,7 @@ final class ExpeditionRun {
                 properties.setSpecies(species.getResourceIdentifier().toString());
                 properties.setLevel(level);
                 pokemon = properties.create();
+                if (lucky) pokemon.setShiny(true);
                 mark();
             }
             return pokemon;
@@ -140,6 +146,9 @@ final class ExpeditionRun {
         default void marks(ExpeditionRun run, ServerLevel level, ServerPlayer player, boolean calm) {}
 
         default void gone(ExpeditionRun run, Wild wild, How how) {}
+
+        /** The run itself is about to stop this battle: nobody won it, and nobody left it. */
+        default void stopped(UUID battle) {}
 
         /** A step of the contract was done. */
         default void stepped(ExpeditionRun run) {}
@@ -181,6 +190,8 @@ final class ExpeditionRun {
     final ExpeditionSpans spans;
     final ExpeditionRides rides;
     final ExpeditionQuests.Quest quest;
+    /** What the Charter's unique adds, or null. */
+    final Part unique;
     final List<Part> parts = new ArrayList<>();
     private final Map<Species, Integer> drawn = new HashMap<>();
 
@@ -199,6 +210,8 @@ final class ExpeditionRun {
     int ticks;
     /** Ticks added to the clock by what was found. */
     int extraTime;
+    /** Why the run ends with this tick, for the owner to read; null while it goes on. */
+    String over;
 
     // what the parts set, and the rest of the run reads
     /** How crowded each region is (1 is usual), tiers its wilds are above the Charter's, who lives there, and how many wilds are kept back. */
@@ -249,6 +262,8 @@ final class ExpeditionRun {
         parts.add(ExpeditionMechanics.of(plan.map().mechanic()));
         parts.add(ExpeditionTwists.of(plan.twist()));
         for (var rumor : plan.rumors()) parts.add(ExpeditionRumors.of(rumor));
+        this.unique = ExpeditionUniques.of(terms.unique());
+        if (unique != null) parts.add(unique);
     }
 
     ExpeditionLayout layout() { return plan.layout(); }
@@ -287,9 +302,10 @@ final class ExpeditionRun {
                 + ", and the " + quest.contract.prize + " besides.", ChatFormatting.GREEN);
         for (var part : parts) {
             var line = part.told();
-            if (line != null) say(line, part == quest ? ChatFormatting.AQUA : part instanceof ExpeditionRumors.Find ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.YELLOW);
+            if (line != null) say(line, part == quest ? ChatFormatting.AQUA : part == unique ? ChatFormatting.RED : part instanceof ExpeditionRumors.Find ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.YELLOW);
         }
         var costs = costs(terms);
+        if (terms.evened()) costs.addAll(0, ExpeditionUniques.costs(terms).subList(unique == null ? 0 : 1, unique == null ? 1 : 2));
         if (!costs.isEmpty()) say(String.join(" ", costs), ChatFormatting.GOLD);
     }
 
@@ -314,11 +330,25 @@ final class ExpeditionRun {
     Wild add(Place place, Candidate pick, Role role) { return add(place, pick.species(), role, ExpeditionHunt.level(random), null); }
 
     Wild add(Place place, Species species, Role role, int level, Rarity floor) {
-        var wild = new Wild(species, level, role, ExpeditionHunt.tier(terms.rarityHalves(), random) + regionTier[place.isle().region()], floor);
+        var wild = make(species, level, role, ExpeditionHunt.tier(terms.rarityHalves(), random) + regionTier[place.isle().region()], floor);
         wild.at = place.at(camp);
         wild.isle = place.isle();
         waiting.add(wild);
         return wild;
+    }
+
+    /** Every wild of a run is made here, so that what a corrupted Charter promises of them holds for all. */
+    Wild make(Species species, int level, Role role, int tier, Rarity floor) {
+        var wild = new Wild(species, level, role, tier, null);
+        wild.lucky = ExpeditionUniques.luck(terms);
+        floor(wild, floor);
+        return wild;
+    }
+
+    /** Puts a floor under a wild not yet set down. A One Throw run has one of its own, and the higher stands. */
+    void floor(Wild wild, Rarity floor) {
+        var least = terms.unique() == CharterUnique.ONE_THROW ? Rarity.EPIC : null;
+        wild.floor = floor == null || least != null && least.ordinal() > floor.ordinal() ? least : floor;
     }
 
     /** The prize, not yet set down: level and habitat are its contract's, its floor the Charter's. */
@@ -408,7 +438,10 @@ final class ExpeditionRun {
         if (body == null) return true;
         if (body.isBattling()) {
             var battle = BattleRegistry.getBattle(body.getBattleId());
-            if (battle != null) battle.stop();
+            if (battle != null) {
+                if (unique != null) unique.stopped(battle.getBattleId());
+                battle.stop();
+            }
         }
         body.discard();
         return true;
@@ -645,6 +678,10 @@ final class ExpeditionRun {
             if (!miss.getValue().ball().isRemoved()) continue;
             missed.remove(miss.getKey());
             var wild = out.get(miss.getValue().wild());
+            if (wild != null && wild.wary) {
+                if (wild.role != Role.GUARDIAN) { leave(level, wild); continue; }
+                say("The wild " + wild.name() + " will not be held now. It must be beaten.", ChatFormatting.RED);  // others wait on it, so it stays
+            }
             if (terms.wildsPerKnockout() > 0) scare(level, wild, "miss");
             if (terms.fleeAfterTurns() > 0 && !miss.getValue().inBattle() && wild != null && wild.role.patience() > 0
                     && wild.turns.miss() >= terms.fleeAfterTurns() * wild.role.patience()) leave(level, wild);
@@ -763,7 +800,8 @@ final class ExpeditionRun {
         var line = "\"" + plan.map().name() + "\" " + plan.contract() + " " + plan.map().mechanic() + " " + plan.twist() + " " + plan.rumors()
                 + ": waiting " + waiting.size() + ", set down " + out.size() + ", caught " + catches.caught() + " of " + catches.limit() + " +" + prizeCatch.caught()
                 + ", throws left " + (throwsAllowed.limited() ? throwsAllowed.left() : "any") + ", seconds " + ticks / 20 + ", steps " + quest.done + " of " + quest.total()
-                + ", " + outcome + ", " + spans.state() + ", isle " + isle.name() + ", seen " + seen.size();
+                + ", " + outcome + (unique instanceof ExpeditionStalker hunter ? ", hunter " + hunter.state(this) : terms.unique() != null ? ", " + terms.unique() : "")
+                + ", " + spans.state() + ", isle " + isle.name() + ", seen " + seen.size();
         return line + "; prize " + quest.prize.name() + (known(quest.prize) ? " (out) " : " (hidden) ") + at(quest.prize.at);
     }
 

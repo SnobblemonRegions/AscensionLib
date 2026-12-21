@@ -6,6 +6,7 @@ import com.ascensionlib.atlas.ExpeditionRun.Miss;
 import com.ascensionlib.atlas.ExpeditionRun.Wild;
 import com.ascensionlib.scout.ScoutEncounters;
 import com.cobbleascend.domain.v1.CharterRun;
+import com.cobbleascend.domain.v1.CharterUnique;
 import com.cobblemon.mod.common.api.Priority;
 import com.cobblemon.mod.common.api.events.CobblemonEvents;
 import com.cobblemon.mod.common.api.events.battles.BattleFaintedEvent;
@@ -99,6 +100,7 @@ final class ExpeditionWilds {
             var run = run(tag);
             if (run == null || run.gone.contains(entity.getUUID())) level.getServer().execute(entity::discard);
         });
+        ExpeditionUniques.register();
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, from, to) -> ExpeditionMechanics.ground(player));
         ScoutEncounters.wildTerms(new ScoutEncounters.WildTerms() {
             @Override public int cost(UUID player, UUID pokemon) {
@@ -156,7 +158,7 @@ final class ExpeditionWilds {
             var level = server.getLevel(run.dimension);
             if (level == null) continue;
             try {
-                if (run.tick(level)) continue;
+                if (run.over == null && run.tick(level) && run.over == null) continue;
             } catch (RuntimeException failure) {                                        // one broken run must not stop the server, nor the others
                 LOG.error("The expedition of slot {} ({}) broke and was ended", run.where.slot(), run.state(), failure);
             }
@@ -166,9 +168,9 @@ final class ExpeditionWilds {
 
     private static void nightOver(MinecraftServer server, ExpeditionRun run) {
         var player = server.getPlayerList().getPlayer(run.owner);
-        LOG.info("Expedition hunt for slot {}: the night is over after {} ticks", run.where.slot(), run.ticks);
+        LOG.info("Expedition hunt for slot {}: {} after {} ticks", run.where.slot(), run.over == null ? "the night is over" : "ended early (" + run.over + ")", run.ticks);
         end(server, run.owner);
-        if (player != null) player.sendSystemMessage(red("The night is over, and the wild Pokemon have gone."));
+        if (player != null) player.sendSystemMessage(red(run.over == null ? "The night is over, and the wild Pokemon have gone." : (run.over + " The expedition is over.").trim()));
     }
 
     // ------------------------------------------------------------------------------------------------------------------ for the test command
@@ -229,18 +231,22 @@ final class ExpeditionWilds {
         boolean owns = run != null && thrower != null && thrower.getUUID().equals(run.owner);
         var wild = run == null ? null : run.out.get(body.getUUID());
         if (!result.isSuccessfulCapture()) {
-            if (owns && wild != null) run.missed.put(ball.getUUID(), new Miss(ball, body.getUUID(), body.isBattling()));
+            if (owns && wild != null) {
+                run.missed.put(ball.getUUID(), new Miss(ball, body.getUUID(), body.isBattling()));
+                if (run.terms.unique() == CharterUnique.ONE_THROW) wild.wary = true;
+            }
             return;
         }
         boolean counted = owns && run.throwsAllowed.counted(ball.getUUID());
         boolean prize = owns && wild != null && wild == run.quest.prize && run.prizeOpen();
-        if (counted && wild != null && (prize ? run.prizeCatch : run.catches).reserve(ball.getUUID())) {
+        boolean hunter = run != null && run.unique instanceof ExpeditionStalker stalker && stalker.is(body.getUUID());
+        if (counted && wild != null && !wild.wary && (prize ? run.prizeCatch : run.catches).reserve(ball.getUUID())) {
             run.held.put(ball.getUUID(), ball);
             if (prize) run.heldPrize.add(ball.getUUID());
             return;
         }
         event.setCaptureResult(new CaptureContext(Math.min(result.getNumberOfShakes(), 3), false, false));
-        if (thrower != null) thrower.displayClientMessage(red(!owns ? "This Pokemon is part of someone else's expedition." : wild == null ? "It has already moved on."
+        if (thrower != null) thrower.displayClientMessage(red(!owns ? "This Pokemon is part of someone else's expedition." : hunter ? "The hunter cannot be caught." : wild != null && wild.wary ? "One ball was all it had." : wild == null ? "It has already moved on."
                 : counted ? "You have no catches left on this Charter." : "You have no throws left on this Charter."), true);
     }
 
@@ -259,6 +265,7 @@ final class ExpeditionWilds {
     private static void fainted(BattleFaintedEvent event) {
         var pokemon = event.getKilled().getOriginalPokemon().getUuid();
         for (var run : List.copyOf(RUNS.values())) {
+            if (run.unique instanceof ExpeditionStalker hunter && hunter.fainted(run, pokemon)) return;
             var wild = wild(run, pokemon);
             var server = AscensionApi.server();
             var level = server == null || wild == null ? null : server.getLevel(run.dimension);

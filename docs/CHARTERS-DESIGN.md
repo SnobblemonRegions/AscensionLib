@@ -13,8 +13,8 @@ value are protected.
   Materials come from `/ascend admin grant <player> <material> <amount>`, then `/ascend admin wallet withdraw <material> <amount>`.
 - The materials have no loot table and no row on the wallet page: whatever drops them later must hand out voucher items.
 
-The Charting Atlas and the expeditions of all eighteen types are described below. Not built: the uniques, the boss, what drops Charters and
-their materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
+The Charting Atlas and the expeditions of all eighteen types are described below. Not built: the boss of an ordinary run and what any
+boss drops, what drops Charters and their materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
 
 ## Tooltips
 
@@ -334,8 +334,34 @@ The run takes the whole `CharterRun`, so each cost below applies to a Charter th
     message does not give away the result while it shakes). A ball that hits nothing counts for neither.
   - **Accepted:** hitting a wild in the world scares nothing, and pays nothing. A Master Ball never misses, so it never pays either cost.
 
-**Not built:** the uniques, the boss and the Catalyst drop. All or Nothing gives its doubled catches without its cost, and a boss chance on a
-Charter does nothing. Do not give Charters to players before these are built.
+#### What a corruption does to a run
+
+Every Charter that survives a corruption has one of four uniques; an Evened one has its own cost as well. Each is told on arrival and heads "You
+face" on the chart. `ExpeditionUniques`, and `ExpeditionStalker` for the hunter.
+
+| Corruption | In the run |
+| --- | --- |
+| One Throw | Every wild is Epic or better. A ball that hits a wild and breaks open costs it: it flees, in a battle or out, the prize too. A guardian stays, because a gate or a contract waits on it, but can then only be beaten. A ball that hits nothing costs nothing |
+| Lone Hunter | The first Pokemon in the party that can fight is the hunter for the whole run, and is named. A battle is sent with it alone, and refused when something else leads. Shinies are three times as likely |
+| All or Nothing | Catches are doubled, and taken into keeping as they land. They come back when the run ends, or at the next login. If the whole team is knocked out they are gone; the run goes on. Breaking off a fight (running, walking off, logging out, a warp) ends the run with what it holds |
+| Hunted | A level 100 hunter, Legendary or better and two tiers up, from the quarter of the type's grown species that hits hardest, sets out after a minute from the far end of the map, an isle every 12 seconds, with a heartbeat and its distance from three isles away. On the player's isle it is announced, walks up and starts the battle itself. If it wins or the player gets away it is whole again and back in two minutes. Beaten once, it is gone. It never comes to the camp and leaves alone whoever rides, fights or fought in the last ten seconds |
+| Evened | The player's Pokemon fight without traits, Hauntings, Imprints or stars. Wilds keep theirs |
+
+- **Threat model: the corruptions**
+  - All or Nothing, trading, selling or storing a catch before a loss → it leaves the player a tick after it lands and is a row in `atlas_stakes`.
+  - All or Nothing, a copy from a crash → the row says "returned" before the Pokemon is given. A crash in between loses one, and the row still has
+    it for an operator for 30 days. A held row can never be written over, and can be returned or lost once.
+  - All or Nothing, leaving a fight that is being lost → allowed, and it costs the rest of the run. It never leaves the run going.
+  - A full party and PC → the catch stays held and is offered at the next login.
+  - Lone Hunter, a swapped party or another way to start a fight → judged on the team Cobblemon is about to send, whatever started it.
+  - One Throw, a second ball in the air → refused from the moment the first one's result is rolled.
+  - Hunted, catching the hunter → it is not one of the run's wilds, and only those can be caught. Wearing it down over many short fights → it heals
+    each time it slips away.
+  - **Accepted:** a Master Ball never misses, so it never pays One Throw's cost. An All or Nothing player may let a Short Night end a losing fight.
+
+**Not built:** Evened's level cap (the Charter's tooltip already names it), the boss of an ordinary run, everything a boss drops (the Charter, the
+Cosmic Candy) with the hunter's too, how strong a boss is beyond its level and traits, and the Catalyst drop. A boss chance on a Charter does nothing.
+Do not give Charters to players before these are built.
 
 Removing the mod's atlas dimension again (rolling back the jar) logs one "Failed to decode value" error at start; the world still loads.
 

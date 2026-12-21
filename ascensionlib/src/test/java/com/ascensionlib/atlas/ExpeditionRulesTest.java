@@ -15,6 +15,7 @@ import com.ascensionlib.atlas.ExpeditionLayout.Cell;
 import com.ascensionlib.atlas.Habitats.Traits;
 import com.cobbleascend.domain.Rarity;
 import com.cobbleascend.domain.v1.CharterRun;
+import com.cobbleascend.domain.v1.CharterUnique;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -181,5 +182,23 @@ class ExpeditionRulesTest {
         // a clock is only ever made shorter by a contract or by stakes, never given to one that had less
         var brief = new CharterRun(20, 5, 2, 0, 1, -1, 0, 0, 0, 8, false, null);
         assertEquals(8, AtlasDirector.terms(brief, plan(Contract.GAUNTLET, Twist.MIRROR, Dials.NONE)).minuteLimit());
+    }
+
+    @Test void theChartSaysWhatACorruptionCosts() {
+        var plan = AtlasDirector.plan(7, AtlasMaps.ALL.get(0), null, null, Dials.NONE);
+        for (var unique : CharterUnique.values())
+            for (boolean evened : new boolean[]{false, true}) {
+                var charter = new CharterRun(20, 5, 2, 0, 1, -1, 0, 0, 0, 0, evened, unique);
+                assertEquals(evened ? 2 : 1, ExpeditionUniques.costs(charter).size());
+                assertEquals(evened ? 2 : 1, SurveyCard.face(charter).size());
+                // the four modifiers that take the most words
+                var worst = new CharterRun(20, 5, 2, 0, 2, -1, 4, 3, 0, 30, evened, unique);
+                assertEquals(evened ? 6 : 5, SurveyCard.face(worst).size());
+                var line = String.join(" ", SurveyCard.face(worst));
+                assertTrue(line.length() <= SurveyCard.FACE_ROOM, line.length() + ": " + line);
+                assertEquals(unique, AtlasDirector.terms(charter, plan).unique(), "a plan never takes the unique away");
+            }
+        assertTrue(ExpeditionUniques.costs(PLAIN).isEmpty());
+        assertFalse(ExpeditionUniques.luck(PLAIN));
     }
 }

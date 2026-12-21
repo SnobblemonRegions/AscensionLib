@@ -87,7 +87,7 @@ final class ExpeditionRumors {
             var at = BlockPos.containing(place.at(run.camp));
             for (int y = 2; y >= 0; y--) run.sites.set(at.above(y), b(Blocks.AIR));
             var sealed = run.add(place, run.habitats.prize(run.homes[place.isle().region()], run.random), Role.CUB);
-            sealed.floor = Rarity.RARE;
+            run.floor(sealed, Rarity.RARE);
             run.raise(sealed);
             run.found(place.at(run.camp), "The crystal breaks, and a wild " + sealed.name() + " steps out.");
             run.sound(SoundEvents.AMETHYST_CLUSTER_BREAK, 0.8f);
@@ -147,7 +147,7 @@ final class ExpeditionRumors {
                 var place = run.places.stop(near(run));
                 if (place == null) return;
                 wild = run.add(place, run.habitats.prize(null, run.random), Role.CUB);
-                wild.floor = Rarity.EPIC;
+                run.floor(wild, Rarity.EPIC);
                 wild.glows = true;
                 next = run.ticks + STAYS;
                 run.say("A Wanderer has come to " + wild.isle.name() + ", " + run.toward(player, wild.at) + ". It will not stay.", ChatFormatting.LIGHT_PURPLE);
