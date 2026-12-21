@@ -48,20 +48,35 @@ tiers on the player's own sky (`domain/AtlasRules`). A Charter set in a star ope
 minutes. Stepping through lights the star in the Charter's type colour; a portal nobody stepped through returns the Charter (on close,
 expiry, logout or restart). A Charter's tier must be at least the star's, and a star is reachable from home or from a lit star.
 
-A Grass Charter leads to an **expedition**: fifteen different islands (camp, great tree, shrine, tanglewood, hollow log,
-gorge, highland, caverns, mushrooms, orchard, lily pond, bamboo, watchtower, terraces, ruins), one structure each
-(`data/ascensionlib/structure/atlas/grass/`, written by `tools/atlas_grass.py`), joined by railed bridges. Each Charter
-lays them out afresh (`atlas/ExpeditionLayout`, seeded by the Charter's id): every island reachable, a few loops, the camp
-(arrival and way home) at the south, the great tree as many bridges away as any island is. The ground is built from when the
-portal opens (`atlas/AtlasExpedition`): old blocks cleared, islands set a strip per tick, then bridges, about 7 seconds in
-all; a player who steps in sooner is held until it is done. One expedition is built at a time.
+A Grass, Fire or Water Charter leads to an **expedition**: fifteen different islands, one structure each
+(`data/ascensionlib/structure/atlas/<type>/`, written by `tools/atlas_grass.py`, `atlas_fire.py` and `atlas_water.py`), joined by
+railed bridges. Each type has a roster (`atlas/ExpeditionLayout.ROSTERS`): a camp, a finale and thirteen themed islands.
 
-Fire and Water Charters still lead to one island each (`atlas_islands.py`), about 48 blocks across, placed once per player
-and type; a changed design does not replace one already placed. The other 15 types lead to the plain test island. Every
-island has its own biome and an unseen barrier fence; fire and fall damage are off for players there. Time of day is fixed
-per dimension, so there are three atlas worlds: `ascensionlib:atlas` (night), `atlas_day` (Grass, Water) and `atlas_dusk`
-(Fire). `/ascend admin charter visit <type>` goes to a type's ground without a Charter, with a new Grass layout each time.
-Still to do: the other types' expeditions. The page is in the Snobblemon GUI (`tools/gen_ui_atlas.py`, art
+| Type | Finale (farthest from camp) | Other islands |
+|---|---|---|
+| Grass | the Elder (great tree) | shrine, tanglewood, hollow log, gorge, highland, caverns, mushrooms, orchard, lily pond, bamboo, watchtower, terraces, ruins |
+| Fire | the Caldera | obsidian spires, lava lake, old forge, ember grove, ash dunes, magma terraces, fossil pit, burnt ruins, glow caverns, cinder chasm, brazier tower, cinder ridge, sulphur flats |
+| Water | the Tidal Spire | coral reef, kelp forest, shipwreck, tide pools, lagoon, cascades, mangrove, waterwheel, pier, lighthouse, hot spring, drowned ruins, sea arch |
+
+Each Charter lays the roster out afresh (`atlas/ExpeditionLayout`, seeded by the Charter's id): every island reachable, a few
+loops, the camp (arrival and way home) at the south, the finale as many bridges away as any island is. The ground is built
+from when the portal opens (`atlas/AtlasExpedition`): old blocks cleared, islands set a strip per tick, then bridges, about 7
+seconds in all; a player who steps in sooner is held until it is done. One expedition is built at a time.
+
+The other 15 types lead to the plain test island. Every island has its own biome and an unseen barrier fence; fire and fall
+damage are off for players there, so Fire's lava and magma are scenery (no road crosses lava, and nothing flammable stands
+within three blocks of it). Blocks that keep what is put in them (campfires, furnaces, barrels, chests) are not used in the
+builds and cannot be used there, so nothing a traveller leaves is lost when the ground is cleared. Time of day is fixed per
+dimension, so there are three atlas worlds: `ascensionlib:atlas` (night), `atlas_day` (Grass, Water) and `atlas_dusk` (Fire).
+`/ascend admin charter visit <type>` goes to a type's ground without a Charter, with a new layout each time.
+
+Every island is checked when it is generated (`tools/atlas_grass.py` `walkable`, run by each type's script) and again by
+`AtlasIslandsTest`: every dock and point of interest can be walked to from the camp and back, every block id is real, and each
+island has at least four wild spots of open flat ground, seven or more blocks from a dock. Water-types stand on sand, because
+wild spots are dry ground only (water spots are a possible later change). `tools/atlas_preview.py` draws a top-down sheet of a
+type's fifteen islands (`python atlas_preview.py fire out.png`), with wild spots in red and docks in white.
+
+Still to do: the other fifteen types' expeditions. The page is in the Snobblemon GUI (`tools/gen_ui_atlas.py`, art
 `tools/atlas_art.py`) and needs Snobblemon Client 2.28.0 for the sideways-panning area; deploy all three jars together.
 
 ### The wild Pokemon
@@ -69,7 +84,7 @@ Still to do: the other types' expeditions. The page is in the Snobblemon GUI (`t
 Arriving on an expedition starts a run (`atlas/ExpeditionWilds`). The Charter's wild count of Pokemon of its type are set on the islands,
 one on each before any island has two, none at the camp. They are drawn from the species that spawn in the wild (no Legendary, Mythical,
 Ultra Beast or Paradox), common 60, uncommon 28, rare 10, ultra-rare 2, a species at most three times, each at a level from 50 to 100. The
-places are the walkable open ground `tools/atlas_grass.py` finds (`data/ascensionlib/atlas/grass_spots.json`). The Charter's rarity is
+places are the walkable open ground the type's generator finds (`data/ascensionlib/atlas/<type>_spots.json`). The Charter's rarity is
 their profile tier (two half tiers to a tier; a half left over is a coin toss for each). They stay until caught or knocked out, are put
 back if they wander more than 20 blocks, and go when their owner takes the way home. `admin charter visit grass` hunts as a Charter with
 no modifiers: 20 wild, 5 catches, ordinary rarity.

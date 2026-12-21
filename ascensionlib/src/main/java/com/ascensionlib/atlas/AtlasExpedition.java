@@ -32,8 +32,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Raises a Grass expedition a little each tick, from when its portal opens until it is whole: the player's ground is emptied of whatever the
- * last Charter left there, then the fifteen islands are set as {@link ExpeditionLayout} has them, then the bridges between them. Nobody is
+ * Raises an expedition (Grass, Fire or Water) a little each tick, from when its portal opens until it is whole: the player's ground is emptied of
+ * whatever the last Charter left there, then the fifteen islands are set as {@link ExpeditionLayout} has them, then the bridges between them. Nobody is
  * let through before it is done. One expedition is worked on at a time, however many are waiting.
  */
 final class AtlasExpedition {
@@ -41,7 +41,7 @@ final class AtlasExpedition {
 
     /** Blocks from one island's centre to the next. */
     static final int SPACING = 52;
-    /** How far out from its centre an island's docks are (tools/atlas_grass.py). */
+    /** How far out from its centre an island's docks are (tools/atlas_grass.py, atlas_fire.py, atlas_water.py). */
     static final int DOCK = 18;
     /** Where every island structure starts, from its island's centre, and the point it is turned about (tools/atlas_grass.py). */
     static final BlockPos ORIGIN = new BlockPos(-32, -32, -32);
@@ -72,7 +72,7 @@ final class AtlasExpedition {
         Job(long seed, AtlasIsland.Island where) {
             this.seed = seed;
             this.where = where;
-            this.layout = ExpeditionLayout.of(seed);
+            this.layout = ExpeditionLayout.of(seed, where.type());
             var camp = where.centre();
             int east = ExpeditionLayout.WIDE * SPACING + 32, north = ExpeditionLayout.DEEP * SPACING + 32;
             for (int x = (camp.getX() - east) >> 4; x <= (camp.getX() + east) >> 4; x++)

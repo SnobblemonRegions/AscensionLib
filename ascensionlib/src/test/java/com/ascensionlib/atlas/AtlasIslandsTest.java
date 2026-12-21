@@ -12,7 +12,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -50,7 +49,8 @@ class AtlasIslandsTest {
     @Test void everyIslandIsMadeOfRealBlocksWithRoomToArrive() throws IOException {
         for (var type : AtlasIsland.DESIGNED.keySet()) {
             var island = AtlasIsland.Island.of(0, type);
-            var blocks = island.expedition() ? blocks(type + "/" + ExpeditionLayout.CAMP, AtlasExpedition.ORIGIN) : blocks(type, AtlasIsland.ORIGIN);
+            assertTrue(island.expedition(), type + " should have an expedition");
+            var blocks = blocks(type + "/" + ExpeditionLayout.CAMP, AtlasExpedition.ORIGIN);
             var centre = island.centre();
             var ring = island.ring().subtract(centre);
             var arrival = BlockPos.containing(0.5, 1, island.arrivesAt());
@@ -68,7 +68,7 @@ class AtlasIslandsTest {
     }
 
     @Test void everyExpeditionIslandIsMadeOfRealBlocksWithADockToBridgeFromOnEachOpenSide() throws IOException {
-        for (var name : files("grass")) {
+        for (var name : ExpeditionLayout.ROSTERS.keySet().stream().flatMap(type -> files(type).stream()).toList()) {
             var blocks = blocks(name, AtlasExpedition.ORIGIN);
             int[][] docks = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
             for (var side : docks) {
@@ -85,13 +85,17 @@ class AtlasIslandsTest {
     }
 
     @Test void everyWildSpotIsOpenGroundOnItsOwnIsland() throws IOException {
-        var spots = ExpeditionHunt.spots("grass");
-        var islands = new ArrayList<>(ExpeditionLayout.OTHERS);
-        islands.add(ExpeditionLayout.ELDER);
-        assertEquals(Set.copyOf(islands), spots.keySet(), "a spot list for every island but the camp");
+        for (var type : ExpeditionLayout.ROSTERS.keySet()) wildSpotsAreOpenGround(type);
+    }
+
+    private void wildSpotsAreOpenGround(String type) throws IOException {
+        var spots = ExpeditionHunt.spots(type);
+        var islands = new ArrayList<>(ExpeditionLayout.roster(type).others());
+        islands.add(ExpeditionLayout.roster(type).finale());
+        assertEquals(Set.copyOf(islands), spots.keySet(), type + ": a spot list for every island but the camp");
         for (var entry : spots.entrySet()) {
             var name = entry.getKey();
-            var blocks = blocks("grass/" + name, AtlasExpedition.ORIGIN);
+            var blocks = blocks(type + "/" + name, AtlasExpedition.ORIGIN);
             assertTrue(entry.getValue().size() >= 4, name + " has too few places for wild Pokemon");
             for (var spot : entry.getValue()) {
                 var feet = new BlockPos(spot.x(), spot.y(), spot.z());
@@ -100,7 +104,7 @@ class AtlasIslandsTest {
                 assertTrue(solid(floor), name + ": " + floor + " is no ground, at " + feet.toShortString());
                 for (var room : new BlockPos[] {feet, feet.above(), feet.above(2)}) {
                     var block = blocks.get(room);
-                    assertTrue(block == null || !solid(block) && !block.equals("water"), name + ": " + block + " in the way at " + room.toShortString());
+                    assertTrue(block == null || !solid(block) && !block.equals("water") && !block.equals("lava"), name + ": " + block + " in the way at " + room.toShortString());
                 }
             }
         }
@@ -127,9 +131,7 @@ class AtlasIslandsTest {
 
     /** The structure files a type's ground is made of. */
     private static List<String> files(String type) {
-        if (!AtlasIsland.Island.of(0, type).expedition()) return List.of(type);
-        return Stream.concat(Stream.of(ExpeditionLayout.CAMP, ExpeditionLayout.ELDER), ExpeditionLayout.OTHERS.stream())
-                .map(name -> type + "/" + name).toList();
+        return ExpeditionLayout.roster(type).files().stream().map(name -> type + "/" + name).toList();
     }
 
     /** Block name by position, relative to the island's centre. */

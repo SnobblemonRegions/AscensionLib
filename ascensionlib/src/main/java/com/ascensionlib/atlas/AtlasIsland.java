@@ -4,7 +4,6 @@ import com.ascensionlib.AscensionApi;
 import com.cobbleascend.domain.Rules;
 import com.cobblemon.mod.common.item.PokeBallItem;
 import com.cobblemon.mod.common.item.interactive.PokerodItem;
-import java.util.ArrayList;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -14,7 +13,6 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -32,27 +30,18 @@ import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.item.FireChargeItem;
 import net.minecraft.world.item.FlintAndSteelItem;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
- * The atlas worlds and their islands. A Charter of a designed type ({@link #DESIGNED}) leads to a place of its own under its own biome: Grass
- * to an expedition of fifteen islands, laid out afresh for each Charter ({@link AtlasExpedition}, {@code tools/atlas_grass.py}); Fire and
- * Water to one island each, placed once from {@code data/ascensionlib/structure/atlas/<type>.nbt} ({@code tools/atlas_islands.py}). The other
- * types still lead to one plain test island. An expedition has the Charter's wild Pokemon, catch limit and rarity ({@link ExpeditionWilds});
+ * The atlas worlds and their islands. A Charter of a designed type ({@link #DESIGNED}) leads to an expedition of fifteen islands under the
+ * type's own biome and sky, laid out afresh for each Charter ({@link AtlasExpedition}, {@code tools/atlas_grass.py}, {@code atlas_fire.py},
+ * {@code atlas_water.py}). The other types still lead to one plain test island. An expedition has the Charter's wild Pokemon, catch limit and rarity ({@link ExpeditionWilds});
  * the rest of a run (its other limits, boss and rewards) is not built. Each player has
  * their own ground for each type, a long way from the next, in void worlds with one fixed time of day each. Nothing on an island can be
  * broken or built.
  */
 public final class AtlasIsland {
-    private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
 
     static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("ascensionlib", path); }
 
@@ -67,8 +56,6 @@ public final class AtlasIsland {
 
     static final Map<String, Sky> DESIGNED = Map.of("grass", Sky.DAY, "water", Sky.DAY, "fire", Sky.DUSK);
     static final int SPACING = 1024, FLOOR = 64;
-    /** Where every island structure starts, from its island's centre (tools/atlas_islands.py). */
-    static final BlockPos ORIGIN = new BlockPos(-32, -24, -32);
     private static final int RADIUS = 13;
     /** Below this a player has fallen off. */
     static final int LOST = 40;
@@ -91,8 +78,8 @@ public final class AtlasIsland {
 
         BlockPos centre() { return new BlockPos(slot * SPACING, FLOOR, type == null ? 0 : (Rules.TYPES.indexOf(type) + 1) * SPACING); }
 
-        /** Many islands, raised for each Charter; the centre is then the camp's. */
-        boolean expedition() { return "grass".equals(type); }
+        /** Many islands, raised for each Charter; the centre is then the camp's. Every designed type has one. */
+        boolean expedition() { return type != null; }
 
         /** Where the way home stands: across the plain island from the arrival, behind the player on a designed one. */
         BlockPos ring() { return centre().offset(0, 1, type == null ? -7 : expedition() ? 12 : 19); }
@@ -132,6 +119,11 @@ public final class AtlasIsland {
         });
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (!isAtlas(world) || player.isCreative()) return InteractionResult.PASS;
+            // a campfire, furnace or any other block that keeps what is put in it would keep a traveller's things when the ground is cleared
+            if (world.getBlockEntity(hit.getBlockPos()) instanceof net.minecraft.world.Clearable) {
+                if (player instanceof ServerPlayer serverPlayer) serverPlayer.containerMenu.sendAllDataToRemote();
+                return InteractionResult.FAIL;
+            }
             var item = player.getItemInHand(hand).getItem();
             boolean changesBlocks = item instanceof BlockItem || item instanceof BucketItem || item instanceof DiggerItem
                     || item instanceof BoneMealItem || item instanceof FlintAndSteelItem || item instanceof FireChargeItem;
@@ -162,8 +154,7 @@ public final class AtlasIsland {
         ServerLevel level = player.getServer().getLevel(island.sky().dimension);
         if (level == null) return false;
         var centre = island.centre();
-        if (island.type() == null) build(level, centre, island.slot());
-        else if (!island.expedition() && !place(level, island)) return false;      // an expedition is raised beforehand
+        if (island.type() == null) build(level, centre, island.slot());              // an expedition is raised beforehand
         var ring = island.ring();
         AtlasDisplays.remove(level, ring, island.homeId());
         AtlasDisplays.portal(level, ring, island.ringFaces(), AtlasDisplays.HOME,
@@ -171,38 +162,6 @@ public final class AtlasIsland {
         player.teleportTo(level, centre.getX() + 0.5, centre.getY() + 1, centre.getZ() + island.arrivesAt(), Set.of(), 180f, 0f);
         player.fallDistance = 0;
         return true;
-    }
-
-    /** Places a designed island and its biome, once: a marker under it, out of anyone's reach, says it is there. */
-    private static boolean place(ServerLevel level, Island island) {
-        var centre = island.centre();
-        var marker = centre.below(30);
-        if (level.getBlockState(marker).is(Blocks.STRUCTURE_VOID)) return true;
-        var template = level.getStructureManager().get(id("atlas/" + island.type()));
-        var biome = level.registryAccess().registryOrThrow(Registries.BIOME)
-                .getHolder(ResourceKey.create(Registries.BIOME, id("atlas_" + island.type())));
-        if (template.isEmpty() || biome.isEmpty()) {
-            LOG.error("The {} island's structure or biome is missing from the jar", island.type());
-            return false;
-        }
-        paint(level, centre, biome.get());
-        var origin = centre.offset(ORIGIN);
-        template.get().placeInWorld(level, origin, origin, new StructurePlaceSettings(), level.getRandom(), Block.UPDATE_CLIENTS);
-        level.setBlock(marker, Blocks.STRUCTURE_VOID.defaultBlockState(), Block.UPDATE_CLIENTS);
-        return true;
-    }
-
-    /** Gives every chunk an island touches its biome, for its grass, water, sky and drifting particles. */
-    private static void paint(ServerLevel level, BlockPos centre, Holder<Biome> biome) {
-        var chunks = new ArrayList<ChunkAccess>();
-        for (int x = (centre.getX() + ORIGIN.getX() - 16) >> 4; x <= (centre.getX() - ORIGIN.getX() + 16) >> 4; x++)
-            for (int z = (centre.getZ() + ORIGIN.getZ() - 16) >> 4; z <= (centre.getZ() - ORIGIN.getZ() + 16) >> 4; z++) {
-                var chunk = level.getChunk(x, z, ChunkStatus.FULL, true);
-                chunk.fillBiomesFromNoise((qx, qy, qz, sampler) -> biome, level.getChunkSource().randomState().sampler());
-                chunk.setUnsaved(true);
-                chunks.add(chunk);
-            }
-        level.getChunkSource().chunkMap.resendBiomesForChunks(chunks);
     }
 
     /** Each tick, for one player in an atlas world: the ring takes them home, and the void gives them back their island. */

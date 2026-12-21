@@ -58,7 +58,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The wild Pokemon of a running Grass expedition: set down on its islands when its owner arrives, gone when the owner takes the way home,
+ * The wild Pokemon of a running expedition: set down on its islands when its owner arrives, gone when the owner takes the way home,
  * caught no more often than the Charter allows, and hunted on the terms of its modifiers ({@link CharterRun}).
  *
  * <p>Threat model: a run is worth as many Pokemon as its Charter says and no more.
@@ -246,7 +246,7 @@ final class ExpeditionWilds {
         run.starId = starId;
         var drawn = new HashMap<Species, Integer>();
         var camp = where.centre();
-        var layout = ExpeditionLayout.of(seed);
+        var layout = ExpeditionLayout.of(seed, where.type());
         var spots = ExpeditionHunt.spots(where.type());
         var planned = ExpeditionHunt.plan(layout, spots, terms.wilds(), random);
         for (var spot : planned) {

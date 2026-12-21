@@ -1,8 +1,9 @@
-"""The single designed atlas islands (Fire and Water), written as vanilla structure files; Grass is many islands, in atlas_grass.py:
-ascensionlib/src/main/resources/data/ascensionlib/structure/atlas/<type>.nbt. Edit a design here and run `python tools/atlas_islands.py`.
+"""The shared building blocks for the atlas islands: a block world, noise, pools and trees, the placement checks, and the vanilla structure
+writer. atlas_grass.py, atlas_fire.py and atlas_water.py build an expedition's fifteen islands from them. (Fire and Water used to be one
+island each, written from here; their expeditions replaced them.)
 
-Positions are relative to the island's centre: +x east, +z south. A player arrives at the south end facing north, with the way home
-behind them (atlas/AtlasIsland). Every structure starts at ORIGIN, which AtlasIsland uses to place it."""
+Positions are relative to the island's centre: +x east, +z south. A player arrives at the camp's south end facing north, with the way home
+behind them (atlas/AtlasIsland)."""
 import gzip
 import math
 import random
@@ -15,12 +16,8 @@ DATA_VERSION = 3955                               # Minecraft 1.21.1
 OUT = Path(__file__).resolve().parents[1] / 'ascensionlib' / 'src' / 'main' / 'resources' / 'data' / 'ascensionlib' / 'structure' / 'atlas'
 CROSS = {'short_grass', 'fern', 'poppy', 'dandelion', 'cornflower', 'oxeye_daisy', 'allium', 'azure_bluet', 'pink_tulip', 'dead_bush',
          'brown_mushroom', 'red_mushroom', 'amethyst_cluster', 'cobweb', 'crimson_roots', 'warped_roots', 'crimson_fungus', 'blue_orchid',
-         'lily_of_the_valley', 'wither_rose'}
-
-
-def P(across, depth):
-    """across is east of the arrival, depth is away from it (north)."""
-    return round(across), round(-depth)
+         'lily_of_the_valley', 'wither_rose', 'nether_sprouts', 'kelp', 'kelp_plant', 'seagrass', 'tall_seagrass', 'sea_pickle',
+         'turtle_egg'}
 
 
 def noise(x, z, seed, step=6):
@@ -148,116 +145,14 @@ def lamp(w, x, z, post='dark_oak_fence', light='lantern', h=2):
     w.put(x, y + h + 1, z, light)
 
 
-def rolling(seed, size=2.4, flat=()):
-    """Gentle hills, pressed flat inside the given (across, depth, radius) circles."""
-    def h(x, z):
-        v = noise(x, z, seed + 9, 9) * size
-        for a, d, r in flat:
-            fx, fz = P(a, d)
-            k = min(1.0, max(0.0, (math.hypot(x - fx, z - fz) - r) / 4))
-            v *= k
-        return v
-    return h
-
-
-def fire():
-    w = World(12)
-    w.island('blackstone', 'basalt', ['blackstone', 'basalt', 'netherrack'], height=rolling(12, 1.8, flat=[(0, -1, 8), (0, -16, 7)]))
-    vx, vz = P(2, 14)
-    for y in range(1, 17):
-        r = 12 - y * 0.55
-        for dx in range(-13, 14):
-            for dz in range(-13, 14):
-                d = math.hypot(dx, dz) + (noise(vx + dx, vz + dz, 77 + y // 3, 3) - 0.5) * 2.4
-                if d <= r and math.hypot(vx + dx, vz + dz) < R + 1:
-                    n = w.r.random()
-                    w.put(vx + dx, y, vz + dz, 'magma_block' if n < 0.04 else 'basalt' if y % 5 < 2 else 'blackstone')
-    for y in range(13, 17):
-        w.disc(vx, y, vz, 3.2, 'lava')
-    for k in range(3):                                          # the stream down the front face and off the edge
-        px, pz = vx + 3, vz + 3
-    for s in range(0, 34):
-        x, z = vx + 2 + s // 2 + (1 if s % 7 > 3 else 0), vz + 3 + s // 2
-        y = w.top(x, z)
-        if y is None:
-            break
-        w.put(x, y, z, 'lava')
-        w.put(x + 1, w.top(x + 1, z) or y, z, 'magma_block')
-    w.pool(*P(-14, -3), 4, 2, bed='magma_block', edge='magma_block')
-    for k, v in list(w.items()):
-        if v == 'water':
-            w[k] = 'lava'
-    ax, az = P(0, -1)
-    w.disc(ax, 0, az, 7, 'polished_blackstone_bricks')
-    w.disc(ax, 0, az, 7, 'magma_block', inner=5.9)
-    for a, d, h in ((-17, 3, 6), (-15, 5, 9), (-18, 6, 4), (16, -3, 7), (18, -1, 4), (13, -8, 3), (-9, -12, 3)):
-        x, z = P(a, d)
-        y = w.top(x, z)
-        if y is not None:
-            w.column(x, z, y + 1, y + h, 'polished_basalt')
-    for a, d in ((-11, -8), (10, -12), (-13, 11), (17, 8)):
-        x, z = P(a, d)
-        y = w.top(x, z)
-        if y is not None:
-            w.column(x, z, y + 1, y + 5, 'stripped_dark_oak_log')
-            w.put(x + 1, y + 4, z, 'stripped_dark_oak_log')
-            w.put(x, y + 3, z + 1, 'stripped_dark_oak_log')
-    w.scatter(['dead_bush', 'crimson_roots'], 40, ('blackstone', 'basalt'))
-    return w, (0, -17), (0, -1)
-
-
-def water():
-    w = World(13)
-    w.island('sand', 'sandstone', ['stone', 'prismarine', 'stone'], height=rolling(13, 1.4, flat=[(0, -16, 7)]))
-    w.pool(*P(0, 3), 15, 8, bed='sand')
-    cx, cz = P(0, 9)
-    for y in range(-8, 1):
-        w.disc(cx, y, cz, 5 if y > -3 else 3, 'prismarine')
-    w.disc(cx, 1, cz, 5, 'prismarine_bricks')
-    w.disc(cx, 1, cz, 2, 'dark_prismarine')
-    for a, d in ((-4, 13), (4, 13), (-5, 6), (5, 6)):
-        x, z = P(a, d)
-        w.column(x, z, 2, 5, 'prismarine_wall')
-        w.put(x, 6, z, 'sea_lantern')
-    for a, d in ((-9, 0), (8, -2), (-7, -5), (11, 6), (-11, 7), (3, -7), (10, 1), (-3, -2)):
-        x, z = P(a, d)
-        colour = w.r.choice(('brain', 'tube', 'fire'))
-        for k in range(w.r.randint(3, 6)):
-            dx, dz = w.r.randint(-2, 2), w.r.randint(-2, 2)
-            if w.get((x + dx, 0, z + dz)) == 'water':
-                w.put(x + dx, -1, z + dz, f'{colour}_coral_block')
-    for a, d in ((-2, -4), (1, 0), (-1, 4)):
-        x, z = P(a, d)
-        w.disc(x, 0, z, 1, 'smooth_sandstone')
-    for a, d, lean in ((-18, 0, 1), (18, 2, -1), (-13, -11, 1), (13, 15, -1), (-12, 16, 1)):
-        x, z = P(a, d)
-        y = w.top(x, z)
-        if y is None:
-            continue
-        for k in range(1, 9):
-            w.put(x + (lean if k > 4 else 0), y + k, z, 'jungle_log')
-        w.put(x + lean, y + 4, z, 'jungle_log')                        # the step sideways, joined
-        tx, ty = x + lean, y + 9
-        w.put(tx, ty, z, 'jungle_leaves')
-        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            for k in range(1, 5):
-                w.put(tx + dx * k, ty - (1 if k > 2 else 0), z + dz * k, 'jungle_leaves')
-    for a, d, colour in ((-8, 2, 'brain'), (7, 0, 'fire'), (-5, -4, 'tube'), (9, 8, 'brain'), (-10, 8, 'fire'), (4, -6, 'tube')):
-        x, z = P(a, d)
-        for dx, dz in ((0, 0), (1, 0), (0, 1)):
-            if w.get((x + dx, 0, z + dz)) == 'water':
-                w.put(x + dx, 0, z + dz, f'{colour}_coral_block')
-    w.scatter(['dead_bush'], 12, ('sand',))
-    return w, (0, -17), (0, 9)
-
-
 GRAVITY = {'sand', 'red_sand', 'gravel'} | {b for b in ('purple_concrete_powder', 'pink_concrete_powder')}
 
 
 SOIL = {'grass_block', 'dirt', 'coarse_dirt', 'podzol', 'moss_block', 'mud', 'mycelium'}
+NYLIUM = {'crimson_nylium', 'warped_nylium'}
 NEEDS = {'dead_bush': SOIL | {'sand', 'red_sand', 'terracotta', 'yellow_terracotta'}, 'brown_mushroom': {'mycelium', 'podzol'},
-         'red_mushroom': {'mycelium', 'podzol'}, 'crimson_roots': SOIL | {'soul_soil'}, 'warped_roots': SOIL | {'soul_soil'},
-         'crimson_fungus': SOIL, 'wither_rose': SOIL | {'soul_soil'}}
+         'red_mushroom': {'mycelium', 'podzol'}, 'crimson_roots': SOIL | {'soul_soil'} | NYLIUM, 'warped_roots': SOIL | {'soul_soil'} | NYLIUM,
+         'crimson_fungus': SOIL | NYLIUM, 'wither_rose': SOIL | {'soul_soil'}, 'nether_sprouts': SOIL | {'soul_soil'} | NYLIUM}
 for plant in ('short_grass', 'fern', 'poppy', 'dandelion', 'cornflower', 'oxeye_daisy', 'azure_bluet', 'allium', 'pink_tulip',
               'lily_of_the_valley', 'blue_orchid', 'pink_petals'):
     NEEDS[plant] = SOIL
@@ -285,24 +180,6 @@ def check(w):
             for n in ((x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1)):
                 if w.get(n) not in (None, 'cactus'):
                     w.clear(*n)
-
-
-def walls(w):
-    """An unseen fence round the island, so neither players nor wild Pokemon walk off it."""
-    for (x, z), h in w.ground.items():
-        for n in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
-            if n not in w.ground:
-                for y in range(h + 1, h + 6):
-                    w.setdefault((n[0], y, n[1]), 'barrier')
-
-
-def arrival(w):
-    """The pad a player arrives on and the way home behind it: flat, firm and clear."""
-    for x in range(-2, 3):
-        for z in range(13, 21):
-            assert w.get((x, 0, z)) not in (None, 'water', 'lava'), ('no floor at the arrival', x, z, w.get((x, 0, z)))
-            for y in range(1, 5):
-                w.clear(x, y, z)
 
 
 FLAMMABLE = ('_log', '_leaves', '_wool', '_planks', '_fence', 'dead_bush', 'short_grass', 'fern')
@@ -373,19 +250,3 @@ def nbt(w, origin=ORIGIN):
     root = compound(tag(3, 'DataVersion', struct.pack('>i', DATA_VERSION)), tag(9, 'size', ints(SIZE)),
                     tag(9, 'palette', listing(10, states)), tag(9, 'blocks', listing(10, blocks)), tag(9, 'entities', listing(10, [])))
     return gzip.compress(b'\x0a' + name('') + root, mtime=0)
-
-
-ISLANDS = {'fire': fire, 'water': water}
-
-
-if __name__ == '__main__':
-    OUT.mkdir(parents=True, exist_ok=True)
-    for kind, build in ISLANDS.items():
-        w = build()[0]
-        check(w)
-        fire_safe(w)
-        arrival(w)
-        walls(w)
-        data = nbt(w)
-        (OUT / f'{kind}.nbt').write_bytes(data)
-        print(f'{kind}: {len(w)} blocks, {len(data) // 1024} KB, y {min(p[1] for p in w)}..{max(p[1] for p in w)}')

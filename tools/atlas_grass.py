@@ -1,5 +1,6 @@
 """The fifteen islands a Grass expedition is made of, one structure file each:
 ascensionlib/src/main/resources/data/ascensionlib/structure/atlas/grass/<name>.nbt. Run `python tools/atlas_grass.py`.
+atlas_fire.py and atlas_water.py build the other two expeditions with this file's Island class, walk checks and writer.
 
 Every island is built round its own centre with a flat landing (a dock) eighteen blocks out on each side, so AtlasExpedition can set them
 in any arrangement, turn them, and join neighbouring docks with a bridge. The camp is the exception: it never turns, and its south side is
@@ -36,6 +37,9 @@ def cells(points, width=2):
 
 
 class Island(Base):
+    SOFT = SOFT                                                              # the ground plants, trees and paths may go on
+    LIQUIDS = ('water',)                                                     # what a path crosses on a boardwalk
+
     def __init__(self, seed, paths=None, top='grass_block', soil='dirt', rocks=ROCK, r=19, hills=2.0, depth=14, docks=(0, 1, 2, 3),
                  hub=(0, 0)):
         super().__init__(seed)
@@ -79,7 +83,8 @@ class Island(Base):
     def free(self, x, z, r=2):
         return all(math.hypot(x - a, z - b) > r for a, b in self.road)
 
-    def scatter(self, kinds, count, on=SOFT, within=18, cx=0, cz=0):
+    def scatter(self, kinds, count, on=None, within=18, cx=0, cz=0):
+        on = self.SOFT if on is None else on
         done = 0
         for _ in range(count * 10):
             if done >= count:
@@ -95,7 +100,7 @@ class Island(Base):
 
     def tree(self, x, z, log='oak_log', leaf='oak_leaves', h=5, r=3):
         y = self.top(x, z)
-        if y is None or self[(x, y, z)] not in SOFT or not self.free(x, z, 2):
+        if y is None or self[(x, y, z)] not in self.SOFT or not self.free(x, z, 2):
             return False
         self.column(x, z, y + 1, y + h, log)
         self.ball(x, y + h, z, r, max(2, r - 1), leaf, holes=0.1)
@@ -121,9 +126,9 @@ class Island(Base):
             here = self.get((x, 0, z))
             if here is None:
                 continue
-            if here == 'water':
+            if here in self.LIQUIDS:
                 self.put(x, 0, z, 'spruce_slab[type=top]')
-            elif here in SOFT:
+            elif here in self.SOFT:
                 self.put(x, 0, z, block)
             for y in range(1, 4):
                 if base_name(self.get((x, y, z), '')) not in ('spruce_slab', 'spruce_planks'):
@@ -169,7 +174,8 @@ class Island(Base):
 
 # ------------------------------------------------------------------- walking
 
-HOLLOW = CROSS | {'water', 'moss_carpet', 'pink_petals', 'lily_pad'}
+HOLLOW = CROSS | {'water', 'moss_carpet', 'pink_petals', 'lily_pad', 'kelp', 'kelp_plant', 'seagrass', 'tall_seagrass', 'sea_pickle', 'soul_fire',
+                  'nether_sprouts'}
 THIN = ('_fence', '_wall', 'lantern', 'chain', 'bamboo', 'barrier', 'glass_pane')
 
 
@@ -178,7 +184,7 @@ def stands(w):
     out = {}
     for (x, y, z), block in w.items():
         name = base_name(block)
-        if name in HOLLOW or name.endswith(THIN):
+        if name in HOLLOW or name.endswith(THIN) or name == 'lava':
             continue
         h = y + (0.5 if name.endswith('_slab') and 'type=top' not in block else 1.0)
         if all(base_name(w.get((x, k, z), 'water')) in HOLLOW for k in (y + 1, y + 2)):
@@ -226,7 +232,7 @@ def wild_spots(w, reach):
 
     def open_ground(x, h, z):
         floor = base_name(w.get((x, int(h) - 1, z), 'air'))
-        if h != int(h) or floor == 'air' or floor.endswith('_leaves'):
+        if h != int(h) or floor in ('air', 'lava', 'magma_block') or floor.endswith('_leaves'):
             return False
         if any(math.hypot(x - dx, z - dz) < 7 for dx, dz in DOCKS):
             return False
@@ -701,13 +707,17 @@ def finish(name, w):
     return spots
 
 
-def main():
-    folder = OUT / 'grass'
+def write(kind, pieces, prepare=None):
+    """Builds a type's islands, checks that each can be walked, and writes their structures and wild Pokemon spots. {prepare} may
+    adjust an island before it is checked."""
+    folder = OUT / kind
     folder.mkdir(parents=True, exist_ok=True)
     total, places = 0, {}
-    for build in PIECES:
+    for build in pieces:
         name = build.__name__
         w = build()
+        if prepare:
+            prepare(w)
         places[name] = finish(name, w)
         data = nbt(w, PIECE_ORIGIN)
         (folder / f'{name}.nbt').write_bytes(data)
@@ -716,8 +726,12 @@ def main():
     listing = ',\n'.join(f'  "{name}": {json.dumps(at, separators=(",", ":"))}' for name, at in places.items() if at)
     spots = OUT.parents[1] / 'atlas'
     spots.mkdir(parents=True, exist_ok=True)
-    (spots / 'grass_spots.json').write_text('{\n' + listing + '\n}\n', encoding='utf-8', newline='\n')
+    (spots / f'{kind}_spots.json').write_text('{\n' + listing + '\n}\n', encoding='utf-8', newline='\n')
     print('total', total, 'wild spots', sum(len(at) for at in places.values()))
+
+
+def main():
+    write('grass', PIECES)
 
 
 if __name__ == '__main__':

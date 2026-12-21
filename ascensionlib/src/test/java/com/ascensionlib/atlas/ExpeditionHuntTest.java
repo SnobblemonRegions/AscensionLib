@@ -11,10 +11,14 @@ import org.junit.jupiter.api.Test;
 
 class ExpeditionHuntTest {
     @Test void wildsAreSpreadOverTheIslandsAndNeverShareAPlace() {
-        var spots = ExpeditionHunt.spots("grass");
+        for (var type : ExpeditionLayout.ROSTERS.keySet()) wildsSpread(type);
+    }
+
+    private static void wildsSpread(String type) {
+        var spots = ExpeditionHunt.spots(type);
         int places = spots.values().stream().mapToInt(java.util.List::size).sum();
         for (long seed = 0; seed < 300; seed++) {
-            var layout = ExpeditionLayout.of(seed);
+            var layout = ExpeditionLayout.of(seed, type);
             for (int count : new int[] {0, 14, 20, 50, places + 30}) {
                 var plan = ExpeditionHunt.plan(layout, spots, count, new Random(seed));
                 assertEquals(Math.min(count, places), plan.size());
@@ -136,9 +140,13 @@ class ExpeditionHuntTest {
     }
 
     @Test void aTrailHasThreeTracksOnDifferentIslandsAndADenFarFromTheCamp() {
-        var spots = ExpeditionHunt.spots("grass");
+        for (var type : ExpeditionLayout.ROSTERS.keySet()) trailChecked(type);
+    }
+
+    private static void trailChecked(String type) {
+        var spots = ExpeditionHunt.spots(type);
         for (long seed = 0; seed < 300; seed++) {
-            var layout = ExpeditionLayout.of(seed);
+            var layout = ExpeditionLayout.of(seed, type);
             var random = new Random(seed);
             var taken = ExpeditionHunt.plan(layout, spots, 30, random);
             var trail = ExpeditionHunt.trail(layout, spots, taken, random);
@@ -181,8 +189,10 @@ class ExpeditionHuntTest {
     }
 
     @Test void everyIslandHasAName() {
-        for (var island : ExpeditionLayout.OTHERS) assertTrue(ExpeditionHunt.ISLAND_NAMES.containsKey(island), island);
-        assertTrue(ExpeditionHunt.ISLAND_NAMES.containsKey(ExpeditionLayout.ELDER));
+        for (var roster : ExpeditionLayout.ROSTERS.values()) {
+            for (var island : roster.others()) assertTrue(ExpeditionHunt.ISLAND_NAMES.containsKey(island), island);
+            assertTrue(ExpeditionHunt.ISLAND_NAMES.containsKey(roster.finale()));
+        }
     }
 
     @Test void theQuarryFloorIsRareOnATierOneCharterAndEpicAbove() {

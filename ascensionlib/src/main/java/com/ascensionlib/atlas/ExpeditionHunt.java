@@ -91,12 +91,23 @@ final class ExpeditionHunt {
     /** One run's hunt: its tracks, and the island and place where the Quarry waits. */
     record Trail(List<Track> tracks, String denIsland, Spot den) {}
 
-    /** The names players read, for the islands (tools/atlas_grass.py names the structures). */
+    /** The names players read, for the islands of every type (the tools write one structure for each; a name is never used by two types). */
     static final Map<String, String> ISLAND_NAMES = Map.ofEntries(Map.entry("elder", "the Great Tree"), Map.entry("shrine", "the Shrine"),
             Map.entry("tanglewood", "the Tanglewood"), Map.entry("hollow_log", "the Hollow Log"), Map.entry("gorge", "the Gorge"),
             Map.entry("highland", "the Highland"), Map.entry("caverns", "the Caverns"), Map.entry("mushrooms", "the Mushroom Grove"),
             Map.entry("orchard", "the Orchard"), Map.entry("lilypond", "the Lily Pond"), Map.entry("bamboo", "the Bamboo Grove"),
-            Map.entry("watchtower", "the Watchtower"), Map.entry("terraces", "the Terraces"), Map.entry("ruins", "the Ruins"));
+            Map.entry("watchtower", "the Watchtower"), Map.entry("terraces", "the Terraces"), Map.entry("ruins", "the Ruins"),
+            Map.entry("caldera", "the Caldera"), Map.entry("obsidian_spires", "the Obsidian Spires"), Map.entry("lava_lake", "the Lava Lake"),
+            Map.entry("old_forge", "the Old Forge"), Map.entry("ember_grove", "the Ember Grove"), Map.entry("ash_dunes", "the Ash Dunes"),
+            Map.entry("magma_terraces", "the Magma Terraces"), Map.entry("fossil_pit", "the Fossil Pit"),
+            Map.entry("burnt_ruins", "the Burnt Ruins"), Map.entry("glow_caverns", "the Glow Caverns"),
+            Map.entry("cinder_chasm", "the Cinder Chasm"), Map.entry("brazier_tower", "the Brazier Tower"),
+            Map.entry("cinder_ridge", "the Cinder Ridge"), Map.entry("sulphur_flats", "the Sulphur Flats"),
+            Map.entry("tidal_spire", "the Tidal Spire"), Map.entry("coral_reef", "the Coral Reef"), Map.entry("kelp_forest", "the Kelp Forest"),
+            Map.entry("shipwreck", "the Shipwreck"), Map.entry("tide_pools", "the Tide Pools"), Map.entry("lagoon", "the Lagoon"),
+            Map.entry("cascades", "the Cascades"), Map.entry("mangrove", "the Mangrove"), Map.entry("waterwheel", "the Waterwheel"),
+            Map.entry("pier", "the Pier"), Map.entry("lighthouse", "the Lighthouse"), Map.entry("hot_spring", "the Hot Spring"),
+            Map.entry("drowned_ruins", "the Drowned Ruins"), Map.entry("sea_arch", "the Sea Arch"));
 
     static String islandName(String island) { return ISLAND_NAMES.getOrDefault(island, "an island"); }
 

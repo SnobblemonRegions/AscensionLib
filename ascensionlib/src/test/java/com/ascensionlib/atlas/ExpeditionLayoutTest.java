@@ -11,8 +11,23 @@ class ExpeditionLayoutTest {
     private static final int SEEDS = 2000;
 
     @Test void fifteenDifferentIslandsAllJoinedToTheCamp() {
+        for (var type : ExpeditionLayout.ROSTERS.keySet()) fifteenIslandsJoined(type);
+    }
+
+    @Test void everyTypeHasFifteenIslandsAndNoNameIsSharedBetweenTypes() {
+        var all = new HashSet<String>();
+        for (var entry : ExpeditionLayout.ROSTERS.entrySet()) {
+            var files = entry.getValue().files();
+            assertEquals(15, files.size(), entry.getKey());
+            assertEquals(15, new HashSet<>(files).size(), entry.getKey() + " repeats an island");
+            for (var file : files)
+                if (!file.equals(ExpeditionLayout.CAMP)) assertTrue(all.add(file), file + " is named by two types");
+        }
+    }
+
+    private static void fifteenIslandsJoined(String type) {
         for (long seed = 0; seed < SEEDS; seed++) {
-            var layout = ExpeditionLayout.of(seed);
+            var layout = ExpeditionLayout.of(seed, type);
             assertEquals(15, layout.islands().size(), "seed " + seed);
             var names = new HashSet<String>();
             var cells = new HashSet<ExpeditionLayout.Cell>();
@@ -34,7 +49,7 @@ class ExpeditionLayoutTest {
             }
             var far = ExpeditionLayout.distances(camp.cell(), layout.bridges());
             assertEquals(cells, far.keySet(), "seed " + seed + ": an island is cut off");
-            var tree = layout.islands().stream().filter(p -> p.island().equals(ExpeditionLayout.ELDER)).findFirst().orElseThrow();
+            var tree = layout.islands().stream().filter(p -> p.island().equals(ExpeditionLayout.roster(type).finale())).findFirst().orElseThrow();
             int furthest = far.values().stream().mapToInt(Integer::intValue).max().orElseThrow();
             assertEquals(furthest, far.get(tree.cell()), "seed " + seed + ": the tree should be furthest");
             assertTrue(furthest >= 2, "seed " + seed);
@@ -42,11 +57,13 @@ class ExpeditionLayoutTest {
     }
 
     @Test void aSeedAlwaysLaysTheSameGroundAndAnotherSeedUsuallyDoesNot() {
-        var seen = new HashSet<ExpeditionLayout>();
-        for (long seed = 0; seed < 200; seed++) {
-            assertEquals(ExpeditionLayout.of(seed), ExpeditionLayout.of(seed));
-            seen.add(ExpeditionLayout.of(seed));
+        for (var type : ExpeditionLayout.ROSTERS.keySet()) {
+            var seen = new HashSet<ExpeditionLayout>();
+            for (long seed = 0; seed < 200; seed++) {
+                assertEquals(ExpeditionLayout.of(seed, type), ExpeditionLayout.of(seed, type));
+                seen.add(ExpeditionLayout.of(seed, type));
+            }
+            assertEquals(200, seen.size(), type);
         }
-        assertEquals(200, seen.size());
     }
 }
