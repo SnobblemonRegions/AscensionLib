@@ -7,9 +7,6 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,8 +17,8 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 
 /**
- * Where an expedition's wild Pokemon stand, how rare they are and how many may be caught, and where its hunt's tracks and Quarry lie. Holds no
- * game objects but positions, so it can be tested without a server ({@link ExpeditionWilds} is the part that touches one).
+ * The counting rules of an expedition: where there is room to stand, how rare its wilds are, and how many may be caught, thrown at and scouted. Holds
+ * no game objects but positions, so it can be tested without a server ({@link ExpeditionRun} is the part that touches one).
  */
 final class ExpeditionHunt {
     private ExpeditionHunt() {}
@@ -60,36 +57,6 @@ final class ExpeditionHunt {
         }
         return here;
     }
-
-    /** Up to {@code count} places relative to the camp, spread over the islands: each has one before any has two. */
-    static List<Spot> plan(ExpeditionLayout layout, Map<String, List<Spot>> spots, int count, Random random) {
-        var queues = new ArrayList<List<Spot>>();
-        for (var placed : layout.islands()) {
-            var here = layout.secret(placed.cell()) ? List.<Spot>of() : placedSpots(placed, spots);
-            if (!here.isEmpty()) {
-                Collections.shuffle(here, random);
-                queues.add(here);
-            }
-        }
-        var out = new ArrayList<Spot>();
-        for (int round = 0; out.size() < count; round++) {
-            Collections.shuffle(queues, random);
-            int before = out.size();
-            for (var queue : queues)
-                if (round < queue.size() && out.size() < count) out.add(queue.get(round));
-            if (out.size() == before) break;                                                     // every place is taken
-        }
-        return out;
-    }
-
-    /** How many tracks lead to the Quarry. */
-    static final int TRACKS = 3;
-
-    /** A track: the island it stands on and where, relative to the camp. */
-    record Track(String island, Spot at) {}
-
-    /** One run's hunt: its tracks, and the island and place where the Quarry waits. */
-    record Trail(List<Track> tracks, String denIsland, Spot den) {}
 
     /** The names players read, for the islands of every type (the tools write one structure for each; a name is never used by two types). */
     static final Map<String, String> ISLAND_NAMES = Map.ofEntries(Map.entry("elder", "the Great Tree"), Map.entry("shrine", "the Shrine"),
@@ -147,68 +114,50 @@ final class ExpeditionHunt {
             Map.entry("rail_yard", "the Rail Yard"), Map.entry("radar_station", "the Radar Station"), Map.entry("crane_dock", "the Crane Dock"),
             Map.entry("turbine_field", "the Turbine Field"), Map.entry("bunker", "the Bunker"), Map.entry("pipe_maze", "the Pipe Maze"),
             Map.entry("solar_field", "the Solar Field"), Map.entry("searchlight_tower", "the Searchlight Tower"),
-            Map.entry("robot_yard", "the Robot Yard"), Map.entry("suspension_span", "the Suspension Span"), Map.entry("boiler_room", "the Boiler Room"));
+            Map.entry("robot_yard", "the Robot Yard"), Map.entry("suspension_span", "the Suspension Span"), Map.entry("boiler_room", "the Boiler Room"),
+            Map.entry("grand_market", "the Grand Market"), Map.entry("ranch", "the Ranch"), Map.entry("windmill", "the Windmill"),
+            Map.entry("wheat_fields", "the Wheat Fields"), Map.entry("village_green", "the Village Green"), Map.entry("covered_bridge", "the Covered Bridge"),
+            Map.entry("barn", "the Barn"), Map.entry("picnic_hill", "the Picnic Hill"), Map.entry("schoolhouse", "the Schoolhouse"),
+            Map.entry("clock_square", "the Clock Square"), Map.entry("sunflower_rows", "the Sunflower Rows"), Map.entry("duck_pond", "the Duck Pond"),
+            Map.entry("campground", "the Campground"), Map.entry("signpost_hill", "the Signpost Hill"),
+            Map.entry("grand_dojo", "the Grand Dojo"), Map.entry("sparring_ring", "the Sparring Ring"), Map.entry("training_posts", "the Training Posts"),
+            Map.entry("waterfall_shrine", "the Waterfall Shrine"), Map.entry("banner_court", "the Banner Court"), Map.entry("stone_lanterns", "the Stone Lanterns"),
+            Map.entry("boulder_yard", "the Boulder Yard"), Map.entry("bamboo_court", "the Bamboo Court"), Map.entry("tatami_hall", "the Tatami Hall"),
+            Map.entry("gong_tower", "the Gong Tower"), Map.entry("log_run", "the Log Run"), Map.entry("meditation_garden", "the Meditation Garden"),
+            Map.entry("champions_statue", "the Champion's Statue"), Map.entry("rope_bridges", "the Rope Bridges"),
+            Map.entry("sand_palace", "the Sand Palace"), Map.entry("oasis", "the Oasis"), Map.entry("clay_pits", "the Clay Pits"),
+            Map.entry("termite_mounds", "the Termite Mounds"), Map.entry("cactus_garden", "the Cactus Garden"), Map.entry("dig_camp", "the Dig Camp"),
+            Map.entry("buried_temple", "the Buried Temple"), Map.entry("dry_riverbed", "the Dry Riverbed"), Map.entry("sandstone_arch", "the Sandstone Arch"),
+            Map.entry("mud_village", "the Mud Village"), Map.entry("bone_field", "the Bone Field"), Map.entry("painted_hills", "the Painted Hills"),
+            Map.entry("drill_site", "the Drill Site"), Map.entry("hoodoo_grove", "the Hoodoo Grove"),
+            Map.entry("cloud_temple", "the Cloud Temple"), Map.entry("kite_field", "the Kite Field"), Map.entry("windsock_hill", "the Windsock Hill"),
+            Map.entry("balloon_dock", "the Balloon Dock"), Map.entry("feather_nest", "the Feather Nest"), Map.entry("bird_houses", "the Bird Houses"),
+            Map.entry("cloud_bank", "the Cloud Bank"), Map.entry("airship", "the Airship"), Map.entry("wind_chimes", "the Wind Chimes"),
+            Map.entry("sky_lighthouse", "the Sky Lighthouse"), Map.entry("pinwheel_meadow", "the Pinwheel Meadow"), Map.entry("perch_spires", "the Perch Spires"),
+            Map.entry("glider_ramp", "the Glider Ramp"), Map.entry("weather_station", "the Weather Station"),
+            Map.entry("mind_spire", "the Mind Spire"), Map.entry("mirror_pool", "the Mirror Pool"), Map.entry("floating_cubes", "the Floating Cubes"),
+            Map.entry("hypno_spiral", "the Hypno Spiral"), Map.entry("crystal_ball", "the Crystal Ball"), Map.entry("chess_garden", "the Chess Garden"),
+            Map.entry("hourglass", "the Hourglass"), Map.entry("star_dial", "the Star Dial"), Map.entry("levitating_stones", "the Levitating Stones"),
+            Map.entry("impossible_stairs", "the Impossible Stairs"), Map.entry("eye_gate", "the Eye Gate"), Map.entry("prism_hall", "the Prism Hall"),
+            Map.entry("telescope_hill", "the Telescope Hill"), Map.entry("moon_arch", "the Moon Arch"),
+            Map.entry("queens_hive", "the Queen's Hive"), Map.entry("honeycomb_wall", "the Honeycomb Wall"), Map.entry("web_gallery", "the Web Gallery"),
+            Map.entry("giant_flowers", "the Giant Flowers"), Map.entry("ant_hill", "the Ant Hill"), Map.entry("fallen_trunk", "the Fallen Trunk"),
+            Map.entry("cocoon_grove", "the Cocoon Grove"), Map.entry("leaf_bridge", "the Leaf Bridge"), Map.entry("mushroom_logs", "the Mushroom Logs"),
+            Map.entry("beetle_statue", "the Beetle Statue"), Map.entry("dewdrop_meadow", "the Dewdrop Meadow"), Map.entry("silk_looms", "the Silk Looms"),
+            Map.entry("butterfly_house", "the Butterfly House"), Map.entry("bramble_maze", "the Bramble Maze"),
+            Map.entry("midnight_keep", "the Midnight Keep"), Map.entry("shadow_market", "the Shadow Market"), Map.entry("broken_moon", "the Broken Moon"),
+            Map.entry("crow_roost", "the Crow Roost"), Map.entry("thorn_gate", "the Thorn Gate"), Map.entry("black_lake", "the Black Lake"),
+            Map.entry("alley_ruins", "the Alley Ruins"), Map.entry("obelisk_row", "the Obelisk Row"), Map.entry("masked_statues", "the Masked Statues"),
+            Map.entry("lamp_street", "the Lamp Street"), Map.entry("smugglers_cove", "the Smuggler's Cove"), Map.entry("velvet_theatre", "the Velvet Theatre"),
+            Map.entry("eclipse_altar", "the Eclipse Altar"), Map.entry("sunken_cells", "the Sunken Cells"));
 
     static String islandName(String island) { return ISLAND_NAMES.getOrDefault(island, "an island"); }
-
-    /**
-     * Where this run's tracks and Quarry lie. The Quarry waits on an island among the furthest from the camp (by bridges); each track stands on a
-     * different island, none of them the camp or the Quarry's, at the place nearest its island's middle that no wild stands on ({@code taken}),
-     * where the landmark is. Fewer than {@link #TRACKS} tracks when there are not enough islands with places.
-     */
-    static Trail trail(ExpeditionLayout layout, Map<String, List<Spot>> spots, Collection<Spot> taken, Random random) {
-        var camp = new ExpeditionLayout.Cell(0, 0);
-        var far = ExpeditionLayout.distances(camp, layout.bridges());
-        var open = new ArrayList<ExpeditionLayout.Placed>();
-        for (var placed : layout.islands())
-            if (!placed.camp() && !layout.secret(placed.cell()) && !placedSpots(placed, spots).isEmpty()) open.add(placed);
-        if (open.isEmpty()) return null;
-        int furthest = open.stream().mapToInt(p -> far.getOrDefault(p.cell(), 0)).max().orElse(0);
-        var dens = open.stream().filter(p -> far.getOrDefault(p.cell(), 0) >= Math.max(2, furthest - 1)).toList();
-        var den = (dens.isEmpty() ? open : dens).get(random.nextInt((dens.isEmpty() ? open : dens).size()));
-        var rest = new ArrayList<>(open);
-        rest.remove(den);
-        Collections.shuffle(rest, random);
-        var tracks = new ArrayList<Track>();
-        var used = new HashSet<>(taken);
-        for (var placed : rest.subList(0, Math.min(TRACKS, rest.size()))) {
-            var at = landmark(placed, spots, used);
-            used.add(at);
-            tracks.add(new Track(placed.name(), at));
-        }
-        var free = new ArrayList<>(placedSpots(den, spots));
-        free.removeAll(used);
-        var denSpots = free.isEmpty() ? placedSpots(den, spots) : free;
-        return new Trail(List.copyOf(tracks), den.name(), denSpots.get(random.nextInt(denSpots.size())));
-    }
-
-    /** The place on an island nearest its middle, one that is not {@code used} if any is free. */
-    private static Spot landmark(ExpeditionLayout.Placed placed, Map<String, List<Spot>> spots, Collection<Spot> used) {
-        var here = placedSpots(placed, spots);
-        var free = here.stream().filter(spot -> !used.contains(spot)).toList();
-        int mx = placed.cell().x() * AtlasExpedition.SPACING, mz = placed.cell().z() * AtlasExpedition.SPACING;
-        return (free.isEmpty() ? here : free).stream()
-                .min(Comparator.comparingInt(spot -> (spot.x() - mx) * (spot.x() - mx) + (spot.z() - mz) * (spot.z() - mz))).orElseThrow();
-    }
 
     /** The compass point of a place relative to the camp; north is up the grid, to negative z. */
     static String compass(int dx, int dz) {
         double angle = Math.toDegrees(Math.atan2(dx, -dz));                                  // 0 is north, 90 is east
         String[] points = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
         return points[(int) Math.floorMod(Math.round(angle / 45), 8L)];
-    }
-
-    /**
-     * What the {@code n}th track a player reads tells them (0, 1, 2) about the Quarry: how its name starts, which way it lies and how far, and
-     * where it waits. The reader has no say in the order, so every track is worth reading and none gives the answer on its own.
-     */
-    static String clue(int n, String species, Trail trail) {
-        return switch (n) {
-            case 0 -> "Its name begins with " + Character.toUpperCase(species.charAt(0)) + " and is " + species.length() + " letters long.";
-            case 1 -> "It waits far to the " + compass(trail.den().x(), trail.den().z()) + ", about "
-                    + Math.max(10, Math.round(Math.hypot(trail.den().x(), trail.den().z()) / 10.0) * 10) + " blocks from camp.";
-            default -> "It waits on " + trail.denIsland() + ".";
-        };
     }
 
     /** The rarity a Charter's Quarry is never below: Rare on a tier I Charter, Epic on a higher one. */
@@ -230,7 +179,7 @@ final class ExpeditionHunt {
      * and gives it back if it vanishes without capturing anything.
      */
     static final class Catches {
-        private final int limit;
+        private int limit;
         private final Set<UUID> reserved = new HashSet<>();
         private int caught;
 
@@ -246,6 +195,9 @@ final class ExpeditionHunt {
         }
 
         void release(UUID ball) { reserved.remove(ball); }
+
+        /** One more may be caught: what a run finds, once ({@link ExpeditionRun#bonusCatch}). */
+        void more() { limit++; }
 
         boolean spent() { return caught + reserved.size() >= limit; }
 
@@ -304,6 +256,12 @@ final class ExpeditionHunt {
             }
             current = Math.max(current, turn - 1);
             return earlier + current + missed;
+        }
+
+        /** Its patience begins again; the battle it is in, if any, counts from here. */
+        void clear() {
+            earlier = -current;
+            missed = 0;
         }
 
         /** A ball thrown outside battle failed to hold the wild, which counts as a turn. Returns the turns that have been played out. */

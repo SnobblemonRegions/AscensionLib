@@ -21,5 +21,7 @@ public enum Kind {
      * Charting Atlas: a portal opened (the Charter is used), stepped through (the star is lit, or for a hunt not yet: ENTER_ATLAS), a hunt finished
      * (the star is lit: CHART_STAR), or the portal closed unused (the Charter comes back).
      */
-    OPEN_ATLAS, CHART_STAR, ENTER_ATLAS, RETURN_CHARTER
+    OPEN_ATLAS, CHART_STAR, ENTER_ATLAS, RETURN_CHARTER,
+    /** One more of a Charter's rumors read, for Surveyor's Ink. */
+    SURVEY_CHARTER
 }

@@ -165,6 +165,11 @@ final class ExpeditionBridge {
         return cell.equals(link.from()) ? at(AtlasExpedition.DOCK, 0, low + 1) : at(AtlasExpedition.SPACING - AtlasExpedition.DOCK, 0, high + 1);
     }
 
+    /** A pad's place on an isle, two steps before its end of the bridge. */
+    BlockPos before(ExpeditionLayout.Cell cell) {
+        return cell.equals(link.from()) ? at(AtlasExpedition.DOCK - 2, 0, low + 1) : at(AtlasExpedition.SPACING - AtlasExpedition.DOCK + 2, 0, high + 1);
+    }
+
     /** The middle of the span, relative to the camp. */
     BlockPos middle() { return at(AtlasExpedition.SPACING / 2, 0, level(AtlasExpedition.SPACING / 2) + 1); }
 

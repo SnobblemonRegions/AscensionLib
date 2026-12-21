@@ -15,7 +15,8 @@
       "reroll": { "item": "surveyors_ink", "count": 1 },
       "lockedReroll": { "item": "surveyors_ink", "count": 2 },
       "upgrade": { "item": "cartographers_seal", "count": 1 },
-      "corrupt": { "item": "black_ink", "count": 1 }
+      "corrupt": { "item": "black_ink", "count": 1 },
+      "survey": { "item": "surveyors_ink", "count": 1 }
     }
   },
   "modifiers": [

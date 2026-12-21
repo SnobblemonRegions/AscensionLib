@@ -13,8 +13,8 @@ value are protected.
   Materials come from `/ascend admin grant <player> <material> <amount>`, then `/ascend admin wallet withdraw <material> <amount>`.
 - The materials have no loot table and no row on the wallet page: whatever drops them later must hand out voucher items.
 
-The Charting Atlas and the Grass run are described below, with its hunt (tracks, a Quarry, and the star lighting only when the Quarry is
-caught or beaten). Not built: drops, the other types' expeditions, and the Field Kit. The draft for the rest is `docs/CHARTERS-HUNT-DRAFT.md`.
+The Charting Atlas and the expeditions of all eighteen types are described below. Not built: the uniques, the boss, what drops Charters and
+their materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
 
 ## Tooltips
 
@@ -48,9 +48,10 @@ tiers on the player's own sky (`domain/AtlasRules`). A Charter set in a star ope
 minutes. Stepping through lights the star in the Charter's type colour; a portal nobody stepped through returns the Charter (on close,
 expiry, logout or restart). A Charter's tier must be at least the star's, and a star is reachable from home or from a lit star.
 
-A Grass, Fire, Water, Electric, Ice, Ghost, Dragon, Fairy, Rock, Poison or Steel Charter leads to an **expedition**: fifteen different islands, one structure each
-(`data/ascensionlib/structure/atlas/<type>/`, written by `tools/atlas_grass.py`, `atlas_fire.py`, `atlas_water.py`, `atlas_electric.py`, `atlas_ice.py`, `atlas_ghost.py`, `atlas_dragon.py`, `atlas_fairy.py`, `atlas_rock.py`, `atlas_poison.py` and `atlas_steel.py`), joined by
-railed bridges. Each type has a roster (`atlas/ExpeditionLayout.ROSTERS`): a camp, a finale and thirteen themed islands.
+Every type's Charter leads to an **expedition**: 28 to 50 connected isles. Fifteen of them are the type's landmarks, one structure each
+(`data/ascensionlib/structure/atlas/<type>/`, written by `tools/atlas_<type>.py`); the rest are wild isles made for that Charter (`atlas/IsleForge`).
+Each type has a roster (`atlas/ExpeditionLayout.ROSTERS`): a camp, a finale and thirteen themed islands. How they are laid out, what is asked of
+the player and what else is there is the Director's work (below).
 
 | Type | Finale (farthest from camp) | Other islands |
 |---|---|---|
@@ -65,17 +66,24 @@ railed bridges. Each type has a roster (`atlas/ExpeditionLayout.ROSTERS`): a cam
 | Rock | the Monolith | mesa, stone arch, balanced rocks, canyon, boulder field, stone quarry, cave mouth, fossil dig, stone circle, zen garden, totem poles, cliff houses, watch ruin |
 | Poison | the Venom Spire | toxic pools, spore forest, mangrove bog, spider den, alchemy lab, gas vents, giant cauldron, herb garden, boardwalk, frog pond, trash heap, sludge falls, swamp hut |
 | Steel | the Steel Citadel | gear works, foundry, rail yard, radar station, crane dock, turbine field, bunker, pipe maze, solar field, searchlight tower, robot yard, suspension span, boiler room |
+| Normal | the Grand Market | barn, campground, clock square, covered bridge, duck pond, picnic hill, ranch, schoolhouse, signpost hill, sunflower rows, village green, wheat fields, windmill |
+| Fighting | the Grand Dojo | bamboo court, banner court, boulder yard, champion's statue, gong tower, log run, meditation garden, rope bridges, sparring ring, stone lanterns, tatami hall, training posts, waterfall shrine |
+| Ground | the Sand Palace | bone field, buried temple, cactus garden, clay pits, dig camp, drill site, dry riverbed, hoodoo grove, mud village, oasis, painted hills, sandstone arch, termite mounds |
+| Flying | the Cloud Temple | airship, balloon dock, bird houses, cloud bank, feather nest, glider ramp, kite field, perch spires, pinwheel meadow, sky lighthouse, weather station, wind chimes, windsock hill |
+| Psychic | the Mind Spire | chess garden, crystal ball, eye gate, floating cubes, hourglass, hypno spiral, impossible stairs, levitating stones, mirror pool, moon arch, prism hall, star dial, telescope hill |
+| Bug | the Queen's Hive | ant hill, beetle statue, bramble maze, butterfly house, cocoon grove, dewdrop meadow, fallen trunk, giant flowers, honeycomb wall, leaf bridge, mushroom logs, silk looms, web gallery |
+| Dark | the Midnight Keep | alley ruins, black lake, broken moon, crow roost, eclipse altar, lamp street, masked statues, obelisk row, shadow market, smugglers' cove, sunken cells, thorn gate, velvet theatre |
 
-Each Charter lays the roster out afresh (`atlas/ExpeditionLayout`, seeded by the Charter's id): every island reachable, a few
-loops, the camp (arrival and way home) at the south, the finale as many bridges away as any island is. The ground is built
-from when the portal opens (`atlas/AtlasExpedition`): old blocks cleared, islands set a strip per tick, then bridges, about 7
-seconds in all; a player who steps in sooner is held until it is done. One expedition is built at a time.
+The ground is built from when the portal opens (`atlas/AtlasExpedition`): old blocks cleared, isles set a strip per tick, then bridges, in about 15
+seconds; a player who steps in sooner is held until it is done. One expedition is built at a time. Landmark files and wild isles are made ready off
+the server thread, and the atlas worlds are kept out of Project Fusion's list of placed blocks (`mixin/ProjectFusionPlacedMixin`): that list grew
+with every expedition and froze the test server for seven seconds when it was read back. The slowest tick of a first expedition is now about 20 ms.
 
-The other 7 types lead to the plain test island. Every island has its own biome and an unseen barrier fence; fire and fall
+Every island has its own biome and an unseen barrier fence; fire and fall
 damage are off for players there, so Fire's lava and magma are scenery (no road crosses lava, and nothing flammable stands
 within three blocks of it). Blocks that keep what is put in them (campfires, furnaces, barrels, chests) are not used in the
 builds and cannot be used there, so nothing a traveller leaves is lost when the ground is cleared. Time of day is fixed per
-dimension, so there are three atlas worlds: `ascensionlib:atlas` (night; the plain island, Electric, Dragon and Steel), `atlas_day` (Grass, Water, Ice, Fairy, Rock) and `atlas_dusk` (Fire, Ghost, Poison).
+dimension, so there are three atlas worlds: `ascensionlib:atlas` (night), `atlas_day` and `atlas_dusk` (which type is where: `AtlasIsland.DESIGNED`).
 `/ascend admin charter visit <type>` goes to a type's ground without a Charter, with a new layout each time.
 
 Every island is checked when it is generated (`tools/atlas_grass.py` `walkable`, run by each type's script) and again by
@@ -84,18 +92,154 @@ island has at least four wild spots of open flat ground, seven or more blocks fr
 wild spots are dry ground only (water spots are a possible later change). `tools/atlas_preview.py` draws a top-down sheet of a
 type's fifteen islands (`python atlas_preview.py fire out.png`), with wild spots in red and docks in white.
 
-Electric is built of waxed copper (so it never weathers), lightning rods, glass and amethyst on tuff, with an `electric_spark` particle in its biome; crystals stop a body, so no wild Pokemon is set down in one. Ice is bright: snow, packed and blue ice, spruce and stone brick, with a `snowflake` particle in its biome. Nothing there can melt (no plain ice or snow layers, only soul lanterns for light) and roads are stone brick, since ice is slippery. Ghost is a haunted archipelago at dusk: podzol and mud ground, mossy and cracked stone brick, dark oak, purple glass, candles and pumpkins, with a slow `soul` particle in its biome. Nothing there holds items or burns (soul lanterns, candles and jack o'lanterns only; cobwebs hang above head height). The finale is the Bell Tower, a ruined belfry with a stair up its flank to the boss ledge. Dragon is a mountain lair under the night sky: blackstone and deepslate ground, obsidian and crying obsidian, purpur, bone, gold and amethyst, with a slow `portal` particle in its biome. Nothing holds items and nothing burns (no fire or lava; shroomlight, end rods and crying obsidian give the light). The finale is the Dragon's Roost, a tall spire with a stair to the boss ledge and a crown of gold and bone. Fairy is a pastel storybook country on the day world: grass and moss, cherry wood and blossom, pink, white and sky-blue concrete and wool, quartz and pearlescent froglight, with drifting `cherry_leaves` in its biome. Nothing holds items or burns (froglight, lanterns and end rods give the light). The finale is the Fairy Castle, a pink-banded white tower with a stair to the boss ledge and small turrets on bridges. Rock is a canyon country on the day world: banded terracotta, red sandstone, granite, andesite and stone brick. Nothing holds items or burns, there are no ores (a placed ore could be mined for an item) and no sand or gravel on show (they fall); the light is lanterns and torches. The finale is the Monolith, a banded stone spire with a stair to the boss ledge and a granite boulder balanced on top. Poison is a toxic swamp at dusk: mud and moss, purple and green clay, mangrove, mossy stone brick and verdant froglight, its pools turned the colour of poison by the biome's water colour, with drifting spores. Nothing holds items or burns; there are no berry bushes (they can be picked), no brewing stands, and no slime or honey (they bounce and stick). The finale is the Venom Spire, a banded purple tower with a stair to the boss ledge and a spotted mushroom cap. The roster and sky maps are `Map.ofEntries` from here on, since `Map.of` stops at ten pairs. Steel is a lit industrial yard under the night sky: smooth stone, andesite, iron and gray and white concrete, with sea lanterns in every frame and a slow `white_ash` particle. Nothing there holds items or burns: no furnaces, anvils or ores, and the crucible in the Foundry is black stone under orange concrete rather than lava. The finale is the Steel Citadel, a riveted tower with a stair to the boss ledge, a mast and a ring of lamps. Still to do: the other seven types' expeditions. The page is in the Snobblemon GUI (`tools/gen_ui_atlas.py`, art
+Electric is built of waxed copper (so it never weathers), lightning rods, glass and amethyst on tuff, with an `electric_spark` particle in its biome; crystals stop a body, so no wild Pokemon is set down in one. Ice is bright: snow, packed and blue ice, spruce and stone brick, with a `snowflake` particle in its biome. Nothing there can melt (no plain ice or snow layers, only soul lanterns for light) and roads are stone brick, since ice is slippery. Ghost is a haunted archipelago at dusk: podzol and mud ground, mossy and cracked stone brick, dark oak, purple glass, candles and pumpkins, with a slow `soul` particle in its biome. Nothing there holds items or burns (soul lanterns, candles and jack o'lanterns only; cobwebs hang above head height). The finale is the Bell Tower, a ruined belfry with a stair up its flank to the boss ledge. Dragon is a mountain lair under the night sky: blackstone and deepslate ground, obsidian and crying obsidian, purpur, bone, gold and amethyst, with a slow `portal` particle in its biome. Nothing holds items and nothing burns (no fire or lava; shroomlight, end rods and crying obsidian give the light). The finale is the Dragon's Roost, a tall spire with a stair to the boss ledge and a crown of gold and bone. Fairy is a pastel storybook country on the day world: grass and moss, cherry wood and blossom, pink, white and sky-blue concrete and wool, quartz and pearlescent froglight, with drifting `cherry_leaves` in its biome. Nothing holds items or burns (froglight, lanterns and end rods give the light). The finale is the Fairy Castle, a pink-banded white tower with a stair to the boss ledge and small turrets on bridges. Rock is a canyon country on the day world: banded terracotta, red sandstone, granite, andesite and stone brick. Nothing holds items or burns, there are no ores (a placed ore could be mined for an item) and no sand or gravel on show (they fall); the light is lanterns and torches. The finale is the Monolith, a banded stone spire with a stair to the boss ledge and a granite boulder balanced on top. Poison is a toxic swamp at dusk: mud and moss, purple and green clay, mangrove, mossy stone brick and verdant froglight, its pools turned the colour of poison by the biome's water colour, with drifting spores. Nothing holds items or burns; there are no berry bushes (they can be picked), no brewing stands, and no slime or honey (they bounce and stick). The finale is the Venom Spire, a banded purple tower with a stair to the boss ledge and a spotted mushroom cap. Steel is a lit industrial yard under the night sky: smooth stone, andesite, iron and gray and white concrete, with sea lanterns in every frame and a slow `white_ash` particle. Nothing there holds items or burns: no furnaces, anvils or ores, and the crucible in the Foundry is black stone under orange concrete rather than lava. The finale is the Steel Citadel, a riveted tower with a stair to the boss ledge, a mast and a ring of lamps. The page is in the Snobblemon GUI (`tools/gen_ui_atlas.py`, art
 `tools/atlas_art.py`) and needs Snobblemon Client 2.28.0 for the sideways-panning area; deploy all three jars together.
 
-### The Director (concept, not built)
+### The Director
 
-The fixed fifteen-island expedition is to become a generated one. A Charter's seed rolls five dice: a map **layout** (8 shapes), three **regions** each with a **habitat** worked out from species base stats, a **contract** (7 goals; the hunt is one), 2 to 3 **rumors** (optional side objectives) and one **twist**. Tier sets the size (proposed 20, 30 and 45 isles). The habitat of a region is the targeting: its wild spots draw mostly from it. The full board, with three concept maps for each of the 18 types, the Survey Card, the dials and the Party Planner, is `docs/concepts/charter-expeditions-concepts.html`. Build order: the Director, a Fire slice, island kits, the Atlas UI, then the rest. Open calls are listed at the foot of the board. Nothing in this section is built.
+A Charter's id is the seed of its expedition (`atlas/AtlasDirector`), so a Charter is the same trip for whoever holds it, and rerolling its modifiers
+never changes its map. The Charter is named for its map from the moment it is rolled. The seed settles, each from a stream of its own:
+
+- the **map**, one of the type's three: a shape, three regions with a habitat each, and a mechanic no other map has;
+- the **contract**: the one the map is known for two times in five, else any other;
+- the **twist**, one of those that suit the map and the contract;
+- two or three **rumors**, of those that can happen there;
+- the **layout** (`atlas/ExpeditionLayout`): every isle can be reached without a secret, and whatever opens a gate stands on ground already open.
+  Tests check this for every map (`ExpeditionLayoutTest`, `ExpeditionRulesTest`).
+
+Every Charter is big, about 43 isles, whatever its tier. In a region, 70 in 100 wilds are drawn from its habitat (`atlas/Habitats`: the best third or so of the
+type at speed, bulk, Attack or Sp. Atk; or by line: first stage, last stage, does not evolve, has a second type).
+
+A run (`atlas/ExpeditionRun`) is made of parts, one each for the contract, mechanic, twist and rumors, which hear of what happens and may take places,
+put up sites or shut bridges. Things to do are done by standing at them; there are no buttons and nothing to click.
+
+| Type | Map | Shape | Known for | Mechanic | Regions (habitat) |
+|---|---|---|---|---|---|
+| Normal | Crossroads Fair | Lattice | Census | Bounties | Square (sprout), Stalls (hybrid), Bandstand (lone) |
+| Normal | The Old Highway | Spine | Migration | Rest stops | Tollgate (sprout), Long Mile (swift), Lookout (elder) |
+| Normal | Meadow Commons | Archipelago | Census | Herds | Common (sprout), Hedgerow (bulwark), Hill (elder) |
+| Fire | The Sunken Caldera | Ring | Beacons | Vents | Rim (swift), Magma Shelf (striker), Cinder Core (elder) |
+| Fire | The Ember Road | Tiers | Hunt | Ashfall | Ashfoot (sprout), Switchbacks (bulwark), Summit (elder) |
+| Fire | The Forge Drift | Lattice | Census | Plates | Foundry (bulwark), Slag Sea (swift), Smithy (hybrid) |
+| Water | Tidewrack Reef | Split | Migration | Tide | Shallows (sprout), Kelp Deep (bulwark), Wreck Gap (hybrid) |
+| Water | The Sunken Spires | Tiers | Beacons | Bubbles | Surface (swift), Drowned Streets (sage), Abyss (elder) |
+| Water | A Thousand Lanterns | Archipelago | Survey | Currents | Harbour (sprout), Lantern Isles (sage), Open Sea (swift) |
+| Electric | Thunderhead Front | Spine | Hunt | Storm front | Calm (bulwark), Squall (swift), Eye (striker) |
+| Electric | The Grid | Lattice | Beacons | Rails | Substation (bulwark), Rail Loop (swift), Mainframe (sage) |
+| Electric | Static Dunes | Split | Survey | Charge | Dune Sea (swift), Coil Fields (striker), The Gap (lone) |
+| Grass | The Canopy Crown | Tiers | Hunt | Vines | Forest Floor (sprout), Mid Canopy (swift), The Crown (elder) |
+| Grass | Mossbound Ruins | Lattice | Den | Thorns | Garden (sprout), Cloister (bulwark), Sanctum (sage) |
+| Grass | The Bloom Procession | Spiral | Census | Seasons | Spring (sprout), Summer (striker), Autumn (elder) |
+| Ice | Glacier Fall | Tiers | Gauntlet | Slides | Summit (elder), Slide (swift), Basin (sprout) |
+| Ice | The Whiteout | Archipelago | Survey | Whiteout | Drift Isles (sprout), Shelter Row (bulwark), Ice Floe (lone) |
+| Ice | Aurora Shelf | Ring | Hunt | Aurora | Shelf (bulwark), Aurora Edge (sage), Frozen Lake (hybrid) |
+| Fighting | Dojo Mountain | Tiers | Gauntlet | Masters | Foot Dojo (sprout), Hall of Fists (striker), Summit Dojo (elder) |
+| Fighting | The Arena Ring | Ring | Beacons | Bracket | Stands (sprout), The Pit (striker), Champion's Gate (elder) |
+| Fighting | Training Grounds | Lattice | Survey | Par time | Warm-up (sprout), Obstacle Run (swift), Sparring Yard (bulwark) |
+| Poison | Miasma Marsh | Archipelago | Survey | Gas | Reeds (sprout), Gas Flats (sage), Toadstool Row (hybrid) |
+| Poison | The Alchemist's Spire | Tiers | Beacons | Vats | Cellar (sprout), Laboratory (sage), Observatory (elder) |
+| Poison | Toxic Sluice | Spine | Migration | Barges | Headwaters (sprout), The Sluice (swift), Outfall (bulwark) |
+| Ground | The Sinkhole Strata | Tiers | Hunt | Shafts | Topsoil (sprout), Clay Layer (bulwark), Deep Rock (elder) |
+| Ground | Dune Sea | Archipelago | Migration | Shifting sands | Dune Edge (sprout), Shifting Sands (swift), Oasis (sage) |
+| Ground | Cavern Web | Lattice | Beacons | Glow trail | Mouth (sprout), Galleries (bulwark), The Deep (elder) |
+| Flying | Skyreach | Tiers | Migration | Wind lanes | Low Cloud (sprout), Jet Stream (swift), High Aerie (elder) |
+| Flying | Cloud Archipelago | Archipelago | Survey | Dissolve | Cumulus (sprout), Cirrus (swift), Storm Anvil (striker) |
+| Flying | The Aerie | Spiral | Hunt | Launch nests | Down (sprout), Feather Ring (swift), Crown Nest (elder) |
+| Psychic | The Mirror Isles | Split | Hunt | Mirrored | Looking Glass (sage), The Reflection (sage), The Seam (lone) |
+| Psychic | The Mind Palace | Lattice | Beacons | Mind pads | Memory Hall (sprout), Puzzle Wing (sage), The Core (elder) |
+| Psychic | Astral Drift | Archipelago | Survey | Low gravity | Nebula (sprout), Starfield (swift), Eclipse (elder) |
+| Bug | The Hive | Lattice | Census | Hex doors | Brood (sprout), Honeycomb (bulwark), Queen's Cell (elder) |
+| Bug | Mycelium Web | Spiral | Migration | Silk | Outer Web (sprout), Silk Roads (swift), Spinner's Hub (hybrid) |
+| Bug | Canopy Swarm | Tiers | Hunt | Swarm | Roots (sprout), Branches (swift), Swarm Heights (striker) |
+| Rock | The Canyon Run | Spine | Migration | Rockfall | Rim (swift), Cave Shortcuts (bulwark), Mesa End (striker) |
+| Rock | Mesa Steps | Archipelago | Hunt | Crumble | Low Mesa (sprout), Arch Row (striker), High Mesa (elder) |
+| Rock | The Fossil Dig | Lattice | Den | Dig sites | Topsoil (sprout), Strata (bulwark), Bedrock (elder) |
+| Ghost | The Lantern Moor | Spiral | Beacons | Lantern paths | Outer Moor (sprout), Lantern Walk (sage), The Heart (elder) |
+| Ghost | Manor of Doors | Lattice | Hunt | Doors | Foyer (sprout), Gallery (hybrid), Attic (elder) |
+| Ghost | Seance Isles | Archipelago | Census | Seance | Graves (sprout), Circle (sage), Mist (swift) |
+| Dragon | Roost Peaks | Tiers | Gauntlet | Updrafts | Foothills (sprout), Scale Ridge (striker), The Roost (elder) |
+| Dragon | Graveyard of Wyrms | Ring | Hunt | Ribs | Spine Road (bulwark), Rib Arch (striker), The Skull (elder) |
+| Dragon | The Hoard Vault | Lattice | Survey | Greed vault | Antechamber (sprout), Vault (hybrid), Throne (elder) |
+| Dark | The Shadow Market | Lattice | Survey | Lights out | Lit Lanes (sprout), Back Alleys (hybrid), The Dark Stall (lone) |
+| Dark | Nightfall Spire | Tiers | Gauntlet | Nightfall | Dusk (sprout), Gloaming (sage), Midnight (elder) |
+| Dark | Smugglers' Coves | Archipelago | Hunt | Signals | Harbour (sprout), Coves (hybrid), Black Tide (swift) |
+| Steel | The Foundry Works | Lattice | Beacons | Conveyors | Loading (sprout), Assembly (bulwark), Furnace Hall (striker) |
+| Steel | Citadel Siege | Crown | Gauntlet | Siege gates | Outer Ward (sprout), Inner Ward (bulwark), The Keep (elder) |
+| Steel | Scrapyard Sea | Archipelago | Hunt | Crane | Scrap Shore (sprout), Crane Row (swift), Wreck Heap (hybrid) |
+| Fairy | The Moonlit Ring | Ring | Census | Fairy rings | Meadow (sprout), Glen (sage), The Court (elder) |
+| Fairy | Cloud Court | Tiers | Gauntlet | Rainbow stairs | Terrace (sprout), Gallery (hybrid), Throne Room (elder) |
+| Fairy | The Storybook Wood | Spine | Hunt | Riddles | Once Upon (sprout), The Twist (hybrid), Happily (elder) |
+
+| Contract | Prize | Goal |
+|---|---|---|
+| Hunt | Quarry | Read the tracks, then find the Quarry |
+| Census | Paragon | Catch or beat different species of one habitat |
+| Beacons | Warden | Beat each beacon's guardian, then the Warden |
+| Migration | Herd leader | Cut off a travelling herd before it leaves |
+| Gauntlet | Champion | The Champion waits; the clock is short |
+| Survey | Quarry | Stand at every landmark to chart the map |
+| Den | Den heir | Find the hidden den and beat its guardian |
+
+| Twist | Rule | | Rumor | What it is |
+|---|---|---|---|---|
+| Moonless | Wilds show only as sparkles until you are close | | Crystal | A wild sealed in crystal. Beat its guard to free it |
+| Stampede | Wilds never stand in one place for long | | Distortion ring | Step in, and three rarer wilds gather |
+| Fog of War | No distances and no far beams | | Wanderer | It never stays long. Catch it before it goes |
+| Echoes | A beaten wild returns once elsewhere, stronger | | Shrine | Wait a minute in quiet, and learn where to look |
+| Rising front | The element sweeps one region after another | | Lost cub | A lone young wild. Fight it and it runs |
+| Wild weather | Storms bring rarer wilds and poor sight | | Hidden isle | A bridge that shows itself later on |
+| Longest day | Twice the time, half the wilds, each rarer | | Watchtower | From the top, every sparkle shows for a minute |
+| Glass bridges | A bridge breaks behind you, and mends in time | | Glyph trail | Three glyphs on three isles open a fourth |
+| Mirror | Every direction you are told is the wrong way round | | Elder guardian | Something old and strong keeps a landmark |
+| Silent run | Clues are written on signs, not told to you | | Weather vane | Turn the storm on one region or another |
+
+The prize has a catch of its own; catching or beating it lights the star. One bonus catch can be earned in a run, whatever is found; a second find
+that would pay one shows every rare wild for a minute instead.
+
+#### The chart, the dials and the party plan
+
+Setting a Charter in a star unrolls its **chart** (`atlas/SurveyCard`, mockup `docs/concepts/atlas-screens-concepts.html`, Map B): the isles, regions and habitats, the contract, the
+twist and what the run takes. The first rumor is told; one Surveyor's Ink reads each of the others. A hidden isle is on the chart only once its rumor
+is read, and the prize's species and place are never in the message.
+
+Three **dials** are set on the chart and last as far as the portal. The middle changes nothing, and each way takes for what it gives:
+
+| Dial | One way | The other |
+|---|---|---|
+| Wilds | Wide: a fifth more wilds, 40 in 100 of the habitat | Narrow: a quarter fewer, 90 in 100 |
+| Reach | More isles: five or so more, and an 18 minute clock | More time: a clock is 1.4 times as long, on about 28 isles |
+| Stakes | Gentle: half a rarity tier less, scares less, more patient, a lower floor for the prize | High: one tier more, scares one more, a 12 minute clock |
+
+The **party plan** (`atlas/PartyPlan`) has six places: Lead (swift), Wall (bulwark), Hitter (striker), Caster (sage), Wildcard (hybrid) and Ace (elder). A
+player picks a type and a habitat for each; it names the maps and the region that have it, and carried Charters that fit get a gold mark.
+
+#### Threat model: the Director, the chart and the plan
+- **Inputs:** where the owner stands, balls and battles; from the page: a Charter's id and revision, a star, three dials, a seat, type and habitat.
+- **Client sends:** choices only. What a run is comes from the Charter's id on the server; anything that is not a place of a dial is its middle.
+- **Exploits considered → mitigation**
+  - Rolling the map again by rerolling modifiers → the map comes from the id, which never changes.
+  - Dials that only give → each costs something (tested), none touches how many may be caught, and a clock is only made shorter by stakes.
+  - Farming rumors for catches → they share one bonus catch a run. Contracts, rumors, twists and mechanics pay in catches, rarity, sight or
+    time; none gives an item or currency.
+  - Crossing a gate without opening it → no elytra, riding, ender pearls, chorus fruit, tridents, wind charges, buckets or Poke Rods in the
+    atlas worlds (creative excepted). Falling returns the player to the camp.
+  - Being locked in or out → whatever opens a gate is on open ground, moving bridges never cut an isle off, and the void leads back to camp.
+  - Standing on a pad during a battle, or for someone else → pads answer the owner only, and not while they battle.
+  - Ink taken twice or for nothing → the store burns the vouchers and counts the rumor in one step; a repeated request or an old revision pays nothing,
+    and it is refused when everything is read. The items shrink only after that, on the same tick.
+  - Reading what was not paid for → unread rumors are a count in the message, and the hidden isle is left out of the map (tested).
+  - The same map's regions seen without paying → by design: a map is the same on every copy, so hiding it would only make players look it up.
+  - Page spam → every request has a rate limit and must come from beside the player's own open Atlas.
+  - A mass of blocks from many expeditions → one is raised at a time, a few thousand blocks a tick.
+  - The plan as a store of junk → six rows a player, and only real types and habitats are written.
+- **Accepted risks:** a player can read their Charter's twist and contract before using it, and sell the ones they do not want; that is the trade the
+  design wants. A restart ends a run and the Charter is not repaid.
 
 ### The wild Pokemon
 
 Arriving on an expedition starts a run (`atlas/ExpeditionWilds`). The Charter's wild count of Pokemon of its type are set on the islands,
-one on each before any island has two, none at the camp. They are drawn from the species that spawn in the wild (no Legendary, Mythical,
-Ultra Beast or Paradox), common 60, uncommon 28, rare 10, ultra-rare 2, a species at most three times, each at a level from 50 to 100. The
+one spread by how crowded the plan makes each region, none at the camp. They are drawn from the species that spawn in the wild (no Legendary,
+Mythical, Ultra Beast or Paradox), mostly of the region's habitat, a species at most three times, each at a level from 50 to 100. The
 places are the walkable open ground the type's generator finds (`data/ascensionlib/atlas/<type>_spots.json`). The Charter's rarity is
 their profile tier (two half tiers to a tier; a half left over is a coin toss for each). They stay until caught or knocked out, are put
 back if they wander more than 20 blocks, and go when their owner takes the way home. `admin charter visit grass` hunts as a Charter with
@@ -114,9 +258,9 @@ no modifiers: 20 wild, 5 catches, ordinary rarity.
 - **Accepted risks:** a restart or crash ends every run; the Charter is already used, and the player is not repaid. Another player on the
   islands could knock a wild out.
 
-#### The hunt: tracks and a Quarry
+#### The Hunt contract: tracks and a Quarry
 
-A Grass run has one Quarry. Three tracks stand on three different islands (never the camp's or the Quarry's, at each island's landmark place); the
+A Hunt has one Quarry. Three tracks stand on three different islands (never the camp's or the Quarry's, at each island's landmark place); the
 owner reads one by standing next to it, in any order. The clues come in reading order: how its name starts and how long it is, which way it lies and
 about how far, and the island it waits on. The third also sets the Quarry down (until then it is not in the world). Gold beams mark unread tracks
 and a red one the Quarry, glowing once out; all of it is sent to the owner alone. Wilds that rate Epic or better sparkle in their rarity colour for

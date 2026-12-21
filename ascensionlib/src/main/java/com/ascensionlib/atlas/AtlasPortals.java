@@ -174,10 +174,12 @@ public final class AtlasPortals {
     }
 
     /** Raises the portal for a Charter the store has just marked used. */
-    static void raise(ServerPlayer player, ServerLevel level, StationSites.Site site, Spot spot, UUID charterId, String type, String starId) {
+    static void raise(ServerPlayer player, ServerLevel level, StationSites.Site site, Spot spot, UUID charterId, String type, String starId,
+                      AtlasDirector.Dials dials) {
         var server = player.getServer();
         var standing = new Standing(player.getUUID(), player.getGameProfile().getName(), charterId, type, starId, level.dimension(), spot,
                 site.key(), server.getTickCount() + OPEN_TICKS);
+        standing.dials = dials;
         standing.raisedAt = server.getTickCount();
         PORTALS.put(standing.owner, standing);
         try {
@@ -326,7 +328,7 @@ public final class AtlasPortals {
                     () -> store.chartAtlasStar(chart, standing.owner, standing.starId, standing.type), standing.starId);
         });
         String way = AtlasIsland.DESIGNED.containsKey(standing.type) ? "The gold gate behind you leads home." : "Walk into the gold gate to go home.";
-        player.displayClientMessage(Component.literal((there.expedition() ? "Hunt the Quarry to chart this star. " : "A new star is charted. ") + way)
+        player.displayClientMessage(Component.literal((there.expedition() ? "" : "A new star is charted. ") + way)
                 .withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} stepped through to island {} (star {}, charter {})", standing.ownerName, island.slot(), standing.starId, standing.charterId);
     }

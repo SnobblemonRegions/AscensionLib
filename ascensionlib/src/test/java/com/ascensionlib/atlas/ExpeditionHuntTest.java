@@ -112,15 +112,26 @@ class ExpeditionHuntTest {
         assertEquals(4, turns.played(battle, 3), "the battle's own count does not lose the misses");
     }
 
-    @Test void theThreeCluesNameTheLettersTheWayAndTheIsland() {
-        var trail = new ExpeditionHunt.Trail(java.util.List.of(), "the Hollow Log", new ExpeditionHunt.Spot(100, 2, -100));
-        assertEquals("Its name begins with G and is 6 letters long.", ExpeditionHunt.clue(0, "Gligar", trail));
-        assertEquals("It waits far to the north-east, about 140 blocks from camp.", ExpeditionHunt.clue(1, "Gligar", trail));
-        assertEquals("It waits on the Hollow Log.", ExpeditionHunt.clue(2, "Gligar", trail));
-        assertEquals("north", ExpeditionHunt.compass(0, -50));
-        assertEquals("east", ExpeditionHunt.compass(50, 0));
-        assertEquals("south-west", ExpeditionHunt.compass(-30, 30));
-        assertEquals("north-west", ExpeditionHunt.compass(-40, -45));
+    @Test void theCompassReadsNorthUpTheMap() {
+        assertEquals("north", ExpeditionHunt.compass(0, -100));
+        assertEquals("north-east", ExpeditionHunt.compass(100, -100));
+        assertEquals("west", ExpeditionHunt.compass(-100, 5));
+        assertEquals("south", ExpeditionHunt.compass(0, 100));
+    }
+
+    @Test void oneMoreCatchIsOneMoreAndARestStartsAWildsPatienceAgain() {
+        var catches = new ExpeditionHunt.Catches(1);
+        var ball = UUID.randomUUID();
+        assertTrue(catches.reserve(ball) && catches.commit(ball) && catches.spent());
+        catches.more();
+        assertFalse(catches.spent());
+        var turns = new ExpeditionHunt.Turns();
+        var battle = UUID.randomUUID();
+        assertEquals(4, turns.played(battle, 5));
+        turns.miss();
+        turns.clear();
+        assertEquals(0, turns.played(battle, 5));
+        assertEquals(2, turns.played(battle, 7));
     }
 
     @Test void everyIslandHasAName() {
@@ -137,8 +148,8 @@ class ExpeditionHuntTest {
     }
 
     @Test void theGemOverTheQuarryHasTheColourOfItsFloor() {
-        var rare = ExpeditionWilds.gemColour(com.cobbleascend.domain.Rarity.RARE);
-        var epic = ExpeditionWilds.gemColour(com.cobbleascend.domain.Rarity.EPIC);
+        var rare = ExpeditionMarks.gemColour(com.cobbleascend.domain.Rarity.RARE);
+        var epic = ExpeditionMarks.gemColour(com.cobbleascend.domain.Rarity.EPIC);
         org.junit.jupiter.api.Assertions.assertTrue(rare.z > rare.x, "Rare is blue");
         org.junit.jupiter.api.Assertions.assertTrue(epic.x > 0.5f && epic.z > 0.9f, "Epic is purple");
         org.junit.jupiter.api.Assertions.assertNotEquals(rare, epic);

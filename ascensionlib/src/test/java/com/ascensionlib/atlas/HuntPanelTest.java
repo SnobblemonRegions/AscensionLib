@@ -4,56 +4,48 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.ascensionlib.atlas.HuntPanel.Outcome;
+import com.ascensionlib.atlas.HuntPanel.Row;
+import com.cobbleascend.domain.Rarity;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class HuntPanelTest {
-    private static HuntPanel.Facts facts(List<String> clues, String island, HuntPanel.Outcome outcome, boolean charts) {
-        return new HuntPanel.Facts("a2", "grass", "Sceptile", "rare", clues, 3, island, 40, "north-east", null, 1, 5, 0, outcome, charts);
+    private static final List<Row> ROWS = List.of(new Row("Track 1", "clue one", "done"), new Row("Track 2 \u00b7 the Gorge", "40 m north-east", "next"), new Row("Track 3", "Unread", "todo"));
+
+    private static HuntPanel.Facts facts(String star, List<String> letters, List<Row> rows, Outcome outcome) {
+        return new HuntPanel.Facts(star, "The Canopy Crown", "grass", "Quarry", letters, Rarity.RARE, 100, null, rows, "Mirror", 1, 6, 0, outcome, star != null);
     }
 
-    @Test void noHuntIsAnEmptyPanel() {
-        assertFalse(HuntPanel.json(null).get("on").getAsBoolean());
-    }
+    @Test void noRunIsAnEmptyPanel() { assertFalse(HuntPanel.json(null).get("on").getAsBoolean()); }
 
-    @Test void theNameIsNeverSentBeforeTheFirstClue() {
-        var before = HuntPanel.json(facts(List.of(), "the Gorge", HuntPanel.Outcome.HUNTING, true));
-        assertFalse(before.getAsJsonObject("q").has("slots"), "no letters before a track is read");
-        assertFalse(before.toString().contains("Sceptile"), "the species is never in the data");
-        assertFalse(before.toString().toLowerCase().contains("sceptile"));
-    }
-
-    @Test void theFirstClueGivesTheFirstLetterAndTheLengthAndNothingElse() {
-        var after = HuntPanel.json(facts(List.of("Its name begins with S and is 8 letters long."), "the Gorge", HuntPanel.Outcome.HUNTING, true));
-        var slots = after.getAsJsonObject("q").getAsJsonArray("slots");
-        assertEquals(8, slots.size());
+    @Test void thePrizeShowsOnlyTheLettersThatWereEarned() {
+        assertFalse(HuntPanel.json(facts("a2", null, ROWS, Outcome.HUNTING)).getAsJsonObject("q").has("slots"));
+        var slots = HuntPanel.json(facts("a2", List.of("S", "", "", ""), ROWS, Outcome.HUNTING)).getAsJsonObject("q").getAsJsonArray("slots");
+        assertEquals(4, slots.size());
         assertEquals("S", slots.get(0).getAsString());
-        for (int i = 1; i < slots.size(); i++) assertEquals("", slots.get(i).getAsString());
-        assertFalse(after.toString().toLowerCase().contains("sceptile"));
+        assertEquals("", slots.get(3).getAsString());
     }
 
-    @Test void tracksAreDoneThenOneNextThenUnread() {
-        var panel = HuntPanel.json(facts(List.of("clue one"), "the Gorge", HuntPanel.Outcome.HUNTING, true));
-        var tracks = panel.getAsJsonArray("tracks");
+    @Test void stepsKeepTheirOrderAndNeverOutgrowThePanel() {
+        var tracks = HuntPanel.json(facts("a2", null, ROWS, Outcome.HUNTING)).getAsJsonArray("tracks");
         assertEquals(3, tracks.size());
         assertEquals("done", tracks.get(0).getAsJsonObject().get("state").getAsString());
-        assertEquals("clue one", tracks.get(0).getAsJsonObject().get("text").getAsString());
-        assertEquals("next", tracks.get(1).getAsJsonObject().get("state").getAsString());
-        assertEquals("Track 2 \u00b7 the Gorge", tracks.get(1).getAsJsonObject().get("title").getAsString());
         assertEquals("40 m north-east", tracks.get(1).getAsJsonObject().get("text").getAsString());
         assertEquals("todo", tracks.get(2).getAsJsonObject().get("state").getAsString());
+        var many = java.util.Collections.nCopies(9, ROWS.get(0));
+        assertEquals(HuntPanel.ROWS, HuntPanel.json(facts("a2", null, many, Outcome.HUNTING)).getAsJsonArray("tracks").size());
     }
 
     @Test void theStarLineFollowsTheOutcome() {
-        assertEquals("dark", HuntPanel.json(facts(List.of(), "x", HuntPanel.Outcome.HUNTING, true)).get("star").getAsString());
-        var lit = HuntPanel.json(facts(List.of("a", "b", "c"), null, HuntPanel.Outcome.CAUGHT, true));
+        assertEquals("Dark until the Quarry falls", HuntPanel.json(facts("a2", null, ROWS, Outcome.HUNTING)).get("starText").getAsString());
+        var lit = HuntPanel.json(facts("a2", null, ROWS, Outcome.CAUGHT));
         assertEquals("lit", lit.get("star").getAsString());
         assertEquals("Star charted", lit.get("starText").getAsString());
-        assertEquals("Hunt complete", HuntPanel.json(facts(List.of("a", "b", "c"), null, HuntPanel.Outcome.BEATEN, false)).get("starText").getAsString());
-        var lost = HuntPanel.json(facts(List.of(), "x", HuntPanel.Outcome.LOST, true));
+        assertEquals("Contract complete", HuntPanel.json(facts(null, null, ROWS, Outcome.BEATEN)).get("starText").getAsString());
+        var lost = HuntPanel.json(facts("a2", null, ROWS, Outcome.LOST));
         assertEquals("lost", lost.get("star").getAsString());
         assertTrue(lost.get("starText").getAsString().contains("stays dark"));
-        assertFalse(lost.getAsJsonArray("tracks").get(0).getAsJsonObject().get("state").getAsString().equals("next"), "nothing to walk to once it is lost");
     }
 
     @Test void distancesAreToTheNearestFiveAndTheClockReads() {
@@ -64,11 +56,13 @@ class HuntPanelTest {
         assertEquals("0:09", HuntPanel.clock(9));
     }
 
-    @Test void theChipNamesTheStarOrAVisit() {
-        assertEquals("Star a2 \u00b7 Grass", HuntPanel.json(facts(List.of(), "x", HuntPanel.Outcome.HUNTING, true)).get("chip").getAsString());
-        var visit = new HuntPanel.Facts(null, "grass", "Sceptile", "epic", List.of(), 3, "x", 10, "north", null, 0, 5, 0, HuntPanel.Outcome.HUNTING, false);
-        var json = HuntPanel.json(visit);
-        assertEquals("Visit \u00b7 Grass", json.get("chip").getAsString());
-        assertEquals("Epic or better", json.getAsJsonObject("q").get("floor").getAsString());
+    @Test void theHeadNamesTheMapTheStarAndTheFloor() {
+        var json = HuntPanel.json(facts("a2", null, ROWS, Outcome.HUNTING));
+        assertEquals("Star a2 \u00b7 Grass", json.get("chip").getAsString());
+        assertEquals("The Canopy Crown", json.get("title").getAsString());
+        assertEquals("Quarry", json.get("noun").getAsString());
+        assertEquals("Rare or better", json.getAsJsonObject("q").get("floor").getAsString());
+        assertEquals("rare", json.getAsJsonObject("q").get("rarity").getAsString());
+        assertEquals("Visit \u00b7 Grass", HuntPanel.json(facts(null, null, ROWS, Outcome.HUNTING)).get("chip").getAsString());
     }
 }

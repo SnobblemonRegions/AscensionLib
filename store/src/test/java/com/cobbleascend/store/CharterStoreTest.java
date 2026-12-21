@@ -85,6 +85,28 @@ class CharterStoreTest {
         assertEquals(4, outstanding(store, ink), "a replay pays nothing");
     }
 
+    @Test void readingARumorTakesOneInkOnceAndLeavesTheCharterAsItWas() {
+        var store = open(Faults.NONE);
+        var id = mint(store, "grass", 2);
+        var before = store.charter(id).orElseThrow();
+        var ink = batch(store, MaterialId.SURVEYORS_INK, 3);
+        var op = UUID.randomUUID();
+        assertEquals(Kind.SURVEY_CHARTER, store.surveyCharter(op, PLAYER, id, 1, 2, Map.of(ink, 1L)).kind());
+        assertTrue(store.surveyCharter(op, PLAYER, id, 1, 2, Map.of(ink, 1L)).replayed());
+        assertEquals(1, store.charterSurveys(id));
+        assertEquals(2, outstanding(store, ink));
+        assertEquals(before.charter(), store.charter(id).orElseThrow().charter());
+        // a second request from the same screen names the old revision
+        assertEquals(CraftException.Reason.CHARTER_CHANGED, assertThrows(CraftException.class,
+                () -> store.surveyCharter(UUID.randomUUID(), PLAYER, id, 1, 1, Map.of(ink, 1L))).reason());
+        // nothing left to read takes nothing, and a reroll of the modifiers forgets nothing that was read
+        assertEquals(CraftException.Reason.CHARTER_SURVEYED, assertThrows(CraftException.class,
+                () -> store.surveyCharter(UUID.randomUUID(), PLAYER, id, 2, 0, Map.of(ink, 1L))).reason());
+        assertEquals(2, outstanding(store, ink));
+        store.rerollCharter(UUID.randomUUID(), PLAYER, id, 2, null, Map.of(ink, 1L));
+        assertEquals(1, store.charterSurveys(id));
+    }
+
     @Test void aLockedRerollCostsTwoAndKeepsThatModifier() {
         var store = open(Faults.NONE);
         var id = mint(store, "grass", 2);

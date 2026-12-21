@@ -529,6 +529,17 @@ public final class ProgressionStore implements AutoCloseable {
                         return_y REAL NOT NULL,
                         return_z REAL NOT NULL,
                         return_yaw REAL NOT NULL) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS charter_surveys(
+                        charter_id TEXT PRIMARY KEY,
+                        bought INTEGER NOT NULL CHECK(bought > 0)) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_party_plans(
+                        player_id TEXT NOT NULL,
+                        seat INTEGER NOT NULL,
+                        type TEXT NOT NULL,
+                        habitat TEXT NOT NULL,
+                        PRIMARY KEY(player_id, seat)) STRICT""");
         }
     }
 
@@ -1495,6 +1506,42 @@ public final class ProgressionStore implements AutoCloseable {
                 charterRules.corruptCost(), batches, held -> charterRules.corrupt(held, charterRandom(operationId, charterId)));
     }
 
+    /** How many of a Charter's rumors were read with ink. Kept apart from the Charter: a reroll changes its modifiers, never its map. */
+    public synchronized int charterSurveys(UUID charterId) { return read(() -> loadSurveys(charterId)); }
+
+    /**
+     * Reads one more rumor of a Charter for ink. {@code unread} is how many the caller has left to show, so ink is never taken for nothing; the
+     * revision goes up as with every paid change, so two requests from one screen cannot both pay.
+     */
+    public synchronized Outcome surveyCharter(UUID operationId, UUID playerId, UUID charterId, int revision, int unread, Map<UUID, Long> batches) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(charterId);
+        var cost = charterRules.surveyCost();
+        var material = MaterialId.fromId(cost.item());
+        var taken = payment(cost, material, batches);
+        return run(operationId, "CHARTER_SURVEY|" + playerId + "|" + charterId + "|" + revision + "|" + taken, () -> {
+            var record = changeable(charterId, revision);
+            if (unread < 1) throw new CraftException(CraftException.Reason.CHARTER_SURVEYED, "Everything on this chart is already read");
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            burnVouchers(taken, material, CurrencyItems.spec(material).name());
+            try (var add = db.prepareStatement("""
+                    INSERT INTO charter_surveys(charter_id, bought) VALUES(?, 1) ON CONFLICT(charter_id) DO UPDATE SET bought = bought + 1""")) {
+                add.setString(1, charterId.toString());
+                add.executeUpdate();
+            }
+            saveCharter(record, record.charter(), "held", null, operationId);
+            var spent = Map.of(material, (long) cost.count());
+            return new Fresh(Kind.SURVEY_CHARTER, playerId, null, null, null, spent, 0).moved(spent, Map.of(), record.charter().type());
+        });
+    }
+
+    private int loadSurveys(UUID charterId) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT bought FROM charter_surveys WHERE charter_id = ?")) {
+            statement.setString(1, charterId.toString());
+            try (var rows = statement.executeQuery()) { return rows.next() ? rows.getInt(1) : 0; }
+        }
+    }
+
     /** Marks the Charter used: whoever opens a run does this first, and only a committed result may open anything. */
     public synchronized Outcome useCharter(UUID operationId, UUID playerId, UUID charterId, int revision) {
         Objects.requireNonNull(playerId);
@@ -1685,6 +1732,37 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    /** A place in a player's party plan: the type and the habitat they want there. It is a note to themselves and is worth nothing. */
+    public record PlanSeat(String type, String habitat) {}
+
+    /** The places this player has filled in, by number. */
+    public synchronized Map<Integer, PlanSeat> partyPlan(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT seat, type, habitat FROM atlas_party_plans WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    var out = new TreeMap<Integer, PlanSeat>();
+                    while (rows.next()) out.put(rows.getInt(1), new PlanSeat(rows.getString(2), rows.getString(3)));
+                    return out;
+                }
+            }
+        });
+    }
+
+    /** Writes one place of a party plan. The caller checks that the seat, type and habitat are real ones. */
+    public synchronized void planSeat(UUID playerId, int seat, PlanSeat wanted) {
+        transaction(() -> {
+            try (var insert = db.prepareStatement("INSERT OR REPLACE INTO atlas_party_plans(player_id, seat, type, habitat) VALUES(?, ?, ?, ?)")) {
+                insert.setString(1, playerId.toString());
+                insert.setInt(2, seat);
+                insert.setString(3, wanted.type());
+                insert.setString(4, wanted.habitat());
+                insert.executeUpdate();
+            }
+            return null;
+        });
+    }
+
     private Map<String, String> loadAtlasStars(UUID playerId) throws SQLException {
         var out = new TreeMap<String, String>();
         try (var statement = db.prepareStatement("SELECT star_id, type FROM atlas_stars WHERE player_id = ?")) {
@@ -1725,10 +1803,8 @@ public final class ProgressionStore implements AutoCloseable {
                                   CharterCost cost, Map<UUID, Long> batches, java.util.function.UnaryOperator<Charter> change) {
         Objects.requireNonNull(playerId);
         Objects.requireNonNull(charterId);
-        var taken = new TreeMap<>(batches);
         var material = MaterialId.fromId(cost.item());
-        if (taken.values().stream().anyMatch(units -> units < 1) || taken.values().stream().mapToLong(Long::longValue).sum() != cost.count())
-            throw new CraftException(CraftException.Reason.INVALID_AMOUNT, "That takes " + cost.count() + " " + CurrencyItems.spec(material).name());
+        var taken = payment(cost, material, batches);
         return run(operationId, request + "|" + playerId + "|" + charterId + "|" + revision + "|" + taken, () -> {
             var record = changeable(charterId, revision);
             var next = change.apply(record.charter());
@@ -1738,6 +1814,14 @@ public final class ProgressionStore implements AutoCloseable {
             var spent = Map.of(material, (long) cost.count());
             return new Fresh(kind, playerId, null, null, null, spent, 0).moved(spent, Map.of(), next.type());
         });
+    }
+
+    /** The voucher batches offered, if they are the price and nothing else. */
+    private static TreeMap<UUID, Long> payment(CharterCost cost, MaterialId material, Map<UUID, Long> batches) {
+        var taken = new TreeMap<>(batches);
+        if (taken.values().stream().anyMatch(units -> units < 1) || taken.values().stream().mapToLong(Long::longValue).sum() != cost.count())
+            throw new CraftException(CraftException.Reason.INVALID_AMOUNT, "That takes " + cost.count() + " " + CurrencyItems.spec(material).name());
+        return taken;
     }
 
     /** The row, if it is real, still held (or only corrupted) and unchanged since it was shown. */

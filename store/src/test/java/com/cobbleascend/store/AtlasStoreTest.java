@@ -63,6 +63,18 @@ class AtlasStoreTest {
         assertEquals(Map.of("a2", "fire"), store.atlasStars(PLAYER));
     }
 
+    @Test void aPartyPlanIsThePlayersOwnAndOutlivesARestart() {
+        var store = open(Faults.NONE);
+        assertTrue(store.partyPlan(PLAYER).isEmpty());
+        store.planSeat(PLAYER, 0, new ProgressionStore.PlanSeat("grass", "swift"));
+        store.planSeat(PLAYER, 5, new ProgressionStore.PlanSeat("fire", "elder"));
+        store.planSeat(PLAYER, 0, new ProgressionStore.PlanSeat("steel", "bulwark"));
+        store.close();
+        var again = open(Faults.NONE);
+        assertEquals(Map.of(0, new ProgressionStore.PlanSeat("steel", "bulwark"), 5, new ProgressionStore.PlanSeat("fire", "elder")), again.partyPlan(PLAYER));
+        assertTrue(again.partyPlan(OTHER).isEmpty());
+    }
+
     @Test void aHuntLightsItsStarOnlyWhenItIsFinished() {
         var store = open(Faults.NONE);
         var id = mint(store, "grass", 1);

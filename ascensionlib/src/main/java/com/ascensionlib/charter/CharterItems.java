@@ -1,5 +1,6 @@
 package com.ascensionlib.charter;
 
+import com.ascensionlib.atlas.AtlasMaps;
 import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.store.ProgressionStore.CharterRecord;
@@ -41,7 +42,7 @@ public final class CharterItems {
         stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(CurrencyItems.charterModel(charter.type())));
         stack.set(DataComponents.MAX_STACK_SIZE, 1);                       // each one is its own row
         var plain = Style.EMPTY.withItalic(false);
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(capital(charter.type()) + " Charter")
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Charter: " + AtlasMaps.name(record.id(), charter.type()))
                 .withStyle(plain.withColor(TextColor.fromRgb(spec.color()))));
         var lore = CharterTooltip.charter(charter, run, rules);
         stack.set(DataComponents.LORE, new ItemLore(lore));
@@ -61,6 +62,4 @@ public final class CharterItems {
             return Optional.empty();
         }
     }
-
-    private static String capital(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
 }

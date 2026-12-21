@@ -34,7 +34,7 @@ public final class CharterRules {
     private final List<Integer> levelWeights;
     private final List<Integer> warpedLevelWeights;
     private final Map<CharterCorruption, Integer> corruptionWeights;
-    private final CharterCost reroll, lockedReroll, upgrade, corrupt;
+    private final CharterCost reroll, lockedReroll, upgrade, corrupt, survey;
 
     private CharterRules(JsonObject catalog) {
         Json.keys(catalog, Set.of("schemaVersion", "catalogVersion", "rules", "modifiers"), Set.of("status"));
@@ -64,9 +64,10 @@ public final class CharterRules {
         }
         corruptionWeights = outcomes;
         var costs = Json.object(rules.get("costs"));
-        Json.keys(costs, Set.of("reroll", "lockedReroll", "upgrade", "corrupt"), Set.of());
+        Json.keys(costs, Set.of("reroll", "lockedReroll", "upgrade", "corrupt", "survey"), Set.of());
         reroll = cost(costs, "reroll");
         lockedReroll = cost(costs, "lockedReroll");
+        survey = cost(costs, "survey");
         upgrade = cost(costs, "upgrade");
         corrupt = cost(costs, "corrupt");
         var map = new LinkedHashMap<String, Modifier>();
@@ -171,6 +172,8 @@ public final class CharterRules {
     public CharterCost rerollCost(Integer locked) { return locked == null ? reroll : lockedReroll; }
     public CharterCost upgradeCost() { return upgrade; }
     public CharterCost corruptCost() { return corrupt; }
+    /** What reading one more of a Charter's rumors takes. */
+    public CharterCost surveyCost() { return survey; }
 
     /** What the run this Charter opens holds and forbids. */
     public CharterRun run(Charter charter) {

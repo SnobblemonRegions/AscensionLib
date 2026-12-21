@@ -2,11 +2,16 @@ package com.ascensionlib.atlas;
 
 import com.ascensionlib.AscensionApi;
 import com.cobbleascend.domain.Rules;
+import com.cobblemon.mod.common.api.events.CobblemonEvents;
+import com.cobblemon.mod.common.api.events.pokemon.RidePokemonEvent;
 import com.cobblemon.mod.common.item.PokeBallItem;
 import com.cobblemon.mod.common.item.interactive.PokerodItem;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.entity.event.v1.EntityElytraEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -23,23 +28,26 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.ChorusFruitItem;
 import net.minecraft.world.item.DiggerItem;
+import net.minecraft.world.item.EnderpearlItem;
 import net.minecraft.world.item.FireChargeItem;
 import net.minecraft.world.item.FlintAndSteelItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.WindChargeItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 
 /**
- * The atlas worlds and their islands. A Charter of a designed type ({@link #DESIGNED}) leads to an expedition of fifteen islands under the
- * type's own biome and sky, laid out afresh for each Charter ({@link AtlasExpedition}, {@code tools/atlas_grass.py}, {@code atlas_fire.py},
- * {@code atlas_water.py}, {@code atlas_electric.py}, {@code atlas_ice.py}, {@code atlas_ghost.py}, {@code atlas_dragon.py}, {@code atlas_fairy.py}, {@code atlas_rock.py}, {@code atlas_poison.py}, {@code atlas_steel.py}). The other types still lead to one plain test island. An expedition has the Charter's wild Pokemon, catch limit and rarity ({@link ExpeditionWilds});
- * the rest of a run (its other limits, boss and rewards) is not built. Each player has
- * their own ground for each type, a long way from the next, in void worlds with one fixed time of day each. Nothing on an island can be
- * broken or built.
+ * The atlas worlds and the ground in them. Every type's Charter leads to an expedition under the type's own biome and sky ({@link #DESIGNED}),
+ * laid out for that Charter by {@link AtlasDirector}, raised by {@link AtlasExpedition} and played by {@link ExpeditionRun}. Each player has their
+ * own ground for each type, a long way from the next, in void worlds with one fixed time of day each. Nothing on an island can be broken or built.
  */
 public final class AtlasIsland {
 
@@ -65,11 +73,22 @@ public final class AtlasIsland {
             Map.entry("fairy", Sky.DAY),
             Map.entry("rock", Sky.DAY),
             Map.entry("poison", Sky.DUSK),
-            Map.entry("steel", Sky.NIGHT));
+            Map.entry("steel", Sky.NIGHT),
+            Map.entry("normal", Sky.DAY),
+            Map.entry("fighting", Sky.DUSK),
+            Map.entry("ground", Sky.DAY),
+            Map.entry("flying", Sky.DAY),
+            Map.entry("psychic", Sky.NIGHT),
+            Map.entry("dark", Sky.NIGHT),
+            Map.entry("bug", Sky.DUSK));
     static final int SPACING = 1024, FLOOR = 64;
     private static final int RADIUS = 13;
     /** Below this a player has fallen off. */
     static final int LOST = 10;
+
+    /** What does nothing in the hand here: it would take from the ground, fish up Pokemon no Charter counts, or carry its holder over a gate. */
+    private static final List<Class<? extends Item>> BARRED = List.of(BucketItem.class, PokerodItem.class, EnderpearlItem.class, ChorusFruitItem.class,
+            TridentItem.class, WindChargeItem.class);
 
     private AtlasIsland() {}
 
@@ -114,13 +133,20 @@ public final class AtlasIsland {
         // lava, magma and drops are scenery: nothing on an island costs a player what they carry
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer && isAtlas(entity.level())
                 && (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_FALL))));
+        // the ways across are the maps' own: nobody flies over a gate on wings or on a Pokemon's back
+        EntityElytraEvents.ALLOW.register(entity -> !isAtlas(entity.level()) || entity instanceof Player player && player.isCreative());
+        CobblemonEvents.RIDE_EVENT_PRE.subscribe((Consumer<RidePokemonEvent.Pre>) event -> {
+            if (!isAtlas(event.getPlayer().level()) || event.getPlayer().isCreative()) return;
+            event.cancel();
+            event.getPlayer().displayClientMessage(Component.literal("Pokemon will not be ridden here. The way is on foot."), true);
+        });
         // a bucket takes and pours water and lava without using it on a block; a Poke Rod would fish up Pokemon no Charter counts; and a ball
         // thrown with no catch left would only be wasted
         UseItemCallback.EVENT.register((player, world, hand) -> {
             var stack = player.getItemInHand(hand);
             if (!isAtlas(world)) return InteractionResultHolder.pass(stack);
             var refusal = stack.getItem() instanceof PokeBallItem && player instanceof ServerPlayer thrower ? ExpeditionWilds.refusal(thrower) : null;
-            boolean barred = !player.isCreative() && (stack.getItem() instanceof BucketItem || stack.getItem() instanceof PokerodItem);
+            boolean barred = !player.isCreative() && BARRED.stream().anyMatch(kind -> kind.isInstance(stack.getItem()));
             if (refusal == null && !barred) return InteractionResultHolder.pass(stack);
             if (player instanceof ServerPlayer serverPlayer) {
                 serverPlayer.containerMenu.sendAllDataToRemote();
@@ -146,6 +172,11 @@ public final class AtlasIsland {
 
     /** An operator's look at a type's island, without a Charter; its way home leads back to where they stood. */
     public static boolean visit(ServerPlayer player, String type) {
+        long seed = player.getRandom().nextLong();
+        return visit(player, type, DESIGNED.containsKey(type) ? AtlasDirector.plan(seed, type) : null);
+    }
+
+    static boolean visit(ServerPlayer player, String type, AtlasDirector.Plan plan) {
         var store = AscensionApi.store().orElse(null);
         if (store == null) return false;
         if (isAtlas(player.level())) home(player);                    // the ground may be about to be rebuilt under them
@@ -153,7 +184,7 @@ public final class AtlasIsland {
                 player.getX(), player.getY(), player.getZ(), player.getYRot());
         var island = Island.of(mine.slot(), type);
         if (!island.expedition()) return arrive(player, island);
-        AtlasExpedition.prepare(island, AtlasDirector.plan(player.getRandom().nextLong(), type), player.getUUID());
+        AtlasExpedition.prepare(island, plan, player.getUUID());
         player.displayClientMessage(Component.literal("The islands are forming. You will be taken there."), true);
         return true;
     }

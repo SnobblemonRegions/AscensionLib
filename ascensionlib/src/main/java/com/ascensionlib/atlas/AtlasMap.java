@@ -60,7 +60,7 @@ record AtlasMap(String type, String name, Shape shape, Contract contract, Mechan
     /** What a run is about. Each ends in one prize Pokemon, the {@code prize}, and catching or beating it charts the star. */
     enum Contract {
         HUNT("Hunt", "Quarry", "Read the tracks, then find the Quarry"),
-        CENSUS("Census", "Rarity", "Catch or beat different species of one habitat"),
+        CENSUS("Census", "Paragon", "Catch or beat different species of one habitat"),
         BEACONS("Beacons", "Warden", "Beat each beacon's guardian, then the Warden"),
         MIGRATION("Migration", "Herd leader", "Cut off a travelling herd before it leaves"),
         GAUNTLET("Gauntlet", "Champion", "The Champion waits; the clock is short"),

@@ -4,6 +4,8 @@ import com.ascensionlib.atlas.AtlasMap.Contract;
 import com.ascensionlib.atlas.AtlasMap.Mechanic;
 import com.ascensionlib.atlas.AtlasMap.Rumor;
 import com.ascensionlib.atlas.AtlasMap.Twist;
+import com.cobbleascend.domain.Rarity;
+import com.cobbleascend.domain.v1.CharterRun;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -40,6 +42,57 @@ final class AtlasDirector {
         boolean has(Mechanic mechanic) { return map.mechanic() == mechanic; }
     }
 
+    /** The clock a Gauntlet, high stakes and a map of many isles put on a run, in minutes. */
+    static final int GAUNTLET_CLOCK = 12, MANY_ISLES_CLOCK = 18;
+    private static final int FEWEST_WILDS = 8, MOST_WILDS = 60, MOST_HALVES = 20;
+
+    /**
+     * The Charter's terms as this plan plays them: its contract, its twist and the dials each take something for what they give. How many may be
+     * caught is never touched here.
+     */
+    static CharterRun terms(CharterRun base, Plan plan) {
+        double wilds = base.wilds(), clock = base.minuteLimit();
+        int halves = base.rarityHalves(), scares = base.wildsPerKnockout(), patience = base.fleeAfterTurns();
+        if (plan.contract() == Contract.GAUNTLET) {
+            wilds *= 0.5;
+            halves += 2;
+            clock = shorter(clock, GAUNTLET_CLOCK);
+        }
+        if (plan.has(Twist.LONGEST_DAY)) {
+            wilds *= 0.5;
+            halves += 2;
+            clock *= 2;
+        }
+        wilds *= plan.dials().pool() > 0 ? 0.75 : plan.dials().pool() < 0 ? 1.2 : 1;
+        if (plan.dials().reach() > 0) clock *= 1.4;
+        if (plan.dials().reach() < 0) clock = shorter(clock, MANY_ISLES_CLOCK);
+        if (plan.dials().stakes() > 0) {
+            halves += 2;
+            scares++;
+            clock = shorter(clock, GAUNTLET_CLOCK);
+        }
+        if (plan.dials().stakes() < 0) {
+            halves--;
+            scares = Math.max(0, scares - 1);
+            if (patience > 0) patience += 2;
+        }
+        return new CharterRun(clamp((int) Math.round(wilds), FEWEST_WILDS, MOST_WILDS), base.catches(), clamp(halves, 1, MOST_HALVES), base.bossPercent(),
+                base.scoutCost(), base.scoutLimit(), scares, patience, base.ballLimit(), (int) Math.round(clock), base.evened(), base.unique());
+    }
+
+    private static double shorter(double clock, int limit) { return clock == 0 ? limit : Math.min(clock, limit); }
+
+    private static int clamp(int value, int least, int most) { return Math.max(least, Math.min(most, value)); }
+
+    /** The rarity the prize is never below: Rare on a tier I Charter, Epic on a higher one, and one lower for gentle stakes. */
+    static Rarity prizeFloor(int charterTier, Dials dials) {
+        var floor = ExpeditionHunt.quarryFloor(charterTier);
+        return dials.stakes() < 0 ? Rarity.values()[floor.ordinal() - 1] : floor;
+    }
+
+    /** How many wilds in a hundred are drawn from their region's habitat. */
+    static int habitatShare(Dials dials) { return dials.pool() > 0 ? 90 : dials.pool() < 0 ? 40 : 70; }
+
     // each part has a stream of its own, so a change to how one is rolled does not change the others on Charters players already hold
     private static Random stream(long seed, int part) { return new Random(seed * 0x9E3779B97F4A7C15L + part * 0x632BE59BD9B4E019L); }
 
@@ -54,10 +107,12 @@ final class AtlasDirector {
     static Plan plan(long seed, String type, Dials dials) { return plan(seed, map(seed, type), contract(seed, map(seed, type)), null, dials); }
 
     /** A plan with parts of it chosen: null leaves one to the seed. For the test command as well. */
-    static Plan plan(long seed, AtlasMap map, Contract contract, Twist twist, Dials dials) {
+    static Plan plan(long seed, AtlasMap map, Contract contract, Twist twist, Dials dials) { return plan(seed, map, contract, twist, null, dials); }
+
+    static Plan plan(long seed, AtlasMap map, Contract contract, Twist twist, List<Rumor> found, Dials dials) {
         var asked = contract == null ? contract(seed, map) : contract;
         var turn = twist == null ? twist(seed, map, asked) : twist;
-        var rumors = rumors(seed, map, asked, turn);
+        var rumors = found == null ? rumors(seed, map, asked, turn) : List.copyOf(found);
         return new Plan(seed, map, asked, rumors, turn, dials, ExpeditionLayout.of(seed, map, rumors, dials));
     }
 

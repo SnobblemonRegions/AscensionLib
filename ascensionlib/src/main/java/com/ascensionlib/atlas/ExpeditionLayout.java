@@ -67,7 +67,21 @@ record ExpeditionLayout(List<Placed> islands, List<Bridge> bridges, List<Secret>
             Map.entry("poison", new Roster("venom_spire", List.of("toxic_pools", "spore_forest", "mangrove_bog", "spider_den", "alchemy_lab", "gas_vents",
                     "giant_cauldron", "herb_garden", "boardwalk", "frog_pond", "trash_heap", "sludge_falls", "swamp_hut"))),
             Map.entry("steel", new Roster("citadel", List.of("gear_works", "foundry", "rail_yard", "radar_station", "crane_dock", "turbine_field",
-                    "bunker", "pipe_maze", "solar_field", "searchlight_tower", "robot_yard", "suspension_span", "boiler_room"))));
+                    "bunker", "pipe_maze", "solar_field", "searchlight_tower", "robot_yard", "suspension_span", "boiler_room"))),
+            Map.entry("normal", new Roster("grand_market", List.of("ranch", "windmill", "wheat_fields", "village_green", "covered_bridge", "barn", "picnic_hill",
+                    "schoolhouse", "clock_square", "sunflower_rows", "duck_pond", "campground", "signpost_hill"))),
+            Map.entry("fighting", new Roster("grand_dojo", List.of("sparring_ring", "training_posts", "waterfall_shrine", "banner_court", "stone_lanterns", "boulder_yard", "bamboo_court",
+                    "tatami_hall", "gong_tower", "log_run", "meditation_garden", "champions_statue", "rope_bridges"))),
+            Map.entry("ground", new Roster("sand_palace", List.of("oasis", "clay_pits", "termite_mounds", "cactus_garden", "dig_camp", "buried_temple", "dry_riverbed",
+                    "sandstone_arch", "mud_village", "bone_field", "painted_hills", "drill_site", "hoodoo_grove"))),
+            Map.entry("flying", new Roster("cloud_temple", List.of("kite_field", "windsock_hill", "balloon_dock", "feather_nest", "bird_houses", "cloud_bank", "airship",
+                    "wind_chimes", "sky_lighthouse", "pinwheel_meadow", "perch_spires", "glider_ramp", "weather_station"))),
+            Map.entry("psychic", new Roster("mind_spire", List.of("mirror_pool", "floating_cubes", "hypno_spiral", "crystal_ball", "chess_garden", "hourglass", "star_dial",
+                    "levitating_stones", "impossible_stairs", "eye_gate", "prism_hall", "telescope_hill", "moon_arch"))),
+            Map.entry("bug", new Roster("queens_hive", List.of("honeycomb_wall", "web_gallery", "giant_flowers", "ant_hill", "fallen_trunk", "cocoon_grove", "leaf_bridge",
+                    "mushroom_logs", "beetle_statue", "dewdrop_meadow", "silk_looms", "butterfly_house", "bramble_maze"))),
+            Map.entry("dark", new Roster("midnight_keep", List.of("shadow_market", "broken_moon", "crow_roost", "thorn_gate", "black_lake", "alley_ruins", "obelisk_row",
+                    "masked_statues", "lamp_street", "smugglers_cove", "velvet_theatre", "eclipse_altar", "sunken_cells"))));
 
     /** The roster of a type that has an expedition. */
     static Roster roster(String type) {
@@ -180,6 +194,9 @@ record ExpeditionLayout(List<Placed> islands, List<Bridge> bridges, List<Secret>
             case TIERS -> tiers(random, size, descends(map.mechanic()) ? -TIER : TIER);
             case SPLIT -> split(random, size, map.mechanic() == Mechanic.MIRRORED);
         };
+        // a drawn shape has no size to turn up, so more isles means side isles off its road
+        boolean drawn = map.shape() == AtlasMap.Shape.SPIRAL || map.shape() == AtlasMap.Shape.RING || map.shape() == AtlasMap.Shape.CROWN;
+        if (drawn && dials.reach() < 0) branches(draft, random, draft.cells.size() + MORE - ISLES);
         if (map.shape() != AtlasMap.Shape.TIERS) hills(draft, random);
         return furnish(draft, map, rumors, random);
     }
@@ -336,17 +353,21 @@ record ExpeditionLayout(List<Placed> islands, List<Bridge> bridges, List<Secret>
         d.road(path);
         for (int i = 0; i < path.size(); i++) d.region.put(path.get(i), i * 3 / path.size());
         d.finale = path.get(path.size() - 1);
-        // branches: one or two isles long, off the road and never back onto it
-        for (int tries = 0; tries < 400 && d.cells.size() < size; tries++) {
-            var from = List.copyOf(d.cells).get(1 + random.nextInt(d.cells.size() - 1));
-            if (from.equals(d.finale)) continue;
+        branches(d, random, size);
+        return d;
+    }
+
+    /** Grows side isles, one or two long, off the road and never back onto it, until there are {@code until}. */
+    private static void branches(Draft d, Random random, int until) {
+        for (int tries = 0; tries < 400 && d.cells.size() < until; tries++) {
+            var from = List.copyOf(d.cells).get(random.nextInt(d.cells.size()));
+            if (from.equals(d.finale) || from.equals(HOME)) continue;
             var open = from.neighbours().stream().filter(c -> !d.cells.contains(c)).toList();
             if (open.isEmpty()) continue;
             var to = open.get(random.nextInt(open.size()));
             d.link(from, to);
             d.region.put(to, d.region.get(from));
         }
-        return d;
     }
 
     private static Draft tiers(Random random, int size, int step) {

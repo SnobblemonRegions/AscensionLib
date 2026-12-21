@@ -54,7 +54,9 @@ public final class CraftException extends IllegalArgumentException {
         /** Charting Atlas: there is no portal of theirs to step through or close. */
         ATLAS_NO_PORTAL,
         /** Charters: the Charter changed since it was shown. */
-        CHARTER_CHANGED
+        CHARTER_CHANGED,
+        /** Every rumor on the Charter is already read. */
+        CHARTER_SURVEYED
     }
 
     private final Reason reason;

@@ -17,8 +17,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.commands.CommandSourceStack;
@@ -117,29 +115,14 @@ public final class CharterCommands {
             var store = service().store();
             var record = store.charter(id.get()).orElse(null);
             if (record == null) return fail(source, "This Charter is not real.");
-            var material = MaterialId.fromId(cost.item());
-            var stacks = new ArrayList<ItemStack>();
-            var batches = new LinkedHashMap<UUID, Long>();
-            var units = new ArrayList<Integer>();
-            int needed = cost.count();
-            var inventory = player.getInventory();
-            for (int slot = 0; slot < inventory.items.size() && needed > 0; slot++) {
-                var stack = inventory.items.get(slot);
-                var parsed = WalletItems.parse(stack);
-                if (parsed.isEmpty() || parsed.get().batch() == null || parsed.get().material() != material) continue;
-                int take = Math.min(needed, stack.getCount());
-                stacks.add(stack);
-                units.add(take);
-                batches.merge(parsed.get().batch(), (long) take, Long::sum);
-                needed -= take;
-            }
-            if (needed > 0) return fail(source, "You need " + cost.count() + " " + CurrencyItems.spec(material).name() + ".");
-            change.apply(store, UUID.randomUUID(), player.getUUID(), record, batches);
-            for (int i = 0; i < stacks.size(); i++) stacks.get(i).shrink(units.get(i));
+            var payment = CharterPayment.find(player, cost);
+            if (payment == null) return fail(source, "You need " + cost.count() + " " + CurrencyItems.spec(MaterialId.fromId(cost.item())).name() + ".");
+            change.apply(store, UUID.randomUUID(), player.getUUID(), record, payment.batches());
+            payment.take(player);
             var after = store.charter(id.get()).orElseThrow();
             boolean destroyed = after.charter().corruption() == CharterCorruption.DESTROYED;
             player.setItemInHand(InteractionHand.MAIN_HAND, destroyed ? ItemStack.EMPTY : CharterItems.create(after, store.charterRules()));
-            inventory.setChanged();
+            player.getInventory().setChanged();
             LOG.info("Player {} changed charter {}: {}", player.getUUID(), id.get(), after.charter());
             return done(source, destroyed ? "The Charter was destroyed."
                     : after.charter().corruption() != null ? "The Charter is now " + after.charter().corruption().id() + "." : "Charter changed.");

@@ -59,7 +59,15 @@ final class AtlasExpedition {
     static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     /** What a run needs of the ground it is on: the plan, and by isle the places to stand ({@link ExpeditionHunt#spots}, and the forged ones). */
-    record Ground(AtlasDirector.Plan plan, Map<String, List<ExpeditionHunt.Spot>> spots, Map<ExpeditionLayout.Bridge, ExpeditionBridge> bridges) {}
+    record Ground(AtlasDirector.Plan plan, Map<String, List<ExpeditionHunt.Spot>> spots, Map<ExpeditionLayout.Bridge, ExpeditionBridge> bridges,
+                  Map<ExpeditionLayout.Bridge, ExpeditionBridge> secrets) {
+        /** {@code bridges} stand already; the secret ones are worked out here and do not. */
+        static Ground of(AtlasDirector.Plan plan, Map<String, List<ExpeditionHunt.Spot>> spots, Map<ExpeditionLayout.Bridge, ExpeditionBridge> bridges) {
+            var secrets = new LinkedHashMap<ExpeditionLayout.Bridge, ExpeditionBridge>();
+            for (var secret : plan.layout().secrets()) secrets.put(secret.bridge(), ExpeditionBridge.of(plan, secret.bridge()));
+            return new Ground(plan, spots, bridges, secrets);
+        }
+    }
 
     private static final class Job {
         final AtlasIsland.Island where;
@@ -67,6 +75,8 @@ final class AtlasExpedition {
         final ArrayList<long[]> chunks = new ArrayList<>();
         /** The wild isles, by their id, as they come from the forge. */
         final Map<String, CompletableFuture<IsleForge.Isle>> forged = new HashMap<>();
+        /** The landmarks' files, each read into the server's own store of structures before its turn comes. */
+        final Map<String, CompletableFuture<?>> files = new HashMap<>();
         final List<ExpeditionBridge> bridges = new ArrayList<>();
         Ground ground;
         /** An operator waiting to be taken there, with no portal. */
@@ -129,7 +139,7 @@ final class AtlasExpedition {
         for (var placed : plan.layout().islands()) if (placed.wild()) spots.put(placed.island(), forgeNow(plan, placed).spots());
         var bridges = new LinkedHashMap<ExpeditionLayout.Bridge, ExpeditionBridge>();
         for (var link : plan.layout().bridges()) bridges.put(link, ExpeditionBridge.of(plan, link));
-        return new Ground(plan, spots, bridges);
+        return Ground.of(plan, spots, bridges);
     }
 
     static void forget() { JOBS.clear(); }
@@ -152,7 +162,12 @@ final class AtlasExpedition {
             }
         long started = System.nanoTime();
         long collecting = collected();
-        if (job.ticks++ == 0) ExpeditionWilds.endSlot(server, job.where.slot());     // the ground is about to go
+        if (job.ticks++ == 0) {
+            ExpeditionWilds.endSlot(server, job.where.slot());                           // the ground is about to go
+            var store = level.getStructureManager();
+            for (var placed : job.plan.layout().islands())
+                if (!placed.wild()) job.files.put(placed.island(), CompletableFuture.runAsync(() -> store.get(file(job, placed)), Util.backgroundExecutor()));
+        }
         var islands = job.plan.layout().islands();
         String stage = job.chunk < job.chunks.size() ? "clearing" : job.island < islands.size() ? "placing " + islands.get(job.island).name() : "bridging";
         if (job.chunk < job.chunks.size()) sweep(level, job, biome.get());
@@ -161,6 +176,10 @@ final class AtlasExpedition {
             if (placed.wild()) {
                 if (!scatter(level, job, placed)) return;                            // still in the forge
             } else {
+                if (!job.files.get(placed.island()).isDone()) {
+                    job.waited++;
+                    return;
+                }
                 if (!slice(level, job, placed, job.slice)) { JOBS.remove(job.where.slot()); return; }
                 if (++job.slice == SLICES) { job.slice = 0; job.island++; }
             }
@@ -183,9 +202,9 @@ final class AtlasExpedition {
         job.forged.forEach((name, isle) -> spots.put(name, isle.join().spots()));
         var bridges = new LinkedHashMap<ExpeditionLayout.Bridge, ExpeditionBridge>();
         for (var bridge : job.bridges) bridges.put(bridge.link, bridge);
-        job.ground = new Ground(job.plan, spots, bridges);
+        job.ground = Ground.of(job.plan, spots, bridges);
         job.forged.clear();
-        LOG.info("Expedition \"{}\" ({}, {} isles) for slot {} raised in {} ticks ({} waiting on the forge): {} ms of work, at most {} ms in one tick ({})",
+        LOG.info("Expedition \"{}\" ({}, {} isles) for slot {} raised in {} ticks ({} waiting on the background): {} ms of work, at most {} ms in one tick ({})",
                 job.plan.map().name(), job.plan.map().shape(), islands.size(), job.where.slot(), job.ticks, job.waited, job.worked / 1_000_000,
                 job.worst / 1_000_000, job.worstAt);
         if (job.visitor != null) {
@@ -278,9 +297,11 @@ final class AtlasExpedition {
         return camp.offset(placed.cell().x() * SPACING, placed.height(), placed.cell().z() * SPACING);
     }
 
+    private static ResourceLocation file(Job job, ExpeditionLayout.Placed placed) { return AtlasIsland.id("atlas/" + job.where.type() + "/" + placed.island()); }
+
     /** The part of one island that lies in one strip of its cell, west to east. */
     private static boolean slice(ServerLevel level, Job job, ExpeditionLayout.Placed placed, int slice) {
-        var id = AtlasIsland.id("atlas/" + job.where.type() + "/" + placed.island());
+        var id = file(job, placed);
         var template = level.getStructureManager().get(id);
         if (template.isEmpty()) {
             LOG.error("The island {} is missing from the jar", id);
