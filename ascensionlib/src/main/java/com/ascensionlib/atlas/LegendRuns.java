@@ -29,6 +29,7 @@ import com.cobblemon.mod.common.pokemon.Pokemon;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,6 +39,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
@@ -91,6 +93,7 @@ public final class LegendRuns {
         final LegendIsland.Copy copy;
         final Vec3 left;
         final String leftWorld;
+        final List<BlockPos> gates = new ArrayList<>();
         Stage stage = Stage.FORMING;
         int ticks, startedAt, homeAt, missing;
         /** The store's battle under way, and Cobblemon's. */
@@ -229,9 +232,7 @@ public final class LegendRuns {
     private static void arrive(Run run, ServerPlayer player, ServerLevel level) {
         AscensionApi.store().orElseThrow().atlasIsland(run.owner, run.leftWorld, player.getX(), player.getY(), player.getZ(), player.getYRot());
         var plan = run.copy.plan();
-        var gate = run.copy.at(plan.gate());
-        AtlasDisplays.remove(level, gate, home(run));
-        AtlasDisplays.portal(level, gate, Direction.NORTH, AtlasDisplays.HOME, Component.literal("Way home").withColor(AtlasDisplays.HOME.rgb()), home(run));
+        gate(run, level, run.copy.at(plan.gate()));
         run.stage = Stage.THERE;
         run.safe = run.safer = Vec3.atBottomCenterOf(run.copy.at(plan.arrival()));
         player.teleportTo(level, run.safe.x, run.safe.y, run.safe.z, Set.of(), 180f, 0f);
@@ -241,7 +242,31 @@ public final class LegendRuns {
         LOG.info("{} set out to {} ({}) on {}", player.getGameProfile().getName(), run.legend.id(), run.kind, run.copy.id());
     }
 
-    private static String home(Run run) { return "home_" + run.copy.id(); }
+    private static String home(Run run, int gate) { return "home_" + run.copy.id() + (gate == 0 ? "" : "_" + gate); }
+
+    private static void gate(Run run, ServerLevel level, BlockPos at) {
+        String id = home(run, run.gates.size());
+        AtlasDisplays.remove(level, at, id);
+        AtlasDisplays.portal(level, at, Direction.NORTH, AtlasDisplays.HOME, Component.literal("Way home").withColor(AtlasDisplays.HOME.rgb()), id);
+        run.gates.add(at);
+    }
+
+    /** When it is done, a second gate opens near where the boss stood: the first dry ground from there towards the way in, clear of the player. */
+    private static void wayOut(Run run, ServerPlayer player) {
+        var level = player.serverLevel();
+        var anchor = run.copy.at(run.copy.plan().anchor());
+        for (int z = 0; z <= 48; z++) for (int y = 8; y >= -12; y--) {
+            var at = anchor.offset(0, y, z);
+            if (!level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) continue;
+            boolean clear = true;
+            for (int side = -1; side <= 1; side++) for (int up = 0; up < 3; up++) clear &= level.getBlockState(at.offset(side, up, 0)).isAir();
+            if (!clear || player.distanceToSqr(Vec3.atBottomCenterOf(at)) < 9) continue;
+            gate(run, level, at);
+            say(player, "A gold gate has opened here. It leads home.", ChatFormatting.GRAY);
+            return;
+        }
+        say(player, "The gold gate where you came in leads home.", ChatFormatting.GRAY);
+    }
 
     /** The trip is over, whichever way: a battle still open is lost, and nothing of it is left standing. */
     static void end(UUID owner) {
@@ -256,7 +281,7 @@ public final class LegendRuns {
         if (level == null) return;
         hide(run, level);
         if (run.ball != null && !run.ball.isRemoved()) run.ball.discard();
-        AtlasDisplays.remove(level, run.copy.at(run.copy.plan().gate()), home(run));
+        for (int i = 0; i < run.gates.size(); i++) AtlasDisplays.remove(level, run.gates.get(i), home(run, i));
         var player = server.getPlayerList().getPlayer(owner);
         if (run.stage == Stage.CAUGHT && player != null && store != null) deliver(player, store);
     }
@@ -428,7 +453,7 @@ public final class LegendRuns {
         say(player, name(run.legend) + " is beaten. " + result.fragments() + " fragments, " + now.fragments() + " of " + LegendRules.FRAGMENTS_PER_STAR + ".", ChatFormatting.GOLD);
         if (result.lucky()) say(player, "A whole Calling Star falls from the sky!", ChatFormatting.LIGHT_PURPLE);
         else if (now.fragments() >= LegendRules.FRAGMENTS_PER_STAR) say(player, "That is enough for a Calling Star. Make it at the Charting Atlas.", ChatFormatting.LIGHT_PURPLE);
-        say(player, "The gold gate leads home.", ChatFormatting.GRAY);
+        wayOut(run, player);
         sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f);
     }
 
@@ -522,7 +547,7 @@ public final class LegendRuns {
         deliver(player, store);
         title(player, name(run.legend) + " is yours", run.boss.getShiny() ? "And it shines" : "It will never leave you", 100);
         sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f);
-        say(player, "The gold gate leads home.", ChatFormatting.GRAY);
+        wayOut(run, player);
         player.getServer().getPlayerList().broadcastSystemMessage(Component.literal(player.getGameProfile().getName() + " answered the call and caught "
                 + (run.boss.getShiny() ? "a shiny " : "") + name(run.legend) + "!").withColor(GOLD), false);
         LOG.info("{} caught {}{} ({})", player.getGameProfile().getName(), run.boss.getShiny() ? "a shiny " : "", run.legend.id(), run.boss.getUuid());
@@ -567,14 +592,16 @@ public final class LegendRuns {
             if (!player.isCreative() && player.getY() < AtlasIsland.LOST) AtlasIsland.home(player);
             return;
         }
-        var gate = run.copy.at(run.copy.plan().gate());
         var level = player.serverLevel();
-        if (Math.abs(player.getX() - (gate.getX() + 0.5)) < 0.5 && Math.abs(player.getZ() - (gate.getZ() + 0.5)) < 0.35 && player.getY() >= gate.getY() - 0.1
-                && player.getY() < gate.getY() + 1 && run.fight == null) {
-            AtlasIsland.home(player);
-            return;
+        for (int i = 0; i < run.gates.size(); i++) {
+            var gate = run.gates.get(i);
+            if (Math.abs(player.getX() - (gate.getX() + 0.5)) < 0.5 && Math.abs(player.getZ() - (gate.getZ() + 0.5)) < 0.35 && player.getY() >= gate.getY() - 0.1
+                    && player.getY() < gate.getY() + 1 && run.fight == null) {
+                AtlasIsland.home(player);
+                return;
+            }
+            if (player.tickCount % 10 == 0) AtlasDisplays.animate(level, gate, home(run, i), 10);
         }
-        if (player.tickCount % 10 == 0) AtlasDisplays.animate(level, gate, home(run), 10);
         if (player.getY() < run.copy.plan().low() && !player.isCreative()) { setBack(player, "You fell."); return; }
         if (player.tickCount % 20 == 0 && player.onGround()) {
             run.safer = run.safe;
