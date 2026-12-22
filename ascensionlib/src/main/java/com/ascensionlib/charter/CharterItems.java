@@ -29,7 +29,8 @@ public final class CharterItems {
 
     private CharterItems() {}
 
-    public static ItemStack create(CharterRecord record, CharterRules rules) {
+    /** {@code bound}: a free Charter, which works only for the player who took it, and says so. */
+    public static ItemStack create(CharterRecord record, CharterRules rules, boolean bound) {
         var spec = CurrencyItems.charter();
         var charter = record.charter();
         var run = rules.run(charter);
@@ -45,6 +46,7 @@ public final class CharterItems {
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Charter: " + AtlasMaps.name(record.id(), charter.type()))
                 .withStyle(plain.withColor(TextColor.fromRgb(spec.color()))));
         var lore = CharterTooltip.charter(charter, run, rules);
+        if (bound) lore.add(CharterTooltip.bound());
         stack.set(DataComponents.LORE, new ItemLore(lore));
         return stack;
     }

@@ -42,7 +42,11 @@ import org.slf4j.LoggerFactory;
 public final class BossFights {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Fights");
     private static final String KEY = "ascensionlib_fight";
+    /** Set beside {@link #KEY} on one that is to be worn down and caught. */
+    private static final String CALLING = "ascensionlib_calling";
     private static final int LEVEL = 100;
+    /** Hears of a Calling that is won, once its battle has shown it. */
+    private static Consumer<PokemonBattle> yielded = battle -> {};
 
     /** Its size in its arena, its four moves, the form of each stage ("" for none), how far into the change the form switches, and its bar. */
     enum Boss {
@@ -104,12 +108,24 @@ public final class BossFights {
         return pokemon;
     }
 
+    /** The same for a Calling: it has no last stand and is never knocked out, and {@link #onYield} hears when it is worn down. */
+    public static Pokemon createCalling(String name) {
+        var pokemon = create(name);
+        if (pokemon != null) pokemon.getPersistentData().putBoolean(CALLING, true);
+        return pokemon;
+    }
+
+    public static void onYield(Consumer<PokemonBattle> listener) { yielded = listener; }
+
+    /** Its size in its arena. */
+    public static float size(String name) { return Boss.of(name).size; }
+
     private static Boss of(Pokemon pokemon) { return Boss.of(pokemon.getPersistentData().getString(KEY)); }
 
     /** The effects this Pokemon fights with, empty when it is not one of these bosses. */
     static List<BattleFx.Effect> effects(Pokemon pokemon) {
         var boss = of(pokemon);
-        return boss == null ? List.of() : List.of(new BattleFx.Effect("boss_hide", BossCrown.HIDE, null), new BattleFx.Effect("fight_" + boss.id(), 1, null));
+        return boss == null ? List.of() : List.of(new BattleFx.Effect("boss_hide", BossCrown.HIDE, null), new BattleFx.Effect("fight_" + boss.id(), pokemon.getPersistentData().getBoolean(CALLING) ? 2 : 1, null));
     }
 
     public static void install() {
@@ -179,6 +195,10 @@ public final class BossFights {
         if (said.length < 4) return;
         var known = Boss.of(said[2]);
         if (known == null) return;
+        if (said[3].equals("yield")) {
+            battle.dispatchWaiting(2.5f, () -> { yielded.accept(battle); return Unit.INSTANCE; });
+            return;
+        }
         boolean burst = said[3].equals("burst"), dives = known == Boss.RIMEWYRM && said[3].equals("half");
         battle.dispatchWaiting(burst ? 2f : dives ? known.turns + 0.5f : known.lasts, () -> {
             var pokemon = bossIn(battle);

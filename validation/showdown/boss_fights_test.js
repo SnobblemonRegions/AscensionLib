@@ -21,8 +21,8 @@ console.log = (...a) => { if (/'s fight:/.test(String(a[0]))) errors.push(a.join
 const id = n => `${String(n).repeat(8)}-0000-0000-0000-000000000000`, BOSS = id(1), LEAD = id(2), SPARE = id(3), THIRD = id(4);
 const pack = (species, uuid, moves, {level = 100, hp = '', ability = 'noability', name = species} = {}) =>
   [name, species, uuid, hp, '', '', 'none', ability, moves.join(','), moves.map(() => '30/30').join(','), 'Hardy', '', '', '', '', String(level), ''].join('|');
-function begin(fightId, bossMoves, team, {boss = 'Metagross', seed = [1, 2, 3, 4], hide = false} = {}) {
-  const mons = fightId ? {[BOSS]: [...(hide ? [{i: 'boss_hide', p: 12}] : []), {i: 'fight_' + fightId, p: 1}]} : {[id(9)]: [{i: 'level_cap', p: 100}]};
+function begin(fightId, bossMoves, team, {boss = 'Metagross', seed = [1, 2, 3, 4], hide = false, calling = false} = {}) {
+  const mons = fightId ? {[BOSS]: [...(hide ? [{i: 'boss_hide', p: 12}] : []), {i: 'fight_' + fightId, p: calling ? 2 : 1}]} : {[id(9)]: [{i: 'level_cap', p: 100}]};
   const battle = new Battle({format: {mod: 'gen9', gameType: 'singles', gen: 9, ruleset: [], effectType: 'Format', ascensionFx: {v: 1, mons}}, seed});
   battle.setPlayer('p1', {name: 'Player', team: team.join(']')});
   battle.setPlayer('p2', {name: 'Boss', team: pack(boss, BOSS, bossMoves)});
@@ -54,6 +54,16 @@ const T = {
     assert(said(b, '|-bossstage|anvilox|last'));
     boss(b).damage(9999, lead(b), b.dex.getActiveMove('surf'));
     assert.equal(boss(b).hp, 0);
+  },
+  'any: a Calling has no last stand, bows at its last health and cannot be knocked out'() {
+    for (const who of ['orrowl', 'rimewyrm', 'anvilox', 'pharolume', 'mycelune', 'chronubis']) {
+      const b = begin(who, ['splash'], wall(['tackle']), {calling: true});
+      drop(b, 0.5); go(b); assert(said(b, `|-bossstage|${who}|half`), who);
+      for (let i = 0; i < 6 && !said(b, 'yield'); i++) { lead(b).sethp(lead(b).maxhp); boss(b).sethp(2); boss(b).damage(9999, lead(b), b.dex.getActiveMove('tackle')); go(b); }
+      assert.equal(count(b, `|-bossstage|${who}|yield`), 1, who); assert(!said(b, '|last'), who);
+      go(b); boss(b).damage(9999, lead(b), b.dex.getActiveMove('tackle'));
+      assert.equal(boss(b).hp, 1, who); assert(!b.ended, who);
+    }
   },
   'any: an unmarked battle has none of it'() {
     const b = begin(null, ['splash'], wall(['splash']));

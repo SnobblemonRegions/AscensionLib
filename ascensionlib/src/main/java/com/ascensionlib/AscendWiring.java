@@ -157,6 +157,8 @@ final class AscendWiring {
             if (expeditionTest != null) dispatcher.register(expeditionTest);
             var bossTest = com.ascensionlib.battle.BossFightCommand.node();
             if (bossTest != null) dispatcher.register(bossTest);
+            var legendTest = com.ascensionlib.atlas.LegendTestCommand.node();
+            if (legendTest != null) dispatcher.register(legendTest);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }

@@ -62,6 +62,9 @@ public final class CharterTooltip {
         return lore;
     }
 
+    /** The last row of a free Charter. */
+    static Component bound() { return new TooltipLine().text(0, "Free: works only for its owner", GOLD).build(); }
+
     /** A material's tooltip: what each use spends and what it does. Only for {@link CharterRules#MATERIALS}. */
     public static List<Component> material(MaterialId material) {
         var rules = Rules.INSTANCE;

@@ -1,0 +1,634 @@
+package com.ascensionlib.atlas;
+
+import com.ascensionlib.AscensionApi;
+import com.ascensionlib.battle.BossFights;
+import com.ascensionlib.battle.ProfileZones;
+import com.cobbleascend.domain.Rarity;
+import com.cobbleascend.domain.v1.CraftException;
+import com.cobbleascend.domain.v1.LegendRules;
+import com.cobbleascend.domain.v1.LegendRules.Legend;
+import com.cobbleascend.store.ProgressionStore;
+import com.cobbleascend.store.StoreException;
+import com.cobblemon.mod.common.Cobblemon;
+import com.cobblemon.mod.common.CobblemonEntities;
+import com.cobblemon.mod.common.api.Priority;
+import com.cobblemon.mod.common.api.battles.model.PokemonBattle;
+import com.cobblemon.mod.common.api.battles.model.actor.ActorType;
+import com.cobblemon.mod.common.api.events.CobblemonEvents;
+import com.cobblemon.mod.common.api.events.battles.BattleFaintedEvent;
+import com.cobblemon.mod.common.api.events.battles.BattleStartedEvent;
+import com.cobblemon.mod.common.api.events.pokeball.PokeBallCaptureCalculatedEvent;
+import com.cobblemon.mod.common.api.events.pokemon.PokemonCapturedEvent;
+import com.cobblemon.mod.common.api.moves.Moves;
+import com.cobblemon.mod.common.api.pokeball.catching.CaptureContext;
+import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
+import com.cobblemon.mod.common.battles.BattleRegistry;
+import com.cobblemon.mod.common.entity.pokeball.EmptyPokeBallEntity;
+import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
+import com.cobblemon.mod.common.pokemon.Pokemon;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The trips to the six legendaries (docs/LEGENDS-TRACK.md): a player is taken to its island, walks to it and fights it, with a Super Charter for its
+ * fragments or with a Calling Star to catch it.
+ *
+ * <p>Threat model:
+ * <ul>
+ * <li>Leaving a fight that goes badly: the try is used in the store as the battle starts, so running, logging out and walking off all lose it. Only the
+ * server stopping gives it back.</li>
+ * <li>A win paid twice: the knockout ends one store battle, once.</li>
+ * <li>Someone else in the fight: any other player in the battle has it refused, and only the owner's ball can catch.</li>
+ * <li>A second one from a Calling: the Pokemon's id comes from the battle, the star is spent in the same change that records it, and it is handed over
+ * by that id. It counts as handed over only after Cobblemon has saved it, so a crash gives it again rather than losing it, and until then nothing but a
+ * crash can bring a second one.</li>
+ * <li>Trading one: it is made untradeable, and nothing here lifts that.</li>
+ * </ul>
+ */
+public final class LegendRuns {
+    private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
+    private static final String TAG = "ascensionlib_legend";
+    private static final int CAUGHT_LEVEL = 70, PERFECT_IVS = 3;
+    /** How far a player may stray from where they set out while the island forms. */
+    private static final double WAITS = 24;
+    private static final double MEETS = 60;
+    private static final int GOLD = 0xffd76a;
+    private static final Map<Legend, String> SIGNATURE = Map.of(Legend.ORROWL, "grandalignment", Legend.RIMEWYRM, "auroracollapse", Legend.ANVILOX, "hammerfall",
+            Legend.PHAROLUME, "lastbeacon", Legend.MYCELUNE, "midnightbloom", Legend.CHRONUBIS, "turntheglass");
+
+    enum Kind { SUPER, CALLING, GOLDEN }
+
+    private enum Stage { FORMING, THERE, OFFERED, CAUGHT, OVER }
+
+    private static final class Run {
+        final UUID owner;
+        final Legend legend;
+        final Kind kind;
+        final LegendIsland.Copy copy;
+        final Vec3 left;
+        final String leftWorld;
+        Stage stage = Stage.FORMING;
+        int ticks, startedAt, homeAt, missing;
+        /** The store's battle under way, and Cobblemon's. */
+        UUID trying;
+        PokemonBattle fight;
+        boolean worn, met;
+        Pokemon boss;
+        UUID body;
+        EmptyPokeBallEntity ball;
+        Vec3 safe, safer;
+
+        Run(ServerPlayer player, Legend legend, Kind kind, LegendIsland.Copy copy) {
+            this.owner = player.getUUID();
+            this.legend = legend;
+            this.kind = kind;
+            this.copy = copy;
+            this.left = player.position();
+            this.leftWorld = player.level().dimension().location().toString();
+        }
+
+        Vec3 stands() { return Vec3.atBottomCenterOf(copy.at(copy.plan().anchor())); }
+    }
+
+    private static final Map<UUID, Run> RUNS = new HashMap<>();
+    /** Handed over and not yet known to be saved: the Pokemon, whose it is and when. */
+    private record Given(UUID player, int at) {}
+    private static final Map<UUID, Given> GIVEN = new HashMap<>();
+    /** Whose try came back because the server stopped, until they are told. */
+    private static final Set<UUID> TRY_BACK = new HashSet<>();
+    private static int ticks;
+    private static boolean recovered;
+
+    private LegendRuns() {}
+
+    static String name(Legend legend) { return legend.name().charAt(0) + legend.id().substring(1); }
+
+    static void register() {
+        CobblemonEvents.BATTLE_STARTED_PRE.subscribe(Priority.LOWEST, (Consumer<BattleStartedEvent.Pre>) LegendRuns::starting);
+        CobblemonEvents.BATTLE_STARTED_POST.subscribe((Consumer<BattleStartedEvent.Post>) event -> {
+            var run = facing(event.getBattle());
+            if (run != null) run.fight = event.getBattle();
+        });
+        CobblemonEvents.BATTLE_FAINTED.subscribe((Consumer<BattleFaintedEvent>) event -> {
+            for (var run : RUNS.values())
+                if (run.trying != null && run.boss != null && run.boss.getUuid().equals(event.getKilled().getOriginalPokemon().getUuid())) {
+                    if (run.kind == Kind.SUPER) won(run);
+                    else run.worn = true;                                                     // no move should get this far, but the player has done their part
+                    return;
+                }
+        });
+        CobblemonEvents.POKE_BALL_CAPTURE_CALCULATED.subscribe(Priority.LOWEST, (Consumer<PokeBallCaptureCalculatedEvent>) LegendRuns::rolled);
+        CobblemonEvents.POKEMON_CAPTURED.subscribe((Consumer<PokemonCapturedEvent>) event -> {
+            var run = RUNS.get(event.getPlayer().getUUID());
+            if (run != null && run.stage == Stage.CAUGHT) event.getPlayer().getServer().execute(() -> yours(run));
+        });
+        BossFights.onYield(battle -> { var run = facing(battle); if (run != null) run.worn = true; });
+        // a body left by a crash, or saved with its chunk, belongs to no trip
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity.getTags().contains(TAG) && RUNS.values().stream().noneMatch(run -> entity.getUUID().equals(run.body))) level.getServer().execute(entity::discard);
+        });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
+            var player = handler.getPlayer();
+            if (player.hasDisconnected()) return;
+            AscensionApi.store().ifPresent(store -> {
+                deliver(player, store);
+                if (store.legends(player.getUUID()).freeCharters() > 0)
+                    say(player, "A free Route Charter is waiting for you at the Charting Atlas.", ChatFormatting.AQUA);
+            });
+            if (TRY_BACK.remove(player.getUUID())) say(player, "The server restarted during your fight, so that try was not used.", ChatFormatting.YELLOW);
+        }));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            var id = handler.getPlayer().getUUID();
+            end(id);
+            saved(given -> given.player.equals(id));                                           // Cobblemon saves a party as its player leaves
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            // before anybody is disconnected: a stop is nobody's loss
+            AscensionApi.store().ifPresent(store -> RUNS.values().forEach(run -> { if (run.trying != null) store.voidLegendBattle(run.trying); run.trying = null; }));
+            saved(given -> true);
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            RUNS.clear();
+            GIVEN.clear();
+            TRY_BACK.clear();
+            LegendIsland.forget();
+            recovered = false;
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ setting out
+
+    /** Sets out for a legendary's island; the answer is why not, or null. Whoever asks has seen to it that the player stands at an Atlas. */
+    static String go(ServerPlayer player, Legend legend, Kind kind) {
+        var store = AscensionApi.store().orElse(null);
+        if (store == null) return "Progression is unavailable.";
+        if (RUNS.containsKey(player.getUUID())) return "You are already on your way.";
+        var state = store.legends(player.getUUID());
+        var progress = state.progress().get(legend);
+        if (!state.open()) return "Light a tier III star to follow their trail.";
+        if (kind == Kind.SUPER && progress.charters() < 1) return "You need a Super Charter for " + name(legend) + ".";
+        if (kind == Kind.CALLING && progress.stars() < 1 || kind == Kind.GOLDEN && progress.golden() < 1) return "You need a Calling Star for " + name(legend) + ".";
+        var plan = LegendIsland.plan(player.getServer(), legend);
+        if (plan == null || BossFights.create(legend.id()) == null) return name(legend) + " has not been seen yet.";
+        for (int number = 0; number < LegendIsland.COPIES; number++) {
+            var copy = new LegendIsland.Copy(plan, number);
+            if (RUNS.values().stream().anyMatch(run -> run.copy.id().equals(copy.id()))) continue;
+            RUNS.put(player.getUUID(), new Run(player, legend, kind, copy));
+            return null;
+        }
+        return "Too many trainers are on that trail right now. Try again in a few minutes.";
+    }
+
+    /** A tier III star was lit for the first time. */
+    static void opened(MinecraftServer server, UUID owner) {
+        var player = server.getPlayerList().getPlayer(owner);
+        if (player == null) return;
+        say(player, "A trail leads off the map. The Legends tab is open at the Charting Atlas, and a Super Charter is waiting.", ChatFormatting.LIGHT_PURPLE);
+        sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f);
+    }
+
+    /** A finished map leaves marks of the tracked legendary's trail: once for each Charter. */
+    static void trail(MinecraftServer server, ProgressionStore store, UUID charterId, UUID owner, String type, int tier) {
+        var before = store.legends(owner);
+        var operation = UUID.nameUUIDFromBytes(("trail|" + charterId).getBytes(StandardCharsets.UTF_8));
+        var paid = store.payTrailMarks(operation, owner, type, tier).orElse(null);
+        if (paid == null || paid.replayed()) return;
+        var player = server.getPlayerList().getPlayer(owner);
+        var tracked = before.tracked();
+        var now = store.legends(owner).progress().get(tracked);
+        LOG.info("{} found the trail of {}: {}", owner, tracked.id(), now);
+        if (player == null) return;
+        say(player, now.charters() > before.progress().get(tracked).charters() ? "You found " + name(tracked) + "'s trail, and it leads all the way. A Super Charter is waiting at the Atlas."
+                : "You found " + name(tracked) + "'s trail. " + now.marks() + " of " + LegendRules.MARKS_PER_CHARTER + " marks.", ChatFormatting.LIGHT_PURPLE);
+    }
+
+    private static void arrive(Run run, ServerPlayer player, ServerLevel level) {
+        AscensionApi.store().orElseThrow().atlasIsland(run.owner, run.leftWorld, player.getX(), player.getY(), player.getZ(), player.getYRot());
+        var plan = run.copy.plan();
+        var gate = run.copy.at(plan.gate());
+        AtlasDisplays.remove(level, gate, home(run));
+        AtlasDisplays.portal(level, gate, Direction.NORTH, AtlasDisplays.HOME, Component.literal("Way home").withColor(AtlasDisplays.HOME.rgb()), home(run));
+        run.stage = Stage.THERE;
+        run.safe = run.safer = Vec3.atBottomCenterOf(run.copy.at(plan.arrival()));
+        player.teleportTo(level, run.safe.x, run.safe.y, run.safe.z, Set.of(), 180f, 0f);
+        player.fallDistance = 0;
+        title(player, plan.name(), run.kind == Kind.SUPER ? name(run.legend) + " waits at the far end" : name(run.legend) + " hears your call", 70);
+        sound(player, SoundEvents.PORTAL_TRAVEL, 1.6f, 0.25f);
+        LOG.info("{} set out to {} ({}) on {}", player.getGameProfile().getName(), run.legend.id(), run.kind, run.copy.id());
+    }
+
+    private static String home(Run run) { return "home_" + run.copy.id(); }
+
+    /** The trip is over, whichever way: a battle still open is lost, and nothing of it is left standing. */
+    static void end(UUID owner) {
+        var run = RUNS.remove(owner);
+        if (run == null) return;
+        if (run.fight != null && BattleRegistry.getBattle(run.fight.getBattleId()) != null) run.fight.stop();
+        var store = AscensionApi.store().orElse(null);
+        if (run.trying != null && store != null) store.endLegendBattle(run.trying, false);
+        run.trying = null;
+        var server = AscensionApi.server();
+        var level = server == null ? null : server.getLevel(run.copy.plan().sky().dimension);
+        if (level == null) return;
+        hide(run, level);
+        if (run.ball != null && !run.ball.isRemoved()) run.ball.discard();
+        AtlasDisplays.remove(level, run.copy.at(run.copy.plan().gate()), home(run));
+        var player = server.getPlayerList().getPlayer(owner);
+        if (run.stage == Stage.CAUGHT && player != null && store != null) deliver(player, store);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ each tick
+
+    static void tick(MinecraftServer server) {
+        ticks++;
+        var store = AscensionApi.store().orElse(null);
+        if (store == null) return;
+        if (!recovered) {
+            recovered = true;
+            for (var cut : store.openLegendBattles()) {
+                store.voidLegendBattle(cut.id());
+                if (!cut.calling()) TRY_BACK.add(cut.playerId());
+            }
+        }
+        LegendIsland.tick(server);
+        for (var run : List.copyOf(RUNS.values())) {
+            try {
+                step(server, store, run);
+            } catch (RuntimeException failure) {                                                // one broken trip must not stop the server, nor the others
+                LOG.error("The trip of {} to {} broke and was ended", run.owner, run.legend.id(), failure);
+                var player = server.getPlayerList().getPlayer(run.owner);
+                if (run.trying != null) store.voidLegendBattle(run.trying);
+                run.trying = null;
+                end(run.owner);
+                if (player != null && LegendIsland.in(player.level())) AtlasIsland.home(player);
+            }
+        }
+        if (ticks % 20 == 0) {
+            int saved = (Cobblemon.INSTANCE.getConfig().getPokemonSaveIntervalSeconds() + 15) * 20;
+            saved(given -> ticks - given.at > saved);
+        }
+    }
+
+    private static void step(MinecraftServer server, ProgressionStore store, Run run) {
+        run.ticks++;
+        var player = server.getPlayerList().getPlayer(run.owner);
+        if (player == null) { end(run.owner); return; }
+        var level = server.getLevel(run.copy.plan().sky().dimension);
+        if (level == null) throw new IllegalStateException("The islands' world is not loaded");
+        if (run.stage == Stage.FORMING) { form(server, run, player, level); return; }
+        if (player.level() != level) { end(run.owner); return; }
+        if (run.homeAt > 0 && run.ticks >= run.homeAt) { AtlasIsland.home(player); return; }
+        if (run.fight != null) {
+            if (run.worn) {
+                if (BattleRegistry.getBattle(run.fight.getBattleId()) != null) run.fight.stop();
+                run.fight = null;
+                offer(run, player, level);
+            } else if (BattleRegistry.getBattle(run.fight.getBattleId()) == null) {
+                run.fight = null;
+                if (run.trying != null) lost(store, run, player, level);
+            }
+            return;
+        }
+        if (run.trying != null && run.stage == Stage.THERE && run.ticks - run.startedAt > 100) {
+            store.voidLegendBattle(run.trying);                                                 // it was refused after all, and never began
+            run.trying = null;
+        }
+        if (run.stage == Stage.THERE || run.stage == Stage.OFFERED) stand(run, player, level);
+        if (run.stage == Stage.CAUGHT && run.ball != null && run.ball.isRemoved() && run.ticks - run.startedAt > 200) yours(run);
+    }
+
+    private static void form(MinecraftServer server, Run run, ServerPlayer player, ServerLevel level) {
+        if (!player.isAlive() || !player.level().dimension().location().toString().equals(run.leftWorld) || player.position().distanceTo(run.left) > WAITS) {
+            RUNS.remove(run.owner);
+            player.displayClientMessage(Component.literal("You walked away, so the trip was called off.").withStyle(ChatFormatting.YELLOW), true);
+            return;
+        }
+        if (run.ticks == 1 || !LegendIsland.queued(run.copy)) {
+            if (LegendIsland.ready(server, run.copy)) {
+                if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) == null) arrive(run, player, level);
+                return;
+            }
+        }
+        if (run.ticks % 10 == 1)
+            player.displayClientMessage(Component.literal(run.copy.plan().name() + " is coming into view... " + LegendIsland.progress(run.copy) + "%").withStyle(ChatFormatting.AQUA), true);
+    }
+
+    /** Keeps the boss, or what it left to be caught, where it belongs, and greets whoever comes near. */
+    private static void stand(Run run, ServerPlayer player, ServerLevel level) {
+        var at = run.stands();
+        if (run.body == null) {
+            if (!level.isPositionEntityTicking(run.copy.at(run.copy.plan().anchor()))) return;
+            if (run.boss == null) run.boss = run.kind == Kind.SUPER ? BossFights.create(run.legend.id()) : BossFights.createCalling(run.legend.id());
+            if (run.kind != Kind.SUPER && run.stage == Stage.THERE)
+                run.boss.setShiny(AscensionApi.store().orElseThrow().legendShiny(run.owner, run.legend, run.kind == Kind.GOLDEN));
+            set(run, level, run.boss, at, 0f);
+            return;
+        }
+        boolean gone = level.getEntity(run.body) == null && level.isPositionEntityTicking(run.copy.at(run.copy.plan().anchor()));
+        run.missing = gone ? run.missing + 1 : 0;
+        if (run.missing > 60) { run.body = null; run.missing = 0; return; }                       // set down again
+        if (!run.met && player.distanceToSqr(at) < MEETS * MEETS) {
+            run.met = true;
+            title(player, name(run.legend), run.kind == Kind.SUPER ? "Send out your team to fight it" : "Wear it down, then throw a Poké Ball", 60);
+            if (level.getEntity(run.body) instanceof PokemonEntity entity) entity.cry();
+        }
+        if (run.stage == Stage.OFFERED && run.ticks % 40 == 0)
+            player.displayClientMessage(Component.literal("Throw any Poké Ball. It will hold.").withColor(GOLD), true);
+    }
+
+    private static void set(Run run, ServerLevel level, Pokemon pokemon, Vec3 at, float yaw) {
+        var entity = new PokemonEntity(level, pokemon, CobblemonEntities.POKEMON);
+        entity.moveTo(at.x, at.y, at.z, yaw, 0f);
+        entity.setYBodyRot(yaw);
+        entity.setYHeadRot(yaw);
+        entity.setNoAi(true);
+        entity.setInvulnerable(true);
+        entity.setPersistenceRequired();
+        entity.addTag(TAG);
+        run.body = entity.getUUID();
+        if (!level.addFreshEntity(entity)) run.body = null;
+    }
+
+    private static void hide(Run run, ServerLevel level) {
+        var entity = run.body == null ? null : level.getEntity(run.body);
+        run.body = null;
+        if (entity != null) entity.discard();
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ the fight
+
+    private static Run facing(PokemonBattle battle) {
+        for (var actor : battle.getActors())
+            for (var member : actor.getPokemonList())
+                for (var run : RUNS.values()) if (run.boss != null && run.boss.getUuid().equals(member.getOriginalPokemon().getUuid())) return run;
+        return null;
+    }
+
+    private static void starting(BattleStartedEvent.Pre event) {
+        var run = facing(event.getBattle());
+        if (run == null || event.isCanceled()) return;
+        String refusal = null;
+        for (var actor : event.getBattle().getActors()) if (actor.getType() == ActorType.PLAYER && !actor.getUuid().equals(run.owner)) refusal = "This fight is someone else's.";
+        if (event.getBattle().getActor(run.owner) == null) refusal = "This fight is someone else's.";
+        if (run.stage == Stage.OFFERED) refusal = "It has bowed its head. Throw a Poké Ball.";
+        var store = AscensionApi.store().orElse(null);
+        if (refusal == null && (store == null || run.stage != Stage.THERE || run.trying != null)) refusal = "You cannot fight it now.";
+        if (refusal == null) {
+            var battle = UUID.randomUUID();
+            try {
+                if (run.kind == Kind.SUPER) store.openLegendTry(battle, run.owner, run.legend);
+                else store.openCalling(battle, run.owner, run.legend, run.kind == Kind.GOLDEN);
+                run.trying = battle;
+                run.startedAt = run.ticks;
+                run.worn = false;
+            } catch (CraftException | StoreException refused) {
+                refusal = refused.getMessage();
+            }
+        }
+        if (refusal == null) return;
+        event.setReason(Component.literal(refusal).withStyle(ChatFormatting.RED));
+        event.cancel();
+    }
+
+    private static void won(Run run) {
+        var store = AscensionApi.store().orElseThrow();
+        var result = store.endLegendBattle(run.trying, true);
+        run.trying = null;
+        run.stage = Stage.OVER;
+        run.body = null;
+        var now = store.legends(run.owner).progress().get(run.legend);
+        LOG.info("{} beat {}: {} fragments{}", run.owner, run.legend.id(), result.fragments(), result.lucky() ? " and a Calling Star" : "");
+        var player = player(run);
+        if (player == null) return;
+        title(player, name(run.legend) + " is beaten", "+" + result.fragments() + " fragments", 80);
+        say(player, name(run.legend) + " is beaten. " + result.fragments() + " fragments, " + now.fragments() + " of " + LegendRules.FRAGMENTS_PER_STAR + ".", ChatFormatting.GOLD);
+        if (result.lucky()) say(player, "A whole Calling Star falls from the sky!", ChatFormatting.LIGHT_PURPLE);
+        else if (now.fragments() >= LegendRules.FRAGMENTS_PER_STAR) say(player, "That is enough for a Calling Star. Make it at the Charting Atlas.", ChatFormatting.LIGHT_PURPLE);
+        say(player, "The gold gate leads home.", ChatFormatting.GRAY);
+        sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f);
+    }
+
+    private static void lost(ProgressionStore store, Run run, ServerPlayer player, ServerLevel level) {
+        var result = store.endLegendBattle(run.trying, false);
+        run.trying = null;
+        var now = store.legends(run.owner).progress().get(run.legend);
+        LOG.info("{} lost to {} ({}): {}", run.owner, run.legend.id(), run.kind, now);
+        if (run.boss != null) {
+            run.boss.heal();
+            run.boss.setForcedAspects(Set.of());
+        }
+        Cobblemon.INSTANCE.getStorage().getParty(player).heal();
+        if (run.kind != Kind.SUPER) {
+            say(player, "The Calling Star still shines. Your team is healed: try again when you are ready.", ChatFormatting.YELLOW);
+            return;
+        }
+        if (result.fragments() == 0) {
+            int left = LegendRules.TRIES - now.tries();
+            title(player, left == 1 ? "1 try left" : left + " tries left", "Your team is healed", 60);
+            say(player, name(run.legend) + " heals its wounds. " + (left == 1 ? "1 try" : left + " tries") + " left. Your team is healed.", ChatFormatting.YELLOW);
+            return;
+        }
+        run.stage = Stage.OVER;
+        run.homeAt = run.ticks + 120;
+        title(player, name(run.legend) + " drives you off", "You keep 1 fragment and 1 trail mark", 80);
+        say(player, name(run.legend) + " drives you off. You keep 1 fragment and 1 trail mark.", ChatFormatting.YELLOW);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ the catch
+
+    /** Worn down in a Calling: the boss gives way to the Pokemon itself, on the same spot, for one ball. */
+    private static void offer(Run run, ServerPlayer player, ServerLevel level) {
+        var at = run.body != null && level.getEntity(run.body) instanceof PokemonEntity entity ? entity.position() : run.stands();
+        boolean shiny = run.boss.getShiny();
+        hide(run, level);
+        run.stage = Stage.OFFERED;
+        run.boss = made(ProgressionStore.legendPokemonId(run.trying), run.legend, shiny);
+        run.boss.setScaleModifier(BossFights.size(run.legend.id()));
+        set(run, level, run.boss, at, 0f);
+        title(player, name(run.legend) + " bows its head", "Throw a Poké Ball", 80);
+        sound(player, SoundEvents.BELL_RESONATE, 0.8f);
+    }
+
+    /** The Pokemon a Calling ends with: no boss, only strong for its level, and its owner's for good. */
+    private static Pokemon made(UUID id, Legend legend, boolean shiny) {
+        var pokemon = PokemonProperties.Companion.parse(legend.id() + " level=" + CAUGHT_LEVEL + " min_perfect_ivs=" + PERFECT_IVS).create();
+        pokemon.setUuid(id);
+        pokemon.setShiny(shiny);
+        pokemon.setTradeable(false);
+        ProfileZones.markFloor(pokemon, Rarity.LEGENDARY);
+        var own = Moves.getByName(SIGNATURE.get(legend));
+        var known = pokemon.getMoveSet();
+        if (own == null) LOG.warn("{} has no signature move here", legend.id());
+        else if (known.getMoves().stream().noneMatch(move -> move.getTemplate() == own)) {
+            if (known.getMoves().size() < 4) known.add(own.create());
+            else known.setMove(3, own.create());
+        }
+        return pokemon;
+    }
+
+    private static void rolled(PokeBallCaptureCalculatedEvent event) {
+        for (var run : RUNS.values()) {
+            if (!event.getPokemonEntity().getUUID().equals(run.body)) continue;
+            boolean owns = event.getThrower() != null && event.getThrower().getUUID().equals(run.owner), holds = false;
+            if (owns && run.stage == Stage.OFFERED && run.trying != null) {
+                try {
+                    AscensionApi.store().orElseThrow().catchLegend(run.trying);                  // theirs from here on, whatever becomes of the ball
+                    run.trying = null;
+                    run.stage = Stage.CAUGHT;
+                    run.ball = event.getPokeBallEntity();
+                    run.startedAt = run.ticks;
+                    run.boss.setScaleModifier(1f);
+                    holds = true;
+                } catch (RuntimeException failure) {
+                    LOG.error("The catch of {} by {} could not be saved", run.legend.id(), run.owner, failure);
+                }
+            }
+            event.setCaptureResult(holds ? new CaptureContext(4, true, false) : new CaptureContext(1, false, false));
+            return;
+        }
+    }
+
+    private static void yours(Run run) {
+        if (run.stage != Stage.CAUGHT) return;
+        run.stage = Stage.OVER;
+        run.body = null;
+        var player = player(run);
+        var store = AscensionApi.store().orElse(null);
+        if (player == null || store == null) return;
+        deliver(player, store);
+        title(player, name(run.legend) + " is yours", run.boss.getShiny() ? "And it shines" : "It will never leave you", 100);
+        sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f);
+        say(player, "The gold gate leads home.", ChatFormatting.GRAY);
+        player.getServer().getPlayerList().broadcastSystemMessage(Component.literal(player.getGameProfile().getName() + " answered the call and caught "
+                + (run.boss.getShiny() ? "a shiny " : "") + name(run.legend) + "!").withColor(GOLD), false);
+        LOG.info("{} caught {}{} ({})", player.getGameProfile().getName(), run.boss.getShiny() ? "a shiny " : "", run.legend.id(), run.boss.getUuid());
+    }
+
+    /** Puts every legendary that is this player's and not with them yet in their party or boxes. */
+    static void deliver(ServerPlayer player, ProgressionStore store) {
+        var storage = Cobblemon.INSTANCE.getStorage();
+        for (var due : store.undeliveredLegends(player.getUUID())) {
+            if (GIVEN.containsKey(due.pokemonId())) continue;
+            var running = RUNS.get(player.getUUID());
+            if (running != null && running.stage == Stage.CAUGHT && running.boss.getUuid().equals(due.pokemonId())) continue;
+            if (storage.getParty(player).get(due.pokemonId()) == null && storage.getPC(player).get(due.pokemonId()) == null) {
+                var pokemon = made(due.pokemonId(), due.legend(), due.shiny());
+                pokemon.setOriginalTrainer(player.getUUID());
+                if (!storage.getParty(player).add(pokemon)) {
+                    say(player, name(due.legend()) + " is waiting for you. Make room in your PC and log in again.", ChatFormatting.RED);
+                    continue;
+                }
+                say(player, name(due.legend()) + " joined you.", ChatFormatting.GREEN);
+            }
+            GIVEN.put(due.pokemonId(), new Given(player.getUUID(), ticks));
+        }
+    }
+
+    /** Those whose owner's party has been saved by now need not be given again. */
+    private static void saved(java.util.function.Predicate<Given> which) {
+        if (GIVEN.isEmpty()) return;
+        AscensionApi.store().ifPresent(store -> GIVEN.entrySet().removeIf(entry -> {
+            if (!which.test(entry.getValue())) return false;
+            store.legendDelivered(entry.getKey());
+            return true;
+        }));
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ a player on an island
+
+    /** Each tick, for one player in the islands' worlds: the gold gate takes them home, and the void gives them back the ground. */
+    static void tick(ServerPlayer player) {
+        var run = RUNS.get(player.getUUID());
+        if (run == null || run.stage == Stage.FORMING) {
+            if (!player.isCreative() && player.getY() < AtlasIsland.LOST) AtlasIsland.home(player);
+            return;
+        }
+        var gate = run.copy.at(run.copy.plan().gate());
+        var level = player.serverLevel();
+        if (Math.abs(player.getX() - (gate.getX() + 0.5)) < 0.5 && Math.abs(player.getZ() - (gate.getZ() + 0.5)) < 0.35 && player.getY() >= gate.getY() - 0.1
+                && player.getY() < gate.getY() + 1 && run.fight == null) {
+            AtlasIsland.home(player);
+            return;
+        }
+        if (player.tickCount % 10 == 0) AtlasDisplays.animate(level, gate, home(run), 10);
+        if (player.getY() < run.copy.plan().low() && !player.isCreative()) { setBack(player, "You fell."); return; }
+        if (player.tickCount % 20 == 0 && player.onGround()) {
+            run.safer = run.safe;
+            run.safe = player.position();
+        }
+    }
+
+    static void setBack(ServerPlayer player, String why) {
+        var run = RUNS.get(player.getUUID());
+        if (run == null || run.safer == null) { AtlasIsland.home(player); return; }
+        player.fallDistance = 0;
+        player.teleportTo(player.serverLevel(), run.safer.x, run.safer.y, run.safer.z, Set.of(), player.getYRot(), 0f);
+        run.safe = run.safer;
+        player.displayClientMessage(Component.literal(why).withStyle(ChatFormatting.GOLD), true);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ for the test command
+
+    static String state(UUID owner) {
+        var run = RUNS.get(owner);
+        return run == null ? "no trip" : run.legend.id() + " " + run.kind + " " + run.stage + " on " + run.copy.id() + (run.body == null ? ", nothing set down" : ", stands")
+                + (run.trying == null ? "" : ", trying") + (run.fight == null ? "" : ", fighting") + (LegendIsland.queued(run.copy) ? ", forming " + LegendIsland.progress(run.copy) + "%" : "");
+    }
+
+    /** Puts the player ten blocks in front of the boss. */
+    static boolean approach(ServerPlayer player) {
+        var run = RUNS.get(player.getUUID());
+        if (run == null || run.stage == Stage.FORMING) return false;
+        var at = run.stands().add(0, 0, 12);
+        player.teleportTo(player.serverLevel(), at.x, at.y, at.z, Set.of(), 180f, 0f);
+        return true;
+    }
+
+    static PokemonEntity body(ServerPlayer player) {
+        var run = RUNS.get(player.getUUID());
+        return run != null && run.body != null && player.serverLevel().getEntity(run.body) instanceof PokemonEntity entity ? entity : null;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ telling
+
+    private static ServerPlayer player(Run run) {
+        var server = AscensionApi.server();
+        return server == null ? null : server.getPlayerList().getPlayer(run.owner);
+    }
+
+    private static void say(ServerPlayer player, String line, ChatFormatting colour) { player.sendSystemMessage(Component.literal(line).withStyle(colour)); }
+
+    private static void title(ServerPlayer player, String title, String under, int stay) {
+        player.connection.send(new ClientboundSetTitlesAnimationPacket(10, stay, 20));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(under).withStyle(ChatFormatting.WHITE)));
+        player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title).withColor(GOLD)));
+    }
+
+    private static void sound(ServerPlayer player, SoundEvent sound, float pitch) { sound(player, sound, pitch, 1f); }
+
+    private static void sound(ServerPlayer player, SoundEvent sound, float pitch, float volume) { player.playNotifySound(sound, SoundSource.PLAYERS, volume, pitch); }
+}

@@ -191,6 +191,18 @@ class LegendStoreTest {
         assertEquals(0, progress(store, Legend.ORROWL).golden());
     }
 
+    @Test void aLostCallingCannotBeTriedAgainForAShiny() {
+        var store = tracking(Legend.ORROWL);
+        int shinies = 0;
+        for (int i = 0; i < 2000; i++) {
+            var player = new UUID(7, i);
+            boolean shiny = store.legendShiny(player, Legend.ORROWL, false);
+            assertEquals(shiny, store.legendShiny(player, Legend.ORROWL, false));
+            if (shiny) shinies++;
+        }
+        assertTrue(shinies > 20 && shinies < 65, "about 1 in 50: " + shinies);
+    }
+
     @Test void aFreeCharterComesEveryThreeDaysAndTwoCanWait() {
         var store = open();
         assertEquals(0, store.legends(PLAYER).freeCharters());

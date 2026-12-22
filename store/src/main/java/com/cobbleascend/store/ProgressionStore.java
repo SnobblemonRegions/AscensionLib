@@ -2161,17 +2161,33 @@ public final class ProgressionStore implements AutoCloseable {
     public synchronized Optional<LegendBattle> legendBattle(UUID battleId) { return read(() -> legends.battle(battleId)); }
 
     /**
+     * Whether the legendary this player's next Calling brings is shiny. It hangs on how many they own, not on the battle: a Calling that is lost costs
+     * nothing, so a roll for each battle could be tried until it came up.
+     */
+    public synchronized boolean legendShiny(UUID playerId, Legend legend, boolean golden) {
+        if (golden) return true;
+        int owned = read(() -> legends.progress(playerId, legend)).owned();
+        var next = UUID.nameUUIDFromBytes(("legend-shiny|" + playerId + "|" + legend.id() + "|" + owned).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return charterRandom(next, next).nextInt(100) < LegendRules.SHINY_PERCENT;
+    }
+
+    /** The id of the Pokemon this battle can end with, so that it can stand in the world before it is caught. */
+    public static UUID legendPokemonId(UUID battleId) {
+        return UUID.nameUUIDFromBytes(("legend-pokemon|" + battleId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
      * The legendary of a Calling was caught: the star is spent and the Pokemon is recorded as this player's, waiting to be handed over
      * ({@link #undeliveredLegends}). Its id comes from the battle, so there can only ever be one.
      */
     public synchronized LegendCatch catchLegend(UUID battleId) {
-        var pokemonId = UUID.nameUUIDFromBytes(("legend-pokemon|" + battleId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var pokemonId = legendPokemonId(battleId);
         var operationId = UUID.nameUUIDFromBytes(("legend-catch|" + battleId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         run(operationId, "LEGEND_CATCH|" + battleId, () -> {
             var battle = openLegendBattle(battleId);
             if (!battle.calling()) throw new CraftException(CraftException.Reason.LEGEND_BUSY, "Only a Calling can end with a catch");
             boolean golden = battle.kind().equals("golden");
-            boolean shiny = golden || charterRandom(operationId, battleId).nextInt(100) < LegendRules.SHINY_PERCENT;
+            boolean shiny = legendShiny(battle.playerId(), battle.legend(), golden);
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             var p = legends.progress(battle.playerId(), battle.legend());
             legends.save(battle.playerId(), battle.legend(), new LegendProgress(p.marks(), p.charters(), p.tries(), p.fragments(), p.stars() - (golden ? 0 : 1),

@@ -11,6 +11,9 @@
 //   |-bossmeter|<kind>|<value>|<max>|<label>      the bar over the battle
 //   |-bossstage|<species>|half or last            its form changes
 //   |-bossstage|rimewyrm|burst                     it comes back into sight
+//   |-bossstage|<species>|yield                    a Calling is won: it can be caught
+//
+// Marked with 2 instead of 1 it is a Calling: no last stand, and it is worn down to its last health but never knocked out.
 
 const HALF = 0.5, LAST = 0.25;
 const MOST_HEALED = 0.05;     // of its health at a time: a drain is worth far more to something that takes a third of every hit
@@ -263,17 +266,17 @@ const IDS = Object.keys(FIGHTS).map(name => PREFIX + name);
 function apply(battle, byUuid, note) {
   for (const side of battle.sides) for (const boss of side ? side.pokemon : []) {
     const mark = (byUuid.get(boss.uuid) || []).find(fx => IDS.includes(fx.i));
-    if (mark) hang(battle, boss, mark.i.slice(PREFIX.length), note);
+    if (mark) hang(battle, boss, mark.i.slice(PREFIX.length), note, mark.p === 2);
   }
 }
 
-function hang(battle, boss, name, note) {
+function hang(battle, boss, name, note, calling) {
   const f = fight(battle, boss, note), rule = FIGHTS[name](f);
-  const lastAt = rule.lastAt || LAST;
+  const lastAt = calling ? 1 / boss.maxhp : rule.lastAt || LAST;
   const share = part => Math.floor(boss.maxhp * part);
   const safely = (fn, otherwise) => { try { return fn(); } catch (err) { console.log(`[AscensionLib] ${name}'s fight: ${(err && err.stack) || err}`); return otherwise; } };
   /** The health the stage it is in ends at, and the most it can be healed to. */
-  const floor = () => f.stage === 'full' ? share(HALF) : f.stage === 'half' ? share(lastAt) : 0;
+  const floor = () => f.stage === 'full' ? share(HALF) : f.stage === 'half' ? Math.max(1, share(lastAt)) : calling ? 1 : 0;
   f.top = () => f.stage === 'full' ? boss.maxhp : f.stage === 'half' ? share(HALF) : share(lastAt);
   const isBoss = mon => mon === boss, against = (source, target) => !!source && source !== boss && target === boss;
 
@@ -334,6 +337,11 @@ function hang(battle, boss, name, note) {
     if (rule.turnEnd) safely(rule.turnEnd);
     if (!reached || boss.hp <= 0) return;
     f.stage = f.stage === 'full' ? 'half' : 'last';
+    if (calling && f.stage === 'last') {
+      f.say(`${boss.name} bows its head. Throw a Poké Ball.`);
+      battle.add('-bossstage', name, 'yield');
+      return;
+    }
     battle.add('-bossstage', name, f.stage);
     if (rule[f.stage]) safely(rule[f.stage]);
   });

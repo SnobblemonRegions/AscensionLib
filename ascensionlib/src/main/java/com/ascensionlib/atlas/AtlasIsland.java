@@ -55,7 +55,9 @@ public final class AtlasIsland {
 
     /** A dimension per time of day, since a dimension's time is fixed. */
     enum Sky {
-        NIGHT("atlas"), DAY("atlas_day"), DUSK("atlas_dusk");
+        NIGHT("atlas"), DAY("atlas_day"), DUSK("atlas_dusk"),
+        /** The islands of the six legendaries ({@link LegendIsland}). */
+        LEGENDS("legends"), LEGENDS_DUSK("legends_dusk");
 
         final ResourceKey<Level> dimension;
 
@@ -218,6 +220,7 @@ public final class AtlasIsland {
 
     /** Each tick, for one player in an atlas world: the ring takes them home, and the void gives them back their island. */
     static void tick(ServerPlayer player) {
+        if (LegendIsland.in(player.level())) { LegendRuns.tick(player); return; }
         var island = Island.at(player.getX(), player.getZ());
         var ring = island.ring();
         boolean here = island.sky().dimension.equals(player.level().dimension());          // an admin may wander a world's empty rows
@@ -236,6 +239,7 @@ public final class AtlasIsland {
 
     /** On an expedition, back to the isle last stood on when there is a way off it; else to where the island is entered, and else home. */
     private static void setBack(ServerPlayer player, String why) {
+        if (LegendIsland.in(player.level())) { LegendRuns.setBack(player, why); return; }
         var island = Island.at(player.getX(), player.getZ());
         boolean here = island.sky().dimension.equals(player.level().dimension());
         var run = ExpeditionWilds.of(player.getUUID());
@@ -252,6 +256,7 @@ public final class AtlasIsland {
     static void cutOff(ServerPlayer player) {
         boolean back = AtlasPortals.givenBack(player.getUUID());                       // asked first: it is told once, wherever they are
         if (back) player.sendSystemMessage(Component.literal("The server restarted, so your expedition ended. Your Charter is back.").withStyle(net.minecraft.ChatFormatting.YELLOW));
+        if (LegendIsland.in(player.level()) && !player.isCreative() && !player.isSpectator()) { home(player); return; }
         if (!isAtlas(player.level()) || player.isCreative() || player.isSpectator() || ExpeditionWilds.of(player.getUUID()) != null
                 || !Island.at(player.getX(), player.getZ()).expedition()) return;
         home(player);
@@ -262,6 +267,7 @@ public final class AtlasIsland {
     static void home(ServerPlayer player) {
         var server = player.getServer();
         ExpeditionWilds.end(server, player.getUUID());
+        LegendRuns.end(player.getUUID());
         var island = AscensionApi.store().flatMap(store -> store.atlasIsland(player.getUUID()));
         player.fallDistance = 0;
         if (island.isPresent()) {

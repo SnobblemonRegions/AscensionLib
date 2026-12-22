@@ -107,6 +107,7 @@ public final class AtlasPortals {
     public static void register() {
         AtlasIsland.register();
         ExpeditionWilds.register();
+        LegendRuns.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             try {
                 tick(server);
@@ -280,6 +281,7 @@ public final class AtlasPortals {
         }
         AtlasExpedition.tick(server);
         ExpeditionWilds.tick(server);
+        LegendRuns.tick(server);
         for (var standing : new ArrayList<>(PORTALS.values())) step(server, standing);
         for (var sky : AtlasIsland.Sky.values()) {
             var atlas = server.getLevel(sky.dimension);
@@ -356,7 +358,10 @@ public final class AtlasPortals {
             ExpeditionWilds.start(player, there, AtlasExpedition.ground(there.slot()), store.charterRules().run(record.charter()), record.charter().tier(),
                     () -> {
                         try {
+                            boolean open = store.legends(standing.owner).open();
                             store.chartAtlasStar(chart, standing.owner, standing.starId, standing.type);
+                            if (!open && store.legends(standing.owner).open()) LegendRuns.opened(server, standing.owner);
+                            LegendRuns.trail(server, store, standing.charterId, standing.owner, standing.type, record.charter().tier());
                         } finally {
                             payMap(server, store, map, standing.owner, record.charter().tier());
                         }
@@ -458,13 +463,19 @@ public final class AtlasPortals {
     static boolean givenBack(UUID player) { return GIVEN_BACK.remove(player); }
 
     /** Hands back the Charters waiting for this player, as far as their inventory has room. */
+    /** A Charter of this player's was just put in the store: it is handed over now, or as soon as there is room for it. */
+    static void handOver(ServerPlayer player, ProgressionStore store) {
+        WAITING.add(player.getUUID());
+        deliver(player, store);
+    }
+
     private static void deliver(ServerPlayer player, ProgressionStore store) {
         for (var waiting : store.atlasReturning(player.getUUID())) {
             var record = store.charter(waiting.charterId()).orElse(null);
             if (record == null || !record.held()) { store.atlasReturned(player.getUUID(), waiting.charterId()); continue; }
             // after a crash the item itself may have come back with the rolled-back inventory: one Charter is one item
             if (AtlasWeb.slotOf(player, waiting.charterId()) >= 0) { store.atlasReturned(player.getUUID(), waiting.charterId()); continue; }
-            var stack = CharterItems.create(record, store.charterRules());
+            var stack = CharterItems.create(record, store.charterRules(), store.charterOwner(record.id()).isPresent());
             if (player.getInventory().getFreeSlot() < 0 || !player.getInventory().add(stack)) {
                 if (TOLD.add(player.getUUID()))
                     player.sendSystemMessage(Component.literal("Make room in your inventory: a Route Charter is waiting for you.")
