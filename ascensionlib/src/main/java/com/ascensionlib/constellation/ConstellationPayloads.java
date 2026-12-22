@@ -40,10 +40,11 @@ public final class ConstellationPayloads {
 
     /**
      * What prestiging this Pokemon would take and give. Null when the prestige mod is absent or the Pokemon is on loan, and then the page offers
-     * nothing. The three conditions are reported apart so the page can show each; {@code ready} is the decision.
+     * nothing. The three conditions are reported apart so the page can show each; {@code ready} is the decision. {@code boxesLeft} is how many
+     * prestige reward boxes the player can still be paid this week, of {@code boxesPerWeek}.
      */
     public record Prestige(boolean ready, boolean levelReached, boolean champion, boolean outOfBattle, String message, int xpMultiplier,
-                           int socketsNow, int socketsAfter) {}
+                           int socketsNow, int socketsAfter, int boxesLeft, int boxesPerWeek) {}
 
     /**
      * Server to page. {@code rank} 0 means the Pokemon has never prestiged. {@code sentence} is the rule the working stars make, empty when

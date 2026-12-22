@@ -294,4 +294,11 @@ class CharterRulesTest {
                 () -> new Charter("water", 1, two, CharterCorruption.ASCENDED, CharterUnique.HUNTED, null));
         assertThrows(IllegalArgumentException.class, () -> rules.run(Charter.clean("water", 1, List.of(mod("gale", 1), mod("few_balls", 1)))));
     }
+
+    @Test void theOddsShownBeforeACorruptionAreTheOnesItUses() {
+        var odds = CharterRules.defaults().corruptionOdds();
+        assertEquals(100.0, odds.values().stream().mapToDouble(Double::doubleValue).sum(), 1e-9);
+        assertEquals(40.0, odds.get(CharterCorruption.WARPED), 1e-9);
+        assertEquals(25.0, odds.get(CharterCorruption.DESTROYED), 1e-9);
+    }
 }

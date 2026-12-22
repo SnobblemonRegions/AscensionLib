@@ -552,4 +552,36 @@ class CharterStoreTest {
         var batch = batch(store, MaterialId.COSMIC_CANDY, 1);
         assertEquals(Reason.INVALID_AMOUNT, reasonOf(() -> store.redeemVoucher(UUID.randomUUID(), PLAYER, batch, 1)));
     }
+
+    // ---- drops that stack ------------------------------------------------------------------------------------
+
+    @Test void laterDropsJoinTheFirstBatchSoTheyStack() {
+        var store = open(Faults.NONE);
+        for (int i = 0; i < 3; i++) store.payCelestialMaterials(UUID.nameUUIDFromBytes(("stack" + i).getBytes()), PLAYER, MeteorRewards.Size.SMALL);
+        var drops = store.undeliveredVouchers(PLAYER).stream().filter(v -> v.material() == MaterialId.SURVEYORS_INK).toList();
+        assertEquals(3, drops.size());
+        var home = store.stackVoucher(drops.get(0).batchId()).orElseThrow();
+        assertEquals(drops.get(0).batchId(), home, "the first drop keeps its own batch");
+        for (var drop : drops.subList(1, 3)) {
+            assertEquals(home, store.stackingBatch(drop.batchId()));
+            assertEquals(home, store.stackVoucher(drop.batchId()).orElseThrow());
+            assertTrue(store.stackVoucher(drop.batchId()).isEmpty(), "a drop moves once");
+        }
+        assertTrue(store.undeliveredVouchers(PLAYER).stream().noneMatch(v -> v.material() == MaterialId.SURVEYORS_INK));
+        // three units, no more: the merged batch pays for three single-ink changes and refuses a fourth
+        var charter = mint(store, "fire", 1);
+        for (int i = 0; i < 3; i++) store.rerollCharter(UUID.randomUUID(), PLAYER, charter, store.charter(charter).orElseThrow().revision(), null, Map.of(home, 1L));
+        assertThrows(CraftException.class, () -> store.rerollCharter(UUID.randomUUID(), PLAYER, charter, store.charter(charter).orElseThrow().revision(), null, Map.of(home, 1L)));
+        assertThrows(CraftException.class, () -> store.rerollCharter(UUID.randomUUID(), PLAYER, charter, store.charter(charter).orElseThrow().revision(), null,
+                Map.of(drops.get(1).batchId(), 1L)), "the emptied batch is worth nothing");
+    }
+
+    @Test void dropsStackOnlyWithTheSamePlayersSameMaterial() {
+        var store = open(Faults.NONE);
+        var friend = UUID.randomUUID();
+        store.payCelestialMaterials(UUID.randomUUID(), friend, MeteorRewards.Size.LARGE);
+        for (var drop : store.undeliveredVouchers(friend)) store.stackVoucher(drop.batchId());
+        store.payCelestialMaterials(UUID.randomUUID(), PLAYER, MeteorRewards.Size.LARGE);
+        for (var drop : store.undeliveredVouchers(PLAYER)) assertEquals(drop.batchId(), store.stackVoucher(drop.batchId()).orElseThrow());
+    }
 }

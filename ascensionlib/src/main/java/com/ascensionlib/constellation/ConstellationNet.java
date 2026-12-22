@@ -8,6 +8,7 @@ import com.ascensionlib.craft.CraftNet;
 import com.ascensionlib.net.RateLimit;
 import com.ascensionlib.web.WebSprites;
 import com.ascensionlib.web.WebUi;
+import com.cobbleascend.domain.v1.CharterDrops;
 import com.cobbleascend.domain.v1.MaterialId;
 import com.cobbleascend.domain.v1.StarRules;
 import com.cobbleascend.domain.v1.StarSocket;
@@ -144,7 +145,9 @@ public final class ConstellationNet {
         return new ConstellationPayloads.Prestige(Boolean.TRUE.equals(answer.get("ready")), Boolean.TRUE.equals(answer.get("levelReached")),
                 Boolean.TRUE.equals(answer.get("champion")), Boolean.TRUE.equals(answer.get("outOfBattle")), String.valueOf(answer.get("message")),
                 answer.get("xpMultiplier") instanceof Integer multiplier ? multiplier : 1,
-                openSockets(rules, rank), openSockets(rules, rank + 1));
+                openSockets(rules, rank), openSockets(rules, rank + 1),
+                Math.max(0, CharterDrops.BOXES_PER_WEEK - AscensionApi.store().map(store -> store.prestigeBoxesThisWeek(player.getUUID())).orElse(0)),
+                CharterDrops.BOXES_PER_WEEK);
     }
 
     /** How many star sockets a Pokemon of this prestige rank has open. */

@@ -2231,6 +2231,55 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    /**
+     * The batch a waiting drop's items should carry so that they stack with the player's earlier ones: their first delivered batch of that
+     * material, or the drop's own when there is none. Changes nothing.
+     */
+    public synchronized UUID stackingBatch(UUID batchId) {
+        return read(() -> {
+            var drop = loadVoucher(batchId).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
+            return stackingBatch(drop);
+        });
+    }
+
+    private UUID stackingBatch(Voucher drop) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT batch_id FROM vouchers WHERE player_id = ? AND material_id = ? AND delivered = 1 AND batch_id <> ? "
+                + "ORDER BY created_at, batch_id LIMIT 1")) {
+            statement.setString(1, drop.playerId().toString());
+            statement.setString(2, drop.material().id());
+            statement.setString(3, drop.batchId().toString());
+            try (var rows = statement.executeQuery()) { return rows.next() ? UUID.fromString(rows.getString(1)) : drop.batchId(); }
+        }
+    }
+
+    /**
+     * Moves everything a waiting drop still has into its {@link #stackingBatch} and records it as delivered, in one commit; the caller then hands
+     * over that many items of the batch returned. No unit is made or lost, and a drop already delivered moves nothing and answers empty. The units
+     * join the older batch, never the other way round, so items the player already has stay good whatever happens next.
+     */
+    public synchronized Optional<UUID> stackVoucher(UUID batchId) {
+        return transaction(() -> {
+            var drop = loadVoucher(batchId).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
+            if (drop.delivered()) return Optional.<UUID>empty();
+            var into = stackingBatch(drop);
+            if (!into.equals(batchId)) {
+                try (var add = db.prepareStatement("UPDATE vouchers SET minted = minted + ?, outstanding = outstanding + ? WHERE batch_id = ?")) {
+                    add.setLong(1, drop.outstanding());
+                    add.setLong(2, drop.outstanding());
+                    add.setString(3, into.toString());
+                    add.executeUpdate();
+                }
+            }
+            try (var close = db.prepareStatement("UPDATE vouchers SET delivered = ?, outstanding = ? WHERE batch_id = ?")) {
+                close.setInt(1, into.equals(batchId) ? 1 : 2);               // 2: moved into another batch, so no later drop joins this one
+                close.setLong(2, into.equals(batchId) ? drop.outstanding() : 0);
+                close.setString(3, batchId.toString());
+                close.executeUpdate();
+            }
+            return Optional.of(into);
+        });
+    }
+
     /** Batches minted for this player whose items were never confirmed delivered (a crash or a full inventory): hand them over again. */
     public synchronized List<Voucher> undeliveredVouchers(UUID playerId) {
         return read(() -> {
@@ -2257,7 +2306,7 @@ public final class ProgressionStore implements AutoCloseable {
 
     private Voucher readVoucher(java.sql.ResultSet rows) throws SQLException {
         return new Voucher(UUID.fromString(rows.getString(1)), UUID.fromString(rows.getString(2)), MaterialId.fromId(rows.getString(3)),
-                rows.getLong(4), rows.getLong(5), rows.getInt(6) == 1, rows.getLong(7));
+                rows.getLong(4), rows.getLong(5), rows.getInt(6) != 0, rows.getLong(7));
     }
 
     /**

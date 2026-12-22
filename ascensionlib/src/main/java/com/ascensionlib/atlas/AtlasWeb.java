@@ -34,13 +34,14 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The Charting Atlas page ({@code atlas.html}, the native page {@code ascensionlib_atlas}): the player's own stars, the Charters they carry and
- * the chart of each, their party plan, and four requests: setting a Charter in a star, closing the portal, reading a rumor for ink, and writing a
- * place of the plan. The page decides nothing: every request is checked here, and what costs something again by the store.
+ * the chart of each, their party plan, and five requests: setting a Charter in a star, closing the portal, reading a rumor for ink, changing a
+ * Charter for its materials (reroll, upgrade or corrupt), and writing a place of the plan. The page decides nothing: every request is checked here, and what costs something again by the store.
  *
  * <p>Threat model. The client sends ids, a revision, a star, three dials and a place in the plan; the server finds the Charter in the inventory
  * and works everything else out. Asking for a chart changes nothing and is rate-limited, since each one lays out a map. A chart holds only what
  * {@link SurveyCard} lets out. Ink is burned by the store in the change that reads the rumor, on the revision the page showed, so a double click
- * pays once; dials are clamped to three places and go only as far as the portal, so closing it and opening again sets them anew and gains nothing.
+ * pays once; a changed Charter is paid for the same way, its new modifiers come from the store's own secret, and the page is told the result only
+ * after it is saved, so leaving or crashing cannot take a bad roll back. Dials are clamped to three places and go only as far as the portal, so closing it and opening again sets them anew and gains nothing.
  */
 public final class AtlasWeb {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
@@ -51,11 +52,23 @@ public final class AtlasWeb {
     private static final Map<UUID, String> OPEN = new ConcurrentHashMap<>();
     public static final Map<String, WebUi.PageHandler> HANDLERS = new ConcurrentHashMap<>();
 
-    public record RowView(String price, String reward) {}
+    /** One line of a Charter: what it takes and pays, and for a modifier its name ("Blind II") and level. */
+    public record RowView(String title, int level, String price, String reward) {}
+
+    /** What one change to a Charter takes: the material, its picture ("item@model"), how many, and how many the player carries. */
+    public record CostView(String name, String icon, int count, int carried) {}
+
+    /** One corruption outcome and its chance in percent. */
+    public record OddView(String outcome, double percent) {}
+
+    public record CraftView(CostView reroll, CostView lockedReroll, CostView upgrade, CostView corrupt, List<OddView> odds) {}
+
+    /** How a requested change ended: {@code result} is "changed", a corruption outcome, or "refused" with the reason in {@code why}. */
+    record CraftResult(String id, String action, String result, String why) {}
 
     /** A carried Charter as the page shows it. */
     public record CharterView(String id, int revision, String type, String name, String map, int tier, List<RowView> face, RowView unique,
-                              String wilds, String catches, String rarity, String boss) {}
+                              String wilds, String catches, String rarity, String boss, String corruption, String granted) {}
 
     public record PortalView(String star, String type, int secondsLeft) {}
 
@@ -64,7 +77,7 @@ public final class AtlasWeb {
      * {@code routes}, keyed {@code a1_a4}: "charted" between two lit stars, "open" from a lit one, else "locked".
      */
     public record View(int charted, Map<String, String> stars, Map<String, String> types, Map<String, String> routes,
-                       List<CharterView> charters, PortalView portal, List<PartyPlan.Seat> plan, int ink) {}
+                       List<CharterView> charters, PortalView portal, List<PartyPlan.Seat> plan, int ink, CraftView craft) {}
 
     /** The chart of one Charter, for the star it would be set in. */
     record ChartView(String id, int revision, int tier, String type, int inkCost, SurveyCard card) {}
@@ -95,6 +108,14 @@ public final class AtlasWeb {
             if (refusal != null) refuse(player, refusal);
             send(player);
             chart(player, WebUi.id(o, "charterId"), dials(o));
+        });
+        on("ascension_atlas_craft", (player, o) -> {
+            if (!RateLimit.allow(player.getUUID(), "atlas.craft", 4, 3)) return;
+            String charter = WebUi.id(o, "charterId"), action = WebUi.str(o, "action", 8);
+            var result = craft(player, WebUi.id(o, "operationId"), charter, WebUi.num(o, "revision"), action, WebUi.num(o, "keep"));
+            WebUi.emit(player, "atlasCraft", result);
+            send(player);
+            if (!result.result().equals(CharterCorruption.DESTROYED.id())) chart(player, charter, dials(o));
         });
         on("ascension_atlas_plan", (player, o) -> {
             if (!RateLimit.allow(player.getUUID(), "atlas.plan", 8, 4) || near(player) == null) return;
@@ -182,6 +203,59 @@ public final class AtlasWeb {
         } catch (RuntimeException failure) {
             LOG.error("Reading a rumor of {} for {} failed", id, player.getGameProfile().getName(), failure);
             return "Something went wrong; nothing changed.";
+        }
+    }
+
+    /**
+     * Rerolls, upgrades or corrupts a carried Charter for the materials carried. {@code keep} is the place of the modifier a reroll leaves alone,
+     * from 1, or 0 for none. The store burns the materials and changes the Charter in one commit; only then do the items change, on the same tick.
+     */
+    private static CraftResult craft(ServerPlayer player, String operationText, String charterText, long revision, String action, long keep) {
+        var store = AscensionApi.store().orElse(null);
+        java.util.function.Function<String, CraftResult> refused = why -> new CraftResult(charterText, action, "refused", why);
+        if (store == null) return refused.apply("Progression is unavailable.");
+        UUID operation, id;
+        try {
+            operation = UUID.fromString(operationText);
+            id = UUID.fromString(charterText);
+        } catch (IllegalArgumentException malformed) {
+            return refused.apply("That is not a Charter.");
+        }
+        if (near(player) == null) return refused.apply("Stand by the Charting Atlas.");
+        if (!player.isAlive() || player.isSpectator()) return refused.apply("You cannot do that now.");
+        int slot = slotOf(player, id);
+        if (slot < 0) return refused.apply("You are not carrying that Charter.");
+        Integer locked = keep >= 1 && keep <= 8 ? (int) keep - 1 : null;
+        var rules = store.charterRules();
+        var cost = switch (action) {
+            case "reroll" -> rules.rerollCost(locked);
+            case "upgrade" -> rules.upgradeCost();
+            case "corrupt" -> rules.corruptCost();
+            default -> null;
+        };
+        if (cost == null) return refused.apply("That is not something a Charter takes.");
+        try {
+            var payment = CharterPayment.find(player, cost);
+            if (payment == null) return refused.apply("You need " + cost.count() + " " + CurrencyItems.spec(MaterialId.fromId(cost.item())).name() + ".");
+            var outcome = switch (action) {
+                case "reroll" -> store.rerollCharter(operation, player.getUUID(), id, (int) revision, locked, payment.batches());
+                case "upgrade" -> store.upgradeCharter(operation, player.getUUID(), id, (int) revision, payment.batches());
+                default -> store.corruptCharter(operation, player.getUUID(), id, (int) revision, payment.batches());
+            };
+            var after = store.charter(id).orElseThrow();
+            var corruption = after.charter().corruption();
+            if (!outcome.replayed()) {
+                payment.take(player);
+                player.getInventory().setItem(slot, corruption == CharterCorruption.DESTROYED ? net.minecraft.world.item.ItemStack.EMPTY : CharterItems.create(after, rules));
+                player.inventoryMenu.broadcastChanges();
+                LOG.info("Player {} changed charter {} ({}): {}", player.getUUID(), id, action, after.charter());
+            }
+            return new CraftResult(charterText, action, corruption == null ? "changed" : corruption.id(), "");
+        } catch (CraftException | StoreException refusal) {
+            return refused.apply(refusal.getMessage());
+        } catch (RuntimeException failure) {
+            LOG.error("Changing charter {} for {} failed", id, player.getGameProfile().getName(), failure);
+            return refused.apply("Something went wrong; nothing changed.");
         }
     }
 
@@ -274,7 +348,20 @@ public final class AtlasWeb {
         }
         return new View(lit.size(), stars, new LinkedHashMap<>(lit), routeStates(rules, lit.keySet()), charters, AtlasPortals.standing(player),
                 PartyPlan.seats(store.partyPlan(player.getUUID()), charters.stream().map(CharterView::map).toList()),
-                CharterPayment.carried(player, MaterialId.fromId(store.charterRules().surveyCost().item())));
+                CharterPayment.carried(player, MaterialId.fromId(store.charterRules().surveyCost().item())), craftView(player, store.charterRules()));
+    }
+
+    private static CraftView craftView(ServerPlayer player, CharterRules rules) {
+        var odds = new ArrayList<OddView>();
+        rules.corruptionOdds().forEach((outcome, percent) -> odds.add(new OddView(outcome.id(), Math.round(percent * 10) / 10.0)));
+        return new CraftView(cost(player, rules.rerollCost(null)), cost(player, rules.rerollCost(0)), cost(player, rules.upgradeCost()),
+                cost(player, rules.corruptCost()), odds);
+    }
+
+    private static CostView cost(ServerPlayer player, com.cobbleascend.domain.v1.CharterCost cost) {
+        var material = MaterialId.fromId(cost.item());
+        var spec = CurrencyItems.spec(material);
+        return new CostView(spec.name(), spec.baseItem() + "@" + spec.model(), cost.count(), CharterPayment.carried(player, material));
     }
 
     static Map<String, String> starStates(AtlasRules rules, java.util.Set<String> lit) {
@@ -300,13 +387,15 @@ public final class AtlasWeb {
         var face = new ArrayList<RowView>();
         for (var modifier : charter.modifiers()) {
             var line = rules.line(modifier);
-            face.add(new RowView(line.price(), line.reward()));
+            face.add(new RowView(line.title(), modifier.level(), line.price(), line.reward()));
         }
-        if (charter.corruption() == CharterCorruption.EVENED) face.add(new RowView("No traits or stars, capped levels", ""));
-        var unique = charter.unique() == null ? null : new RowView(charter.unique().line().price(), charter.unique().line().reward());
+        if (charter.corruption() == CharterCorruption.EVENED) face.add(new RowView("Evened", 0, "No traits or stars, capped levels", ""));
+        var unique = charter.unique() == null ? null
+                : new RowView(charter.unique().line().title(), 0, charter.unique().line().price(), charter.unique().line().reward());
         String type = charter.type();
         return new CharterView(record.id().toString(), record.revision(), type, Character.toUpperCase(type.charAt(0)) + type.substring(1),
                 AtlasMaps.name(record.id(), type), charter.tier(), face, unique, Integer.toString(run.wilds()), Integer.toString(run.catches()),
-                CharterRules.halves(run.rarityHalves()), run.bossPercent() + "%");
+                CharterRules.halves(run.rarityHalves()), run.bossPercent() + "%",
+                charter.corruption() == null ? "" : charter.corruption().id(), charter.granted() == null ? "" : charter.granted().id());
     }
 }

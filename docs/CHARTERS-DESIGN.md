@@ -12,7 +12,7 @@ value are protected.
 - Operator commands: `/ascend admin charter give <type> <tier>`, then `reroll [lock <n>]`, `upgrade` or `corrupt` on the Charter in hand.
   Materials come from `/ascend admin grant <player> <material> <amount>`, then `/ascend admin wallet withdraw <material> <amount>`.
 - The materials have no loot table and no row on the wallet page. Two things drop them (`domain/v1/CharterDrops`, paid by `charter/CharterMaterials`),
-  always as voucher items, so inks from different drops do not stack together:
+  always as voucher items. A new drop joins the player's first batch of that material, so inks from different drops stack together:
 
   | From | Surveyor's Ink | Cartographer's Seal | Black Ink |
   |---|---|---|---|
@@ -31,8 +31,8 @@ value are protected.
     - Boxes past the limit by passing Pokemon to a friend → the friend spends one of their own three, and the Pokemon had to climb to 100 again.
     - Offline, a full inventory or a crash → the rows are in the store first and are handed over when there is room.
 
-The Charting Atlas and the expeditions of all eighteen types are described below. Not built: a way for players to reroll,
-upgrade or corrupt a Charter (only the operator commands above do; players can spend ink on reading rumors), and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
+The Charting Atlas and the expeditions of all eighteen types are described below. Players reroll, upgrade and
+corrupt their Charters on the Atlas's Craft tab. Not built: the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
 
 ## Tooltips
 
@@ -43,8 +43,9 @@ pack sees missing-character boxes. A new type, outcome or long wording needs `Ch
 
 ## Threat model
 
-- **Inputs:** operator commands (give, reroll, upgrade, corrupt); later the charting device and a run's entrance.
-- **The client sends:** nothing but the command. The id is read from the item in the server's own inventory.
+- **Inputs:** operator commands (give, reroll, upgrade, corrupt), the Atlas's Craft tab, and a run's entrance.
+- **The client sends:** for a command, nothing but the command. From the Craft tab: an operation id, the Charter's id and revision, the action, and the
+  place of the modifier to keep. The Charter and its materials are found in the server's own inventory.
 
 | Exploit | What stops it |
 | --- | --- |
@@ -53,7 +54,8 @@ pack sees missing-character boxes. A new type, outcome or long wording needs `Ch
 | A repeated or replayed request | One operation ID, one result; the same ID with a different request is refused |
 | Confirming against an older Charter than the one shown | Every change names the revision it saw |
 | Rerolling for free with copied or spent materials | Materials are voucher batches, burned in the same transaction as the change |
-| Predicting a corruption | The server picks the operation ID and mixes in the store's secret |
+| Predicting a roll, or picking an operation ID that rolls well | The store's secret is mixed into every roll, and the page learns the result only after it is saved |
+| Quitting or crashing to take back a bad roll | The row and the burned materials are saved before the page or the item changes |
 | Gambling again on a corrupted or destroyed Charter | The row refuses every further change |
 
 **Accepted:** a crash after the store commits and before the world saves the player's inventory can return the spent material items to the
@@ -253,6 +255,26 @@ Three **dials** are set on the chart and last as far as the portal. The middle c
 
 The **party plan** (`atlas/PartyPlan`) has six places: Lead (swift), Wall (bulwark), Hitter (striker), Caster (sage), Wildcard (hybrid) and Ace (elder). A
 player picks a type and a habitat for each; it names the maps and the region that have it, and carried Charters that fit get a gold mark.
+
+#### The Craft tab
+
+The Atlas page's second tab changes a Charter the player carries. On the left are the Charter, what its run holds and one row per modifier; on the right
+are the three changes, each with its cost and how much of it the player carries.
+
+- **Reroll** (1 Surveyor's Ink) rolls every modifier again. **Keep** marks one to leave alone, for 2 ink. The map never changes.
+- **Upgrade** (1 Cartographer's Seal) adds a tier and a modifier, up to tier III.
+- **Corrupt** (1 Black Ink) shows its odds, read from the rules it rolls with, and asks once more before it gambles.
+
+After a change the page shows what each number gained or lost. A change that is not possible says why on its button.
+
+- **Threat model: the Craft tab**
+  - A double click or a repeated request → one operation ID, one change, one payment. An old revision is refused and costs nothing.
+  - A kept place that does not exist → refused by the rules, or read as "keep none" at the plain price. Neither keeps anything for less.
+  - Changing a Charter that is not carried, is corrupted, is destroyed or is at the top tier → refused, and costs nothing.
+  - Changing it from afar → the player must stand by the Atlas, alive, and every request has a rate limit.
+  - Units made or lost when a drop joins an earlier batch → both batches change in one commit, and a drop is moved only once (tested).
+  - **Accepted:** a stack is one batch, so copies made with some other dupe bug could use up the units of the player they came from, or of whoever
+    they traded with. No extra unit can ever be spent.
 
 #### Threat model: the Director, the chart and the plan
 - **Inputs:** where the owner stands, balls and battles; from the page: a Charter's id and revision, a star, three dials, a seat, type and habitat.

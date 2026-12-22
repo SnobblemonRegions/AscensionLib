@@ -83,7 +83,7 @@ class ConstellationPayloadTest {
             var view = new ConstellationPayloads.View(UUID.randomUUID().toString(), "A".repeat(32), "cobblemon:fletchinder",
                     List.of("shiny", "female"), 100, 999, sockets, true, longest.phrase().repeat(4), items, 1_000_000L, odds, "A".repeat(120),
                     ConstellationNet.book(rules, found, allTaken(rules)), 1_000_000L, Map.of("when", 4, "then", 4, "twist", 8, "crown", 8),
-                    new ConstellationPayloads.Prestige(false, false, false, false, "A".repeat(120), 3, 4, 4));
+                    new ConstellationPayloads.Prestige(false, false, false, false, "A".repeat(120), 3, 4, 4, 0, 3));
             int size = new Gson().toJson(view).length();
             System.out.println("Constellation page event with " + found.size() + " stars found: " + size + " characters");
             assertTrue(size < WebUi.MAX_EVENT, "the page event would be dropped at " + size + " characters");

@@ -187,6 +187,15 @@ public final class CharterRules {
     /** What reading one more of a Charter's rumors takes. */
     public CharterCost surveyCost() { return survey; }
 
+    /** The chance of every corruption outcome in percent, for the player to read before the gamble. */
+    public Map<CharterCorruption, Double> corruptionOdds() {
+        int total = 0;
+        for (int weight : corruptionWeights.values()) total += weight;
+        var odds = new EnumMap<CharterCorruption, Double>(CharterCorruption.class);
+        for (var entry : corruptionWeights.entrySet()) odds.put(entry.getKey(), entry.getValue() * 100.0 / total);
+        return odds;
+    }
+
     /** What the run this Charter opens holds and forbids. */
     public CharterRun run(Charter charter) {
         if (charter.corruption() == CharterCorruption.DESTROYED)
