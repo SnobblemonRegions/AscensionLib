@@ -33,6 +33,7 @@ public final class AscensionLib implements ModInitializer {
         }
         com.ascensionlib.scout.ScoutNet.register();
         com.ascensionlib.battle.BattleNotes.install();   // battle notes read as text, not "|-message|..."
+        com.ascensionlib.battle.BossFights.install();
         // Abandoned Laboratories: per-player container searches and guard tiers (the structure itself is datapack data in the jar).
         com.ascensionlib.laboratory.LabContainers.register();
         com.ascensionlib.laboratory.LabGuards.register();

@@ -58,16 +58,17 @@ public final class AscensionBattles {
         return out;
     }
 
-    /** The rules a Charter's boss fights by, first in its list so the module's limit never cuts them. */
+    /** The rules a Charter's boss or a constellation boss fights by, first in its list so the module's limit never cuts them. */
     private static Map<String, List<BattleFx.Effect>> withBosses(com.cobblemon.mod.common.api.battles.model.PokemonBattle battle, Map<String, List<BattleFx.Effect>> plan) {
         var out = plan;
         for (var actor : battle.getActors()) {
             if (actor.getType() != ActorType.WILD) continue;
             for (var member : actor.getPokemonList()) {
                 var crown = BossCrown.of(member.getOriginalPokemon());
-                if (crown == null) continue;
+                var rules = crown == null ? BossFights.effects(member.getOriginalPokemon()) : crown.effects();
+                if (rules.isEmpty()) continue;
                 if (out == plan) out = new HashMap<>(plan);
-                var effects = new ArrayList<>(crown.effects());
+                var effects = new ArrayList<>(rules);
                 effects.addAll(out.getOrDefault(member.getUuid().toString(), List.of()));
                 out.put(member.getUuid().toString(), effects);
             }

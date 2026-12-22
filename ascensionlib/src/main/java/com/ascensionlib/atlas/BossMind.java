@@ -23,7 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** What makes a boss fight like one: four good moves from its own species' list, and Cobblemon's trainer AI to pick among them. */
-final class BossMind {
+public final class BossMind {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
     private static final int SKILL = 5, MOVES = 4;
     /** Strong enough to matter, reliable, and short of the ones that cost the user its next turn. */
@@ -64,7 +64,7 @@ final class BossMind {
     }
 
     /** Gives the boss's side of a battle that is about to start the trainer AI. */
-    static void think(AIBattleActor actor) { ((AIBattleActorAccessor) actor).ascensionlib$think(new Careful(new StrongBattleAI(SKILL), actor.getBattleAI())); }
+    public static void think(AIBattleActor actor) { ((AIBattleActorAccessor) actor).ascensionlib$think(new Careful(new StrongBattleAI(SKILL), actor.getBattleAI())); }
 
     /** The trainer AI was written for teams. Should it ever trip over a lone Pokemon, the wild one takes that turn. */
     private record Careful(BattleAI clever, BattleAI wild) implements BattleAI {
