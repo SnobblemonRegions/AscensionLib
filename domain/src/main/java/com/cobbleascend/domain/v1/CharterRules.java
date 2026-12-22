@@ -24,6 +24,8 @@ public final class CharterRules {
             MaterialId.BLACK_INK, MaterialId.COSMIC_CANDY));
     /** How often a beaten boss drops a Cosmic Candy besides its Charter, in percent. */
     public static final int CANDY_PERCENT = 33;
+    /** How often a celestial boss leaves each player it pays a tier 1 Route Charter, in percent: the way back in for someone who has none left. */
+    public static final int CELESTIAL_CHARTER_PERCENT = 25;
     /** How often a wild Pokemon beaten in a Charter's run drops an Imprint Shard, in percent. */
     public static final int SHARD_PERCENT = 15;
 

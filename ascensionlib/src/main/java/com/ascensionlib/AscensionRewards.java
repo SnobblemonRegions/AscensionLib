@@ -226,7 +226,8 @@ public final class AscensionRewards {
      * meteor's size and each player's share of the damage ({@link com.cobbleascend.domain.v1.MeteorRewards}). A player under a quarter of an even
      * split is paid nothing ({@code TOO_SMALL}). Each player is paid once per meteor; a retry replays. Not tied to the Threat system and not
      * budgeted: the meteors are rare and the cores are what the season is for. The first meteor a player is paid for also leaves them their first Route
-     * Charter ({@link com.cobbleascend.store.ProgressionStore#payFirstCharter}).
+     * Charter ({@link com.cobbleascend.store.ProgressionStore#payFirstCharter}), and any meteor may drop them one
+     * ({@link com.cobbleascend.store.ProgressionStore#payCelestialCharter}).
      *
      * @param encounterId the meteor boss's own id (any string without {@code |})
      * @param size        {@code small}, {@code medium} or {@code large}
@@ -256,6 +257,11 @@ public final class AscensionRewards {
                     AscensionApi.store().ifPresent(store -> com.ascensionlib.atlas.AtlasPortals.payFirstCharter(server, store, player));
                 } catch (RuntimeException failure) {                           // the next meteor tries again; the cores are paid either way
                     LOG.error("The first Charter of {} could not be paid", player, failure);
+                }
+                try {
+                    AscensionApi.store().ifPresent(store -> com.ascensionlib.atlas.AtlasPortals.payCelestialCharter(server, store, encounterId, player));
+                } catch (RuntimeException failure) {
+                    LOG.error("The Charter meteor {} dropped for {} could not be paid", encounterId, player, failure);
                 }
             }
         }

@@ -31,5 +31,7 @@ public enum Kind {
     /** The Route Charter a player's first celestial boss leaves them, once ever. */
     FIRST_CHARTER,
     /** The Charter a finished map pays, of the map's own tier. */
-    MAP_CHARTER
+    MAP_CHARTER,
+    /** The Route Charter a celestial boss drops now and then. One that drops none is not recorded. */
+    CELESTIAL_CHARTER
 }

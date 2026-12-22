@@ -381,12 +381,24 @@ public final class AtlasPortals {
         var paid = store.payFirstCharter(owner);
         if (paid.replayed()) return;
         LOG.info("{} beat their first celestial boss: a Route Charter", owner);
+        celestial(server, store, owner, "Your first celestial boss left you a Route Charter. Take it to the Charting Atlas at spawn.");
+    }
+
+    /** What any celestial boss may leave each player it pays: a Route Charter, now and then, settled once for each boss and player. */
+    public static void payCelestialCharter(MinecraftServer server, ProgressionStore store, String encounterId, UUID owner) {
+        var operation = UUID.nameUUIDFromBytes(("celestial-charter|" + encounterId + "|" + owner).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var paid = store.payCelestialCharter(operation, owner).orElse(null);
+        if (paid == null || paid.replayed()) return;
+        LOG.info("{} found a Route Charter on celestial boss {}", owner, encounterId);
+        celestial(server, store, owner, "The celestial boss dropped a Route Charter!");
+    }
+
+    private static void celestial(MinecraftServer server, ProgressionStore store, UUID owner, String message) {
         server.execute(() -> {
             WAITING.add(owner);
             var player = server.getPlayerList().getPlayer(owner);
             if (player == null) return;                                       // it waits in the store, and is handed over when they join
-            player.sendSystemMessage(Component.literal("Your first celestial boss left you a Route Charter. Take it to the Charting Atlas at spawn.")
-                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+            player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.LIGHT_PURPLE));
             deliver(player, store);
         });
     }

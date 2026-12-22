@@ -367,6 +367,40 @@ class CharterStoreTest {
         assertEquals(1, store.atlasReturning(PLAYER).size());
     }
 
+    // ---- any celestial boss: a Charter now and then --------------------------------------------------------------------------------------------------
+
+    @Test void aboutOneCelestialBossInFourDropsATierOneCharterAndARetryNeverRollsAgain() {
+        var store = open(Faults.NONE);
+        int fell = 0, bosses = 2000;
+        for (int i = 0; i < bosses; i++) {
+            var op = run("celestial|" + i);
+            var paid = store.payCelestialCharter(op, PLAYER);
+            var again = store.payCelestialCharter(op, PLAYER);
+            assertEquals(paid.isPresent(), again.isPresent(), "a retry has the same answer");
+            if (paid.isEmpty()) { assertTrue(store.charter(ProgressionStore.charterId(op)).isEmpty()); continue; }
+            fell++;
+            assertEquals(Kind.CELESTIAL_CHARTER, paid.get().kind());
+            assertTrue(again.get().replayed());
+            assertEquals(1, store.charter(ProgressionStore.charterId(op)).orElseThrow().charter().tier());
+        }
+        assertTrue(fell > bosses * 0.21 && fell < bosses * 0.29, fell + " Charters from " + bosses);
+        assertEquals(fell, store.atlasReturning(PLAYER).size(), "each waits to be handed over, once");
+    }
+
+    @Test void aCrashWhileACelestialCharterIsPaidLeavesNothingAndTheRetryPaysIt() {
+        var crashing = open(point -> { if (point == Faults.Point.AFTER_VALIDATION) throw new IllegalStateException("crash"); });
+        UUID op = null;
+        for (int i = 0; op == null; i++) {
+            var next = run("celestial|crash|" + i);
+            try { crashing.payCelestialCharter(next, PLAYER); } catch (RuntimeException crash) { op = next; }
+        }
+        crashing.close();
+        var store = open(Faults.NONE);
+        assertTrue(store.atlasReturning(PLAYER).isEmpty());
+        assertFalse(store.payCelestialCharter(op, PLAYER).orElseThrow().replayed());
+        assertEquals(1, store.atlasReturning(PLAYER).size());
+    }
+
     // ---- the wilds: an Imprint Shard now and then ---------------------------------------------------------------------------------------------------
 
     private static UUID dropping(ProgressionStore store) {

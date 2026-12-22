@@ -1572,6 +1572,26 @@ public final class ProgressionStore implements AutoCloseable {
     }
 
     /**
+     * What a celestial boss drops for one player: {@link CharterRules#CELESTIAL_CHARTER_PERCENT} times in a hundred a tier 1 Route Charter of any
+     * type, waiting to be handed over; otherwise nothing, and empty. The caller passes one operation ID for each boss and player. The ID and the
+     * store's secret settle the roll, so a second call finds the same answer.
+     */
+    public synchronized Optional<Outcome> payCelestialCharter(UUID operationId, UUID playerId) {
+        Objects.requireNonNull(playerId);
+        var id = charterId(operationId);
+        var random = charterRandom(operationId, id);
+        if (random.nextInt(100) >= CharterRules.CELESTIAL_CHARTER_PERCENT) return Optional.empty();
+        var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var charter = charterRules.roll(type, 1, random);
+        return Optional.of(run(operationId, "CELESTIAL_CHARTER|" + playerId, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            insertCharter(id, charter, operationId);
+            insertWaiting(id, playerId, "celestial");
+            return new Fresh(Kind.CELESTIAL_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), type + " 1");
+        }));
+    }
+
+    /**
      * What a wild Pokemon beaten in a Charter's run drops: {@link CharterRules#SHARD_PERCENT} times in a hundred an Imprint Shard, which waits among
      * the vouchers ({@link #undeliveredVouchers}); otherwise nothing, and empty. The caller passes one operation ID for each wild. The ID and the
      * store's secret settle the roll, so a second call finds the same answer: a drop is not paid again, and a miss needs no record.

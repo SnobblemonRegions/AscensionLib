@@ -14,7 +14,7 @@ value are protected.
 - The materials have no loot table and no row on the wallet page: whatever drops them later must hand out voucher items.
 
 The Charting Atlas and the expeditions of all eighteen types are described below. Not built: what drops
-Charters to a player who has none left (after the first) and the Charter materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
+the Charter materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
 
 ## Tooltips
 
@@ -59,9 +59,14 @@ back to where the player stood. With vanilla spawn protection on, only operators
 (`payFirstCharter`, called by `AscensionRewards.settleMeteor`). Someone whose share of the damage was too small for Star Cores gets it from the
 next one instead.
 
+**Later Charters:** every finished map pays one (below), and every celestial boss leaves each player it pays a tier 1 Route Charter one time in four
+(`payCelestialCharter`), the first boss included. That is the way back in for someone whose last run failed. The daily World Boss drops none.
+
 - **Threat model: the shared Atlas and the first Charter**
   - Walking into someone else's portal → a portal only takes its owner.
   - A second first Charter, by more bosses or a repeated payout → the operation ID is made from the player alone.
+  - A celestial payout repeated until it drops one → the roll is settled by the boss's id, the player and the store's secret.
+  - Tagging a celestial boss for the Charter → a player under a quarter of an even split of the damage is paid nothing.
   - Being offline or full when it is paid → it waits in the store and is handed over at login or when there is room.
   - A player taking the Atlas away, or placing one of their own → refused without operator rights; a sneaking click opens the page.
   - **Accepted:** a new account can earn one first Charter. It is tradable like any other.
