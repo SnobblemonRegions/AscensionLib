@@ -108,6 +108,7 @@ public final class AtlasPortals {
         AtlasIsland.register();
         ExpeditionWilds.register();
         LegendRuns.register();
+        com.ascensionlib.battle.ShutdownGuard.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             try {
                 tick(server);
