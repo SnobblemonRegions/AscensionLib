@@ -14,7 +14,7 @@ value are protected.
 - The materials have no loot table and no row on the wallet page: whatever drops them later must hand out voucher items.
 
 The Charting Atlas and the expeditions of all eighteen types are described below. Not built: what drops
-Charters after the first (other than a Charter's own boss) and their materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
+Charters to a player who has none left (after the first) and the Charter materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
 
 ## Tooltips
 
@@ -414,8 +414,11 @@ A Starcrowned Pokemon is fought by chasing it. It is level 100, Legendary or bet
 - **The stars in the world** are item displays (`crown_star`, `crown_star_out`: `leather_horse_armor` models 8321 and 8322) that circle its head.
   Without Polymer they are particles.
 
-The boss and the hunter drop the same, once per Charter, and only on a run from a real Charter: a new Charter of any type, of the run's own tier,
-and one time in three a Cosmic Candy. No crafting items.
+**Every finished map pays a new Charter** of any type and of its own tier (`AtlasPortals.payMap`), at the moment the star lights: when the contract's
+prize is caught or beaten. A lost run pays none, and neither does an operator's visit.
+
+The boss and the hunter drop the same, once per Charter, and only on a run from a real Charter: a new Charter of any type, **one tier above the run's**
+(tier III again at the top), and one time in three a Cosmic Candy. No crafting items. This comes on top of the map's own Charter.
 
 A **Cosmic Candy** (`charter/CosmicCandy`) is a voucher item, tradable, never deposited. It feeds a prestiged Pokemon below level 100 a tenth of all
 the experience to level 100. Nothing multiplies that, and the level cap applies. On a fresh climb the first one is worth about 45 levels, because
@@ -429,12 +432,15 @@ low levels need so little.
   - Someone else fighting it → a battle without the run's owner is refused.
   - Its body going in a fight (the player falls off the isle and the ground unloads) → after three seconds the battle is stopped and it is set down again.
   - Two payouts from one Charter, by the hunter and a boss or by going in again → one store operation per Charter (`boss|<charter id>`).
+  - Being paid for a map twice → one store operation per Charter (`map|<charter id>`), apart from the boss's.
+  - Being paid without finishing → only the server's own finish pays: leaving, the night ending, a fled prize or a restart pay nothing.
   - Working out the drop beforehand from the Charter's id → the roll is mixed with the store's secret.
   - A full inventory, logging out or a crash after the win → both drops are rows in the store first, and are handed over when there is room.
   - Copied candies → each is one unit of its batch, taken in the store before any experience is given.
   - A choice made on an old screen (Pokemon traded, stored or at 100, candy gone) → everything is looked up again when the answer arrives.
   - A candy to get past the level cap → the experience goes the usual way, and a candy that would not fit whole is refused and kept.
-  - **Accepted:** a boss can drop a Charter that has a boss. At most half of runs have one (Hunted always), so Charters still run out.
+  - **Accepted:** Charters no longer run out for a player who finishes their maps, and each boss leaves a spare. Every one still costs a whole run, and
+    a failed run loses its Charter.
 
 Removing the mod's atlas dimension again (rolling back the jar) logs one "Failed to decode value" error at start; the world still loads.
 

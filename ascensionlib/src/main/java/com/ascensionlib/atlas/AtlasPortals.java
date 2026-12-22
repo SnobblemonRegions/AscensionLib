@@ -332,8 +332,15 @@ public final class AtlasPortals {
             // one operation per Charter: however many times the callback runs, the star lights once
             var chart = UUID.nameUUIDFromBytes(("chart|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             var spoils = UUID.nameUUIDFromBytes(("boss|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            var map = UUID.nameUUIDFromBytes(("map|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             ExpeditionWilds.start(player, there, AtlasExpedition.ground(there.slot()), store.charterRules().run(record.charter()), record.charter().tier(),
-                    () -> store.chartAtlasStar(chart, standing.owner, standing.starId, standing.type), standing.starId,
+                    () -> {
+                        try {
+                            store.chartAtlasStar(chart, standing.owner, standing.starId, standing.type);
+                        } finally {
+                            payMap(server, store, map, standing.owner, record.charter().tier());
+                        }
+                    }, standing.starId,
                     () -> payBoss(server, store, spoils, standing.owner, record.charter().tier()),
                     beaten -> payWild(server, store, UUID.nameUUIDFromBytes(("shard|" + standing.charterId + "|" + beaten).getBytes(java.nio.charset.StandardCharsets.UTF_8)), standing.owner));
         });
@@ -341,6 +348,18 @@ public final class AtlasPortals {
         player.displayClientMessage(Component.literal((there.expedition() ? "" : "A new star is charted. ") + way)
                 .withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} stepped through to island {} (star {}, charter {})", standing.ownerName, island.slot(), standing.starId, standing.charterId);
+    }
+
+    /** What finishing a map pays: a Charter of its own tier, so the next trip never depends on a boss. Recorded first, then handed over. */
+    static void payMap(MinecraftServer server, ProgressionStore store, UUID operation, UUID owner, int tier) {
+        var paid = store.payMapCharter(operation, owner, tier);
+        if (paid.replayed()) return;
+        LOG.info("{} finished a Charter's map: charter {}, tier {}", owner, ProgressionStore.charterId(operation), tier);
+        WAITING.add(owner);
+        var player = server.getPlayerList().getPlayer(owner);
+        if (player == null) return;
+        player.sendSystemMessage(Component.literal("Map finished! You found a tier " + "I".repeat(tier) + " Route Charter.").withStyle(ChatFormatting.LIGHT_PURPLE));
+        deliver(player, store);
     }
 
     /** What a run's boss drops: recorded first, then handed over, now or as soon as there is room for it. */
@@ -352,7 +371,7 @@ public final class AtlasPortals {
         WAITING.add(owner);
         var player = server.getPlayerList().getPlayer(owner);
         if (player == null) return;
-        player.sendSystemMessage(Component.literal("It drops a new Route Charter" + (candy ? " and a Cosmic Candy!" : ".")).withStyle(ChatFormatting.LIGHT_PURPLE));
+        player.sendSystemMessage(Component.literal("It drops a tier " + "I".repeat(com.cobbleascend.domain.v1.CharterRules.bossDropTier(tier)) + " Route Charter" + (candy ? " and a Cosmic Candy!" : ".")).withStyle(ChatFormatting.LIGHT_PURPLE));
         deliver(player, store);
         if (candy) com.ascensionlib.wallet.WalletItems.deliverPending(player);
     }

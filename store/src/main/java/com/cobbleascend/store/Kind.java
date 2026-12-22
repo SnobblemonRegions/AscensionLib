@@ -29,5 +29,7 @@ public enum Kind {
     /** A wild Pokemon beaten in a Charter's run dropped an Imprint Shard. One that drops nothing is not recorded. */
     WILD_SHARD,
     /** The Route Charter a player's first celestial boss leaves them, once ever. */
-    FIRST_CHARTER
+    FIRST_CHARTER,
+    /** The Charter a finished map pays, of the map's own tier. */
+    MAP_CHARTER
 }

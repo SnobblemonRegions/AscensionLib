@@ -134,6 +134,9 @@ public final class CharterRules {
         return modifier;
     }
 
+    /** The tier of the Charter a boss drops: one above the run's own, as far as tiers go. */
+    public static int bossDropTier(int runTier) { return Math.min(Charter.MAX_TIER, runTier + 1); }
+
     /** A new Charter of this type and tier, with different modifiers at levels I to III. */
     public Charter roll(String type, int tier, RandomGenerator random) {
         if (tier < 1 || tier > Charter.MAX_TIER) throw new IllegalArgumentException("Invalid Charter tier: " + tier);

@@ -509,7 +509,8 @@ final class ExpeditionRun {
         try {
             onCharted.run();
         } catch (RuntimeException failure) {
-            LOG.error("Could not chart the star for slot {}", where.slot(), failure);
+            LOG.error("Could not chart the star, or pay the map's Charter, for slot {}", where.slot(), failure);
+            say("The star or the map's Charter could not be saved just now. Tell an admin: this is logged.", ChatFormatting.RED);
         }
     }
 

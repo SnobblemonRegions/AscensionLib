@@ -248,13 +248,13 @@ class CharterStoreTest {
 
     private static UUID run(String name) { return UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
 
-    @Test void aBeatenBossDropsOneCharterOfTheRunsTierWaitingToBeHandedOver() {
+    @Test void aBeatenBossDropsOneCharterATierUpWaitingToBeHandedOver() {
         var store = open(Faults.NONE);
         var op = run("boss|a");
         assertEquals(Kind.BOSS_SPOILS, store.payBossSpoils(op, PLAYER, 2).kind());
         var record = store.charter(ProgressionStore.charterId(op)).orElseThrow();
         assertTrue(record.held());
-        assertEquals(2, record.charter().tier());
+        assertEquals(3, record.charter().tier());
         assertEquals(List.of(record.id()), store.atlasReturning(PLAYER).stream().map(ProgressionStore.AtlasPortal::charterId).toList());
         assertTrue(store.atlasPortal(PLAYER).isEmpty(), "it is not a portal standing open");
         assertTrue(store.payBossSpoils(op, PLAYER, 2).replayed(), "a second beating of the same run pays nothing");
@@ -299,6 +299,44 @@ class CharterStoreTest {
         assertTrue(store.charter(ProgressionStore.charterId(op)).isEmpty());
         assertTrue(store.atlasReturning(PLAYER).isEmpty());
         assertFalse(store.payBossSpoils(op, PLAYER, 3).replayed());
+        assertEquals(1, store.atlasReturning(PLAYER).size());
+    }
+
+    @Test void theTopTiersBossDropsTheTopTier() {
+        var store = open(Faults.NONE);
+        for (int tier = 1; tier <= 3; tier++) {
+            store.payBossSpoils(run("boss|tier|" + tier), PLAYER, tier);
+            assertEquals(Math.min(3, tier + 1), store.charter(ProgressionStore.charterId(run("boss|tier|" + tier))).orElseThrow().charter().tier());
+        }
+    }
+
+    // ---- a finished map: a Charter of its own tier, every time ----------------------------------------------------------------------------------------
+
+    @Test void aFinishedMapPaysOneCharterOfItsOwnTierBesideTheBosss() {
+        var store = open(Faults.NONE);
+        for (int tier = 1; tier <= 3; tier++) {
+            var op = run("map|" + tier);
+            assertEquals(Kind.MAP_CHARTER, store.payMapCharter(op, PLAYER, tier).kind());
+            var record = store.charter(ProgressionStore.charterId(op)).orElseThrow();
+            assertTrue(record.held());
+            assertEquals(tier, record.charter().tier());
+            store.atlasReturned(PLAYER, record.id());
+            assertTrue(store.payMapCharter(op, PLAYER, tier).replayed(), "finishing the same map again pays nothing");
+            assertTrue(store.atlasReturning(PLAYER).isEmpty());
+        }
+        store.payMapCharter(run("map|both"), PLAYER, 1);
+        store.payBossSpoils(run("boss|both"), PLAYER, 1);
+        assertEquals(List.of(1, 2), store.atlasReturning(PLAYER).stream().map(p -> store.charter(p.charterId()).orElseThrow().charter().tier()).sorted().toList());
+    }
+
+    @Test void aCrashWhileAMapPaysLeavesNothingAndTheNextTryPaysIt() {
+        var op = run("map|crash");
+        var crashing = open(point -> { if (point == Faults.Point.AFTER_VALIDATION) throw new IllegalStateException("crash"); });
+        assertThrows(RuntimeException.class, () -> crashing.payMapCharter(op, PLAYER, 2));
+        crashing.close();
+        var store = open(Faults.NONE);
+        assertTrue(store.atlasReturning(PLAYER).isEmpty());
+        assertFalse(store.payMapCharter(op, PLAYER, 2).replayed());
         assertEquals(1, store.atlasReturning(PLAYER).size());
     }
 

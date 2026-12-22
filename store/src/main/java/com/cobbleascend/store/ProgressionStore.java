@@ -1500,13 +1500,14 @@ public final class ProgressionStore implements AutoCloseable {
     }
 
     /**
-     * What the boss of a Charter run drops: a new Charter of any type, of the run's own tier, and {@link CharterRules#CANDY_PERCENT} times in a
+     * What the boss of a Charter run drops: a new Charter of any type, a tier above the run's ({@link CharterRules#bossDropTier}), and {@link CharterRules#CANDY_PERCENT} times in a
      * hundred a Cosmic Candy. One commit: the Charter waits among those to be handed over ({@link #atlasReturning}) and the candy among the
      * vouchers ({@link #undeliveredVouchers}), so a crash or a full inventory loses neither. The caller passes one operation ID for each Charter
      * run, which makes a second call change nothing. The candy is in the outcome's cost map when there was one.
      */
-    public synchronized Outcome payBossSpoils(UUID operationId, UUID playerId, int tier) {
+    public synchronized Outcome payBossSpoils(UUID operationId, UUID playerId, int runTier) {
         Objects.requireNonNull(playerId);
+        int tier = CharterRules.bossDropTier(runTier);
         var id = charterId(operationId);
         var random = charterRandom(operationId, id);
         var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
@@ -1519,6 +1520,24 @@ public final class ProgressionStore implements AutoCloseable {
             var gained = candy ? Map.of(MaterialId.COSMIC_CANDY, 1L) : Map.<MaterialId, Long>of();
             if (candy) insertVoucher(rewardBatchId(operationId, MaterialId.COSMIC_CANDY), playerId, MaterialId.COSMIC_CANDY, 1);
             return new Fresh(Kind.BOSS_SPOILS, playerId, null, null, null, gained, 0).moved(Map.of(), gained, type + " " + tier);
+        });
+    }
+
+    /**
+     * What a finished map pays: a new Charter of any type, of the map's own tier, waiting to be handed over. The caller passes one operation ID for
+     * each Charter run, other than the boss's, so a run can pay both and neither twice.
+     */
+    public synchronized Outcome payMapCharter(UUID operationId, UUID playerId, int tier) {
+        Objects.requireNonNull(playerId);
+        var id = charterId(operationId);
+        var random = charterRandom(operationId, id);
+        var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var charter = charterRules.roll(type, tier, random);
+        return run(operationId, "MAP_CHARTER|" + playerId + "|" + tier, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            insertCharter(id, charter, operationId);
+            insertWaiting(id, playerId, "map");
+            return new Fresh(Kind.MAP_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), type + " " + tier);
         });
     }
 

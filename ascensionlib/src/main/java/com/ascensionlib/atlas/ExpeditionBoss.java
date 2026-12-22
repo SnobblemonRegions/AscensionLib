@@ -83,11 +83,14 @@ final class ExpeditionBoss implements Part {
 
     private int windedUntil, trailUntil;
     private Vec3 fled;
+    /** The tier of the Charter it drops. */
+    private int drops = 1;
 
-    @Override public String told() { return "A Starcrowned " + species.getName() + " waits on " + isle.name() + ". Three stars guard it, and it cannot be caught. Beat it for a new Charter."; }
+    @Override public String told() { return "A Starcrowned " + species.getName() + " waits on " + isle.name() + ". Three stars guard it, and it cannot be caught. Beat it for a tier " + "I".repeat(drops) + " Charter."; }
 
     @Override public void begin(ExpeditionRun run) {
         species = run.habitats.hunter(run.random).species();
+        drops = com.cobbleascend.domain.v1.CharterRules.bossDropTier(run.charterTier);
         settle(run, run.isle, LAIR);
     }
 
