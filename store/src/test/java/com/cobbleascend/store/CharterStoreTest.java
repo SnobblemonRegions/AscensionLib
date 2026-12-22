@@ -274,7 +274,7 @@ class CharterStoreTest {
         assertEquals(Kind.OPEN_ATLAS, store.openAtlasPortal(UUID.randomUUID(), PLAYER, id, 1, star.id()).kind());
     }
 
-    @Test void aboutOneBossInFiveDropsACandyAndEveryTypeOfCharterComesUp() {
+    @Test void aboutOneBossInThreeDropsACandyAndEveryTypeOfCharterComesUp() {
         var store = open(Faults.NONE);
         int candies = 0, bosses = 1500;
         var types = new HashSet<String>();
@@ -283,7 +283,7 @@ class CharterStoreTest {
             candies += store.payBossSpoils(op, PLAYER, 1).cost().getOrDefault(MaterialId.COSMIC_CANDY, 0L);
             types.add(store.charter(ProgressionStore.charterId(op)).orElseThrow().charter().type());
         }
-        assertTrue(candies > bosses * 0.16 && candies < bosses * 0.24, candies + " candies from " + bosses);
+        assertTrue(candies > bosses * 0.28 && candies < bosses * 0.38, candies + " candies from " + bosses);
         assertEquals(18, types.size());
         assertEquals(candies, store.undeliveredVouchers(PLAYER).stream().filter(v -> v.material() == MaterialId.COSMIC_CANDY).mapToLong(v -> v.outstanding()).sum(),
                 "each waits to be handed over");
