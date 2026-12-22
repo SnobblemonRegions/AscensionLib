@@ -154,13 +154,14 @@ PIECES_COMPLEX = []
 
 
 # ================================================================ data
-import laboratory_complex_rooms as R  # noqa: E402
+import laboratory_complex_rooms as R  # noqa: E402  (the end halls)
+import laboratory_rooms as N  # noqa: E402  (the side rooms)
 
 
 def all_pieces():
     pieces = [pavilion(), concourse(), reactor(), spine("cx_spine", 1201, "clean"), spine("cx_spine_collapsed", 1202, "collapsed"),
               spine("cx_spine_flooded", 1203, "flooded"), junction(), plug("cx_plug7", 3, 5, 1501), plug("cx_plug5", 2, 4, 1502)]
-    pieces += [build() for build, _ in R.SIDE_ROOMS.values()]
+    pieces += [build() for build, _ in N.SIDE_ROOMS.values()]
     pieces += [build() for build, _ in R.END_HALLS.values()]
     return pieces
 
@@ -172,7 +173,7 @@ def pool(entries, fallback="minecraft:empty"):
 
 
 def pools():
-    side = [("cx_" + name, w) for name, (_, w) in R.SIDE_ROOMS.items()]
+    side = [("cx_" + name, w) for name, (_, w) in N.SIDE_ROOMS.items()]
     ends = [("cx_" + name, w) for name, (_, w) in R.END_HALLS.items()]
     return {
         "start": pool([("cx_pavilion", 1)]), "concourse": pool([("cx_concourse", 1)]), "reactor": pool([("cx_reactor", 1)]),
@@ -224,6 +225,8 @@ def main():
             sx, sy, sz = piece.size
             holes = [(x, y, z) for x in range(sx) for y in range(sy) for z in range(sz) if (x, y, z) not in piece.cells]
             assert not holes, f"{piece.name} has unset cells, which would let water or lava in: {holes[:5]}"
+            loose = [] if piece.name in ("cx_hangar", "cx_containment_hall", "cx_grand_lab", "cx_auditorium") else K.hovering(piece)      # the end halls still have their old furniture
+            assert not loose, f"{piece.name} has things hanging in the air: {loose[:5]}"
         write("structure/" + PACK + "/" + piece.name + ".nbt", nbt_bytes(piece.to_nbt()))
     files = json_files()
     for path, data in files.items():
@@ -247,8 +250,8 @@ def peek_views():
 
 def room_views():
     out = {}
-    for name, (build, _) in list(R.SIDE_ROOMS.items()) + list(R.END_HALLS.items()):
-        w, h, d = (R.ROOM_W, R.ROOM_H, R.ROOM_D) if name in R.SIDE_ROOMS else (R.END_W, R.END_H, R.END_D)
+    for name, (build, _) in list(N.SIDE_ROOMS.items()) + list(R.END_HALLS.items()):
+        w, h, d = (N.W, N.H, N.D) if name in N.SIDE_ROOMS else (R.END_W, R.END_H, R.END_D)
         out[name] = (build, [("over", (w // 2, h + 5, d - 2), (w // 2, 0, 5), 82, "day")])
     return out
 

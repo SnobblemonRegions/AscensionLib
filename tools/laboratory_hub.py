@@ -300,7 +300,10 @@ def offices(p):
         x, z = corner(sx, sz, 21, 21)
         if sx == sz: p.container(x, M + 1, z, "supply", BARREL)
         else: p.set(x, M + 1, z, "minecraft:composter[level=3]")
-        x, z = corner(sx, sz, 20, 18); p.set(x, M + 1, z, lectern("west" if sx > 0 else "east"))
+        for b in (16, 17, 18):                              # a desk facing the window, with a chair behind it
+            x, z = corner(sx, sz, 19, b); p.set(x, M + 1, z, "minecraft:polished_deepslate")
+        x, z = corner(sx, sz, 19, 17); p.set(x, M + 2, z, bulb(3))
+        x, z = corner(sx, sz, 20, 17); p.set(x, M + 1, z, stair("dark_oak", "east" if sx > 0 else "west"))
         x, z = corner(sx, sz, 17, 14)                       # the name plate, on the pillar beside the door
         if solid(p, x, M + 3, z + sz): sign(p, x, M + 3, z, "north" if sz > 0 else "south", text, wood="dark_oak")
 
@@ -312,7 +315,9 @@ def furnish(p):
         p.set(x, 1, C + 9, "minecraft:waxed_chiseled_copper" if dx % 3 == 2 else "minecraft:polished_tuff"); p.set(x, 2, C + 9, slab_state("polished_deepslate"))
         for y in (1, 2, 3, 4): p.set(x, y, C + 13, "minecraft:waxed_exposed_cut_copper" if dx in (5, 11) or y == 4 else "minecraft:polished_deepslate")
     for z in (10, 11): p.set(C + 11, 1, C + z, "minecraft:polished_tuff"); p.set(C + 11, 2, C + z, slab_state("polished_deepslate"))
-    p.set(C + 8, 1, C + 11, stair("dark_oak", "south")); p.set(C + 7, 3, C + 9, "minecraft:tinted_glass"); p.set(C + 9, 3, C + 9, DEAD_LAMP); p.set(C + 5, 3, C + 9, lantern(False))
+    for dx in range(6, 11): p.set(C + dx, 1, C + 10, "minecraft:polished_deepslate")      # the desk behind the counter; what stands on it stands on a full block
+    p.set(C + 7, 2, C + 10, bulb(3)); p.set(C + 9, 2, C + 10, bulb(3)); p.set(C + 6, 2, C + 10, lantern(False))
+    for dx in (7, 9): p.set(C + dx, 1, C + 11, stair("dark_oak", "south"))
     p.set(C + 6, 3, C + 13, "minecraft:sea_lantern"); p.set(C + 10, 3, C + 13, "minecraft:sea_lantern")
     sign(p, C + 8, 3, C + 12, "north", ["RECEPTION", "Visitors sign in.", "Badges at all", "times."], wood="dark_oak")
     wings = {"west": ["WEST WING", "Dormitories", "Medical Bay", "Canteen"], "east": ["EAST WING", "Containment", "Specimens", "Hangar"],
@@ -324,8 +329,11 @@ def furnish(p):
             p.set(x + ax, 3, z + az, "minecraft:polished_tuff")
             sign(p, x, 3, z, OPP[side], text, wood="dark_oak")
     sign(p, C - 2, 3, C + 5, "south", ["SERVICE CORE", "Staff only.", "Ladder inside.", ""], wood="dark_oak")
-    for dx, dz, facing in ((-14, -5, "west"), (-14, -4, "west"), (14, 5, "east"), (14, 6, "east"), (5, 16, "south"), (6, 16, "south"), (-6, -16, "north"), (-5, -16, "north")):
-        if is_air(p, C + dx, 1, C + dz): p.set(C + dx, 1, C + dz, stair("dark_oak", facing))
+    for side, u0 in (("west", 6), ("east", -8), ("north", 6), ("south", -8)):      # benches in the wall recesses, under the wings' signs
+        ax, az = SIDES[side]
+        for u in range(u0, u0 + 3):
+            x, z = C + ax * (ROOM + 1) + (u if az else 0), C + az * (ROOM + 1) + (u if ax else 0)
+            p.set(x, 1, z, stair("dark_oak", side))
     for dx, dz in ((9, -9), (9, 9), (-9, 9)):               # lamp frames hung on chains
         x, z = C + dx, C + dz
         for y in range(22, H - 1): p.set(x, y, z, chain())

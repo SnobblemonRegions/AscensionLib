@@ -249,7 +249,8 @@ def windows(p):
         for u in ((-7, -6), (6, 7)) if ax else ((-7, -6, -5), (5, 6, 7)):
             for i in u:
                 for y in (2, 3, 4): put(i, y, 0, "minecraft:waxed_chiseled_copper" if y == 3 and i == u[len(u) // 2] else COPPER if y != 4 else "minecraft:chiseled_tuff")
-                for y in (DECK + 2, DECK + 4): put(i, y, 1, "minecraft:waxed_exposed_copper" if y == DECK + 2 else "minecraft:waxed_weathered_copper")
+            m = u[len(u) // 2]                                      # one riser pipe from the deck to the roof, with collars and a valve
+            for y in range(DECK + 1, 12): put(m, y, 1, OLD_COPPER if y in (DECK + 1, 11) else "minecraft:waxed_chiseled_copper" if y == DECK + 3 else "minecraft:waxed_exposed_copper")
 
 
 def riser(p):
@@ -261,7 +262,7 @@ def riser(p):
                 if a + b == 0: s_ = "minecraft:sea_lantern"
                 elif a + b == 1: s_ = OLD_COPPER if y in (1, 2, 6, 7, 12, 13) else "minecraft:cyan_stained_glass" if y != 9 else "minecraft:light_blue_stained_glass"
                 elif a == b == 1: s_ = BASALT if y not in (2, 6, 12) else "minecraft:chiseled_tuff"
-                elif a + b == 2 and y in (1, 7, 13): s_ = slab_state("polished_deepslate", "bottom" if y == 1 else "top")
+                elif a + b == 2 and y in (1, 7, 13): s_ = stair("polished_deepslate", ("west" if x > CX else "east") if a else ("north" if z > CZ else "south"), "bottom" if y == 1 else "top")
                 else: continue
                 p.set(x, y, z, s_)
 
@@ -300,9 +301,8 @@ def hall_furniture(p):
         for sx, sz in ((x, z), (JW - 1 - x, JD - 1 - z)):
             for y in (1, 2):
                 if is_air(p, sx, y, sz): p.set(sx, y, sz, "minecraft:waxed_chiseled_copper" if (x + z + y) % 3 == 0 else "minecraft:polished_tuff" if y == 1 else "minecraft:waxed_oxidized_copper_grate")
-    for x, z, facing in ((15, 3, "north"), (16, 3, "north"), (7, JD - 4, "south"), (6, JD - 4, "south")):
+    for x, z, facing in [(x, 1, "north") for x in (16, 17, 18)] + [(x, JD - 2, "south") for x in (4, 5, 6)]:      # benches stand in the wall bays
         if is_air(p, x, 1, z): p.set(x, 1, z, stair("dark_oak", facing))
-    p.set(16, 1, 6, lectern("west")); p.set(6, 1, 14, "minecraft:waxed_chiseled_copper"); p.set(6, 2, 14, lantern(False))
     for x, z in ((6, 6), (16, 14)):
         for y in range(10, JH - 1):
             if is_air(p, x, y, z): p.set(x, y, z, chain())

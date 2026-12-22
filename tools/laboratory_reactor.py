@@ -236,14 +236,18 @@ def railing(p, y, cells, skip=()):
         if (x, z) in skip or not is_air(p, x, y + 1, z): continue
         sides = [d for d, (ax, az) in SIDES.items() if drop(x + ax, z + az)]
         if sides or any(drop(x + ax, z + az) for ax in (-1, 1) for az in (-1, 1)): edge[(x, z)] = sides
+    def straight(x, z):
+        sides = edge.get((x, z))
+        if not sides or len(sides) != 1: return False
+        ax, az = SIDES[sides[0]]
+        return any(edge.get((x + az * k, z + ax * k)) == sides for k in (-1, 1))
     walls = 0
     for (x, z), sides in sorted(edge.items()):
-        if len(sides) == 1:
-            ax, az = SIDES[sides[0]]
-            if any(edge.get((x + az * k, z + ax * k)) == sides for k in (-1, 1)) and all(len(edge.get((x + az * k, z + ax * k), sides)) == 1 for k in (-1, 1)):
-                kind = p.pick("waxed_copper", "waxed_copper", "waxed_copper", "waxed_exposed_copper")
-                p.set(x, y + 1, z, trapdoor(kind, OPP[sides[0]], "bottom", True))     # an open trapdoor stands on the side opposite its facing
-                continue
+        if straight(x, z):
+            kind = p.pick("waxed_copper", "waxed_copper", "waxed_copper", "waxed_exposed_copper")
+            p.set(x, y + 1, z, trapdoor(kind, OPP[sides[0]], "bottom", True))         # an open trapdoor stands on the side opposite its facing
+            continue
+        if not sides and all(straight(x + ax, z) and straight(x, z + az) for ax in (-1, 1) for az in (-1, 1) if drop(x + ax, z + az)): continue   # inside corner: the panels touch
         p.set(x, y + 1, z, wall_block("polished_deepslate"))
         walls += 1
         if walls % 9 == 0 and is_air(p, x, y + 2, z): p.set(x, y + 2, z, "minecraft:lantern[hanging=false,waterlogged=false]")
@@ -355,7 +359,7 @@ def booth(p):
                 p.set(wx, y, wz, s_)
     p.container(x0 + 7, f + 1, C - 14, "terminal", chest("west"))
     p.set(x0 + 6, f + 1, C - 15, BARREL)
-    sign(p, x0 + 5, f + 3, z0 + 3, "south", ["CORE STATUS", "Coolant: 61%", "Resonance: ####", "ALARM ACKNOWLEDGED"])
+    sign(p, x0 + 5, f + 3, z0 + 1, "south", ["CORE STATUS", "Coolant: 61%", "Resonance: ####", "ALARM ACKNOWLEDGED"])
 
 
 # ---------------------------------------------------------------- the ways up

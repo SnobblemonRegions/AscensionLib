@@ -230,6 +230,27 @@ def dead_tank(p, x0, z0, x1, z1, y0, y1, broken=False, fluid=True, glass="light_
 
 
 # ---------------------------------------------------------------- preview
+def hovering(piece):
+    """Everything that hangs in the air: small things without a full block under them, cubes resting on a half slab, and blocks touching nothing at all.
+    The owner found a desk's lamp floating half a block over its counter (2026-12-22); the generator checks this now."""
+    air = ("minecraft:air", "")
+    st = lambda c: piece.cells.get(c, ("minecraft:stone",))[0]
+    small = ("hanging=false", "lectern", "candle", "_carpet", "flower_pot", "potted_", "decorated_pot", "brewing_stand", "cauldron", "azalea[", "fern", "daylight_detector", "_bed[")
+    out = []
+    for (x, y, z), (s_, _) in piece.cells.items():
+        if s_ in air or y == 0 or any(k in s_ for k in ("water", "vine", "lichen", "cobweb", "jigsaw", "light[")) and "waterlogged" not in s_: continue
+        below, above = st((x, y - 1, z)), st((x, y + 1, z))
+        half = "_slab" in below and "type=bottom" in below or "_stairs" in below and "half=bottom" in below
+        around = [st((x + a, y, z + b)) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+        if any(k in s_ for k in small) or s_ in ("minecraft:azalea", "minecraft:flowering_azalea", "minecraft:moss_carpet", "minecraft:cauldron", "minecraft:flower_pot"):
+            if below in air or half: out.append(((x, y, z), s_))
+        elif "hanging=true" in s_:
+            if above in air or "_trapdoor" in above: out.append(((x, y, z), s_))
+        elif below in air and above in air and all(n in air for n in around): out.append(((x, y, z), s_))
+        elif half and above in air and all(n in air or "_slab" in n for n in around) and not any(k in s_ for k in ("_slab", "_stairs", "sign", "trapdoor", "_wall[")): out.append(((x, y, z), s_))
+    return out
+
+
 def peek(piece, out_dir, name, views, night=True, cut_ceiling=False, size=(1100, 760)):
     """Renders a piece with the shrine tool's textured, lit ray-caster so it can be judged without a client. `views` is a list of
     (label, eye, target, fov); `cut_ceiling` removes the top layer so a room shows from above. Needs numpy, Pillow and a client jar
