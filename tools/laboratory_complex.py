@@ -70,6 +70,7 @@ PIECES_COMPLEX = []
 
 # ================================================================ data
 import laboratory_halls as E  # noqa: E402  (the end halls)
+from laboratory_marks import mark  # noqa: E402
 import laboratory_rooms as N  # noqa: E402  (the side rooms)
 
 
@@ -78,7 +79,7 @@ def all_pieces():
               spine("cx_spine_flooded", 1203, "flooded"), junction(), plug("cx_plug7", 3, 5, 1501), plug("cx_plug5", 2, 4, 1502)]
     pieces += [build() for build, _ in N.SIDE_ROOMS.values()]
     pieces += [build() for build, _ in E.END_HALLS.values()]
-    return pieces
+    return [mark(p) for p in pieces]
 
 
 def pool(entries, fallback="minecraft:empty"):

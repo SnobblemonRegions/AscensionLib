@@ -16,7 +16,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import lab_kit as K  # noqa: E402
-from laboratory_structures import comp, lst, pot, s as text  # noqa: E402
+from laboratory_structures import pot  # noqa: E402
+from laboratory_marks import BLACK, RED, WHITE, banner, healer, monitor, pc  # noqa: E402
 from lab_kit import NS, Piece, DEAD_LAMP, bulb, ladder, lantern, sign, slab_state, stair, trapdoor  # noqa: E402
 from laboratory_reactor import AIR, BASALT, OPP, SIDES, is_air, masonry, solid, state  # noqa: E402
 from laboratory_rooms import CHISELED, GRATE, OLD_GRATE, SCREEN, STONE, TUFF, VALVE  # noqa: E402
@@ -24,7 +25,6 @@ from laboratory_wings import COPPER, OLD_COPPER  # noqa: E402
 
 SHAFT, SIZE, C, RISE = 24, 25, 12, 24
 DARK = "minecraft:waxed_weathered_cut_copper"
-RED, BLACK, WHITE = "minecraft:red_concrete", "minecraft:black_concrete", "minecraft:smooth_quartz"
 MOSSY = ("minecraft:moss_block", "minecraft:mossy_cobblestone")
 
 
@@ -206,19 +206,6 @@ def court(p):
             elif p.chance(0.08): p.set(x, D + 1, z, "minecraft:moss_carpet")
 
 
-def banner(p, x, y, z, facing):
-    """A white wall banner with a Poke Ball on it."""
-    layers = (("red", "half_horizontal"), ("black", "stripe_middle"), ("white", "circle"), ("black", "border"))
-    p.set(x, y, z, "minecraft:white_wall_banner[facing=" + facing + "]",
-          {"id": text("minecraft:banner"), "patterns": lst(10, [comp({"color": text(colour), "pattern": text("minecraft:" + shape)}) for colour, shape in layers])})
-
-
-def machine(p, x, y, z, front, state):
-    """A Cobblemon machine; its `facing` is the side its back is on. The natural ones, as in Cobblemon's villages, do not
-    drop themselves when mined, only a few iron ingots."""
-    p.set(x, y, z, "cobblemon:" + state.replace("[", "[facing=" + OPP[front] + ",", 1))
-
-
 def marks(p):
     """What says that this was a Pokemon laboratory. It only repaints or adds to the finished building and has its own dice, so nothing else moves.
     The roof is the upper half of a Poke Ball, its paint flaking off the copper, with the button over the door."""
@@ -243,10 +230,8 @@ def marks(p):
             a, b = abs(x - C), abs(z - C)
             if octo(x, z) >= 6.0 or max(a, b) <= 2 or rng.random() < 0.07: continue
             p.set(x, D, z, BLACK if max(a, b) == 3 or b <= 1 else RED if z < C else WHITE)
-    machine(p, C - 5, D + 1, C + 2, "east", "healing_machine[charge=0,natural=true]")
-    for part, y in (("bottom", 1), ("top", 2)): machine(p, C - 5, D + y, C - 2, "east", "pc[natural=true,on=false,part=" + part + "]")
-    p.set(C + 5, D + 1, C + 2, STONE)
-    machine(p, C + 5, D + 2, C + 2, "west", "damaged_monitor[screen=glitching]")
+    healer(p, C - 5, D + 1, C + 2, "east"); pc(p, C - 5, D + 1, C - 2, "east")
+    p.set(C + 5, D + 1, C + 2, STONE); monitor(p, C + 5, D + 2, C + 2, "west")
     for x in (C - 4, C + 4): banner(p, x, D + 5, 24, "south")
 
 

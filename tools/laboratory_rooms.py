@@ -321,7 +321,7 @@ def medical():
     p.container(18, 1, 17, "specimen", chest("west"))
     p.container(18, 1, 7, "supply", BARREL)
     cabinet(p, "east", 1); window(p, "east", 0, "light_blue"); shelves(p, "east", 2, lambda i, y: OLD_COPPER if y in (1, 5) else "minecraft:chiseled_bookshelf[facing=west,slot_0_occupied=true,slot_1_occupied=true,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=true,slot_5_occupied=false]")
-    sign(p, 1, 3, 7, "east", ["MEDICAL BAY", "Walk-ins: none", "Appointments:", "none"], wood="dark_oak")
+    sign(p, 1, 3, 7, "east", ["MEDICAL BAY", "Pok\u00e9mon first,", "staff second.", ""], wood="dark_oak")
     sign(p, 11, 3, 17, "west", ["COLD STORE", "Samples 1-40", "Sample 23 is", "not a sample."], wood="dark_oak")
     return finish(p)
 
@@ -402,7 +402,7 @@ def archive():
     for z in (6, 14): p.set(18, 1, z, VALVE); p.set(18, 2, z, "minecraft:potted_dead_bush")
     p.container(2, 1, 3, "supply", BARREL)
     lamp_ring(p, 9, MID, 8)
-    sign(p, 1, 3, 7, "east", ["ARCHIVE", "Do not remove", "volumes. Do not", "dog-ear."], wood="dark_oak")
+    sign(p, 1, 3, 7, "east", ["ARCHIVE", "Pok\u00e9dex, vol. 1-9", "Do not remove.", "Do not dog-ear."], wood="dark_oak")
     sign(p, 15, 4, 8, "west", ["RESTRICTED", "Director's papers", "and Project M", ""], wood="dark_oak")
     return finish(p, 7)
 
