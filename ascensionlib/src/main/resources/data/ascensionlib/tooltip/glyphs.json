@@ -129,32 +129,88 @@
    "char": "\ue01f",
    "advance": 44
   },
-  "chip_rare": {
+  "chip_common": {
    "char": "\ue020",
+   "advance": 44
+  },
+  "chip_uncommon": {
+   "char": "\ue021",
+   "advance": 56
+  },
+  "chip_rare": {
+   "char": "\ue022",
    "advance": 32
   },
   "chip_epic": {
-   "char": "\ue021",
+   "char": "\ue023",
    "advance": 30
   },
+  "chip_legendary": {
+   "char": "\ue024",
+   "advance": 56
+  },
+  "chip_mythical": {
+   "char": "\ue025",
+   "advance": 48
+  },
+  "chip_raid_starter": {
+   "char": "\ue026",
+   "advance": 50
+  },
+  "chip_raid_powerhouse": {
+   "char": "\ue027",
+   "advance": 68
+  },
+  "chip_raid_legendary": {
+   "char": "\ue028",
+   "advance": 62
+  },
+  "chip_raid_mythical": {
+   "char": "\ue029",
+   "advance": 54
+  },
+  "chip_held": {
+   "char": "\ue02a",
+   "advance": 58
+  },
+  "chip_tool": {
+   "char": "\ue02b",
+   "advance": 32
+  },
+  "chip_choice": {
+   "char": "\ue02c",
+   "advance": 42
+  },
+  "chip_random": {
+   "char": "\ue02d",
+   "advance": 44
+  },
+  "chip_mystery": {
+   "char": "\ue02e",
+   "advance": 50
+  },
   "chip_face": {
-   "char": "\ue022",
+   "char": "\ue02f",
    "advance": 54
   },
   "chip_get": {
-   "char": "\ue023",
+   "char": "\ue030",
    "advance": 48
   },
   "chip_spend": {
-   "char": "\ue024",
+   "char": "\ue031",
    "advance": 38
   },
+  "chip_use": {
+   "char": "\ue032",
+   "advance": 54
+  },
   "stripe_row": {
-   "char": "\ue025",
+   "char": "\ue033",
    "advance": 171
   },
   "stripe_gold": {
-   "char": "\ue026",
+   "char": "\ue034",
    "advance": 171
   }
  }

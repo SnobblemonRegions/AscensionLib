@@ -29,7 +29,7 @@ class CharterTooltipTest {
     private static final List<String> MODIFIERS = List.of("blind", "thin_herd", "spooked", "skittish", "few_balls", "short_night");
 
     /** Reads a finished line the way the game draws it: words must not touch each other, and the line must end at the box's width. */
-    private static String check(Component line) {
+    static String check(Component line) {
         var pictures = new HashMap<Character, Integer>();
         TooltipLine.glyphs().values().forEach(glyph -> pictures.put(glyph.text().charAt(0), glyph.advance()));
         var words = new ArrayList<int[]>();

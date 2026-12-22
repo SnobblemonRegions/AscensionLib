@@ -19,10 +19,12 @@
                 "minecraft:custom_model_data": 8128,
                 "minecraft:custom_name": "{\"text\":\"Star Core\",\"color\":\"#ffd36b\",\"italic\":false}",
                 "minecraft:lore": [
-                  "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Currency\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
-                  "{\"text\":\"The ember heart of a fallen star, taken from a\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"celestial boss. The season's material for\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"crafting stars to set in a constellation.\",\"color\":\"gray\",\"italic\":false}"
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue023\"},{\"text\":\"\\uf816\\uf814\\uf813\\uf811\\uf810\"},{\"text\":\"Currency\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue032\"},{\"text\":\"\\uf816\\uf811\\uf810\"},{\"text\":\"\\ue030\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"Craft\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf816\\uf813\\uf811\\uf810\"},{\"text\":\"a star to set\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"For a constellation. Taken from\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf813\\uf811\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"celestial bosses.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf816\\uf814\\uf812\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Tradable \\u00b7 joins your wallet\",\"color\":\"#8F8590\"},{\"text\":\"\\uf814\\uf813\\uf811\\uf810\"}]}"
                 ]
               }
             }

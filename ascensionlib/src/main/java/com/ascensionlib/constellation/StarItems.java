@@ -51,14 +51,9 @@ public final class StarItems {
         stack.set(DataComponents.MAX_STACK_SIZE, 1);                      // each one is its own ledger row
         var plain = Style.EMPTY.withItalic(false);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(definition.name() + " Star").withStyle(plain.withColor(TextColor.fromRgb(familyColor(definition.family())))));
-        var lore = new ArrayList<Component>();
-        lore.add(Component.literal("STAR").withStyle(plain.withBold(true).withColor(TextColor.fromRgb(0xAF69FF)))
-                .append(Component.literal(" · " + capital(definition.socket().id()) + " socket").withStyle(plain.withBold(false).withColor(ChatFormatting.DARK_GRAY))));
-        lore.add(Component.literal(capital(definition.family())).withStyle(plain.withColor(ChatFormatting.GRAY)));
-        lore.add(Component.literal(definition.phrase()).withStyle(plain.withColor(ChatFormatting.WHITE)));
-        lore.add(Component.literal("Set it from the Constellation page of a").withStyle(plain.withColor(ChatFormatting.DARK_GRAY)));
-        lore.add(Component.literal("prestiged Pokemon. Tradable until set.").withStyle(plain.withColor(ChatFormatting.DARK_GRAY)));
-        stack.set(DataComponents.LORE, new ItemLore(lore));
+        stack.set(DataComponents.LORE, new ItemLore(com.ascensionlib.charter.ItemTooltip.build(null,
+                capital(definition.family()) + " star \u00b7 " + capital(definition.socket().id()) + " socket", List.of(),
+                List.of(definition.phrase(), "Set it from the Constellation page of a prestiged Pokemon."), null, "Tradable until set")));
         return stack;
     }
 

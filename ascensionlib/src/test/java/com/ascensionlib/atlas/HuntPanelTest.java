@@ -14,7 +14,7 @@ class HuntPanelTest {
     private static final List<Row> ROWS = List.of(new Row("Track 1", "clue one", "done"), new Row("Track 2 \u00b7 the Gorge", "40 m north-east", "next"), new Row("Track 3", "Unread", "todo"));
 
     private static HuntPanel.Facts facts(String star, List<String> letters, List<Row> rows, Outcome outcome) {
-        return new HuntPanel.Facts(star, "The Canopy Crown", "grass", "Quarry", letters, Rarity.RARE, 100, null, rows, "Mirror", 1, 6, 0, outcome, star != null);
+        return new HuntPanel.Facts(star, "The Canopy Crown", "grass", "Quarry", letters, Rarity.RARE, 100, null, rows, "Mirror", 1, 6, 14, 0, outcome, star != null);
     }
 
     @Test void noRunIsAnEmptyPanel() { assertFalse(HuntPanel.json(null).get("on").getAsBoolean()); }

@@ -23,7 +23,7 @@ final class HuntPanel {
 
     /** Where the run stands, in plain values. {@code letters} are the prize's name with blanks for what is not known, or null for none of it. */
     record Facts(String starId, String map, String type, String prize, List<String> letters, Rarity floor, int level, String where, List<Row> rows,
-                 String twist, int caught, int limit, int secondsLeft, Outcome outcome, boolean charts) {}
+                 String twist, int caught, int limit, int wilds, int secondsLeft, Outcome outcome, boolean charts) {}
 
     enum Outcome { HUNTING, CAUGHT, BEATEN, LOST }
 
@@ -61,6 +61,7 @@ final class HuntPanel {
         out.add("tracks", tracks);
         out.addProperty("caught", f.caught());
         out.addProperty("limit", f.limit());
+        out.addProperty("wilds", f.wilds());
         if (f.secondsLeft() > 0) out.addProperty("night", clock(f.secondsLeft()));
         out.addProperty("star", switch (f.outcome()) {
             case CAUGHT, BEATEN -> "lit";

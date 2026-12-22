@@ -95,6 +95,35 @@ class AtlasStoreTest {
         assertEquals(Reason.ATLAS_STAR, reasonOf(() -> store.chartAtlasStar(UUID.randomUUID(), PLAYER, "a3", " ")));
     }
 
+    @Test void aRunTheServerCutOffGivesItsCharterBackOnce() {
+        var store = open(Faults.NONE);
+        var id = mint(store, "grass", 1);
+        store.openAtlasPortal(UUID.randomUUID(), PLAYER, id, 1, "a3");
+        store.enterAtlasPortalForHunt(UUID.randomUUID(), PLAYER, id);
+        store.close();
+        var again = open(Faults.NONE);
+        assertEquals(List.of(id), again.atlasCutOffRuns().stream().map(ProgressionStore.AtlasPortal::charterId).toList());
+        assertEquals(Reason.ATLAS_NO_PORTAL, reasonOf(() -> again.returnAtlasRun(UUID.randomUUID(), OTHER, id)), "only to who set out on it");
+        again.returnAtlasRun(UUID.randomUUID(), PLAYER, id);
+        assertTrue(again.charter(id).orElseThrow().held());
+        assertEquals(List.of(id), again.atlasReturning(PLAYER).stream().map(ProgressionStore.AtlasPortal::charterId).toList());
+        assertTrue(again.atlasCutOffRuns().isEmpty());
+        assertEquals(Reason.ATLAS_NO_PORTAL, reasonOf(() -> again.returnAtlasRun(UUID.randomUUID(), PLAYER, id)), "once");
+        assertTrue(again.atlasStars(PLAYER).isEmpty());
+    }
+
+    @Test void aRunThatGaveSomethingKeepsItsCharter() {
+        var store = open(Faults.NONE);
+        var id = mint(store, "grass", 1);
+        store.openAtlasPortal(UUID.randomUUID(), PLAYER, id, 1, "a3");
+        store.enterAtlasPortalForHunt(UUID.randomUUID(), PLAYER, id);
+        store.settleAtlasRun(id);
+        store.settleAtlasRun(id);
+        assertTrue(store.atlasCutOffRuns().isEmpty());
+        assertEquals(Reason.ATLAS_NO_PORTAL, reasonOf(() -> store.returnAtlasRun(UUID.randomUUID(), PLAYER, id)));
+        assertEquals("used", store.charter(id).orElseThrow().state());
+    }
+
     @Test void aPortalNobodyEntersGivesTheCharterBack() {
         var store = open(Faults.NONE);
         var id = mint(store, "grass", 1);

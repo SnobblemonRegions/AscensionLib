@@ -285,8 +285,9 @@ After a change the page shows what each number gained or lost. A change that is 
   - Farming rumors for catches → they share one bonus catch a run. Contracts, rumors, twists and mechanics pay in catches, rarity, sight or
     time; none gives an item or currency.
   - Crossing a gate without opening it → no elytra, riding, ender pearls, chorus fruit, tridents, wind charges, buckets or Poke Rods in the
-    atlas worlds (creative excepted). Falling returns the player to the camp.
-  - Being locked in or out → whatever opens a gate is on open ground, moving bridges never cut an isle off, and the void leads back to camp.
+    atlas worlds (creative excepted). Falling returns the player to the entrance of the last isle they stood on, never to one they had not reached.
+  - Being locked in or out → whatever opens a gate is on open ground, moving bridges never cut an isle off, and the void leads back to the last isle, or to
+    camp when no way off that isle is open.
   - Standing on a pad during a battle, or for someone else → pads answer the owner only, and not while they battle.
   - Ink taken twice or for nothing → the store burns the vouchers and counts the rumor in one step; a repeated request or an old revision pays nothing,
     and it is refused when everything is read. The items shrink only after that, on the same tick.
@@ -296,7 +297,7 @@ After a change the page shows what each number gained or lost. A change that is 
   - A mass of blocks from many expeditions → one is raised at a time, a few thousand blocks a tick.
   - The plan as a store of junk → six rows a player, and only real types and habitats are written.
 - **Accepted risks:** a player can read their Charter's twist and contract before using it, and sell the ones they do not want; that is the trade the
-  design wants. A restart ends a run and the Charter is not repaid.
+  design wants. A restart ends a run; the Charter comes back only if nothing had been taken from it (see "Falling, leaving and restarts").
 
 ### The wild Pokemon
 
@@ -318,8 +319,27 @@ no modifiers: 20 wild, 5 catches, ordinary rarity.
   - A wild made twice → each is set down once and never again.
   - Another player brought in by command → only the run's owner can capture its wilds.
   - Extra Pokemon from the open world → no natural spawning and no Poke Rod in the atlas worlds.
-- **Accepted risks:** a restart or crash ends every run; the Charter is already used, and the player is not repaid. Another player on the
-  islands could knock a wild out.
+- **Accepted risks:** a restart or crash ends every run, and one that had taken anything is not repaid. Another player on the islands could knock a
+  wild out.
+
+#### Falling, leaving and restarts
+
+- **A fall or a death** puts the player back at the entrance of the last isle they stood on, healed after a death. On a Short Night it costs 15 seconds
+  of the clock while the hunt is on.
+- **Bridges** are walked faster than isles; the speed goes when the player steps off or leaves.
+- **Short Night's clock** stands still while the owner is in a battle.
+- **Winning** opens a gate home beside the player, so nobody walks back to the camp.
+- **Leaving** the atlas world any other way for about five seconds ends the run and clears the hunt panel.
+- **Arriving** says one line; hovering `[Map rules]` shows the rest. The hunt panel counts the wild Pokemon left.
+- **A server restart or crash** gives the Charter back if nothing had been taken from the run, and brings the player home.
+
+**Threat model: the Charter given back**
+- **Inputs:** a server stop. **Client sends:** nothing.
+- Taking something and hoping for a restart → a catch, a drop, a finish, a loss or leaving spends the Charter for good in the store
+  (`settleAtlasRun`).
+- Being paid back twice → the row in `atlas_runs` is deleted in the commit that returns the Charter, and the operation ID covers a repeat.
+- Copying the old item → the Charter comes back as a new revision, so an older copy is refused.
+- Scouting a map for free with restarts → a map is the same on every copy, and players cannot restart the server.
 
 #### The Hunt contract: tracks and a Quarry
 
@@ -331,7 +351,7 @@ the owner, within 32 blocks. The Quarry is a rare or ultra-rare spawn species at
 Rare on a tier I Charter and Epic on a higher one: a lower draw is raised to the floor, a higher one stands, so the odds of the rarest are what the
 tier gives. The floor is a mark on the Pokemon next to its tier mark (`ascensionlib_rarity_floor`), so the Scouter, the battle and the capture agree.
 It has a catch of its own on top of the Charter's, so a spent Charter can still land it. Catching or knocking it out lights the star (the portal no
-longer does), with a title, once; leaving, the night ending, a fled Quarry or a restart leave the star dark and the Charter spent. Spooked never
+longer does), with a title, once; leaving, the night ending or a fled Quarry leave the star dark and the Charter spent; a restart leaves it dark too. Spooked never
 scares the Quarry; a Skittish Quarry lasts twice the turns.
 
 #### Threat model: the Quarry and the star
@@ -348,7 +368,7 @@ scares the Quarry; a Skittish Quarry lasts twice the turns.
   - A floor that makes the rarest odds likelier → it raises a lower draw and never redraws (tested: the same Pokemon are Radiant with or without it).
   - A knocked-out Quarry paying twice → once finished it is finished; the Charter's catches are counted separately.
 - **Accepted risks:** another player on the islands could knock the Quarry out (the owner's star still lights); a restart or crash loses the
-  hunt and the Charter is not repaid; the Quarry's catch can be thrown for even with no Charter catches left, by design.
+  hunt, and the Charter too once anything was taken; the Quarry's catch can be thrown for even with no Charter catches left, by design.
 
 #### The hunt panel and markers (Field journal)
 

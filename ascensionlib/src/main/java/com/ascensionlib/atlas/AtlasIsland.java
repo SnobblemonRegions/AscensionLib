@@ -133,6 +133,13 @@ public final class AtlasIsland {
         // lava, magma and drops are scenery: nothing on an island costs a player what they carry
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer && isAtlas(entity.level())
                 && (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_FALL))));
+        // and nobody dies there: they are set down again as after a fall. An operator's /kill still kills
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (!(entity instanceof ServerPlayer player) || !isAtlas(player.level()) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return true;
+            player.setHealth(player.getMaxHealth());
+            player.getServer().execute(() -> { if (isAtlas(player.level())) setBack(player, "You were knocked down."); });
+            return false;
+        });
         // the ways across are the maps' own: nobody flies over a gate on wings or on a Pokemon's back
         EntityElytraEvents.ALLOW.register(entity -> !isAtlas(entity.level()) || entity instanceof Player player && player.isCreative());
         CobblemonEvents.RIDE_EVENT_PRE.subscribe((Consumer<RidePokemonEvent.Pre>) event -> {
@@ -216,10 +223,31 @@ public final class AtlasIsland {
         if (inRing) { home(player); return; }
         if (here && player.tickCount % 10 == 0) AtlasDisplays.animate((ServerLevel) player.level(), ring, island.homeId(), 10);
         if (player.getY() < LOST && !player.isCreative()) {                           // an admin may fly under an island
-            var mine = AscensionApi.store().flatMap(store -> store.atlasIsland(player.getUUID()));
-            if (here && mine.isPresent() && arrive(player, new Island(mine.get().slot(), island.type()))) return;
-            home(player);
+            setBack(player, "You fell.");
         }
+    }
+
+    /** On an expedition, back to the isle last stood on when there is a way off it; else to where the island is entered, and else home. */
+    private static void setBack(ServerPlayer player, String why) {
+        var island = Island.at(player.getX(), player.getZ());
+        boolean here = island.sky().dimension.equals(player.level().dimension());
+        var run = ExpeditionWilds.of(player.getUUID());
+        if (here && run != null && run.where.equals(island) && run.setBack(player, why)) return;
+        var mine = AscensionApi.store().flatMap(store -> store.atlasIsland(player.getUUID()));
+        if (here && mine.isPresent() && arrive(player, new Island(mine.get().slot(), island.type()))) {
+            player.displayClientMessage(Component.literal(why + " Back to the camp.").withStyle(net.minecraft.ChatFormatting.GOLD), true);
+            return;
+        }
+        home(player);
+    }
+
+    /** Someone who joins on an expedition that is no longer running (the server stopped meanwhile) is taken home rather than left among empty isles. */
+    static void cutOff(ServerPlayer player) {
+        if (!isAtlas(player.level()) || player.isCreative() || player.isSpectator() || ExpeditionWilds.of(player.getUUID()) != null
+                || !Island.at(player.getX(), player.getZ()).expedition()) return;
+        home(player);
+        boolean back = AtlasPortals.givenBack(player.getUUID());
+        player.sendSystemMessage(Component.literal("The server restarted, so your expedition ended." + (back ? " Your Charter is back." : "")).withStyle(net.minecraft.ChatFormatting.YELLOW));
     }
 
     /** Back to where the player stepped through, or to the world's spawn when that world is gone. */

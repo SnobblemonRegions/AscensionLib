@@ -36,7 +36,11 @@ LETTERS = {
 }
 
 STATES = {'ascended': '#9a3fc4', 'warped': '#7a5ad0', 'evened': '#a83c3c'}
-HEADINGS = {'face': ('YOU FACE', '#8e3232'), 'get': ('YOU GET', '#2f6b3c'), 'spend': ('SPEND', '#4a3b33')}
+HEADINGS = {'face': ('YOU FACE', '#8e3232'), 'get': ('YOU GET', '#2f6b3c'), 'spend': ('SPEND', '#4a3b33'), 'use': ('USED FOR', '#4a3b33')}
+# badges for the other mods' items (AscensionTooltips.item): the raid tiers, whose names differ from the rarities', and what an item is
+BADGES = {'raid_starter': ('STARTER', '#2f8a4a'), 'raid_powerhouse': ('POWERHOUSE', '#3a62c8'), 'raid_legendary': ('LEGENDARY', '#ffb02e'),
+          'raid_mythical': ('MYTHICAL', '#c04fd0'), 'held': ('HELD ITEM', '#8a5a2c'), 'tool': ('TOOL', '#3f7486'),
+          'choice': ('CHOICE', '#2f7f8f'), 'random': ('RANDOM', '#7a5ad0'), 'mystery': ('MYSTERY', '#e8a33d')}
 STRIPES = {'stripe_row': ('#261a30', None), 'stripe_gold': ('#3d2c10', '#c99a3a')}
 
 
@@ -96,7 +100,7 @@ def stripe(color, edge):
     return grid
 
 
-def glyphs(type_colors, rarity_colors):
+def glyphs(type_colors, rarities):
     """(name, grid, ascent) for every picture, in code point order. A glyph's top sits `7 - ascent` pixels below the line's top."""
     out = []
     for name, (rows, color) in ICONS.items():
@@ -105,7 +109,8 @@ def glyphs(type_colors, rarity_colors):
         out.append((f'level_{value}', level(value), 6))
     chips = {f'chip_{name}': (name.upper(), color) for name, color in type_colors.items()}
     chips.update({f'chip_{name}': (name.upper(), color) for name, color in STATES.items()})
-    chips.update({f'chip_{name}': (name.upper(), color) for name, color in rarity_colors.items()})
+    chips.update({f'chip_{name}': (rarity['label'], rarity['color']) for name, rarity in rarities.items()})
+    chips.update({f'chip_{name}': badge for name, badge in BADGES.items()})
     for name, (label, color) in chips.items():
         out.append((name, chip(label, color), 8))
     # the table headings sit under another badge: one row shorter and one pixel lower, so the two never touch
@@ -132,13 +137,83 @@ def spaces():
     return moves
 
 
-def build(namespace, type_colors, rarity_colors):
+def build(namespace, type_colors, rarities):
     """The textures (name to grid), the font file, and the metrics the mod reads."""
     textures, providers, metrics = {}, [{'type': 'space', 'advances': spaces()}], {}
-    for offset, (name, grid, ascent) in enumerate(glyphs(type_colors, rarity_colors)):
+    for offset, (name, grid, ascent) in enumerate(glyphs(type_colors, rarities)):
         char = chr(FIRST_GLYPH + offset)
         textures[name] = grid
         providers.append({'type': 'bitmap', 'file': f'{namespace}:font/tooltip/{name}.png', 'ascent': ascent, 'height': len(grid), 'chars': [char]})
         metrics[name] = {'char': char, 'advance': advance(grid)}
     providers += [{'type': 'reference', 'id': 'minecraft:include/space'}, {'type': 'reference', 'id': 'minecraft:include/default'}]
     return textures, {'providers': providers}, {'width': ROW_WIDTH, 'glyphs': metrics}
+
+
+# ---- item tooltips as loot table text: the same lines charter/ItemTooltip.java makes (CurrencyLootTablesTest compares the two)
+
+ADVANCES = '42466662444626266666666666225656766666666466666666666666666464663666665662653666666646666664247'   # charter/TooltipLine.ADVANCES
+MUTED, FAINT, WHITE, GET = 0xC4A5A5, 0x8F8590, 0xFFFFFF, 0x7EE08A
+
+
+def text_advance(text):
+    return sum(2 if char == '\u00b7' else int(ADVANCES[ord(char) - 32]) for char in text)
+
+
+class Line:
+    """charter/TooltipLine.java: text and pictures at chosen pixel columns."""
+
+    def __init__(self, namespace, metrics):
+        self.font, self.glyphs, self.width = f'{namespace}:tooltip', metrics['glyphs'], metrics['width']
+        self.parts, self.x = [], 0
+
+    def move(self, column):
+        distance, text = column - self.x, ''
+        left, first = abs(distance), 0xF800 if distance < 0 else 0xF810
+        for bit in range(8, -1, -1):
+            while left >= 1 << bit:
+                text += chr(first + bit)
+                left -= 1 << bit
+        if text:
+            self.parts.append({'text': text})
+        self.x = column
+
+    def picture(self, column, name):
+        self.move(column)
+        self.parts.append({'text': self.glyphs[name]['char']})
+        self.x += self.glyphs[name]['advance']
+        return self
+
+    def picture_right(self, name):
+        return self.picture(self.width - self.glyphs[name]['advance'] + 1, name)
+
+    def text(self, column, text, color):
+        self.move(column)
+        self.parts.append({'text': text, 'color': f'#{color:06X}'})
+        self.x += text_advance(text)
+        return self
+
+    def text_right(self, text, color):
+        return self.text(self.width - text_advance(text) + 1, text, color)
+
+    def build(self):
+        self.move(self.width)
+        return {'text': '', 'color': '#FFFFFF', 'italic': False, 'font': self.font, 'extra': self.parts}
+
+
+def item_lines(namespace, metrics, item, words, held, fill=lambda text: text):
+    """An item's lore. `words` holds its uses and notes; every one must fit its line, since only the game code wraps."""
+    line = lambda: Line(namespace, metrics)
+    out = [line().picture(0, 'chip_' + item['rarity']).text_right(item['kind'], MUTED).build()]
+    if words['uses']:
+        out.append(line().picture(0, 'chip_use').picture_right('chip_get').build())
+    for index, (on, gives) in enumerate(words['uses']):
+        on, gives = fill(on), fill(gives)
+        if text_advance(on) + 6 + text_advance(gives) > metrics['width']:
+            raise ValueError(f'Too wide for one row: {on} / {gives}')
+        row = line().picture(-1, 'stripe_row') if index % 2 == 0 else line()
+        out.append(row.text(1, on, WHITE).text_right(gives, GET).build())
+    for note, color in [(fill(note), MUTED) for note in words['notes']] + ([(held, FAINT)] if held else []):
+        if text_advance(note) > metrics['width']:
+            raise ValueError(f'Too wide for one line: {note}')
+        out.append(line().text(0, note, color).build())
+    return out

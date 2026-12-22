@@ -1203,10 +1203,21 @@ final class ExpeditionMechanics {
         player.getAttribute(Attributes.JUMP_STRENGTH).addOrUpdateTransientModifier(new AttributeModifier(LIGHT, 0.12, AttributeModifier.Operation.ADD_VALUE));
     }
 
-    /** Back to their usual weight: at the end of a run, and whenever someone arrives in a world. */
+    private static final ResourceLocation BRISK = AtlasIsland.id("atlas_bridge_speed");
+
+    /** Quicker over the bridges, which are long and have nothing on them. */
+    static void brisk(ServerPlayer player, boolean on) {
+        var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (on == speed.hasModifier(BRISK)) return;
+        if (on) speed.addTransientModifier(new AttributeModifier(BRISK, 0.4, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        else speed.removeModifier(BRISK);
+    }
+
+    /** Back to their usual weight and pace: at the end of a run, and whenever someone arrives in a world. */
     static void ground(ServerPlayer player) {
         player.getAttribute(Attributes.GRAVITY).removeModifier(LIGHT);
         player.getAttribute(Attributes.JUMP_STRENGTH).removeModifier(LIGHT);
+        brisk(player, false);
     }
 
     /** Leave it shut, or wake what sleeps on it for a catch more. */

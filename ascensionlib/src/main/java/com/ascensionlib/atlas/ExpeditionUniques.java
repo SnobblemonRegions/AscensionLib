@@ -199,7 +199,7 @@ final class ExpeditionUniques {
 
     /** Every catch is held until the run is over, and lost if the team is knocked out. */
     private static final class Staked implements Part {
-        private static final int GRACE = 10, AWAY = 100;
+        private static final int GRACE = 10;
 
         /** Caught, and still with the player. */
         private final Set<UUID> landed = new LinkedHashSet<>();
@@ -208,7 +208,7 @@ final class ExpeditionUniques {
         UUID fighting;
         boolean wiped;
         private UUID ended;
-        private int endedAt, away, held;
+        private int endedAt, held;
 
         @Override public String told() { return "Your catches are held until you leave. If your team is knocked out, they are gone. Break off a fight and the run ends with what you hold."; }
 
@@ -217,12 +217,7 @@ final class ExpeditionUniques {
         @Override public void stopped(UUID battle) { settled.add(battle); }
 
         @Override public void tick(ExpeditionRun run, ServerLevel level, ServerPlayer player) {
-            if (player == null) {
-                var gone = level.getServer().getPlayerList().getPlayer(run.owner);
-                if (gone != null && gone.isAlive() && !gone.level().dimension().equals(run.dimension) && ++away > AWAY) run.over = "You left the expedition.";
-                return;
-            }
-            away = 0;
+            if (player == null) return;
             var battle = BattleRegistry.getBattleByParticipatingPlayer(player);
             var now = battle == null ? null : battle.getBattleId();
             if (fighting != null && !fighting.equals(now)) {

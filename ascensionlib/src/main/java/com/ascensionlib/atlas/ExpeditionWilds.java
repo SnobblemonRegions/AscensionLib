@@ -56,7 +56,8 @@ import org.slf4j.LoggerFactory;
  * outside battle is a turn too, or catching without a fight would cost nothing (in a battle the throw is already a turn).</li>
  * <li>Spooked: a knockout in battle and a ball that hits and fails both scare others; hitting a wild in the world scares nothing and pays
  * nothing.</li>
- * <li>Short Night: counted in server ticks from arrival, and it runs on while the player is away or offline.</li>
+ * <li>Short Night: counted in server ticks from arrival, and it runs on while the player is offline. It stands still in a battle, where
+ * nothing else of the run can be done, and a fall costs some of it.</li>
  * <li>Blind: asked where every Scouter is spent, so the command, the page and the battle cannot get round it.</li>
  * </ul>
  *
@@ -71,7 +72,12 @@ import org.slf4j.LoggerFactory;
  * they ride, fight or spectate. There is no packet for it. A site that gives something works once.</li>
  * <li>Walking round a gate: Pokemon cannot be ridden here, wings, pearls and chorus do not work, and the fences on every isle are unseen barriers
  * ({@link AtlasIsland}). Whoever is carried is on the server's own entity along the server's own path.</li>
- * <li>Being locked out: what opens a gate is always on ground that is already open ({@link ExpeditionStages}), and the void leads back to camp.</li>
+ * <li>Being locked out: what opens a gate is always on ground that is already open ({@link ExpeditionStages}), and the void leads back only to
+ * an isle that standing bridges join to the camp, else to the camp itself.</li>
+ * <li>Falling to skip ahead: the void gives back the isle last stood on, never one only flown past, and at the end they came in by.</li>
+ * <li>A Charter given back after a restart and played twice: it comes back only while nothing was caught, dropped, finished or lost
+ * ({@link ExpeditionRun#spend}), and every payment is one operation per Charter besides.</li>
+ * <li>Dying: nothing on an isle costs a player what they carry, so a death puts them back like a fall. Leaving the world ends the run.</li>
  * <li>Reading ahead: the prize's name is sent letter by letter as it is earned, and where it is only once it is out or a clue has said so.</li>
  * <li>A rarity floor that makes the rarest odds likelier: the floor only raises a lower draw ({@code RankedProgression.rateWildWithFloor}).</li>
  * </ul>
@@ -122,23 +128,23 @@ final class ExpeditionWilds {
 
     /** An operator's visit: a hunt as a tier I Charter with no modifiers would be, and no star to light. */
     static void start(ServerPlayer player, AtlasIsland.Island where, AtlasExpedition.Ground ground, CharterRun terms) {
-        start(player, where, ground, terms, 1, null, null, null, null);
+        start(player, where, ground, terms, 1, null, null, null, null, null);
     }
 
     /**
      * Begins a run for the player standing on their expedition, ending the one they had. {@code onCharted} lights the star the Charter was set in;
      * it runs once, when the prize is caught or beaten, and never otherwise. {@code onSpoils} pays what the run's boss drops, when it is beaten,
-     * and {@code onBeaten} what each beaten wild may drop.
+     * and {@code onBeaten} what each beaten wild may drop. {@code onSpent} hears, once, that the Charter cannot be given back any more.
      */
     static void start(ServerPlayer player, AtlasIsland.Island where, AtlasExpedition.Ground ground, CharterRun terms, int charterTier, Runnable onCharted, String starId,
-                      Runnable onSpoils, IntConsumer onBeaten) {
+                      Runnable onSpoils, IntConsumer onBeaten, Runnable onSpent) {
         end(player.getServer(), player.getUUID());
         var habitats = Habitats.of(where.type());
         if (habitats.isEmpty()) {
             LOG.error("No wild {} species to set on an expedition", where.type());
             return;
         }
-        var run = new ExpeditionRun(player.getUUID(), where, ground, habitats, terms, charterTier, onCharted, starId, onSpoils, onBeaten);
+        var run = new ExpeditionRun(player.getUUID(), where, ground, habitats, terms, charterTier, onCharted, starId, onSpoils, onBeaten, onSpent);
         run.begin();
         RUNS.put(run.owner, run);
         run.greet(player);
@@ -187,7 +193,7 @@ final class ExpeditionWilds {
     static boolean restart(ServerPlayer player, UnaryOperator<CharterRun> change) {
         var run = RUNS.get(player.getUUID());
         if (run == null) return false;
-        start(player, run.where, run.ground, change.apply(run.charter), run.charterTier, run.onCharted, run.starId, run.onSpoils, run.onBeaten);
+        start(player, run.where, run.ground, change.apply(run.charter), run.charterTier, run.onCharted, run.starId, run.onSpoils, run.onBeaten, null);
         return true;
     }
 
@@ -197,7 +203,7 @@ final class ExpeditionWilds {
         if (run == null) return false;
         var owner = player.getUUID();
         start(player, run.where, run.ground, run.charter, run.charterTier, () -> AscensionApi.store().ifPresent(store ->
-                store.chartAtlasStar(UUID.nameUUIDFromBytes(("test-chart|" + owner + "|" + star).getBytes(StandardCharsets.UTF_8)), owner, star, run.where.type())), star, run.onSpoils, run.onBeaten);
+                store.chartAtlasStar(UUID.nameUUIDFromBytes(("test-chart|" + owner + "|" + star).getBytes(StandardCharsets.UTF_8)), owner, star, run.where.type())), star, run.onSpoils, run.onBeaten, null);
         return true;
     }
 
@@ -262,6 +268,7 @@ final class ExpeditionWilds {
         var ball = event.getPokeBallEntity().getUUID();
         if (run == null || !(run.heldPrize.remove(ball) ? run.prizeCatch : run.catches).commit(ball)) return;
         run.held.remove(ball);
+        run.spend();
         var wild = wild(run, event.getPokemon().getUuid());
         if (wild != null) run.out.remove(wild.body);
         if (wild != run.quest.prize) run.hint("Caught " + run.catches.caught() + " of " + run.catches.limit() + ".");

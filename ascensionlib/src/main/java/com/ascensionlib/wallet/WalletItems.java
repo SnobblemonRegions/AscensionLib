@@ -1,7 +1,7 @@
 package com.ascensionlib.wallet;
 
 import com.ascensionlib.AscensionApi;
-import com.ascensionlib.charter.CharterTooltip;
+import com.ascensionlib.charter.ItemTooltip;
 import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.MaterialId;
@@ -73,32 +73,8 @@ public final class WalletItems {
         stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(batch == null ? spec.model() : spec.model() + CurrencyItems.VOUCHER_MODEL_OFFSET));
         var plain = Style.EMPTY.withItalic(false);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(spec.name()).withStyle(plain.withColor(TextColor.fromRgb(spec.color()))));
-        if (CharterRules.MATERIALS.contains(material)) {                  // shown as the Charter's own kind of table
-            stack.set(DataComponents.LORE, new ItemLore(CharterTooltip.material(material)));
-            return stack;
-        }
-        var lore = new ArrayList<Component>();
-        lore.add(rarityLine(spec.rarity(), spec.kind()));
-        for (var line : spec.lore()) lore.add(Component.literal(line).withStyle(plain.withColor(net.minecraft.ChatFormatting.GRAY)));
-        if (material == MaterialId.COSMIC_CANDY) {
-            lore.add(Component.literal("Right-click to feed it.").withStyle(plain.withColor(net.minecraft.ChatFormatting.YELLOW)));
-            lore.add(Component.literal("Dropped by Charter bosses. Tradable.").withStyle(plain.withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
-        } else if (batch == null) {
-            lore.add(Component.literal("Joins your wallet when you carry it.").withStyle(plain.withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
-        } else {
-            lore.add(Component.literal("Right-click to deposit into your wallet,").withStyle(plain.withColor(net.minecraft.ChatFormatting.YELLOW)));
-            lore.add(Component.literal("or use the Wallet tab of your AscensionDex. Tradable.").withStyle(plain.withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
-        }
-        stack.set(DataComponents.LORE, new ItemLore(lore));
+        stack.set(DataComponents.LORE, new ItemLore(ItemTooltip.material(material, batch != null)));
         return stack;
-    }
-
-    /** The first line of every tooltip: the rarity in its colour, bold, then what kind of item it is. Shared with the AscensionDex. */
-    public static Component rarityLine(String rarityId, String kind) {
-        var rarity = CurrencyItems.rarity(rarityId);
-        var plain = Style.EMPTY.withItalic(false);
-        return Component.literal(rarity.label()).withStyle(plain.withBold(true).withColor(TextColor.fromRgb(rarity.color())))
-                .append(Component.literal(" \u00b7 " + kind).withStyle(plain.withBold(false).withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
     }
 
     /** Reads a stack: present only for our tag on the base item that material uses (a tagged dirt block is not currency). */

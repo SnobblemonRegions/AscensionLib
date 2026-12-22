@@ -15,7 +15,8 @@ import net.minecraft.sounds.SoundSource;
 
 /**
  * The bridges of a running expedition, and which should stand. A rule only says what it wants; the change is made when the ground is loaded, a few a
- * tick, and never takes a bridge from under anyone. A player cut off for a while can always drop into the void, which puts them back at the camp.
+ * tick, and never takes a bridge from under anyone. A player cut off for a while can always drop into the void: that leads back to the isle they were on only
+ * while standing bridges join it to the camp ({@link #home}), and to the camp otherwise.
  */
 final class ExpeditionSpans {
     private static final int PER_TICK = 2;
@@ -53,6 +54,11 @@ final class ExpeditionSpans {
 
     /** Whether someone standing on {@code cell} would still have a way off it without this bridge. */
     boolean otherWay(Cell cell, Bridge but) { return all.keySet().stream().anyMatch(l -> !l.equals(but) && l.touches(cell) && up(l)); }
+
+    /** Whether standing bridges join an isle to the camp, so that nobody put down there is stuck. */
+    boolean home(Cell cell) {
+        return ExpeditionLayout.distances(new Cell(0, 0), all.keySet().stream().filter(this::up).toList()).containsKey(cell);
+    }
 
     /** The bridge the player is on, or null. */
     ExpeditionBridge under(ServerPlayer player) {

@@ -96,6 +96,8 @@ public final class AtlasPortals {
     private static final Map<UUID, Standing> PORTALS = new HashMap<>();
     /** Players who have a Charter waiting to be handed back. */
     private static final Set<UUID> WAITING = new HashSet<>();
+    /** Whose Charter came back because the server stopped during their run, until they are told. */
+    private static final Set<UUID> GIVEN_BACK = new HashSet<>();
     private static final Set<UUID> TOLD = new HashSet<>();
     private static boolean recovered;
     private static int ticks;
@@ -115,6 +117,7 @@ public final class AtlasPortals {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
             UUID id = handler.getPlayer().getUUID();
             AscensionApi.store().ifPresent(store -> { if (!store.atlasReturning(id).isEmpty()) WAITING.add(id); });
+            AtlasIsland.cutOff(handler.getPlayer());
         }));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             var standing = PORTALS.get(handler.getPlayer().getUUID());
@@ -132,6 +135,7 @@ public final class AtlasPortals {
             AtlasExpedition.forget();
             ExpeditionWilds.forget();
             WAITING.clear();
+            GIVEN_BACK.clear();
             TOLD.clear();
             recovered = false;
         });
@@ -167,7 +171,7 @@ public final class AtlasPortals {
     }
 
     /** Open at head and foot, for a player to walk into. */
-    private static boolean room(ServerLevel level, BlockPos pos) {
+    static boolean room(ServerLevel level, BlockPos pos) {
         return open(level, pos) && open(level, pos.above());
     }
 
@@ -257,6 +261,17 @@ public final class AtlasPortals {
                 store.closeAtlasPortal(UUID.randomUUID(), left.playerId(), left.charterId());
                 if (server.getPlayerList().getPlayer(left.playerId()) != null) WAITING.add(left.playerId());
             }
+            // and runs it cut off before anything was taken from them
+            for (var cut : store.atlasCutOffRuns()) {
+                try {
+                    store.returnAtlasRun(UUID.randomUUID(), cut.playerId(), cut.charterId());
+                    WAITING.add(cut.playerId());
+                    GIVEN_BACK.add(cut.playerId());
+                    LOG.info("Charter {} goes back to {}: the server stopped during its run", cut.charterId(), cut.playerId());
+                } catch (RuntimeException failure) {
+                    LOG.error("Could not give back Charter {} of {}", cut.charterId(), cut.playerId(), failure);
+                }
+            }
         }
         AtlasExpedition.tick(server);
         ExpeditionWilds.tick(server);
@@ -342,7 +357,8 @@ public final class AtlasPortals {
                         }
                     }, standing.starId,
                     () -> payBoss(server, store, spoils, standing.owner, record.charter().tier()),
-                    beaten -> payWild(server, store, UUID.nameUUIDFromBytes(("shard|" + standing.charterId + "|" + beaten).getBytes(java.nio.charset.StandardCharsets.UTF_8)), standing.owner));
+                    beaten -> { if (payWild(server, store, UUID.nameUUIDFromBytes(("shard|" + standing.charterId + "|" + beaten).getBytes(java.nio.charset.StandardCharsets.UTF_8)), standing.owner)) store.settleAtlasRun(standing.charterId); },
+                    () -> store.settleAtlasRun(standing.charterId));
         });
         String way = AtlasIsland.DESIGNED.containsKey(standing.type) ? "The gold gate behind you leads home." : "Walk into the gold gate to go home.";
         player.displayClientMessage(Component.literal((there.expedition() ? "" : "A new star is charted. ") + way)
@@ -432,6 +448,9 @@ public final class AtlasPortals {
                     z + (alongX ? 0 : across), 1, 0.02, 0.02, 0.02, 0);
         }
     }
+
+    /** Whether this player's Charter came back after a stop; true once. */
+    static boolean givenBack(UUID player) { return GIVEN_BACK.remove(player); }
 
     /** Hands back the Charters waiting for this player, as far as their inventory has room. */
     private static void deliver(ServerPlayer player, ProgressionStore store) {

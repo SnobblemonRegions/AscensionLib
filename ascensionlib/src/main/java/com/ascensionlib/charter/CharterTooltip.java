@@ -17,7 +17,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class CharterTooltip {
     static final int FACE = 0xFFD2C8, GET = 0x7EE08A, GOLD = 0xFFD36B, PURPLE = 0xD9A0FF, HARM = 0xFF8A75, WHITE = 0xFFFFFF;
-    private static final int MUTED = 0xC4A5A5, FAINT = 0x8F8590;
+    static final int MUTED = 0xC4A5A5, FAINT = 0x8F8590;
     /** Where a row's words start: after the level bars. */
     static final int ROW_TEXT = 16;
 
@@ -94,7 +94,7 @@ public final class CharterTooltip {
     }
 
     /** A row of the table; every other one sits on a darker stripe. */
-    private static TooltipLine row(int index) {
+    static TooltipLine row(int index) {
         var line = new TooltipLine();
         return index % 2 == 0 ? line.picture(-1, "stripe_row") : line;
     }

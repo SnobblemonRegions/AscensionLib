@@ -74,13 +74,6 @@ def write(path, data):
     path.write_bytes(data)
 
 
-def rarity_lore(rarity_id, kind):
-    """The tooltip's first line as a loot-table text component: the rarity bold in its colour, then the kind in dark gray."""
-    r = DESIGN['rarities'][rarity_id]
-    return json.dumps(['', {'text': r['label'], 'color': r['color'], 'bold': True, 'italic': False},
-                       {'text': ' \u00b7 ' + kind, 'color': 'dark_gray', 'bold': False, 'italic': False}], separators=(',', ':'))
-
-
 def component_text(text, color):
     return json.dumps({'text': text, 'color': color, 'italic': False}, separators=(',', ':'))
 
@@ -97,6 +90,16 @@ STATION_RECIPES = {
 
 def main():
     items = DESIGN['items']
+    # the pictures inside item tooltips (tools/tooltip_art.py): a font, and the widths charter/TooltipFont lines text up with
+    textures, font, metrics = tooltip_art.build(NS, pixel_art.charter_types(), DESIGN['rarities'])
+    for name, grid in textures.items():
+        write(PACK / f'assets/{NS}/textures/font/tooltip/{name}.png', pixel_art.png_bytes(grid))
+    write(PACK / f'assets/{NS}/font/tooltip.json', json.dumps(font, indent=1) + '\n')
+    write(ROOT / 'ascensionlib/src/main/resources/data' / NS / 'tooltip/glyphs.json', json.dumps(metrics, indent=1) + '\n')
+
+    def lore(item, words, held=None, fill=lambda text: text):
+        return [json.dumps(line, separators=(',', ':')) for line in tooltip_art.item_lines(NS, metrics, item, words, held, fill)]
+
     # pack metadata
     write(PACK / 'pack.mcmeta', json.dumps({'pack': {'pack_format': PACK_FORMAT, 'description': 'AscensionLib wallet currency items'}}, indent=2) + '\n')
     overrides = {}
@@ -121,12 +124,12 @@ def main():
             'minecraft:custom_data': {NS: {'material': material}},
             'minecraft:custom_model_data': spec['model'],
             'minecraft:custom_name': component_text(spec['name'], spec['color']),
-            'minecraft:lore': [rarity_lore(spec['rarity'], spec['kind'])] + [component_text(line, 'gray') for line in spec['lore']],
         }
         table = {'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
             {'type': 'minecraft:item', 'name': spec['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}
         # Charter materials and the candy have none: a loose item is absorbed into the wallet, and these are only ever voucher items
         if material not in ('surveyors_ink', 'cartographers_seal', 'black_ink', 'cosmic_candy'):
+            components['minecraft:lore'] = lore(spec, spec, ('Tradable' if spec.get('tradable', True) else 'Bound to you') + ' \u00b7 joins your wallet')
             write(LOOT / f'{material}.json', json.dumps(table, indent=2) + '\n')
     # the tools: the AscensionDex and the Research Journal. Not currencies, so no icon list entry, but the same pack; each has a loot table
     # an operator can give (DexItem, ResearchJournal: the tag key is the item's identity, never rename it)
@@ -159,7 +162,7 @@ def main():
             'minecraft:custom_data': {NS: {tag: True}},
             'minecraft:custom_model_data': tool['model'],
             'minecraft:custom_name': component_text(tool['name'], tool['color']),
-            'minecraft:lore': [rarity_lore(tool['rarity'], tool['kind'])] + [component_text(line, 'gray') for line in tool['lore']],
+            'minecraft:lore': lore(tool, tool),
         }
         write(LOOT.parent / f'{art}.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
             {'type': 'minecraft:item', 'name': tool['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}, indent=2) + '\n')
@@ -191,12 +194,6 @@ def main():
         write(PACK / f'assets/{NS}/models/item/{art}.json',
               json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{art}'}}, indent=2) + '\n')
         overrides[charter['base'].split(':', 1)[1]].append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{art}'})
-    # the pictures inside Charter tooltips (tools/tooltip_art.py): a font, and the widths charter/TooltipFont lines text up with
-    textures, font, metrics = tooltip_art.build(NS, pixel_art.charter_types(), {r: DESIGN['rarities'][r]['color'] for r in ('rare', 'epic')})
-    for name, grid in textures.items():
-        write(PACK / f'assets/{NS}/textures/font/tooltip/{name}.png', pixel_art.png_bytes(grid))
-    write(PACK / f'assets/{NS}/font/tooltip.json', json.dumps(font, indent=1) + '\n')
-    write(ROOT / 'ascensionlib/src/main/resources/data' / NS / 'tooltip/glyphs.json', json.dumps(metrics, indent=1) + '\n')
     # the capture tickets (Wager Altar prizes): one model and one loot table per floor, the lore shared with {floor} filled in (CaptureTickets
     # reads the tag; never rename it)
     tickets = DESIGN['capture_tickets']
@@ -214,7 +211,7 @@ def main():
             'minecraft:custom_data': {NS: {'capture_ticket': floor}},
             'minecraft:custom_model_data': ticket['model'],
             'minecraft:custom_name': component_text(ticket['name'], ticket['color']),
-            'minecraft:lore': [rarity_lore(ticket['rarity'], ticket['kind'])] + [component_text(line.replace('{floor}', word), 'gray') for line in tickets['lore']],
+            'minecraft:lore': lore(ticket, tickets, fill=lambda text: text.replace('{floor}', word)),
             'minecraft:max_stack_size': 16,
         }
         write(LOOT.parent / f'{art}.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [

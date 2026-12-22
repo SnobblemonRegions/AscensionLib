@@ -521,6 +521,12 @@ public final class ProgressionStore implements AutoCloseable {
                         state TEXT NOT NULL CHECK(state IN ('open', 'returning')),
                         opened_at INTEGER NOT NULL) STRICT""");
             statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_runs(
+                        charter_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        star_id TEXT NOT NULL,
+                        entered_at INTEGER NOT NULL) STRICT""");
+            statement.execute("""
                     CREATE TABLE IF NOT EXISTS atlas_islands(
                         player_id TEXT PRIMARY KEY,
                         slot INTEGER NOT NULL UNIQUE,
@@ -1826,7 +1832,8 @@ public final class ProgressionStore implements AutoCloseable {
 
     /**
      * The owner stepped through to a hunt: the portal is gone and the Charter stays used, but the star stays dark until the hunt is finished
-     * ({@link #chartAtlasStar}). Returns the star the portal was set in, so the run can light it.
+     * ({@link #chartAtlasStar}). Returns the star the portal was set in, so the run can light it. Until something is taken from the run or it ends
+     * ({@link #settleAtlasRun}), a server that stops owes the Charter back ({@link #returnAtlasRun}).
      */
     public synchronized Outcome enterAtlasPortalForHunt(UUID operationId, UUID playerId, UUID charterId) {
         return run(operationId, "ATLAS_ENTER_HUNT|" + playerId + "|" + charterId, () -> {
@@ -1835,9 +1842,64 @@ public final class ProgressionStore implements AutoCloseable {
                     .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             deletePortal(charterId);
+            try (var insert = db.prepareStatement("INSERT OR REPLACE INTO atlas_runs(charter_id, player_id, star_id, entered_at) VALUES(?, ?, ?, ?)")) {
+                insert.setString(1, charterId.toString());
+                insert.setString(2, playerId.toString());
+                insert.setString(3, portal.starId());
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
             return new Fresh(Kind.ENTER_ATLAS, playerId, null, null, null, Map.of(), 0)
                     .moved(Map.of(), Map.of(), portal.starId() + " " + record.charter().type());
         });
+    }
+
+    /** The runs nothing was taken from yet, by the Charters they were set out on. Asked when the server starts: runs live in memory, so all of these were cut off. */
+    public synchronized List<AtlasPortal> atlasCutOffRuns() {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT charter_id, player_id, star_id FROM atlas_runs"); var rows = statement.executeQuery()) {
+                var out = new ArrayList<AtlasPortal>();
+                while (rows.next()) out.add(new AtlasPortal(UUID.fromString(rows.getString(1)), UUID.fromString(rows.getString(2)), rows.getString(3), "running"));
+                return out;
+            }
+        });
+    }
+
+    /** Something was taken from the run, or it ended: its Charter is spent for good. Harmless to repeat. */
+    public synchronized void settleAtlasRun(UUID charterId) {
+        transaction(() -> { deleteRun(charterId); return null; });
+    }
+
+    /**
+     * The server stopped in the middle of a run that nothing was taken from: its Charter is held again (as a new revision) and waits to be handed
+     * back. Works once for each time the Charter was set out on.
+     */
+    public synchronized Outcome returnAtlasRun(UUID operationId, UUID playerId, UUID charterId) {
+        return run(operationId, "ATLAS_CUT_OFF|" + playerId + "|" + charterId, () -> {
+            var cut = atlasCutOffRuns().stream().filter(r -> r.charterId().equals(charterId) && r.playerId().equals(playerId)).findFirst()
+                    .orElseThrow(() -> new CraftException(CraftException.Reason.ATLAS_NO_PORTAL, "That run is over"));
+            var record = loadCharter(charterId)
+                    .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveCharter(record, record.charter(), "held", null, operationId);
+            deleteRun(charterId);
+            try (var insert = db.prepareStatement("INSERT OR REPLACE INTO atlas_portals(charter_id, player_id, star_id, state, opened_at) VALUES(?, ?, ?, 'returning', ?)")) {
+                insert.setString(1, charterId.toString());
+                insert.setString(2, playerId.toString());
+                insert.setString(3, cut.starId());
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
+            return new Fresh(Kind.RETURN_CHARTER, playerId, null, null, null, Map.of(), 0)
+                    .moved(Map.of(), Map.of(), cut.starId() + " " + record.charter().type());
+        });
+    }
+
+    private void deleteRun(UUID charterId) throws SQLException {
+        try (var delete = db.prepareStatement("DELETE FROM atlas_runs WHERE charter_id = ?")) {
+            delete.setString(1, charterId.toString());
+            delete.executeUpdate();
+        }
     }
 
     /**

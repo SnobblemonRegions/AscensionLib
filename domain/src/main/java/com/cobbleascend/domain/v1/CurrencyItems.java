@@ -28,10 +28,16 @@ public final class CurrencyItems {
 
 
     /** @param tradable false keeps the material out of vouchers (Tower Marks) */
-    public record Spec(MaterialId material, String baseItem, int model, String name, int color, List<String> lore, boolean tradable, String rarity, String kind) {}
+    public record Spec(MaterialId material, String baseItem, int model, String name, int color, List<String> lore, boolean tradable, String rarity, String kind, Words words) {}
 
     /** The AscensionDex item: a base item, a custom model number the pack maps to art, a name, a colour and lore (not a currency, so not in {@link #all()}). */
-    public record DexSpec(String baseItem, int model, String name, int color, List<String> lore, String rarity, String kind) {}
+    public record DexSpec(String baseItem, int model, String name, int color, List<String> lore, String rarity, String kind, Words words) {}
+
+    /** One row of a tooltip's table: what the item is spent on, and what that gives. */
+    public record Use(String on, String gives) {}
+
+    /** The words of an item's tooltip: a table of uses, then plain lines. Both are empty for the Charter materials, whose table quotes their costs. */
+    public record Words(List<Use> uses, List<String> notes) {}
 
     /** A rarity tier: the word on the tooltip and its colour (the same colours as the rarity tags on the pages). */
     public record Rarity(String id, String label, int color) {}
@@ -152,7 +158,7 @@ public final class CurrencyItems {
         dex.getAsJsonArray("lore").forEach(line -> lore.add(line.getAsString()));
         return new DexSpec(dex.get("base").getAsString(), dex.get("model").getAsInt(), dex.get("name").getAsString(),
                 Integer.parseInt(dex.get("color").getAsString().substring(1), 16), List.copyOf(lore),
-                dex.get("rarity").getAsString(), dex.get("kind").getAsString());
+                dex.get("rarity").getAsString(), dex.get("kind").getAsString(), words(dex, ""));
     }
 
     /** The capture tickets from {@code capture_tickets}: one entry per floor, sharing one lore template where {floor} names the floor. */
@@ -169,9 +175,22 @@ public final class CurrencyItems {
             var lore = new java.util.ArrayList<String>();
             tickets.getAsJsonArray("lore").forEach(line -> lore.add(line.getAsString().replace("{floor}", word)));
             out.put(floor, new DexSpec(t.get("base").getAsString(), t.get("model").getAsInt(), t.get("name").getAsString(),
-                    Integer.parseInt(t.get("color").getAsString().substring(1), 16), List.copyOf(lore), t.get("rarity").getAsString(), t.get("kind").getAsString()));
+                    Integer.parseInt(t.get("color").getAsString().substring(1), 16), List.copyOf(lore), t.get("rarity").getAsString(), t.get("kind").getAsString(),
+                    words(tickets, word)));
         }
         return java.util.Collections.unmodifiableMap(out);
+    }
+
+    /** An item's {@code uses} and {@code notes}, with {floor} filled in. */
+    private static Words words(com.google.gson.JsonObject item, String floor) {
+        var uses = new java.util.ArrayList<Use>();
+        var notes = new java.util.ArrayList<String>();
+        if (item.has("uses")) for (var use : item.getAsJsonArray("uses")) {
+            var pair = use.getAsJsonArray();
+            uses.add(new Use(pair.get(0).getAsString().replace("{floor}", floor), pair.get(1).getAsString().replace("{floor}", floor)));
+        }
+        if (item.has("notes")) item.getAsJsonArray("notes").forEach(note -> notes.add(note.getAsString().replace("{floor}", floor)));
+        return new Words(List.copyOf(uses), List.copyOf(notes));
     }
 
     private static Map<MaterialId, Spec> load() {
@@ -186,7 +205,8 @@ public final class CurrencyItems {
             item.getAsJsonArray("lore").forEach(line -> lore.add(line.getAsString()));
             out.put(material, new Spec(material, item.get("base").getAsString(), item.get("model").getAsInt(), item.get("name").getAsString(),
                     Integer.parseInt(item.get("color").getAsString().substring(1), 16), List.copyOf(lore),
-                    !item.has("tradable") || item.get("tradable").getAsBoolean(), item.get("rarity").getAsString(), item.get("kind").getAsString()));
+                    !item.has("tradable") || item.get("tradable").getAsBoolean(), item.get("rarity").getAsString(), item.get("kind").getAsString(),
+                    words(item, "")));
         }
         return java.util.Collections.unmodifiableMap(out);
     }
