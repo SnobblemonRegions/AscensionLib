@@ -26,7 +26,6 @@ import lab_kit as K  # noqa: E402
 
 CX = NS + ":laboratory_complex"          # the structure's name: never rename (it is written into generated chunks)
 PACK = "laboratory_complex"
-SHAFT = 24                                # the pavilion's shaft depth (floor of the pavilion is y=SHAFT)
 UP, DOWN = NS + ":cx_top", NS + ":cx_down"
 RAIL = "minecraft:iron_bars"
 
@@ -40,95 +39,7 @@ from laboratory_hub import concourse, VIEWS as HUB_VIEWS  # noqa: E402
 
 
 # ================================================================ the pavilion (surface ruin + the shaft)
-def pavilion():
-    D = SHAFT
-    p = Piece("cx_pavilion", 25, D + 24, 25, 1101)
-    stoneish = lambda: p.pick("minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:cracked_stone_bricks", "minecraft:cobblestone", "minecraft:mossy_cobblestone")
-    # foundation: a podium under the whole footprint so a slope never leaves it hanging
-    p.fill(0, D - 8, 0, 24, D - 1, 24, stoneish)
-    # the shaft: 5x5 walls, 3x3 interior, a ladder up the north face, dead lamps between
-    for y in range(0, D):
-        for x in range(10, 15):
-            for z in range(10, 15):
-                inner = 11 <= x <= 13 and 11 <= z <= 13
-                p.set(x, y, z, "minecraft:air" if inner else "minecraft:stone_bricks" if p.chance(0.85) else "minecraft:cracked_stone_bricks")
-    for y in range(0, D + 2): p.set(12, y, 11, ladder("south"))
-    for y in (3, 9, 15, 21): p.set(13, y, 12, bulb(0) if y in (3, 21) else bulb(1) if y == 9 else DEAD_LAMP)
-    p.jigsaw(12, 0, 12, "down_south", NS + ":cx_shaft", pool_ref("concourse"), UP, joint="aligned")
-    # the paved court
-    for x in range(0, 25):
-        for z in range(0, 25):
-            p.set(x, D, z, p.pick("minecraft:stone_bricks", "minecraft:polished_andesite", "minecraft:cracked_stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:gravel"))
-    for x in range(11, 14):
-        for z in range(11, 14): p.set(x, D, z, "minecraft:air")
-    p.set(12, D, 11, ladder("south")); p.set(12, D + 1, 11, ladder("south"))
-    # a ruined wall round the court, tallest at the corners, with a gate in the south
-    for i in range(25):
-        for x, z in ((i, 0), (i, 24), (0, i), (24, i)):
-            h = 1 + (2 if (x in (0, 24) and z in (0, 24)) else 0) + (1 if i % 6 == 0 else 0) + p.rng.randint(0, 2)
-            if z == 24 and 10 <= x <= 14: continue
-            for y in range(D + 1, D + 1 + h): p.set(x, y, z, stoneish())
-    for x in (9, 15):                                  # gate pillars, one still carrying its lamp
-        for y in range(D + 1, D + 7): p.set(x, y, 24, "minecraft:polished_deepslate")
-    p.set(9, D + 7, 24, "minecraft:lantern[hanging=false,waterlogged=false]"); p.set(15, D + 6, 24, "minecraft:polished_deepslate_slab[type=top,waterlogged=false]")
-    for x in range(10, 15):
-        if p.chance(0.5): p.set(x, D + 4, 24, slab_state("polished_deepslate", "top"))
-    sign(p, 9, D + 3, 23, "north", ["MERIDIAN", "RESONANCE INSTITUTE", "Deep Campus", "AUTHORISED ONLY"], wood="dark_oak")
-    sign(p, 15, D + 3, 23, "north", ["CLOSED", "pending review", "-- The Board", ""], wood="dark_oak")
-    # the shaft house: standing walls round the hatch, a collapsed roof, a railing, a dead console
-    for i in range(7, 18):
-        for x, z in ((i, 7), (i, 17), (7, i), (17, i)):
-            if z == 17 and 11 <= x <= 13: continue
-            h = p.rng.randint(2, 6)
-            for y in range(D + 1, D + 1 + h): p.set(x, y, z, "minecraft:stone_bricks" if p.chance(0.8) else "minecraft:cracked_stone_bricks")
-    for x in range(8, 17):
-        for z in range(8, 17):
-            if p.chance(0.4) and not (10 <= x <= 14 and 10 <= z <= 14): p.set(x, D + 6, z, "minecraft:stone_brick_slab[type=bottom,waterlogged=false]")
-    for i in range(10, 15):                            # a parapet on three sides of the hatch; the ladder leans on its solid middle block
-        for x, z in ((i, 10), (10, i), (14, i)): p.set(x, D + 1, z, K.wall_block("stone_brick"))
-    p.set(12, D + 1, 10, "minecraft:chiseled_stone_bricks"); p.set(10, D + 2, 14, lantern(False)); p.set(14, D + 2, 10, lantern(False))
-    p.set(9, D + 1, 9, lectern("east"))
-    # the guard booth (east of the gate) with a barrier arm
-    for x in range(18, 22):
-        for z in range(19, 23):
-            for y in range(D + 1, D + 5):
-                edge = x in (18, 21) or z in (19, 22)
-                p.set(x, y, z, ("minecraft:white_concrete" if y != D + 3 else "minecraft:glass_pane") if edge else "minecraft:air")
-    for x in range(18, 22):
-        for z in range(19, 23): p.set(x, D + 5, z, "minecraft:gray_concrete")
-    p.set(18, D + 1, 21, "minecraft:air"); p.set(18, D + 2, 21, "minecraft:air")
-    p.set(20, D + 1, 20, lectern("west"))
-    for x in range(15, 19): p.set(x, D + 2, 22, "minecraft:red_concrete" if x % 2 else "minecraft:white_concrete")
-    # the antenna: a mast with a weathered dish
-    for y in range(D + 1, D + 11): p.set(3, y, 3, "minecraft:polished_deepslate" if y < D + 3 else K.wall_block("polished_deepslate") if y % 4 else "minecraft:waxed_weathered_cut_copper")
-    for dx in range(-2, 3):                            # the dish: a bowl whose rim stands half a block above its floor
-        for dz in range(-2, 3):
-            if abs(dx) + abs(dz) == 4: continue
-            rim = max(abs(dx), abs(dz)) == 2
-            p.set(3 + dx, D + 11, 3 + dz, "minecraft:waxed_oxidized_cut_copper" if not (dx or dz) else slab_state("waxed_oxidized_cut_copper", "top" if rim else "bottom"))
-    for y in (D + 12, D + 13): p.set(3, y, 3, "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]")
-    # solar panels in rows (some knocked askew), crates, a sign, moss and ferns taking over
-    for row in range(2):
-        for k in range(5):
-            x, z = 5 + k * 3, 19 + row * 3
-            if p.chance(0.3): continue
-            p.set(x, D + 1, z, "minecraft:daylight_detector[inverted=false,power=0]" if row == 0 else "minecraft:daylight_detector[inverted=true,power=0]")
-            p.set(x + 1, D + 1, z, "minecraft:daylight_detector[inverted=false,power=0]")
-    for x, z in ((20, 5), (21, 5), (21, 6), (20, 6), (22, 5)):
-        for y in range(D + 1, D + 1 + p.rng.randint(1, 2)): p.set(x, y, z, "minecraft:stripped_spruce_wood[axis=y]")
-    for _ in range(40):
-        x, z = p.rng.randint(1, 23), p.rng.randint(1, 23)
-        if p.cells.get((x, D + 1, z), ("minecraft:air",))[0] == "minecraft:air" and p.cells[(x, D, z)][0] != "minecraft:air":
-            p.set(x, D + 1, z, p.pick("minecraft:moss_carpet", "minecraft:fern", "minecraft:short_grass", "minecraft:dead_bush", "minecraft:moss_carpet"))
-    for _ in range(14):
-        x, z = p.rng.choice((0, 24)), p.rng.randint(1, 23)
-        for y in range(D + 2, D + 5):
-            if p.cells.get((x, y, z), ("",))[0].endswith("bricks") and p.chance(0.6): p.set(x, y, z, "minecraft:mossy_stone_bricks")
-    for x in range(25):                                # the court is open to the sky: a tree that grew here would lose its trunk to the floor and hang in the air
-        for z in range(25):
-            for y in range(D + 1, D + 24):
-                if (x, y, z) not in p.cells: p.set(x, y, z, "minecraft:air")
-    return p
+from laboratory_entrance import pavilion, SHAFT, VIEWS as ENTRANCE_VIEWS  # noqa: E402
 
 
 # ================================================================ corridors and the junction
@@ -246,7 +157,7 @@ def main():
 def peek_views():
     return {
         "concourse": (concourse, [(name, *view, "day") for name, view in HUB_VIEWS.items()]),
-        "pavilion": (pavilion, [("out", (-14, SHAFT + 18, -10), (12, SHAFT + 2, 12), 62, "day"), ("court", (12, SHAFT + 3, 3), (12, SHAFT + 2, 20), 70, "day")]),
+        "pavilion": (pavilion, [(name, *view, "day") for name, view in ENTRANCE_VIEWS.items()]),
         **{"wing_" + name: (build, [("in", *view, "day")]) for name, (build, *view) in WING_VIEWS.items()},
         "reactor": (reactor, [(name, *view, "day") for name, view in REACTOR_VIEWS.items()]),
     }
