@@ -12,6 +12,7 @@ import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
 import com.cobblemon.mod.common.battles.BattleRegistry;
 import com.cobblemon.mod.common.battles.ShowdownInterpreter;
 import com.cobblemon.mod.common.battles.dispatch.InterpreterInstruction;
+import com.cobblemon.mod.common.net.messages.client.effect.SpawnSnowstormEntityParticlePacket;
 import com.cobblemon.mod.common.net.messages.client.animation.PlayPosableAnimationPacket;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import java.util.HashMap;
@@ -23,6 +24,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import kotlin.Unit;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.world.BossEvent.BossBarColor;
@@ -147,9 +149,24 @@ public final class BossFights {
             bar.setOverlay(max == 6 || max == 3 ? BossBarOverlay.NOTCHED_6 : BossBarOverlay.PROGRESS);
             bar.setProgress(Math.clamp(number(said[3]) / max, 0f, 1f));
             battle.getPlayers().forEach(bar::addPlayer);
+            if (of(boss) == Boss.ORROWL) planets(boss, said[2].equals("planets") ? Math.round(number(said[3])) : -1);
             FIGHTERS.put(battle.getBattleId(), boss);
             return Unit.INSTANCE;
         });
+    }
+
+    /** Shows only the planets that still shield Orrowl, or all of them for -1. One that breaks goes in a burst of stars. */
+    private static void planets(Pokemon boss, int left) {
+        var forms = new java.util.HashSet<>(boss.getForcedAspects());
+        int before = -1;
+        for (int i = 0; i <= 3; i++) if (forms.remove("planets-" + i)) before = i;
+        if (left == before) return;
+        if (left >= 0) forms.add("planets-" + left);
+        boss.setForcedAspects(Set.copyOf(forms));
+        var entity = boss.getEntity();
+        if (entity == null || left < 0 || left >= before) return;
+        new SpawnSnowstormEntityParticlePacket(ResourceLocation.fromNamespaceAndPath("cobblemon", "orrowl_burst"), entity.getId(), List.of("middle"), null, List.of())
+                .sendToPlayersAround(entity.getX(), entity.getY(), entity.getZ(), 128, entity.level().dimension(), player -> false);
     }
 
     private static float number(String text) {

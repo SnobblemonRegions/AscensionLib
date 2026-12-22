@@ -6,7 +6,7 @@ changes its form (`battle/BossFights.java`). Only a wild Pokémon the server mar
 
 | Boss | Rule | Half health | Last stand (25%; Anvilox 30%) |
 |---|---|---|---|
-| Orrowl | 3 planets, each cuts damage by 20%. A super effective, critical or 100+ power hit breaks one | 2 more planets, faster | Grand Alignment every third turn |
+| Orrowl | 3 planets, each cuts damage by 20%. A super effective, critical or 100+ power hit breaks one | 2 more planets, faster | Its planets stop shielding it and line up: Grand Alignment every third turn |
 | Rimewyrm | 3 layers of ice armor, 15% each. Fire and Fighting crack them | Dives, cannot be hit for a turn, bursts out for 25% unless you protected | Cold takes 4% a turn, rising to 12% (not Ice types) |
 | Anvilox | Heat rises each turn, +8% damage each, up to 6. Water cools it by 2 but makes steam | none | Furnace open: 1.3x damage both ways |
 | Pharolume | The lamp goes round your team and the open sea. Whoever is lit takes 1.5x | 3 drowned sailors take the hits, for up to 4 turns | Lamp out: both sides miss more |
@@ -24,4 +24,4 @@ changes its form (`battle/BossFights.java`). Only a wild Pokémon the server mar
 Simulated level 100 teams that ignore every rule win in 11 to 15 turns, losing 2 to 5 Pokémon.
 By hand: `/ascendtestboss <player> set <boss>`, then `fight` (needs `-Dascensionlib.testResearch=true`).
 
-Not done: breaking planets on Orrowl's model, cries, and placing the islands from a real Charter.
+Not done: placing the islands from a real Charter.

@@ -51,7 +51,7 @@ const FIGHTS = {
   // Each planet is a shield; at half health the rings spin up; the last stand is Grand Alignment.
   orrowl(f) {
     let planets = 3, next = 0;
-    const show = () => f.meter('planets', planets, 3, planets ? `${planets} ${planets === 1 ? 'planet shields' : 'planets shield'} it` : 'No planets left');
+    const show = () => next ? f.meter('align', Math.max(1, 3 - Math.max(0, next - f.battle.turn)), 3, 'The planets are lining up') : f.meter('planets', planets, 3, planets ? `${planets} ${planets === 1 ? 'planet shields' : 'planets shield'} it` : 'No planets left');
     return {
       start() { f.say('Three planets shield Orrowl. Super effective, critical or very powerful hits break one.'); show(); },
       taking: () => Math.pow(0.8, planets),
@@ -62,9 +62,9 @@ const FIGHTS = {
         show();
       },
       half() { planets = Math.min(3, planets + 2); f.say('The rings spin up, and planets swing back into place!'); f.boost({spe: 1}, 'Spinning Rings'); show(); },
-      last() { next = f.battle.turn + 1; f.say('The star map lights up. The planets are lining up!'); },
+      last() { next = f.battle.turn + 1; planets = 0; f.say('The star map lights up. The planets leave its side and start lining up!'); show(); },
       lock: () => next && f.battle.turn === next ? 'grandalignment' : null,
-      turnEnd() { if (next && f.battle.turn >= next + 1) next = f.battle.turn + 2; if (next && f.boss.boosts.spa > 2) f.boss.setBoost({spa: 2}); },
+      turnEnd() { if (next && f.battle.turn >= next + 1) next = f.battle.turn + 2; if (next && f.boss.boosts.spa > 2) f.boss.setBoost({spa: 2}); if (next) show(); },
     };
   },
 
