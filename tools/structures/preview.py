@@ -117,6 +117,18 @@ def _lm(level):
     return 0.035 + 0.965 * np.power(0.8, 15 - np.clip(level, 0, 15))
 
 
+def lightmap(sky, block, daylight, gamma=0.5):
+    """The colour the game multiplies a face by for its sky and block light (LightTexture, overworld, the default brightness setting)."""
+    curve = lambda level: (level / 15) / (4 - 3 * (level / 15))
+    b = curve(np.clip(block, 0, 15)) * 1.5
+    out = np.stack([b, b * ((b * 0.6 + 0.4) * 0.6 + 0.4), b * (b * b * 0.6 + 0.4)], axis=1)
+    dark = np.array([daylight * 0.65 + 0.35] * 2 + [1.0], np.float32)
+    out = out + curve(np.clip(sky, 0, 15))[:, None] * (daylight * 0.95 + 0.05) * dark[None]
+    out = np.clip(out * 0.96 + 0.03, 0, 1)
+    out = out * (1 - gamma) + (1 - (1 - out) ** 4) * gamma
+    return np.clip(out * 0.96 + 0.03, 0, 1).astype(np.float32)
+
+
 _TANG = {0: (1, 2), 1: (0, 2), 2: (0, 1)}
 _RING = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
 
@@ -232,7 +244,6 @@ def render(scene, out, eye, target, fov=40.0, size=(900, 700), time='day', ortho
             s1, b1 = scene.cell_light(bx + lx, by + ly, bz + lz, daylight)
             s0, b0 = scene.cell_light(bx, by, bz, daylight)
             open_here = ~scene.solid[np.clip(bx, 0, X - 1), np.clip(by, 0, Y - 1), np.clip(bz, 0, Z - 1)]
-            sky_l = np.where(open_here, np.maximum(s1, s0), s1)
             blk_l = np.where(open_here, np.maximum(b1, b0), b1)
             shade = np.select([face == 2, face == 3, (face == 0) | (face == 1)], [1.0, 0.5, 0.6], default=0.8)
             # ambient occlusion from the sub-voxels in a ring just off the surface
@@ -249,12 +260,8 @@ def render(scene, out, eye, target, fov=40.0, size=(900, 700), time='day', ortho
                         pos[m_, tb] += db
                 cnt += scene.occupied(pos[:, 0], pos[:, 1], pos[:, 2]).astype(np.float32) * (0.5 if (da and db) else 1.0)
             ao = np.clip(1.0 - 0.085 * cnt, 0.55, 1.0)
-            lum = _lm(np.maximum(sky_l, blk_l)) * shade * ao
-            lum = np.where(scene.glow[pidx] & (alpha > 0.5), np.maximum(lum, 0.97), lum)
-            warm = (blk_l >= sky_l) & (blk_l > 3)
-            cool = np.array([1.0, 1.0, 1.0] if time == 'day' else [0.78, 0.88, 1.1], np.float32)
-            tint = np.where(warm[:, None], np.array([1.0, 0.86, 0.62], np.float32)[None], cool[None])
-            color[gi] += (trans[gi] * alpha)[:, None] * rgb * lum[:, None] * tint * exposure
+            light = lightmap(np.where(open_here, np.maximum(s1, s0), s1) / daylight, blk_l, daylight) * (shade * ao)[:, None]
+            color[gi] += (trans[gi] * alpha)[:, None] * rgb * light * exposure
             trans[gi] = trans[gi] * (1 - alpha)
         axn = np.argmin(tmax_c, axis=1)
         t_enter = tmax_c[rows, axn]

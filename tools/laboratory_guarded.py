@@ -385,7 +385,7 @@ def item(name, weight, lo=1, hi=1):
 def json_files():
     files = {
         "worldgen/structure/laboratory_guarded.json": {
-            "type": "minecraft:jigsaw", "biomes": "#" + NS + ":has_structure/laboratory_guarded", "step": "underground_structures", "spawn_overrides": {},
+            "type": "minecraft:jigsaw", "biomes": "#" + NS + ":has_structure/laboratory_guarded", "step": "top_layer_modification", "liquid_settings": "ignore_waterlogging", "spawn_overrides": {},
             "terrain_adaptation": "none", "start_pool": pool_ref("start"), "size": 8, "start_height": {"absolute": -D},
             "project_start_to_heightmap": "WORLD_SURFACE_WG", "max_distance_from_center": 110, "use_expansion_hack": False},
         "worldgen/structure_set/laboratory_guarded.json": {

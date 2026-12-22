@@ -38,7 +38,7 @@ def stair(material, facing, half="bottom", shape="straight"):
 
 
 def pane(colour=None):
-    """A glass pane (the game works out which sides connect when the block loads, so the plain state is enough)."""
+    """A glass pane; block_joins works out which sides connect when the piece is written."""
     return f"minecraft:{colour}_stained_glass_pane" if colour else "minecraft:glass_pane"
 
 
@@ -240,7 +240,7 @@ def peek(piece, out_dir, name, views, night=True, cut_ceiling=False, size=(1100,
     import preview  # noqa: E402
     sx, sy, sz = piece.size
     v = vox.Voxels(sx, sy + 6, sz)
-    for (x, y, z), (state, nbt) in piece.cells.items():
+    for (x, y, z), (state, nbt) in piece.joined().items():
         if cut_ceiling and y == sy - 1 and "jigsaw" not in state: continue
         if state.startswith("minecraft:jigsaw"): state = "minecraft:air"
         v.set(x, y, z, state)

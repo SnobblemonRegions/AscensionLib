@@ -36,6 +36,17 @@ class LaboratoryDataTest {
         assertEquals(16, placement.get("separation").getAsInt());
     }
 
+    /** Built in an earlier step, a laboratory was dug through by mineshafts and got magma and springs in its rooms. Even plants came too early: a lush cave dug a pond in the hub. */
+    @Test void everyLaboratoryIsBuiltLastAndStaysDry() {
+        for (var kind : Laboratories.Kind.values()) {
+            var id = kind.structure().location().getPath();
+            var structure = json("worldgen/structure/" + id + ".json");
+            assertEquals("top_layer_modification", structure.get("step").getAsString(), id);
+            // without this, grates and railings placed where a cave lake was keep its water and flood the rooms
+            assertEquals("ignore_waterlogging", structure.get("liquid_settings").getAsString(), id);
+        }
+    }
+
     @Test void guardsSpawnOnlyInsideTheLaboratory() {
         for (var spawn : json("spawn_pool_world/laboratory.json").getAsJsonArray("spawns")) {
             var structures = spawn.getAsJsonObject().getAsJsonObject("condition").getAsJsonArray("structures");
@@ -92,6 +103,25 @@ class LaboratoryDataTest {
                 var location = element.getAsJsonObject().getAsJsonObject("element").get("location").getAsString();
                 var path = "/data/ascensionlib/structure/" + location.substring(location.indexOf(':') + 1) + ".nbt";
                 assertNotNull(getClass().getResourceAsStream(path), "Missing template " + path);
+            }
+        }
+    }
+
+    /** A piece whose connector was built over ships fine and then nothing attaches to it: once the whole Campus below the entrance was gone that way. */
+    @Test void everyCampusPieceKeepsItsConnectors() throws Exception {
+        var expected = java.util.Map.of(
+            "cx_pavilion", java.util.List.of("ascensionlib:cx_shaft"),
+            "cx_concourse", java.util.List.of("ascensionlib:cx_top", "ascensionlib:cx_down", "ascensionlib:laboratory_complex/reactor", "ascensionlib:laboratory_complex/spine"),
+            "cx_reactor", java.util.List.of("ascensionlib:cx_up"),
+            "cx_spine", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory_complex/junction"),
+            "cx_junction", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory_complex/rooms", "ascensionlib:laboratory_complex/ends"),
+            "cx_plug7", java.util.List.of("ascensionlib:cx_in"),
+            "cx_plug5", java.util.List.of("ascensionlib:cx_in"));
+        for (var piece : expected.entrySet()) {
+            try (var in = getClass().getResourceAsStream("/data/ascensionlib/structure/laboratory_complex/" + piece.getKey() + ".nbt")) {
+                assertNotNull(in, piece.getKey());
+                var text = new String(new java.util.zip.GZIPInputStream(in).readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
+                for (var connector : piece.getValue()) assertTrue(text.contains(connector), piece.getKey() + " has lost its connector " + connector);
             }
         }
     }

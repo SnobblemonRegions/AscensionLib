@@ -21,6 +21,10 @@ import random
 import struct
 import sys
 
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from block_joins import joined  # noqa: E402
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ascensionlib", "src", "main", "resources", "data", "ascensionlib")
 DATA_VERSION = 3955  # Minecraft 1.21.1
 NS = "ascensionlib"
@@ -91,6 +95,7 @@ class Piece:
     def __init__(self, name, sx, sy, sz, seed):
         self.name, self.size = name, (sx, sy, sz)
         self.cells = {}
+        self.connectors = set()
         self.rng = random.Random(seed)
 
     def set(self, x, y, z, state, nbt=None):
@@ -122,6 +127,7 @@ class Piece:
         nbt = {"id": s("minecraft:jigsaw"), "name": s(name), "target": s(target), "pool": s(pool), "joint": s(joint),
                "final_state": s("minecraft:air"), "placement_priority": i32(0), "selection_priority": i32(0)}
         self.set(x, y, z, "minecraft:jigsaw[orientation=" + orientation + "]", nbt)
+        self.connectors.add((x, y, z))
 
     def container(self, x, y, z, kind, state):
         self.set(x, y, z, state, {"id": s("minecraft:chest" if "chest" in state else "minecraft:barrel"),
@@ -132,10 +138,18 @@ class Piece:
     def pick(self, *options):
         return self.rng.choice(options)
 
+    def joined(self):
+        """The cells as they ship: panes, bars, fences and walls carry their joins, because world generation never works them out."""
+        changed = joined({pos: state for pos, (state, _) in self.cells.items()})
+        return {pos: (changed.get(pos, state), nbt) for pos, (state, nbt) in self.cells.items()}
+
     def to_nbt(self):
+        lost = [pos for pos in self.connectors if not self.cells[pos][0].startswith("minecraft:jigsaw")]
+        assert not lost, f"{self.name}: something was built over the connector at {lost}, so nothing would attach there"
         palette, index, blocks = [], {}, []
-        for pos in sorted(self.cells, key=lambda p: (p[1], p[2], p[0])):
-            state, nbt = self.cells[pos]
+        cells = self.joined()
+        for pos in sorted(cells, key=lambda p: (p[1], p[2], p[0])):
+            state, nbt = cells[pos]
             if state not in index:
                 index[state] = len(palette)
                 name, props = parse_state(state)
@@ -578,7 +592,7 @@ def filler(rolls_lo, rolls_hi, entries):
 
 JSON = {
     "worldgen/structure/laboratory.json": {
-        "type": "minecraft:jigsaw", "biomes": "#" + NS + ":has_structure/laboratory", "step": "underground_structures",
+        "type": "minecraft:jigsaw", "biomes": "#" + NS + ":has_structure/laboratory", "step": "top_layer_modification", "liquid_settings": "ignore_waterlogging",
         "spawn_overrides": {}, "terrain_adaptation": "none", "start_pool": NS + ":laboratory/start", "size": 5,
         "start_height": {"absolute": -(SHAFT_DEPTH)}, "project_start_to_heightmap": "WORLD_SURFACE_WG",
         "max_distance_from_center": 80, "use_expansion_hack": False},
