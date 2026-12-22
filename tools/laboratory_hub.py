@@ -17,7 +17,7 @@ if HERE not in sys.path:
 
 import lab_kit as K  # noqa: E402
 from lab_kit import (Piece, NS, BARREL, COLORS, DEAD_LAMP, ROCK, RUBBLE, bulb, chain, concrete, door, ladder, lantern, lectern, sign, slab_state, stair)  # noqa: E402
-from laboratory_reactor import AIR, BASALT, OPP, SIDES, is_air, masonry, railing, solid, state  # noqa: E402
+from laboratory_reactor import AIR, BASALT, OPP, SIDES, drop_lone_posts, is_air, masonry, railing, solid, state  # noqa: E402
 
 W, H, C = 49, 32, 24
 M, G = 9, 18                                      # the two decks (the y of their floor blocks)
@@ -457,6 +457,7 @@ def concourse():
     furnish(p)
     cave_in(p)
     growth(p)
+    drop_lone_posts(p)
     return p
 
 

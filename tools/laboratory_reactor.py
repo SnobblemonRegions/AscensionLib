@@ -228,29 +228,46 @@ def decks(p):
 
 
 def railing(p, y, cells, skip=()):
-    """A closed railing: upright copper trapdoors along straight edges; where the edge steps, stone walls that join side by side, some with a lantern.
-    The corner cells behind a diagonal step carry a wall too, otherwise the posts would only touch at their corners and read as loose teeth."""
+    """A closed railing of upright copper trapdoors. Only a long diagonal edge gets stone walls, two deep so that they join into one line; a single outside
+    corner is a copper grate, level with the panels. No post ever stands alone: the owner pointed those out twice (2026-12-22)."""
     def drop(x, z): return (x, z) not in cells and is_air(p, x, y + 1, z) and is_air(p, x, y, z)
     edge = {}
     for x, z in cells:
         if (x, z) in skip or not is_air(p, x, y + 1, z): continue
         sides = [d for d, (ax, az) in SIDES.items() if drop(x + ax, z + az)]
         if sides or any(drop(x + ax, z + az) for ax in (-1, 1) for az in (-1, 1)): edge[(x, z)] = sides
-    def straight(x, z):
-        sides = edge.get((x, z))
-        if not sides or len(sides) != 1: return False
-        ax, az = SIDES[sides[0]]
-        return any(edge.get((x + az * k, z + ax * k)) == sides for k in (-1, 1))
+    near = lambda c: [(c[0] + ax, c[1] + az) for ax, az in SIDES.values()]
+    outer = {c for c, sides in edge.items() if len(sides) >= 2}
+    line = {c for c, sides in edge.items() if not sides and sum(n in outer for n in near(c)) >= 2}      # the cells behind a diagonal edge
+    line |= {c for c in outer if any(n in line for n in near(c))}
+    seen = set()
+    for c in sorted(line):                                                                             # a diagonal shorter than three steps is just a corner
+        if c in seen: continue
+        run, todo = {c}, [c]
+        while todo:
+            for n in near(todo.pop()):
+                if n in line and n not in run: run.add(n); todo.append(n)
+        seen |= run
+        if len(run) < 5: line -= run
     walls = 0
     for (x, z), sides in sorted(edge.items()):
-        if straight(x, z):
+        if (x, z) in line:
+            p.set(x, y + 1, z, wall_block("polished_deepslate"))
+            walls += 1
+            if walls % 9 == 0 and is_air(p, x, y + 2, z): p.set(x, y + 2, z, "minecraft:lantern[hanging=false,waterlogged=false]")
+        elif len(sides) == 1:
             kind = p.pick("waxed_copper", "waxed_copper", "waxed_copper", "waxed_exposed_copper")
             p.set(x, y + 1, z, trapdoor(kind, OPP[sides[0]], "bottom", True))         # an open trapdoor stands on the side opposite its facing
-            continue
-        if not sides and all(straight(x + ax, z) and straight(x, z + az) for ax in (-1, 1) for az in (-1, 1) if drop(x + ax, z + az)): continue   # inside corner: the panels touch
-        p.set(x, y + 1, z, wall_block("polished_deepslate"))
-        walls += 1
-        if walls % 9 == 0 and is_air(p, x, y + 2, z): p.set(x, y + 2, z, "minecraft:lantern[hanging=false,waterlogged=false]")
+        elif sides: p.set(x, y + 1, z, "minecraft:waxed_copper_grate")
+
+
+def drop_lone_posts(p):
+    """Takes away every railing post that joins no other one (call when the piece is finished: later steps may lay a kerb where the railing was)."""
+    posts = {c for c in p.cells if "polished_deepslate_wall" in p.cells[c][0]}
+    for x, y, z in posts:
+        if any((x + ax, y, z + az) in posts for ax, az in SIDES.values()): continue
+        p.set(x, y, z, AIR)
+        if "lantern[hanging=false" in state(p, x, y + 1, z) or all(is_air(p, x + ax, y + 1, z + az) for ax, az in SIDES.values()) and is_air(p, x, y + 2, z): p.set(x, y + 1, z, AIR)   # its lantern, or rubble lying on it
 
 
 # ---------------------------------------------------------------- what stands on the walls

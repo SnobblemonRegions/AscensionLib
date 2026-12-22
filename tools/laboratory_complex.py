@@ -42,7 +42,7 @@ from laboratory_hub import concourse, VIEWS as HUB_VIEWS  # noqa: E402
 # ================================================================ the pavilion (surface ruin + the shaft)
 def pavilion():
     D = SHAFT
-    p = Piece("cx_pavilion", 25, D + 16, 25, 1101)
+    p = Piece("cx_pavilion", 25, D + 24, 25, 1101)
     stoneish = lambda: p.pick("minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:cracked_stone_bricks", "minecraft:cobblestone", "minecraft:mossy_cobblestone")
     # foundation: a podium under the whole footprint so a slope never leaves it hanging
     p.fill(0, D - 8, 0, 24, D - 1, 24, stoneish)
@@ -124,6 +124,10 @@ def pavilion():
         x, z = p.rng.choice((0, 24)), p.rng.randint(1, 23)
         for y in range(D + 2, D + 5):
             if p.cells.get((x, y, z), ("",))[0].endswith("bricks") and p.chance(0.6): p.set(x, y, z, "minecraft:mossy_stone_bricks")
+    for x in range(25):                                # the court is open to the sky: a tree that grew here would lose its trunk to the floor and hang in the air
+        for z in range(25):
+            for y in range(D + 1, D + 24):
+                if (x, y, z) not in p.cells: p.set(x, y, z, "minecraft:air")
     return p
 
 
@@ -154,7 +158,7 @@ PIECES_COMPLEX = []
 
 
 # ================================================================ data
-import laboratory_complex_rooms as R  # noqa: E402  (the end halls)
+import laboratory_halls as E  # noqa: E402  (the end halls)
 import laboratory_rooms as N  # noqa: E402  (the side rooms)
 
 
@@ -162,7 +166,7 @@ def all_pieces():
     pieces = [pavilion(), concourse(), reactor(), spine("cx_spine", 1201, "clean"), spine("cx_spine_collapsed", 1202, "collapsed"),
               spine("cx_spine_flooded", 1203, "flooded"), junction(), plug("cx_plug7", 3, 5, 1501), plug("cx_plug5", 2, 4, 1502)]
     pieces += [build() for build, _ in N.SIDE_ROOMS.values()]
-    pieces += [build() for build, _ in R.END_HALLS.values()]
+    pieces += [build() for build, _ in E.END_HALLS.values()]
     return pieces
 
 
@@ -174,7 +178,7 @@ def pool(entries, fallback="minecraft:empty"):
 
 def pools():
     side = [("cx_" + name, w) for name, (_, w) in N.SIDE_ROOMS.items()]
-    ends = [("cx_" + name, w) for name, (_, w) in R.END_HALLS.items()]
+    ends = [("cx_" + name, w) for name, (_, w) in E.END_HALLS.items()]
     return {
         "start": pool([("cx_pavilion", 1)]), "concourse": pool([("cx_concourse", 1)]), "reactor": pool([("cx_reactor", 1)]),
         "spine": pool([("cx_spine", 5), ("cx_spine_collapsed", 2), ("cx_spine_flooded", 2)], pool_ref("plug7")),
@@ -225,7 +229,7 @@ def main():
             sx, sy, sz = piece.size
             holes = [(x, y, z) for x in range(sx) for y in range(sy) for z in range(sz) if (x, y, z) not in piece.cells]
             assert not holes, f"{piece.name} has unset cells, which would let water or lava in: {holes[:5]}"
-            loose = [] if piece.name in ("cx_hangar", "cx_containment_hall", "cx_grand_lab", "cx_auditorium") else K.hovering(piece)      # the end halls still have their old furniture
+            loose = K.hovering(piece)
             assert not loose, f"{piece.name} has things hanging in the air: {loose[:5]}"
         write("structure/" + PACK + "/" + piece.name + ".nbt", nbt_bytes(piece.to_nbt()))
     files = json_files()
@@ -250,8 +254,8 @@ def peek_views():
 
 def room_views():
     out = {}
-    for name, (build, _) in list(N.SIDE_ROOMS.items()) + list(R.END_HALLS.items()):
-        w, h, d = (N.W, N.H, N.D) if name in N.SIDE_ROOMS else (R.END_W, R.END_H, R.END_D)
+    for name, (build, _) in list(N.SIDE_ROOMS.items()) + list(E.END_HALLS.items()):
+        w, h, d = (N.W, N.H, N.D) if name in N.SIDE_ROOMS else (E.W, E.H, E.D)
         out[name] = (build, [("over", (w // 2, h + 5, d - 2), (w // 2, 0, 5), 82, "day")])
     return out
 
