@@ -8,6 +8,7 @@ import com.ascensionlib.craft.CraftNet;
 import com.ascensionlib.net.RateLimit;
 import com.ascensionlib.web.WebSprites;
 import com.ascensionlib.web.WebUi;
+import com.cobbleascend.domain.v1.CharterDrops;
 import com.cobbleascend.domain.v1.MaterialId;
 import com.cobbleascend.domain.v1.StarRules;
 import com.cobbleascend.domain.v1.StarSocket;
@@ -144,7 +145,9 @@ public final class ConstellationNet {
         return new ConstellationPayloads.Prestige(Boolean.TRUE.equals(answer.get("ready")), Boolean.TRUE.equals(answer.get("levelReached")),
                 Boolean.TRUE.equals(answer.get("champion")), Boolean.TRUE.equals(answer.get("outOfBattle")), String.valueOf(answer.get("message")),
                 answer.get("xpMultiplier") instanceof Integer multiplier ? multiplier : 1,
-                openSockets(rules, rank), openSockets(rules, rank + 1));
+                openSockets(rules, rank), openSockets(rules, rank + 1),
+                Math.max(0, CharterDrops.BOXES_PER_WEEK - AscensionApi.store().map(store -> store.prestigeBoxesThisWeek(player.getUUID())).orElse(0)),
+                CharterDrops.BOXES_PER_WEEK);
     }
 
     /** How many star sockets a Pokemon of this prestige rank has open. */
@@ -167,6 +170,11 @@ public final class ConstellationNet {
                     : new ConstellationPayloads.Entry(socket, rules.riddle(star.id()), null, null, null, first));
         }
         return out;
+    }
+
+    /** For the test command: the page's Prestige button, pressed for this Pokemon. */
+    public static void pressPrestige(ServerPlayer player, Pokemon pokemon) {
+        change(player, "prestige", UUID.randomUUID().toString(), pokemon.getUuid().toString(), "", "");
     }
 
     /** The changes the page can ask for. Each is one store transaction, bounded in rate, and re-checked here whatever the page says. */
@@ -218,6 +226,7 @@ public final class ConstellationNet {
                     LOG.info("Player {} prestiged Pokemon {} from the Constellation page (operation {})", player.getUUID(), pokemon.getUuid(), operation);
                     done = new ConstellationPayloads.Done(operationId, true, "", kind, "", pokemon.getDisplayName(false).getString(),
                             String.valueOf(answer.get("rank")));
+                    com.ascensionlib.charter.CharterMaterials.payPrestigeBox(player, pokemon.getUuid(), PrestigeRank.of(pokemon));
                 }
                 default -> {
                     StarSocket socket = StarSocket.parse(socketId);

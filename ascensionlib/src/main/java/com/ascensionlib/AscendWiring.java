@@ -152,6 +152,8 @@ final class AscendWiring {
             if (beaconTest != null) dispatcher.register(beaconTest);
             var stationTest = com.ascensionlib.station.StationTestCommand.node();
             if (stationTest != null) dispatcher.register(stationTest);
+            var expeditionTest = com.ascensionlib.atlas.ExpeditionTestCommand.node();
+            if (expeditionTest != null) dispatcher.register(expeditionTest);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }
@@ -347,6 +349,7 @@ final class AscendWiring {
                                         .executes(ctx -> scoutUse(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "enemy"))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
                         .then(com.ascensionlib.research.ResearchCommands.admin())
+                        .then(com.ascensionlib.charter.CharterCommands.admin())
                         // /ascend admin star give <star> | place|pry|corrupt <slot> ...: hand yourself a star item, or set, pry out or corrupt a star on a party Pokemon directly.
                         .then(Commands.literal("star")
                                 .then(Commands.literal("give")

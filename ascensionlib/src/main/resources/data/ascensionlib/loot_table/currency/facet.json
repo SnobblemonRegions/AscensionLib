@@ -19,9 +19,12 @@
                 "minecraft:custom_model_data": 8102,
                 "minecraft:custom_name": "{\"text\":\"Facet\",\"color\":\"#4f9ad9\",\"italic\":false}",
                 "minecraft:lore": [
-                  "[\"\",{\"text\":\"UNCOMMON\",\"color\":\"#1bd7e8\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Currency\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
-                  "{\"text\":\"A cut crystal that sharpens an affix.\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"Spent on reforging and overreaching.\",\"color\":\"gray\",\"italic\":false}"
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue021\"},{\"text\":\"\\uf816\\uf810\"},{\"text\":\"Currency\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue032\"},{\"text\":\"\\uf816\\uf811\\uf810\"},{\"text\":\"\\ue030\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"Reforge\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf815\\uf814\\uf812\\uf811\\uf810\"},{\"text\":\"rerolls a trait\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf810\"},{\"text\":\"Overreach\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf815\\uf814\\uf811\\uf810\"},{\"text\":\"beat the limit\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"Promote\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf815\\uf814\\uf812\"},{\"text\":\"the next rarity\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Tradable \\u00b7 joins your wallet\",\"color\":\"#8F8590\"},{\"text\":\"\\uf814\\uf813\\uf811\\uf810\"}]}"
                 ]
               }
             }

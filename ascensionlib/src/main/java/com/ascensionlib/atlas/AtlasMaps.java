@@ -1,0 +1,132 @@
+package com.ascensionlib.atlas;
+
+import com.ascensionlib.atlas.AtlasMap.Contract;
+import com.ascensionlib.atlas.AtlasMap.Habitat;
+import com.ascensionlib.atlas.AtlasMap.Mechanic;
+import com.ascensionlib.atlas.AtlasMap.Region;
+import com.ascensionlib.atlas.AtlasMap.Shape;
+import java.util.List;
+import java.util.UUID;
+
+/** The 54 maps, three to a type, from the concept board (docs/concepts/charter-expeditions-concepts.html). */
+public final class AtlasMaps {
+    static final List<AtlasMap> ALL = List.of(
+            new AtlasMap("normal", "Crossroads Fair", Shape.LATTICE, Contract.CENSUS, Mechanic.BOUNTIES, List.of(new Region("Square", Habitat.SPROUT), new Region("Stalls", Habitat.HYBRID), new Region("Bandstand", Habitat.LONE)),
+                    "Junction boards post a small bounty each. The widest species pool of any type."),
+            new AtlasMap("normal", "The Old Highway", Shape.SPINE, Contract.MIGRATION, Mechanic.REST_STOPS, List.of(new Region("Tollgate", Habitat.SPROUT), new Region("Long Mile", Habitat.SWIFT), new Region("Lookout", Habitat.ELDER)),
+                    "Rest stops reset a Skittish clock. Wilds travel the road in herds."),
+            new AtlasMap("normal", "Meadow Commons", Shape.ARCHIPELAGO, Contract.CENSUS, Mechanic.HERDS, List.of(new Region("Common", Habitat.SPROUT), new Region("Hedgerow", Habitat.BULWARK), new Region("Hill", Habitat.ELDER)),
+                    "Herd spawns: wilds appear in groups of three to five, so a good spot is worth a long stay."),
+            new AtlasMap("fire", "The Sunken Caldera", Shape.RING, Contract.BEACONS, Mechanic.VENTS, List.of(new Region("Rim", Habitat.SWIFT), new Region("Magma Shelf", Habitat.STRIKER), new Region("Cinder Core", Habitat.ELDER)),
+                    "Heat vents launch you across the lake; each vent fires once a minute, so you plan the hop."),
+            new AtlasMap("fire", "The Ember Road", Shape.TIERS, Contract.HUNT, Mechanic.ASHFALL, List.of(new Region("Ashfoot", Habitat.SPROUT), new Region("Switchbacks", Habitat.BULWARK), new Region("Summit", Habitat.ELDER)),
+                    "Ashfall storms every few minutes: wilds turn restless and rarer ones step out. Arches give shelter."),
+            new AtlasMap("fire", "The Forge Drift", Shape.LATTICE, Contract.CENSUS, Mechanic.PLATES, List.of(new Region("Foundry", Habitat.BULWARK), new Region("Slag Sea", Habitat.SWIFT), new Region("Smithy", Habitat.HYBRID)),
+                    "A pressure plate extends a molten-glass bridge for 30 seconds. You pick which gap to open."),
+            new AtlasMap("water", "Tidewrack Reef", Shape.SPLIT, Contract.MIGRATION, Mechanic.TIDE, List.of(new Region("Shallows", Habitat.SPROUT), new Region("Kelp Deep", Habitat.BULWARK), new Region("Wreck Gap", Habitat.HYBRID)),
+                    "A two-minute tide: sand bridges rise at low water and drown at high, so the run has a rhythm."),
+            new AtlasMap("water", "The Sunken Spires", Shape.TIERS, Contract.BEACONS, Mechanic.BUBBLES, List.of(new Region("Surface", Habitat.SWIFT), new Region("Drowned Streets", Habitat.SAGE), new Region("Abyss", Habitat.ELDER)),
+                    "Air-bubble columns and breathing zones. The deeper you go, the rarer the wilds."),
+            new AtlasMap("water", "A Thousand Lanterns", Shape.ARCHIPELAGO, Contract.SURVEY, Mechanic.CURRENTS, List.of(new Region("Harbour", Habitat.SPROUT), new Region("Lantern Isles", Habitat.SAGE), new Region("Open Sea", Habitat.SWIFT)),
+                    "Current channels carry you along set loops. You choose the stream you ride."),
+            new AtlasMap("electric", "Thunderhead Front", Shape.SPINE, Contract.HUNT, Mechanic.STORM_FRONT, List.of(new Region("Calm", Habitat.BULWARK), new Region("Squall", Habitat.SWIFT), new Region("Eye", Habitat.STRIKER)),
+                    "The front crosses the map on a timer. Inside it wilds rate a tier higher, but you cannot scout them."),
+            new AtlasMap("electric", "The Grid", Shape.LATTICE, Contract.BEACONS, Mechanic.RAILS, List.of(new Region("Substation", Habitat.BULWARK), new Region("Rail Loop", Habitat.SWIFT), new Region("Mainframe", Habitat.SAGE)),
+                    "Powered rails and junction switches. A wrong switch takes you the long way round."),
+            new AtlasMap("electric", "Static Dunes", Shape.SPLIT, Contract.SURVEY, Mechanic.CHARGE, List.of(new Region("Dune Sea", Habitat.SWIFT), new Region("Coil Fields", Habitat.STRIKER), new Region("The Gap", Habitat.LONE)),
+                    "Charge builds as you move and opens gates when discharged at a coil. Stand still and nothing opens."),
+            new AtlasMap("grass", "The Canopy Crown", Shape.TIERS, Contract.HUNT, Mechanic.VINES, List.of(new Region("Forest Floor", Habitat.SPROUT), new Region("Mid Canopy", Habitat.SWIFT), new Region("The Crown", Habitat.ELDER)),
+                    "Seed pads grow vine bridges that wither after a minute: one climb, one plan."),
+            new AtlasMap("grass", "Mossbound Ruins", Shape.LATTICE, Contract.DEN, Mechanic.THORNS, List.of(new Region("Garden", Habitat.SPROUT), new Region("Cloister", Habitat.BULWARK), new Region("Sanctum", Habitat.SAGE)),
+                    "Thorn doors open as each track is read, so the map unlocks in the order you discover things."),
+            new AtlasMap("grass", "The Bloom Procession", Shape.SPIRAL, Contract.CENSUS, Mechanic.SEASONS, List.of(new Region("Spring", Habitat.SPROUT), new Region("Summer", Habitat.STRIKER), new Region("Autumn", Habitat.ELDER)),
+                    "Seasons change who lives where: spring is crowded, autumn holds the old and rare."),
+            new AtlasMap("ice", "Glacier Fall", Shape.TIERS, Contract.GAUNTLET, Mechanic.SLIDES, List.of(new Region("Summit", Habitat.ELDER), new Region("Slide", Habitat.SWIFT), new Region("Basin", Habitat.SPROUT)),
+                    "Blue-ice slide lanes carry you down fast. Climbing back costs the long way."),
+            new AtlasMap("ice", "The Whiteout", Shape.ARCHIPELAGO, Contract.SURVEY, Mechanic.WHITEOUT, List.of(new Region("Drift Isles", Habitat.SPROUT), new Region("Shelter Row", Habitat.BULWARK), new Region("Ice Floe", Habitat.LONE)),
+                    "The whiteout rolls in and out. Inside it you see only sparkles and lanterns; between, the sky clears."),
+            new AtlasMap("ice", "Aurora Shelf", Shape.RING, Contract.HUNT, Mechanic.AURORA, List.of(new Region("Shelf", Habitat.BULWARK), new Region("Aurora Edge", Habitat.SAGE), new Region("Frozen Lake", Habitat.HYBRID)),
+                    "At the aurora's peak a ribbon in the sky leans toward the Quarry's island for ten seconds."),
+            new AtlasMap("fighting", "Dojo Mountain", Shape.TIERS, Contract.GAUNTLET, Mechanic.MASTERS, List.of(new Region("Foot Dojo", Habitat.SPROUT), new Region("Hall of Fists", Habitat.STRIKER), new Region("Summit Dojo", Habitat.ELDER)),
+                    "Each tier's stair is sealed until its master falls."),
+            new AtlasMap("fighting", "The Arena Ring", Shape.RING, Contract.BEACONS, Mechanic.BRACKET, List.of(new Region("Stands", Habitat.SPROUT), new Region("The Pit", Habitat.STRIKER), new Region("Champion's Gate", Habitat.ELDER)),
+                    "A bracket of four guardians. Beat them in any order and the arena opens."),
+            new AtlasMap("fighting", "Training Grounds", Shape.LATTICE, Contract.SURVEY, Mechanic.PAR_TIME, List.of(new Region("Warm-up", Habitat.SPROUT), new Region("Obstacle Run", Habitat.SWIFT), new Region("Sparring Yard", Habitat.BULWARK)),
+                    "Obstacle courses with a par time. Beat it and the Quarry needs one track fewer."),
+            new AtlasMap("poison", "Miasma Marsh", Shape.ARCHIPELAGO, Contract.SURVEY, Mechanic.GAS, List.of(new Region("Reeds", Habitat.SPROUT), new Region("Gas Flats", Habitat.SAGE), new Region("Toadstool Row", Habitat.HYBRID)),
+                    "A wind direction is posted at camp. Gas drifts with it, so you plan upwind."),
+            new AtlasMap("poison", "The Alchemist's Spire", Shape.TIERS, Contract.BEACONS, Mechanic.VATS, List.of(new Region("Cellar", Habitat.SPROUT), new Region("Laboratory", Habitat.SAGE), new Region("Observatory", Habitat.ELDER)),
+                    "One vat per floor: choose which gas, and so which wilds, fills that floor."),
+            new AtlasMap("poison", "Toxic Sluice", Shape.SPINE, Contract.MIGRATION, Mechanic.BARGES, List.of(new Region("Headwaters", Habitat.SPROUT), new Region("The Sluice", Habitat.SWIFT), new Region("Outfall", Habitat.BULWARK)),
+                    "Barge platforms run on a loop. Ride one, or walk the dry bank."),
+            new AtlasMap("ground", "The Sinkhole Strata", Shape.TIERS, Contract.HUNT, Mechanic.SHAFTS, List.of(new Region("Topsoil", Habitat.SPROUT), new Region("Clay Layer", Habitat.BULWARK), new Region("Deep Rock", Habitat.ELDER)),
+                    "Dig-down shafts connect the layers. The Quarry waits at the bottom."),
+            new AtlasMap("ground", "Dune Sea", Shape.ARCHIPELAGO, Contract.MIGRATION, Mechanic.SHIFTING_SANDS, List.of(new Region("Dune Edge", Habitat.SPROUT), new Region("Shifting Sands", Habitat.SWIFT), new Region("Oasis", Habitat.SAGE)),
+                    "A sandstorm moves the bridges. It is a map you re-read as it changes."),
+            new AtlasMap("ground", "Cavern Web", Shape.LATTICE, Contract.BEACONS, Mechanic.GLOW_TRAIL, List.of(new Region("Mouth", Habitat.SPROUT), new Region("Galleries", Habitat.BULWARK), new Region("The Deep", Habitat.ELDER)),
+                    "Tunnels in three dimensions. Glow markers show the routes you already tried."),
+            new AtlasMap("flying", "Skyreach", Shape.TIERS, Contract.MIGRATION, Mechanic.WIND_LANES, List.of(new Region("Low Cloud", Habitat.SPROUT), new Region("Jet Stream", Habitat.SWIFT), new Region("High Aerie", Habitat.ELDER)),
+                    "Wind lanes lift and push one way. You choose your lane, not your landing."),
+            new AtlasMap("flying", "Cloud Archipelago", Shape.ARCHIPELAGO, Contract.SURVEY, Mechanic.DISSOLVE, List.of(new Region("Cumulus", Habitat.SPROUT), new Region("Cirrus", Habitat.SWIFT), new Region("Storm Anvil", Habitat.STRIKER)),
+                    "Cloud islands dissolve after a while and re-form elsewhere. Scout early."),
+            new AtlasMap("flying", "The Aerie", Shape.SPIRAL, Contract.HUNT, Mechanic.LAUNCH_NESTS, List.of(new Region("Down", Habitat.SPROUT), new Region("Feather Ring", Habitat.SWIFT), new Region("Crown Nest", Habitat.ELDER)),
+                    "Nest launch pads fling you across to the next ring of the spiral."),
+            new AtlasMap("psychic", "The Mirror Isles", Shape.SPLIT, Contract.HUNT, Mechanic.MIRRORED, List.of(new Region("Looking Glass", Habitat.SAGE), new Region("The Reflection", Habitat.SAGE), new Region("The Seam", Habitat.LONE)),
+                    "A track read on one half is hidden on the other, and the clues are mirrored."),
+            new AtlasMap("psychic", "The Mind Palace", Shape.LATTICE, Contract.BEACONS, Mechanic.MIND_PADS, List.of(new Region("Memory Hall", Habitat.SPROUT), new Region("Puzzle Wing", Habitat.SAGE), new Region("The Core", Habitat.ELDER)),
+                    "Teleport pads in matched colours. Learn the pairs, then use them as shortcuts."),
+            new AtlasMap("psychic", "Astral Drift", Shape.ARCHIPELAGO, Contract.SURVEY, Mechanic.LOW_GRAVITY, List.of(new Region("Nebula", Habitat.SPROUT), new Region("Starfield", Habitat.SWIFT), new Region("Eclipse", Habitat.ELDER)),
+                    "Low-gravity zones slow your fall and lengthen your jump."),
+            new AtlasMap("bug", "The Hive", Shape.LATTICE, Contract.CENSUS, Mechanic.HEX_DOORS, List.of(new Region("Brood", Habitat.SPROUT), new Region("Honeycomb", Habitat.BULWARK), new Region("Queen's Cell", Habitat.ELDER)),
+                    "Hex rooms rotate which door is open every minute."),
+            new AtlasMap("bug", "Mycelium Web", Shape.SPIRAL, Contract.MIGRATION, Mechanic.SILK, List.of(new Region("Outer Web", Habitat.SPROUT), new Region("Silk Roads", Habitat.SWIFT), new Region("Spinner's Hub", Habitat.HYBRID)),
+                    "Silk lines are the only bridges. A strand frays after a time and rebuilds."),
+            new AtlasMap("bug", "Canopy Swarm", Shape.TIERS, Contract.HUNT, Mechanic.SWARM, List.of(new Region("Roots", Habitat.SPROUT), new Region("Branches", Habitat.SWIFT), new Region("Swarm Heights", Habitat.STRIKER)),
+                    "A swarm cloud of wilds sweeps through, pausing at islands. Catch from it as it passes."),
+            new AtlasMap("rock", "The Canyon Run", Shape.SPINE, Contract.MIGRATION, Mechanic.ROCKFALL, List.of(new Region("Rim", Habitat.SWIFT), new Region("Cave Shortcuts", Habitat.BULWARK), new Region("Mesa End", Habitat.STRIKER)),
+                    "Rockfall pulses close the main route for seconds. Caves stay open but cost a detour."),
+            new AtlasMap("rock", "Mesa Steps", Shape.ARCHIPELAGO, Contract.HUNT, Mechanic.CRUMBLE, List.of(new Region("Low Mesa", Habitat.SPROUT), new Region("Arch Row", Habitat.STRIKER), new Region("High Mesa", Habitat.ELDER)),
+                    "Cross an arch once, then it drops away for twenty seconds."),
+            new AtlasMap("rock", "The Fossil Dig", Shape.LATTICE, Contract.DEN, Mechanic.DIG_SITES, List.of(new Region("Topsoil", Habitat.SPROUT), new Region("Strata", Habitat.BULWARK), new Region("Bedrock", Habitat.ELDER)),
+                    "Dig sites reveal an ancient species when scanned. Deeper layers hold older ones."),
+            new AtlasMap("ghost", "The Lantern Moor", Shape.SPIRAL, Contract.BEACONS, Mechanic.LANTERN_PATHS, List.of(new Region("Outer Moor", Habitat.SPROUT), new Region("Lantern Walk", Habitat.SAGE), new Region("The Heart", Habitat.ELDER)),
+                    "Bridges are real only within a lantern's light. You carry the way with you."),
+            new AtlasMap("ghost", "Manor of Doors", Shape.LATTICE, Contract.HUNT, Mechanic.DOORS, List.of(new Region("Foyer", Habitat.SPROUT), new Region("Gallery", Habitat.HYBRID), new Region("Attic", Habitat.ELDER)),
+                    "Door links reshuffle after every track you read: the manor is learnt, then it changes."),
+            new AtlasMap("ghost", "Seance Isles", Shape.ARCHIPELAGO, Contract.CENSUS, Mechanic.SEANCE, List.of(new Region("Graves", Habitat.SPROUT), new Region("Circle", Habitat.SAGE), new Region("Mist", Habitat.SWIFT)),
+                    "A defeated wild leaves an echo that reappears once elsewhere on the map, a little stronger."),
+            new AtlasMap("dragon", "Roost Peaks", Shape.TIERS, Contract.GAUNTLET, Mechanic.UPDRAFTS, List.of(new Region("Foothills", Habitat.SPROUT), new Region("Scale Ridge", Habitat.STRIKER), new Region("The Roost", Habitat.ELDER)),
+                    "Updraft gates lift you between peaks. Follow the feathers to find them."),
+            new AtlasMap("dragon", "Graveyard of Wyrms", Shape.RING, Contract.HUNT, Mechanic.RIBS, List.of(new Region("Spine Road", Habitat.BULWARK), new Region("Rib Arch", Habitat.STRIKER), new Region("The Skull", Habitat.ELDER)),
+                    "A huge ribcage you can walk along and inside, every rib a different bridge."),
+            new AtlasMap("dragon", "The Hoard Vault", Shape.LATTICE, Contract.SURVEY, Mechanic.GREED_VAULT, List.of(new Region("Antechamber", Habitat.SPROUT), new Region("Vault", Habitat.HYBRID), new Region("Throne", Habitat.ELDER)),
+                    "A Greed Vault: take the optional chamber and a guardian wakes, for an extra catch if you win."),
+            new AtlasMap("dark", "The Shadow Market", Shape.LATTICE, Contract.SURVEY, Mechanic.LIGHTS_OUT, List.of(new Region("Lit Lanes", Habitat.SPROUT), new Region("Back Alleys", Habitat.HYBRID), new Region("The Dark Stall", Habitat.LONE)),
+                    "Lights fail one by one: lit islands shrink and the Quarry hides in the last light."),
+            new AtlasMap("dark", "Nightfall Spire", Shape.TIERS, Contract.GAUNTLET, Mechanic.NIGHTFALL, List.of(new Region("Dusk", Habitat.SPROUT), new Region("Gloaming", Habitat.SAGE), new Region("Midnight", Habitat.ELDER)),
+                    "Darkness rises each tier: rarity rises with it, visibility falls."),
+            new AtlasMap("dark", "Smugglers' Coves", Shape.ARCHIPELAGO, Contract.HUNT, Mechanic.SIGNALS, List.of(new Region("Harbour", Habitat.SPROUT), new Region("Coves", Habitat.HYBRID), new Region("Black Tide", Habitat.SWIFT)),
+                    "Hidden bridges appear when a lantern signal is answered."),
+            new AtlasMap("steel", "The Foundry Works", Shape.LATTICE, Contract.BEACONS, Mechanic.CONVEYORS, List.of(new Region("Loading", Habitat.SPROUT), new Region("Assembly", Habitat.BULWARK), new Region("Furnace Hall", Habitat.STRIKER)),
+                    "Conveyor strips push you along. A line can be reversed at a switch."),
+            new AtlasMap("steel", "Citadel Siege", Shape.CROWN, Contract.GAUNTLET, Mechanic.SIEGE_GATES, List.of(new Region("Outer Ward", Habitat.SPROUT), new Region("Inner Ward", Habitat.BULWARK), new Region("The Keep", Habitat.ELDER)),
+                    "Each gate opens after a guard wild falls: progress is a siege, not a walk."),
+            new AtlasMap("steel", "Scrapyard Sea", Shape.ARCHIPELAGO, Contract.HUNT, Mechanic.CRANE, List.of(new Region("Scrap Shore", Habitat.SPROUT), new Region("Crane Row", Habitat.SWIFT), new Region("Wreck Heap", Habitat.HYBRID)),
+                    "A crane platform shuttles between islands on a timer. Be there when it docks."),
+            new AtlasMap("fairy", "The Moonlit Ring", Shape.RING, Contract.CENSUS, Mechanic.FAIRY_RINGS, List.of(new Region("Meadow", Habitat.SPROUT), new Region("Glen", Habitat.SAGE), new Region("The Court", Habitat.ELDER)),
+                    "Step into a mushroom ring to be carried to its twin. The twins reshuffle every run."),
+            new AtlasMap("fairy", "Cloud Court", Shape.TIERS, Contract.GAUNTLET, Mechanic.RAINBOW_STAIRS, List.of(new Region("Terrace", Habitat.SPROUT), new Region("Gallery", Habitat.HYBRID), new Region("Throne Room", Habitat.ELDER)),
+                    "Rainbow stairs build themselves once the ring below is lit."),
+            new AtlasMap("fairy", "The Storybook Wood", Shape.SPINE, Contract.HUNT, Mechanic.RIDDLES, List.of(new Region("Once Upon", Habitat.SPROUT), new Region("The Twist", Habitat.HYBRID), new Region("Happily", Habitat.ELDER)),
+                    "Riddle gates: three paths, and the rumour tells you which is safe."));
+
+    private AtlasMaps() {}
+
+    static List<AtlasMap> of(String type) { return ALL.stream().filter(map -> map.type().equals(type)).toList(); }
+
+    /** What everything about a Charter's map is rolled from: its id, so it is settled when the Charter is made and nothing changes it. */
+    static long seed(UUID charterId) { return charterId.getMostSignificantBits() ^ charterId.getLeastSignificantBits(); }
+
+    /** The name of the map a Charter of this type leads to, as its item shows it. */
+    public static String name(UUID charterId, String type) { return AtlasDirector.map(seed(charterId), type).name(); }
+}

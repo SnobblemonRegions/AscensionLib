@@ -40,6 +40,8 @@ import org.slf4j.LoggerFactory;
  * invisible, immune to explosions and pistons, unbreakable in survival) dressed by {@link StationDisplays} and recorded in {@link StationSites}.
  * Right-click opens its page; its owner (or an operator) picks it up again by sneaking and right-clicking with an empty hand. A station holds nothing:
  * everything it pays goes through the store at once, so losing one loses nothing.
+ *
+ * <p>The Charting Atlas is the server's: only an operator places it or picks it up, and one serves everyone, each with their own stars and portal.
  */
 public final class Stations {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Stations");
@@ -103,6 +105,7 @@ public final class Stations {
         switch (site.kind()) {
             case RECLAIMER -> ReclaimerWeb.open(player, site);
             case ALTAR -> AltarWeb.open(player, site);
+            case ATLAS -> com.ascensionlib.atlas.AtlasWeb.open(player, site);
         }
     }
 
@@ -119,10 +122,7 @@ public final class Stations {
         stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(spec.model()));
         var plain = Style.EMPTY.withItalic(false);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(spec.name()).withStyle(plain.withColor(TextColor.fromRgb(spec.color()))));
-        var lore = new ArrayList<Component>();
-        lore.add(com.ascensionlib.wallet.WalletItems.rarityLine(spec.rarity(), spec.kind()));
-        for (var line : spec.lore()) lore.add(Component.literal(line).withStyle(plain.withColor(ChatFormatting.GRAY)));
-        stack.set(DataComponents.LORE, new ItemLore(lore));
+        stack.set(DataComponents.LORE, new ItemLore(com.ascensionlib.charter.ItemTooltip.tool(spec)));
         stack.set(DataComponents.MAX_STACK_SIZE, 1);
         return stack;
     }
@@ -173,7 +173,7 @@ public final class Stations {
         var site = StationSites.of(level.getServer()).add(kind, level.dimension(), target, player.getUUID(), player.getGameProfile().getName(), yaw);
         if (!player.isCreative()) stack.shrink(1);
         StationDisplays.sync(level, target, site.yaw(), kind, label(site), level.getGameTime());
-        level.playSound(null, target, kind == Station.ALTAR ? SoundEvents.AMETHYST_BLOCK_PLACE : SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 1f, 0.8f);
+        level.playSound(null, target, kind != Station.RECLAIMER ? SoundEvents.AMETHYST_BLOCK_PLACE : SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 1f, 0.8f);
         player.displayClientMessage(Component.literal(kind.title + " placed. " + kind.hint).withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} placed a {} at {} {}", player.getGameProfile().getName(), kind.title, level.dimension().location(), target.toShortString());
     }
@@ -181,6 +181,7 @@ public final class Stations {
     /** Why a station cannot be placed at {@code target}, or null. */
     private static String refusal(ServerPlayer player, ServerLevel level, Station kind, ItemStack stack, BlockPos target, Direction face) {
         String the = "The " + kind.title;
+        if (kind == Station.ATLAS && !player.hasPermissions(2)) return "The Charting Atlas stands at spawn, for everyone.";
         if (!level.isInWorldBounds(target)) return the + " cannot go there.";
         var state = level.getBlockState(target);
         if (!state.canBeReplaced() || !level.getFluidState(target).isEmpty()) return the + " needs an empty, dry space.";
@@ -194,6 +195,10 @@ public final class Stations {
     }
 
     private static void pickUp(ServerPlayer player, ServerLevel level, StationSites.Site site) {
+        if (site.kind() == Station.ATLAS && !player.hasPermissions(2)) {
+            open(player, site);
+            return;
+        }
         if (!site.owner().equals(player.getUUID()) && !player.hasPermissions(2)) {
             player.displayClientMessage(Component.literal("This " + site.kind().title + " belongs to " + site.ownerName() + ".").withStyle(ChatFormatting.RED), true);
             return;
@@ -208,7 +213,7 @@ public final class Stations {
 
     static Component label(StationSites.Site site) {
         return Component.literal(site.kind().title).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(site.kind().color)).withBold(true))
-                .append(Component.literal("\n" + site.ownerName() + "'s").withStyle(Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false)));
+                .append(Component.literal(site.kind() == Station.ATLAS ? "\nRight-click for your stars" : "\n" + site.ownerName() + "'s").withStyle(Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false)));
     }
 
     private static void refreshAll(MinecraftServer s) {
@@ -230,7 +235,7 @@ public final class Stations {
     }
 
     /** The station the player has open, if it still exists and they stand within reach of it. */
-    static StationSites.Site near(ServerPlayer player, String key, Station kind) {
+    public static StationSites.Site near(ServerPlayer player, String key, Station kind) {
         var server = player.getServer();
         if (server == null || key == null) return null;
         var site = StationSites.of(server).byKey(key);

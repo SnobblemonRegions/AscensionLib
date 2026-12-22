@@ -29,10 +29,12 @@
       "minecraft:custom_model_data": 8122,
       "minecraft:custom_name": "{\"text\":\"Wager Altar\",\"color\":\"#f2c14e\",\"italic\":false}",
       "minecraft:lore": [
-        "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Tool\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
-        "{\"text\":\"Place it on a block, then right-click it\",\"color\":\"gray\",\"italic\":false}",
-        "{\"text\":\"to stake surplus materials on a prize.\",\"color\":\"gray\",\"italic\":false}",
-        "{\"text\":\"Sneak and right-click with an empty hand to pick it up.\",\"color\":\"gray\",\"italic\":false}"
+        "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue023\"},{\"text\":\"\\uf816\\uf815\\uf814\\uf812\\uf811\"},{\"text\":\"Tool\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf800\"}]}",
+        "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue032\"},{\"text\":\"\\uf816\\uf811\\uf810\"},{\"text\":\"\\ue030\"},{\"text\":\"\\uf800\"}]}",
+        "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"Stake materials\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf815\\uf812\\uf811\"},{\"text\":\"win a prize\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+        "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Place it on a block first.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf815\\uf813\\uf812\\uf811\"}]}",
+        "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Sneak and right-click with an\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf814\\uf812\\uf811\\uf810\"}]}",
+        "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"empty hand to pick it up.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf815\\uf813\\uf812\\uf811\\uf810\"}]}"
       ],
       "minecraft:max_stack_size": 1
     }

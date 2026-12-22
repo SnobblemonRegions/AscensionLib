@@ -649,6 +649,8 @@ def voucher(name):
 
 
 def render_voucher(name):
+    if name in ('surveyors_ink', 'cartographers_seal', 'black_ink', 'cosmic_candy', 'imprint_shard', 'voidglass', 'star_core'):   # a tag would hide the picture
+        return render(name)
     return voucher(name).rows()
 
 
@@ -751,7 +753,6 @@ def research_bench():
     return c
 
 
-
 TEAL = ramp('1d4f4a', '2f7f76', '4fb3a6', '7fd3c4', 'd6fff7')
 
 
@@ -822,6 +823,35 @@ def wager_altar():
     return c
 
 
+def charting_atlas():
+    """The Charting Atlas: a brass-rimmed table of night sky on a stone foot, three stars joined by a route, and two brass rings above it."""
+    c = Canvas()
+    brass = ramp('5a3a0e', '8a5f1c', 'c08a2e', 'e8b84e', 'fde39a')
+    stone = ramp('1c1a2c', '2b2842', '3d3960', '57527f', '7a74a6')
+    sky = ramp('0d0a26', '18113f', '251b5e', '382a82', '5443a8')
+    # the foot and the pillar
+    c.poly([(8, 27), (24, 27), (25, 30), (7, 30)], stone[1])
+    for x in range(8, 24): c.set(x, 27, stone[3])
+    c.poly([(12, 20), (20, 20), (21, 27), (11, 27)], stone[2])
+    for y in range(21, 27): c.set(12, y, stone[3]); c.set(19, y, stone[1])
+    # the table top, seen a little from above
+    c.disc(16, 17.5, 14, brass[2], ry=6.5)
+    c.disc(16, 16.8, 14, brass[3], ry=6)
+    c.disc(16, 16.8, 11.6, sky[1], ry=4.6)
+    c.disc(15, 16.2, 8, sky[2], ry=3)
+    c.line(10, 18, 15, 15, brass[4]); c.line(15, 15, 22, 17, brass[4])
+    for x, y in ((10, 18), (15, 15), (22, 17)):
+        c.sparkle(x, y, rgb('bfe0ff'), arm=1, core=rgb('ffffff'))
+    # the armillary rings floating over it, with a star at their heart
+    c.ring(16, 8, 6.6, 1.2, brass[3])
+    c.ring(16, 8, 6.6, 1.1, brass[4], ry=2.4)
+    c.ring(16, 8, 2.8, 1.0, brass[2], ry=6.6)
+    c.sparkle(16, 8, rgb('9fd0ff'), arm=2, core=rgb('ffffff'))
+    c.sparkle(27, 5, rgb('fff3b0'), arm=1, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
 TICKET_BANDS = {'rare': ramp('1d3f6e', '2f6fb5', '5aa9ff', '9fd0ff', 'e6f6ff'),
                 'epic': ramp('3a1f6b', '6a3fb0', 'af69ff', 'd2aaff', 'f3eaff'),
                 'legendary': ramp('7a4f12', 'b07a1e', 'ffb02e', 'ffd27a', 'fff3b0')}
@@ -851,85 +881,281 @@ def capture_ticket(floor):
     return c
 
 
-IMPRINT_TEAL = ramp('0f3a42', '1f6f78', '3fb0ad', '7fd6d0', 'e6fffb')
+def small(palette, rows):
+    """A plain Minecraft-sized picture, 16x16 with one letter to a colour, drawn with doubled pixels so that it sits beside the 32x32 art."""
+    c = Canvas()
+    for y, row in enumerate(rows):
+        for x, mark in enumerate(row):
+            if mark != '.':
+                for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                    c.set(x * 2 + dx, y * 2 + dy, rgb(palette[mark]))
+    return c
 
 
 def imprint_shard():
-    c = Canvas()
-    # Imprint Shard: a long teal crystal sliver, lit from the top left, with three gold dots pressed into its face like a tiny constellation
-    # (the mark a prestige leaves). Facets: a bright top, a light left face, a darker right face and a shaded foot, split along the ridge.
-    top, ul, ll, foot, lr, ur = (16, 2), (9, 10), (9, 22), (16, 30), (23, 22), (23, 10)
-    c.poly([top, ul, (16, 12), ur], IMPRINT_TEAL[4])                                    # the lit top facet
-    c.poly([ul, (16, 12), (16, 30), ll], IMPRINT_TEAL[3])                               # left face
-    c.poly([(16, 12), ur, lr, (16, 30)], IMPRINT_TEAL[1])                               # right face, in shade
-    c.poly([(16, 22), lr, foot], IMPRINT_TEAL[0])                                       # the shaded foot
-    for y in range(13, 26):                                                             # a thin rim light down the left edge
-        c.set(10, y, IMPRINT_TEAL[4])
-    for y in range(13, 22):                                                             # the ridge catches a little light
-        c.set(16, y, IMPRINT_TEAL[2])
-    for i in range(5):                                                                  # a soft diagonal glint across the left face
-        c.set(12 + i // 2, 15 + i, IMPRINT_TEAL[4])
-    # the constellation: three gold dots joined by a faint line
-    for (x, y) in ((12, 20), (15, 16), (19, 21)):                                      # each dot is a lit 2x2 gold bead
-        c.set(x, y, GOLD[4]); c.set(x + 1, y, GOLD[3]); c.set(x, y + 1, GOLD[3]); c.set(x + 1, y + 1, GOLD[2])
-    c.set(14, 19, IMPRINT_TEAL[4]); c.set(14, 18, IMPRINT_TEAL[2])                      # the faint lines joining them
-    c.set(17, 18, IMPRINT_TEAL[4]); c.set(18, 19, IMPRINT_TEAL[2]); c.set(18, 20, IMPRINT_TEAL[2])
-    # two small bright chips floating off the crystal, as single dots (no plus-shaped sparkle)
-    c.set(26, 6, IMPRINT_TEAL[4]); c.set(27, 7, IMPRINT_TEAL[3]); c.set(5, 24, IMPRINT_TEAL[3])
-    c.outline()
-    return c
-
-
-VOID_VIOLET = ramp('120a24', '2a1650', '5a35a8', '9b78ff', 'e6dcff')
-VOID_GLASS = ramp('07050f', '15102a', '2a2150', '463a7e', '7a6cc0')
+    # Imprint Shard: a teal crystal sliver with three gold dots, the mark a prestige leaves.
+    return small({'o': '0d3b42', 'd': '16666c', 't': '2ba29f', 'T': '62d8cd', 'L': 'b4f7ec', 'w': 'ffffff', 'y': 'c98a24', 'Y': 'ffd968'}, (
+        '................',
+        '..........ooo...',
+        '.........oLTo...',
+        '........oLTto...',
+        '.......oLTTtdo..',
+        '......owLTttdo..',
+        '.....owLTYttdo..',
+        '.....oLTTyttdo..',
+        '....oLTTTttdo...',
+        '....oLYTtttdo...',
+        '...oLTyTttdo....',
+        '...oTTTtYdo.....',
+        '..oTTTttydo.....',
+        '..oTTtddoo......',
+        '..otddoo........',
+        '...ooo..........',
+    ))
 
 
 def voidglass():
-    c = Canvas()
-    # Voidglass: a shard of near-black glass, lit from the upper left, with one violet fracture running through it that glows from inside.
-    top, ul, ll, foot, lr, ur = (17, 2), (9, 11), (10, 23), (15, 30), (23, 21), (24, 10)
-    c.poly([top, ul, (16, 13), ur], VOID_GLASS[4])                                      # the lit top facet
-    c.poly([ul, (16, 13), (15, 30), ll], VOID_GLASS[3])                                 # left face
-    c.poly([(16, 13), ur, lr, (15, 30)], VOID_GLASS[1])                                 # right face, in shade
-    c.poly([(15, 22), lr, foot], VOID_GLASS[0])                                         # the shaded foot
-    for y in range(13, 25):                                                             # a thin rim light down the left edge
-        c.set(10, y, VOID_GLASS[4])
-    # the fracture: a jagged violet seam, bright at its heart, with a faint halo either side
-    seam = [(19, 6), (18, 9), (16, 12), (17, 15), (15, 18), (16, 21), (14, 24), (14, 27)]
-    for (x, y) in seam:
-        c.set(x, y, VOID_VIOLET[3]); c.set(x, y + 1, VOID_VIOLET[3])
-        c.set(x - 1, y, VOID_VIOLET[1]); c.set(x + 1, y, VOID_VIOLET[1])
-    for (x, y) in ((16, 12), (17, 15), (15, 18)):
-        c.set(x, y, VOID_VIOLET[4]); c.set(x, y + 1, VOID_VIOLET[4])
-    # two violet motes drifting off the glass, as single dots
-    c.set(27, 8, VOID_VIOLET[3]); c.set(28, 9, VOID_VIOLET[2]); c.set(5, 22, VOID_VIOLET[2])
-    c.outline()
-    return c
-
-
-STAR_EMBER = ramp('3a1204', '8a3a0a', 'd9822a', 'ffc34d', 'fff2c4')
-STAR_ROCK = ramp('0d0a0c', '211a1c', '3a2e30', '5a4a48', '8a766c')
+    # Voidglass: two slivers of dark violet glass.
+    return small({'k': '0d0820', 'd': '1f1440', 'D': '35236b', 'p': '573aa6', 'P': '8566e0', 'L': 'c4b0ff', 'w': 'ffffff'}, (
+        '................',
+        '.........kk.....',
+        '........kPDk....',
+        '.......kLPDk....',
+        '......kLLPDdk...',
+        '......kLPpDdk...',
+        '.kk..kLPPpDdk...',
+        'kPDk.kLPppDdk...',
+        'kLPDkkwPppDddk..',
+        'kLPDdkLPpwDddk..',
+        '.kPpDkPPppDddk..',
+        '.kPpDkPpppDdk...',
+        '..kpDdkppDddk...',
+        '..kkDdkkpDdk....',
+        '....kk..kkk.....',
+        '................',
+    ))
 
 
 def star_core():
+    # Star Core: a ball of scorched rock with the heart of the star burning through it.
+    return small({'k': '1c1310', 'r': '3a2c28', 'R': '5b4742', 'L': '85706a', 'o': 'c2570c', 'O': 'f08c1e', 'Y': 'ffc84a', 'W': 'fff3c4'}, (
+        '................',
+        '.....kkkkkk.....',
+        '...kkLLLLRRkk...',
+        '..kLLLLRRRRRrk..',
+        '..kLLRROORRRrk..',
+        '.kLLRROYYORRrrk.',
+        '.kLRROYWWYORrrk.',
+        '.kLOOYWWWWYOork.',
+        '.kRROYWWWWYorrk.',
+        '.kRRROYWWYOrrrk.',
+        '.kRRRROYYOrrrrk.',
+        '..kRRRrOOrrOrk..',
+        '..krRrrrorrrrk..',
+        '...kkrrrrrrkk...',
+        '.....kkkkkk.....',
+        '................',
+    ))
+
+
+CHARTER_CORK = ramp('3b2413', '6a4423', '96683a', 'bd8e58', 'dcb684')
+PARCHMENT = ramp('6b4f2a', 'a8864f', 'cdae74', 'e8d3a0', 'fbefc9')
+SEAL_RED = ramp('3a0608', '6e0f12', 'a81d1f', 'd9433a', 'ff8b72')
+
+
+BALL_RED = ramp('5c0b10', '96161c', 'cc2830', 'ee4a45', 'ff8f7a')
+BALL_WHITE = ramp('8d8fa0', 'b4b7c6', 'd8dbe6', 'f1f3f8', 'ffffff')
+CHARTER_LEAF = ramp('17321a', '27562a', '3f8438', '66ad45', 'a9dc6b')
+CHARTER_WATER = ramp('14406a', '1d5f95', '2f83c0', '55abdc', 'a6dcf2')
+SHINE = rgb('ffffff')
+
+
+def _over(base, layer):
+    """Gives a part its own dark edge, then lays it on top."""
+    layer.outline()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if layer.px[y][x] is not None:
+                base.px[y][x] = layer.px[y][x]
+
+
+def surveyors_ink():
+    # Surveyor's Ink: a round flask of teal ink with a cork.
+    return small({'o': '0e2f3a', 'k': '4a2c16', 'c': 'a8743c', 'C': 'd9a566', 'G': 'd6f4f2', 'g': '7fb9c4',
+                  'T': '5fe0cf', 't': '27b0a6', 'd': '17807f', 'D': '0f5a62', 'w': 'ffffff', 'e': 'a9dbe0'}, (
+        '................',
+        '......kkkk......',
+        '......kCck......',
+        '......kCck......',
+        '.....oGGggo.....',
+        '......oGgo......',
+        '......oGgo......',
+        '.....oGeego.....',
+        '....oGeeeego....',
+        '...oGTTTTTtgo...',
+        '...owTtttttdo...',
+        '...oGttttttdo...',
+        '...oGtttttddo...',
+        '...oodttdddoo...',
+        '....oodddDoo....',
+        '.....oooooo.....',
+    ))
+
+
+def cartographers_seal():
+    # Cartographer's Seal: a wooden stamp standing in its wax.
+    return small({'k': '4a2a12', 'w': '8a5528', 'W': 'b97a3e', 'L': 'e6ad6a', 'b': '7a4a0c', 'B': 'c98a24',
+                  'Y': 'f6cf5e', 'r': '6e0f14', 'R': 'b3211f', 'E': 'e2483c', 'H': 'ff8f74'}, (
+        '................',
+        '.....kkkkk......',
+        '....kLLWWwk.....',
+        '....kLWWWwk.....',
+        '....kLWWWwk.....',
+        '.....kWWwk......',
+        '......kWk.......',
+        '......kLwk......',
+        '.....kLWwk......',
+        '....bbbbbbbb....',
+        '...bYYYBBBBBb...',
+        '...bYBBBBBBbb...',
+        '..rrbbbbbbbbrr..',
+        '.rEHERRRRRRRRRr.',
+        '.rREERRRRRRRRrr.',
+        '..rrrrrrrrrrrr..',
+    ))
+
+
+def black_ink():
+    # Black Ink: a dark inkwell with a quill in it.
+    return small({'o': '140c22', 'O': '2a1a45', 'p': '3f2a6b', 'P': '6246a0', 'L': '9a7fe0',
+                  'i': '0a0614', 'q': 'e9e4f5', 'Q': 'b9aed6', 's': '7a6aa3'}, (
+        '.............oo.',
+        '............oqo.',
+        '...........oqqo.',
+        '..........oqqQo.',
+        '.........oqqQso.',
+        '.........oqQso..',
+        '........oqQso...',
+        '....ooooosooo...',
+        '...opPiiisiipo..',
+        '....oPpppppOo...',
+        '...oPPpppppOOo..',
+        '..oPLpppppppOOo.',
+        '..oPLpppppppOOo.',
+        '..oPpppppppOOOo.',
+        '..ooOpppppOOOoo.',
+        '...ooooooooooo..',
+    ))
+
+
+def cosmic_candy():
+    # Cosmic Candy: a violet sweet with a gold star, twisted in gold at both ends.
+    return small({'o': '21103f', 'p': '46288c', 'P': '6d45c4', 'L': 'a27cf0', 'V': 'dcc6ff', 'y': '7a4708', 'Y': 'e0a02c', 'Z': 'ffdf74'}, (
+        '............yy..',
+        '...........yZYy.',
+        '..........yZYYYy',
+        '.....ooooooyYYy.',
+        '....oLLPPPPoyy..',
+        '...oLVLPPPPPo...',
+        '..oLVLPPZPPPpo..',
+        '..oLLPPZZYPPpo..',
+        '..oPPZZZZZYYpo..',
+        '..oPPPZZZYPppo..',
+        '..oPPPZYPYYppo..',
+        '...oPPPPPpppo...',
+        '..yyoPPppppo....',
+        '.yZYYoooooo.....',
+        'yZYYYy..........',
+        '.yYyy...........',
+    ))
+
+
+CROWN_GOLD = ramp('9c4f08', 'e8901a', 'ffc02e', 'ffe066', 'fffbe0')       # light, as the game shades a star that faces the viewer by a third
+CROWN_ASH = ramp('16141d', '24212e', '383446', '504b60', '6f6a80')
+
+
+def crown_star(lit=True):
+    """One star of a Starcrowned boss's crown, cut in ten facets: gold while it burns, cold slag with a dying crack once it is out."""
+    tones = CROWN_GOLD if lit else CROWN_ASH
     c = Canvas()
-    # Star Core: a scorched, cracked shell of fallen rock with the molten heart of the star glowing through it, lit from the upper left.
-    shell = [(16, 3), (24, 7), (28, 15), (26, 24), (18, 29), (9, 26), (4, 17), (8, 8)]
-    c.poly(shell, STAR_ROCK[2])
-    c.poly([(16, 3), (8, 8), (4, 17), (12, 14), (16, 9)], STAR_ROCK[4])                 # the lit upper-left plates
-    c.poly([(4, 17), (9, 26), (18, 29), (14, 21), (11, 17)], STAR_ROCK[1])              # the shaded underside
-    c.poly([(18, 29), (26, 24), (28, 15), (21, 20)], STAR_ROCK[0])
-    # the molten heart showing through a split in the shell
-    c.disc(16, 16, 6, STAR_EMBER[1])
-    c.disc(16, 16, 5, STAR_EMBER[2])
-    c.disc(15, 15, 3, STAR_EMBER[3])
-    c.disc(14, 14, 1, STAR_EMBER[4])
-    for (x, y) in ((16, 9), (17, 10), (22, 12), (23, 13), (21, 22), (20, 23), (10, 21), (11, 22)):   # cracks leaking light
-        c.set(x, y, STAR_EMBER[2]); c.set(x + 1, y, STAR_EMBER[1])
-    # sparks thrown off the core
-    c.set(27, 5, STAR_EMBER[3]); c.set(28, 4, STAR_EMBER[4]); c.set(5, 5, STAR_EMBER[2]); c.set(29, 27, STAR_EMBER[2])
+    middle, turn = (16, 16.6), math.pi / 5
+    rim = [(middle[0] + math.sin(i * turn) * (15 if i % 2 == 0 else 5.8), middle[1] - math.cos(i * turn) * (15 if i % 2 == 0 else 5.8)) for i in range(10)]
+    # each point is two facets, the left one lit; the points at the upper left are lighter than those at the lower right
+    for i, tone in enumerate((2, 3, 1, 2, 0, 1, 1, 2, 3, 4)):
+        c.poly([middle, rim[i], rim[(i + 1) % 10]], tones[tone])
+    if lit:
+        c.disc(16, 16.4, 3.4, tones[4]); c.disc(15.5, 16, 1.6, SHINE)
+        for x, y in ((14, 6), (14, 7), (6, 13), (7, 13)): c.set(x, y, SHINE)
+    else:
+        for x, y in ((15, 11), (15, 12), (16, 13), (16, 14), (15, 15), (16, 16), (17, 17), (18, 18), (18, 19), (14, 16), (13, 17)):
+            c.set(x, y, CROWN_GOLD[0])
+        c.set(16, 15, CROWN_GOLD[1]); c.set(16, 16, CROWN_GOLD[1])
+    c.outline(CROWN_GOLD[0] if lit else OUTLINE)
+    return c
+
+
+def _ball(c, cx, cy, r):
+    """A Poke Ball lit from the upper left."""
+    lx, ly = -0.55, -0.65
+    lz = math.sqrt(1 - lx * lx - ly * ly)
+    for y in range(SIZE):
+        for x in range(SIZE):
+            dx, dy = (x + 0.5 - cx) / r, (y + 0.5 - cy) / r
+            d2 = dx * dx + dy * dy
+            if d2 <= 1:
+                tone = min(4, int(max(0.0, dx * lx + dy * ly + math.sqrt(1 - d2) * lz) * 4.75 + 0.15))
+                color = BALL_RED[tone] if y + 0.5 < cy else BALL_WHITE[max(1, tone)]
+                c.set(x, y, OUTLINE if abs(y + 0.5 - cy) <= 1.0 else color)
+            elif math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r + 0.9:
+                c.set(x, y, OUTLINE)
+    c.disc(cx, cy, r * 0.38, OUTLINE)
+    c.disc(cx, cy, max(0.8, r * 0.2), SHINE)
+    c.set(int(cx - r * 0.5), int(cy - r * 0.6), SHINE)
+
+
+def charter(type_name=None):
+    c = Canvas()
+    # Route Charter: a map between two rollers with water, grass and a route to a cross, sealed with a Poke Ball. With a type, a ribbon in that
+    # type's colour hangs from the top roller.
+    c.poly([(6, 7), (26, 7), (25, 25), (7, 25)], PARCHMENT[3])
+    c.poly([(6, 7), (16, 7), (15, 25), (7, 25)], PARCHMENT[4])
+    c.poly([(22, 7), (26, 7), (25, 25), (21, 25)], PARCHMENT[2])
+    for y0, shades in ((4, (PARCHMENT[4], PARCHMENT[3], PARCHMENT[1])), (25, (PARCHMENT[1], PARCHMENT[3], PARCHMENT[2]))):
+        for i, shade in enumerate(shades):
+            for x in range(5, 27):
+                c.set(x, y0 + i, shade)
+        for x in (3, 4, 27, 28):                                       # the roller knobs
+            for i in range(3):
+                c.set(x, y0 + i, CHARTER_CORK[3] if x in (3, 27) else CHARTER_CORK[1])
+    c.poly([(8, 9), (13, 8), (16, 11), (13, 14), (9, 13)], CHARTER_WATER[2])
+    c.set(10, 10, CHARTER_WATER[4]); c.set(11, 10, CHARTER_WATER[4]); c.set(12, 12, CHARTER_WATER[3])
+    for tx, ty in ((8, 18), (18, 10)):                                 # tufts of tall grass
+        for dx, dy, shade in ((0, 0, 1), (1, -1, 3), (2, 0, 2), (3, -2, 3), (4, 0, 1), (1, 0, 2), (3, 0, 2), (3, -1, 2)):
+            c.set(tx + dx, ty + dy, CHARTER_LEAF[shade])
+    for x, y in ((9, 22), (11, 21), (13, 20), (14, 18), (16, 17), (18, 16), (20, 15), (21, 13)):
+        c.set(x, y, SEAL_RED[1]); c.set(x + 1, y, SEAL_RED[2])
+    for d in range(-2, 3):
+        c.set(23 + d, 11 + d, SEAL_RED[2]); c.set(23 + d, 11 - d, SEAL_RED[2])
+    if type_name:
+        base = rgb(charter_types()[type_name])
+        def toward(target, amount):
+            return tuple(int(base[i] + (target - base[i]) * amount) for i in range(3)) + (255,)
+        ribbon = Canvas()
+        ribbon.poly([(5, 6), (11, 6), (11, 20), (8, 17), (5, 20)], base)
+        ribbon.poly([(5, 6), (7, 6), (7, 18), (5, 20)], toward(255, 0.35))
+        ribbon.poly([(9, 6), (11, 6), (11, 20), (9, 18)], toward(0, 0.25))
+        _over(c, ribbon)
+    _ball(c, 22, 22, 6)
     c.outline()
     return c
+
+
+def charter_types():
+    """The type colours, shared with the affix art, in the order of Rules.TYPES (a Charter's model number is its place in this list)."""
+    import affix_art
+    order = ('normal', 'fire', 'water', 'electric', 'grass', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock',
+             'ghost', 'dragon', 'dark', 'steel', 'fairy')
+    return {name: affix_art.TYPE_COLOR[name] for name in order}
 
 
 ICONS = {
@@ -954,12 +1180,18 @@ ICONS = {
     'research_bench': research_bench,
     'reclaimer': reclaimer,
     'wager_altar': wager_altar,
+    'charting_atlas': charting_atlas,
     'capture_ticket_rare': lambda: capture_ticket('rare'),
     'capture_ticket_epic': lambda: capture_ticket('epic'),
     'capture_ticket_legendary': lambda: capture_ticket('legendary'),
     'imprint_shard': imprint_shard,
     'voidglass': voidglass,
     'star_core': star_core,
+    'surveyors_ink': surveyors_ink,
+    'cartographers_seal': cartographers_seal,
+    'black_ink': black_ink,
+    'cosmic_candy': cosmic_candy,
+    'charter': charter,
 }
 
 

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Charter hunt: tracker concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Jersey+10&display=swap" rel="stylesheet">
+<style>
+:root{--plum1:#241d2e;--plum2:#17121e;--edge:#56506c;--gold:#d9a93a;--gold2:#f6d270;--ink:#f4ead6;--ink2:#d6c6a6;--ok:#6ed278;--epic:#af69ff;--awake:#ffd437;--radiant:#ff3448;--rare:#5fb4ff}
+*{box-sizing:border-box;margin:0}
+body{background:#0e0b13;color:var(--ink);font-family:Outfit,system-ui,sans-serif;padding:32px 24px 64px}
+h1{font:400 34px 'Jersey 10',Outfit;color:var(--gold2);letter-spacing:.5px}
+.lead{max-width:760px;color:var(--ink2);font-size:15px;line-height:1.55;margin:6px 0 28px}
+.board{margin:0 auto 44px;max-width:960px}
+.board h2{font:400 26px 'Jersey 10',Outfit;color:var(--gold2);margin-bottom:2px}
+.board .cap{color:var(--ink2);font-size:14px;line-height:1.5;margin-bottom:12px;max-width:760px}
+.frame{width:960px;height:540px;position:relative;overflow:hidden;border:1px solid #3a3347;border-radius:6px}
+.screen{width:640px;height:360px;transform:scale(1.5);transform-origin:0 0;position:absolute;left:0;top:0}
+.screen>svg.bg{position:absolute;inset:0;width:640px;height:360px}
+.hud{position:absolute;background:linear-gradient(180deg,#241d2efa,#17121efa);border:1px solid var(--edge);border-radius:4px;box-shadow:0 4px #00000088;font-size:7.5px;line-height:10px}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 3px;border-bottom:1px solid var(--edge)}
+.hd .t{font:400 13px 'Jersey 10';color:var(--gold2);letter-spacing:.3px;line-height:12px}
+.chip{display:flex;align-items:center;gap:3px;font-weight:600;font-size:6.5px;color:#241d2e;background:var(--gold);border-radius:3px;padding:1px 4px}
+.pill{font-weight:700;font-size:6.5px;border-radius:3px;padding:1px 4px;color:#14101a}
+.pill.rare{background:var(--rare)}.pill.epic{background:var(--epic)}
+.lbl{font-weight:700;font-size:6px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink2);opacity:.85}
+.rule{height:1px;background:var(--edge)}
+.row{display:flex;gap:4px;align-items:flex-start}
+.sil{width:30px;height:30px;border-radius:3px;background:#100c16;border:1px solid var(--rare);display:grid;place-items:center;flex:none}
+.slots{display:flex;gap:1.5px;margin:2px 0 3px}
+.slots i{width:8px;height:10px;border-bottom:1.5px solid var(--gold);font:400 10px/9px 'Jersey 10';color:var(--ink);text-align:center;font-style:normal}
+.tr{display:flex;gap:4px;padding:3px 6px;align-items:flex-start}
+.tr .k{width:9px;height:9px;flex:none;margin-top:0;display:grid;place-items:center;font-size:8px}
+.tr b{font-weight:600;color:var(--ink);font-size:7.5px}
+.tr em{display:block;font-style:normal;color:var(--ink2);font-size:6.8px;line-height:8.5px}
+.tr.done b{color:var(--ok)}
+.tr.next{background:#ffffff0d}
+.dia{width:5px;height:5px;background:var(--gold2);transform:rotate(45deg);margin:2px}
+.qd{width:5px;height:5px;background:var(--radiant);transform:rotate(45deg);margin:2px}
+.ft{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;color:var(--ink2);font-size:6.8px}
+.pips{display:flex;gap:2px}.pips i{width:5px;height:5px;border-radius:50%;border:1px solid var(--gold);display:block}.pips i.on{background:var(--gold2)}
+.star{display:flex;gap:4px;align-items:center;padding:3px 6px 4px;font-size:6.8px;color:var(--ink2)}
+.sep{border-top:1px solid var(--edge)}
+.strip{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.note{font-size:12.5px;color:var(--ink2);line-height:1.45}
+.note b{color:var(--gold2);font-weight:600}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sc{position:relative;height:270px;border:1px solid #3a3347;border-radius:6px;overflow:hidden}
+.sc svg{position:absolute;inset:0;width:100%;height:100%}
+.sc .tag{position:absolute;left:8px;bottom:6px;font-size:12px;color:var(--ink);background:#14101acc;border:1px solid var(--edge);border-radius:4px;padding:3px 7px}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes beam{0%,100%{opacity:.55}50%{opacity:.95}}
+@keyframes ring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+.bob{animation:bob 2.2s ease-in-out infinite}.beam{animation:beam 1.8s ease-in-out infinite}
+.ring{transform-box:fill-box;transform-origin:center;animation:ring 2s ease-out infinite}
+@media(prefers-reduced-motion:reduce){.bob,.beam,.ring{animation:none}}
+</style>
+</head>
+<body>
+<h1>Charter hunt: tracker concepts</h1>
+<p class="lead">Three ways to show the hunt on screen, then the markers in the world. All three use the tower HUD's plum, gold and Outfit/Jersey look, are sent by the server as one small panel, and stay out of the way of the crosshair and hotbar. Shown at 1.5x of the game's 640x360 layout.</p>
+
+<svg width="0" height="0" style="position:absolute">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb4f0"/><stop offset=".62" stop-color="#bfe3fb"/><stop offset="1" stop-color="#e9f6ff"/></linearGradient>
+<linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ec850"/><stop offset="1" stop-color="#4d8f34"/></linearGradient>
+<linearGradient id="rk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a6b4a"/><stop offset="1" stop-color="#4b3a2b"/></linearGradient>
+<linearGradient id="bm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0" stop-opacity="0"/><stop offset=".5" stop-color="#ffd86a" stop-opacity=".55"/><stop offset="1" stop-color="#fff2c4" stop-opacity=".95"/></linearGradient>
+<linearGradient id="bmr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a8c" stop-opacity="0"/><stop offset=".5" stop-color="#ff4d66" stop-opacity=".55"/><stop offset="1" stop-color="#ffc2cb" stop-opacity=".95"/></linearGradient>
+<symbol id="scene" viewBox="0 0 640 360">
+<rect width="640" height="360" fill="url(#sky)"/>
+<g fill="#fff" opacity=".85"><rect x="60" y="48" width="64" height="10" rx="5"/><rect x="78" y="40" width="34" height="10" rx="5"/><rect x="420" y="70" width="80" height="11" rx="5"/><rect x="440" y="62" width="40" height="10" rx="5"/></g>
+<g><path d="M410 150h96l-10 22-20 14-20-14z" fill="url(#rk)"/><rect x="410" y="140" width="96" height="12" fill="url(#gr)"/><rect x="434" y="118" width="6" height="22" fill="#6b4a2c"/><rect x="424" y="100" width="26" height="20" fill="#3f8f3a"/></g>
+<g><path d="M120 128h70l-8 18-14 12-14-12z" fill="url(#rk)"/><rect x="120" y="119" width="70" height="10" fill="url(#gr)"/><rect x="150" y="100" width="5" height="19" fill="#6b4a2c"/><rect x="142" y="84" width="22" height="18" fill="#3f8f3a"/></g>
+<g><path d="M300 98h54l-6 14-11 9-10-9z" fill="url(#rk)"/><rect x="300" y="91" width="54" height="8" fill="url(#gr)"/></g>
+<rect x="190" y="136" width="222" height="5" fill="#a07a4c"/><rect x="190" y="141" width="222" height="2" fill="#6b4a2c"/>
+<path d="M0 232h640v128H0z" fill="url(#gr)"/>
+<path d="M0 232h640v6H0z" fill="#9be06a"/>
+<g fill="#000" opacity=".06"><rect x="0" y="250" width="640" height="4"/><rect x="0" y="278" width="640" height="6"/><rect x="0" y="312" width="640" height="8"/></g>
+<g><rect x="496" y="170" width="9" height="64" fill="#6b4a2c"/><rect x="474" y="126" width="54" height="52" fill="#3a8a37"/><rect x="484" y="112" width="34" height="20" fill="#4aa545"/></g>
+<g><rect x="70" y="190" width="8" height="44" fill="#6b4a2c"/><rect x="50" y="150" width="48" height="46" fill="#3a8a37"/><rect x="60" y="138" width="28" height="18" fill="#4aa545"/></g>
+<g fill="#e8b4c8"><rect x="260" y="258" width="4" height="4"/><rect x="330" y="290" width="4" height="4"/><rect x="214" y="304" width="4" height="4"/></g>
+<g><rect x="368" y="248" width="16" height="12" rx="3" fill="#f2f0e8"/><rect x="384" y="244" width="8" height="8" rx="2" fill="#f2f0e8"/><rect x="370" y="260" width="3" height="5" fill="#8a8578"/><rect x="379" y="260" width="3" height="5" fill="#8a8578"/></g>
+<g stroke="#fff" stroke-width="1.5" opacity=".9"><path d="M316 176v8M316 192v8M300 188h8M324 188h8"/></g>
+<g transform="translate(200 334)"><rect width="240" height="22" rx="2" fill="#1b1722" opacity=".78"/><g fill="none" stroke="#6a6378"><rect x="1.5" y="1.5" width="19" height="19"/><rect x="28.5" y="1.5" width="19" height="19"/><rect x="55.5" y="1.5" width="19" height="19"/><rect x="82.5" y="1.5" width="19" height="19"/><rect x="109.5" y="1.5" width="19" height="19"/><rect x="136.5" y="1.5" width="19" height="19"/><rect x="163.5" y="1.5" width="19" height="19"/><rect x="190.5" y="1.5" width="19" height="19"/></g><rect x="1" y="1" width="21" height="20" fill="none" stroke="#fff" stroke-width="2"/><circle cx="11" cy="11" r="5" fill="#e04f4f"/><rect x="6" y="10" width="10" height="2" fill="#fff"/></g>
+</symbol>
+</defs>
+</svg>
+
+<section class="board">
+<h2>A. Field journal</h2>
+<p class="cap">One panel on the right edge, the same card as the tower tracker. The Quarry's name fills in letter by letter as tracks are read, each track keeps its clue, and the star is shown dark until the Quarry falls. Most readable; takes the most screen.</p>
+<div class="frame"><div class="screen">
+<svg class="bg"><use href="#scene"/></svg>
+<div class="hud" style="right:8px;top:44px;width:138px">
+  <div class="hd"><span class="t">The hunt</span><span class="chip">Star a2 &middot; Grass</span></div>
+  <div style="padding:5px 6px" class="row">
+    <div class="sil"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 20c-2-6 0-11 4-12l-2-5 5 3 5-3-2 5c4 1 6 6 4 12z" fill="#2a2236"/><text x="12" y="17" text-anchor="middle" font-family="Jersey 10" font-size="14" fill="#5fb4ff">?</text></svg></div>
+    <div style="min-width:0"><div class="lbl">Quarry</div>
+      <div class="slots"><i>S</i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div><span class="pill rare">Rare or better</span> <span style="color:var(--ink2);font-size:6.8px">Lv 100</span></div></div>
+  </div>
+  <div class="rule"></div>
+  <div class="tr done"><div class="k" style="color:var(--ok)">&#10003;</div><div><b>Track 1</b><em>Begins with S, 8 letters.</em></div></div>
+  <div class="tr next"><div class="k"><div class="dia"></div></div><div><b>Track 2 &middot; the Gorge</b><em>41 m &nbsp;&#8599; north-east</em></div></div>
+  <div class="tr"><div class="k" style="color:var(--ink2)">?</div><div><b style="color:var(--ink2)">Track 3</b><em>Unread</em></div></div>
+  <div class="rule"></div>
+  <div class="ft"><span>Catches</span><span class="pips"><i></i><i></i><i></i><i></i><i></i></span><span>0 / 5</span></div>
+  <div class="rule"></div>
+  <div class="star"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M5 .8l1.2 2.6 2.8.3-2.1 1.9.6 2.8L5 7 2.5 8.4l.6-2.8L1 3.7l2.8-.3z" fill="none" stroke="#7a7290"/></svg>Star stays dark until the Quarry falls</div>
+</div>
+</div></div>
+<div class="strip"><p class="note"><b>Keeps:</b> every clue on screen, so nobody writes them down. <b>Costs:</b> a 138 x 118 card; it hides when the hunt is done or when a battle starts.</p></div>
+</section>
+
+<section class="board">
+<h2>B. Compass ribbon</h2>
+<p class="cap">Almost nothing on screen: a ribbon at the top with the unread tracks and the Quarry as pins, and three pips for progress. Clues arrive as a short callout when a track is read (the tower "callout" style) instead of staying on screen. Lightest; you must remember clues.</p>
+<div class="frame"><div class="screen">
+<svg class="bg"><use href="#scene"/></svg>
+<div class="hud" style="left:190px;top:6px;width:260px;height:28px;overflow:hidden">
+  <svg width="260" height="26" viewBox="0 0 260 26">
+    <g stroke="#56506c" stroke-width="1"><path d="M10 14v4M30 14v4M50 14v4M70 14v4M90 14v4M110 14v4M150 14v4M170 14v4M190 14v4M210 14v4M230 14v4M250 14v4"/></g>
+    <g font-family="Outfit" font-weight="700" font-size="7" fill="#d6c6a6" text-anchor="middle"><text x="40" y="21">W</text><text x="130" y="21" fill="#f6d270">N</text><text x="220" y="21">E</text></g>
+    <path d="M130 2l-4 5h8z" fill="#f4ead6"/>
+    <g><rect x="166" y="6" width="7" height="7" transform="rotate(45 169.5 9.5)" fill="#f6d270"/><text x="169.5" y="2.5" font-family="Outfit" font-size="6" fill="#f4ead6" text-anchor="middle" font-weight="600"></text></g>
+    <g><rect x="52" y="6" width="7" height="7" transform="rotate(45 55.5 9.5)" fill="#f6d270" opacity=".55"/></g>
+    <g><rect x="205" y="5" width="9" height="9" transform="rotate(45 209.5 9.5)" fill="#ff4d66" stroke="#ffc2cb"/></g>
+  </svg>
+</div>
+<div class="hud" style="left:262px;top:36px;border:0;box-shadow:none;background:none;text-align:center;width:116px;color:var(--ink);font-weight:600;font-size:7px;text-shadow:0 1px 0 #000">Track 2 &middot; 41 m</div>
+<div class="hud" style="left:8px;top:44px;width:88px;padding:5px 6px">
+  <div class="lbl" style="margin-bottom:3px">The hunt</div>
+  <div style="display:flex;gap:5px;align-items:center"><span class="pips" style="gap:3px"><i class="on" style="width:7px;height:7px"></i><i style="width:7px;height:7px"></i><i style="width:7px;height:7px"></i></span><span style="color:var(--ink2);font-size:6.8px">tracks</span><span style="margin-left:auto" class="qd"></span></div>
+</div>
+<div class="hud" style="left:218px;top:64px;width:204px;padding:6px 8px;border-color:var(--gold)">
+  <div style="display:flex;gap:8px;align-items:center">
+    <div class="sil" style="border-color:var(--gold)"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z" fill="#f6d270"/></svg></div>
+    <div><div class="lbl" style="color:var(--gold)">Track 1 of 3</div><div style="font:400 15px/16px 'Jersey 10';color:var(--gold2)">Its name begins with S</div><div style="color:var(--ink2);font-size:7.5px">and is 8 letters long.</div></div>
+  </div>
+</div>
+</div></div>
+<div class="strip"><p class="note"><b>Keeps:</b> the view clear; reuses the compass pins the tower arrow already taught. <b>Costs:</b> clues vanish after a few seconds, so a clue log (one key) would be needed.</p></div>
+</section>
+
+<section class="board">
+<h2>C. Trail map</h2>
+<p class="cap">The expedition's islands drawn as a small branching map, like the Atlas page. Read tracks become gold pins and the dashed red region around the Quarry narrows with every clue. Strongest for exploring; needs the layout sent to the client (about 30 numbers).</p>
+<div class="frame"><div class="screen">
+<svg class="bg"><use href="#scene"/></svg>
+<div class="hud" style="right:8px;top:44px;width:150px">
+  <div class="hd"><span class="t">Trail</span><span class="chip">Star a2 &middot; Grass</span></div>
+  <svg width="148" height="112" viewBox="0 0 148 112" style="display:block">
+    <rect width="148" height="112" fill="#100c16"/>
+    <g stroke="#56506c" stroke-width="2.5" stroke-linecap="round"><path d="M74 94L52 74M74 94L98 76M52 74L34 52M52 74L68 52M98 76L116 56M98 76L84 54M68 52L58 30M84 54L96 32M116 56L122 34M34 52L24 30"/></g>
+    <g stroke="#3a3347" stroke-width="1" fill="none" stroke-dasharray="2 3"><path d="M96 32L84 54"/></g>
+    <path d="M70 20c20-6 40-4 56 10 8 10 4 24-8 28-14 2-30-4-44-12-8-6-10-18-4-26z" fill="#ff4d66" fill-opacity=".10" stroke="#ff4d66" stroke-width="1" stroke-dasharray="3 3" class="beam"/>
+    <g fill="#241d2e" stroke="#56506c" stroke-width="1.2">
+      <rect x="64" y="86" width="20" height="16" rx="4" fill="#3b3150" stroke="#d9a93a"/>
+      <circle cx="52" cy="74" r="8"/><circle cx="98" cy="76" r="8"/><circle cx="34" cy="52" r="8"/><circle cx="68" cy="52" r="8"/><circle cx="116" cy="56" r="8"/><circle cx="84" cy="54" r="8"/><circle cx="58" cy="30" r="8"/><circle cx="96" cy="32" r="8"/><circle cx="122" cy="34" r="8"/><circle cx="24" cy="30" r="8"/>
+    </g>
+    <g><circle cx="34" cy="52" r="8" fill="#2a4a2f" stroke="#6ed278"/><path d="M30.5 52.5l2.4 2.4 4.4-5" stroke="#6ed278" stroke-width="1.6" fill="none"/></g>
+    <g fill="#f6d270"><rect x="94" y="73" width="8" height="8" transform="rotate(45 98 77)"/><rect x="54" y="26" width="8" height="8" transform="rotate(45 58 30)"/></g>
+    <g class="bob"><path d="M96 22l3.5 7h-7z" fill="#ff4d66"/><circle cx="96" cy="32" r="8" fill="none" stroke="#ff4d66" stroke-width="1.4"/><text x="96" y="35.5" text-anchor="middle" font-family="Jersey 10" font-size="11" fill="#ffc2cb">?</text></g>
+        <text x="74" y="109" text-anchor="middle" font-family="Outfit" font-weight="600" font-size="6" fill="#d6c6a6">Camp</text>
+  </svg>
+  <div class="rule"></div>
+  <div class="tr done" style="padding:2px 6px"><div class="k" style="color:var(--ok)">&#10003;</div><div><b>1</b> <span style="color:var(--ink2);font-size:6.8px">Begins with S, 8 letters.</span></div></div>
+  <div class="tr" style="padding:2px 6px"><div class="k"><div class="dia"></div></div><div><b>2</b> <span style="color:var(--ink2);font-size:6.8px">41 m north-east</span></div></div>
+  <div class="tr" style="padding:2px 6px 3px"><div class="k"><div class="dia" style="opacity:.5"></div></div><div><b style="color:var(--ink2)">3</b> <span style="color:var(--ink2);font-size:6.8px">Unread</span></div></div>
+  <div class="rule"></div>
+  <div class="ft"><span>Catches</span><span class="pips"><i></i><i></i><i></i><i></i><i></i></span><span>0 / 5</span></div>
+</div>
+</div></div>
+<div class="strip"><p class="note"><b>Keeps:</b> the "branching routes" look you picked for the Atlas, and shows where you have been. <b>Costs:</b> a taller card (150 x 190); needs a layout packet and a small drawing routine in the client.</p></div>
+</section>
+
+<section class="board">
+<h2>World markers (any concept)</h2>
+<p class="cap">Today these are plain dust columns. The upgrade is a shaded light shaft with a ground ring and a floating icon, readable from far away. Everything is sent to the owner only.</p>
+<div class="cols">
+<div class="sc"><svg viewBox="0 0 460 270" preserveAspectRatio="xMidYMid slice">
+  <rect width="460" height="270" fill="url(#sky)"/><rect y="170" width="460" height="100" fill="url(#gr)"/><rect y="170" width="460" height="5" fill="#9be06a"/>
+  <g class="beam"><rect x="208" y="0" width="44" height="190" fill="url(#bm)"/><rect x="218" y="0" width="24" height="190" fill="url(#bm)"/></g>
+  <ellipse cx="230" cy="196" rx="40" ry="11" fill="#f6d270" opacity=".35"/><ellipse class="ring" cx="230" cy="196" rx="40" ry="11" fill="none" stroke="#fff2c4" stroke-width="2"/><ellipse cx="230" cy="196" rx="22" ry="6" fill="none" stroke="#f6d270" stroke-width="2"/>
+  <g class="bob"><g transform="translate(230 118)"><circle r="19" fill="#241d2e" stroke="#d9a93a" stroke-width="2"/><g fill="#f6d270"><ellipse cx="0" cy="4" rx="6" ry="5"/><ellipse cx="-7" cy="-5" rx="2.6" ry="3.4"/><ellipse cx="-2.5" cy="-8" rx="2.6" ry="3.4"/><ellipse cx="2.5" cy="-8" rx="2.6" ry="3.4"/><ellipse cx="7" cy="-5" rx="2.6" ry="3.4"/></g></g></g>
+  <rect x="206" y="142" width="48" height="17" rx="4" fill="#241d2e" opacity=".88"/><text x="230" y="154.5" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12" fill="#f6d270">41 m</text>
+</svg><span class="tag">Unread track: gold shaft, ring, paw icon, distance</span></div>
+
+<div class="sc"><svg viewBox="0 0 460 270" preserveAspectRatio="xMidYMid slice">
+  <rect width="460" height="270" fill="url(#sky)"/><rect y="170" width="460" height="100" fill="url(#gr)"/><rect y="170" width="460" height="5" fill="#9be06a"/>
+  <g class="beam"><rect x="204" y="0" width="52" height="190" fill="url(#bmr)"/><rect x="216" y="0" width="28" height="190" fill="url(#bmr)"/></g>
+  <ellipse cx="230" cy="196" rx="44" ry="12" fill="#ff4d66" opacity=".3"/><ellipse class="ring" cx="230" cy="196" rx="44" ry="12" fill="none" stroke="#ffc2cb" stroke-width="2"/>
+  <g transform="translate(230 176)"><ellipse cx="0" cy="2" rx="18" ry="5" fill="#000" opacity=".18"/><path d="M-14 0c-3-10 0-20 8-22l-3-9 9 5 9-5-3 9c8 2 11 12 8 22z" fill="#5a4a6e" stroke="#ff4d66" stroke-width="2.5" stroke-linejoin="round"/></g>
+  <g class="bob"><g transform="translate(230 88)"><rect x="-10" y="-10" width="20" height="20" transform="rotate(45)" fill="#5fb4ff" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-family="Jersey 10" font-size="18" fill="#14101a">R</text></g></g>
+  <rect x="180" y="110" width="100" height="17" rx="4" fill="#241d2e" opacity=".88"/><text x="230" y="122.5" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12" fill="#ffc2cb">Quarry &middot; 63 m</text>
+</svg><span class="tag">The Quarry: red shaft, glowing outline, rarity gem</span></div>
+
+<div class="sc"><svg viewBox="0 0 460 270" preserveAspectRatio="xMidYMid slice">
+  <rect width="460" height="270" fill="url(#sky)"/><rect y="170" width="460" height="100" fill="url(#gr)"/><rect y="170" width="460" height="5" fill="#9be06a"/>
+  <g transform="translate(90 190)"><ellipse rx="22" ry="5" fill="#000" opacity=".15"/><rect x="-14" y="-24" width="28" height="22" rx="8" fill="#f2f0e8"/><rect x="-10" y="-34" width="8" height="12" rx="3" fill="#f2f0e8"/><rect x="2" y="-34" width="8" height="12" rx="3" fill="#f2f0e8"/></g>
+  <g transform="translate(230 196)"><ellipse rx="22" ry="5" fill="#000" opacity=".15"/><rect x="-14" y="-24" width="28" height="22" rx="8" fill="#e9c27a"/><rect x="-10" y="-34" width="8" height="12" rx="3" fill="#e9c27a"/><rect x="2" y="-34" width="8" height="12" rx="3" fill="#e9c27a"/></g>
+  <g transform="translate(370 190)"><ellipse rx="22" ry="5" fill="#000" opacity=".15"/><rect x="-14" y="-24" width="28" height="22" rx="8" fill="#b9d6e8"/><rect x="-10" y="-34" width="8" height="12" rx="3" fill="#b9d6e8"/><rect x="2" y="-34" width="8" height="12" rx="3" fill="#b9d6e8"/></g>
+  <g transform="translate(230 128)"><g class="bob"><path d="M0-14l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#af69ff" stroke="#fff" stroke-width="1.2"/><circle cx="-14" cy="6" r="2" fill="#af69ff"/><circle cx="15" cy="-8" r="1.6" fill="#e6d0ff"/></g></g>
+  <g transform="translate(370 122)"><g class="bob"><path d="M0-14l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#ff3448" stroke="#fff" stroke-width="1.2"/><path d="M-20-2l3 2-3 2M20-6l-3 2 3 2" stroke="#ff3448" fill="none"/><circle cx="-14" cy="8" r="2" fill="#ff3448"/><circle cx="16" cy="-9" r="1.6" fill="#ffc2cb"/></g></g>
+</svg><span class="tag">Sparkle: none, Epic purple, Radiant red (Awakened gold)</span></div>
+
+<div class="sc"><svg viewBox="0 0 460 270" preserveAspectRatio="xMidYMid slice">
+  <rect width="460" height="270" fill="url(#sky)"/><rect y="170" width="460" height="100" fill="url(#gr)"/><rect y="170" width="460" height="5" fill="#9be06a"/>
+  <ellipse class="ring" cx="230" cy="196" rx="60" ry="16" fill="none" stroke="#fff2c4" stroke-width="3"/><ellipse cx="230" cy="196" rx="30" ry="8" fill="#f6d270" opacity=".4"/>
+  <g stroke="#fff2c4" stroke-width="2" stroke-linecap="round" class="beam"><path d="M230 186v-70M214 188l-10-58M246 188l10-58M200 190l-26-44M260 190l26-44"/></g>
+  <g transform="translate(230 70)"><g class="bob"><rect x="-120" y="-16" width="240" height="40" rx="6" fill="#241d2e" stroke="#d9a93a" stroke-width="2"/><text x="-104" y="-2" font-family="Outfit" font-weight="700" font-size="9" fill="#d9a93a" letter-spacing="1.2">TRACK 1 OF 3</text><text x="-104" y="16" font-family="Jersey 10" font-size="19" fill="#f6d270">Its name begins with S</text></g></g>
+</svg><span class="tag">Reading a track: ring pulse, rays, clue banner</span></div>
+</div>
+</section>
+
+<section class="board">
+<p class="note" style="max-width:760px">All of this is a server panel (a JSON layout plus a small view model sent each second), so it ships in the Snobblemon Server and AscensionLib jars with no client change for A and B. C also needs the layout numbers and a small map widget. Markers need no client change in any case.</p>
+</section>
+</body>
+</html>

@@ -161,6 +161,9 @@ Materials live in your wallet, which is saved with the world. Loot that drops as
 | Imprint Shard | Epic | A sliver of prestige, spent to reroll a Pokemon's Imprints. Two per tier of its ceiling; locking one doubles it. | Tradable |
 | Voidglass | Epic | Black glass with a violet fracture. Spent to corrupt a star in a constellation: it warps, inverts, ascends or is destroyed. | Tradable |
 | Star Core | Epic | The ember heart of a fallen star, taken from a celestial boss. The season's material for crafting stars to set in a constellation. | Tradable |
+| Surveyor's Ink | Rare | Rolls every modifier on a Route Charter again. Two hold one modifier where it is. | Tradable |
+| Cartographer's Seal | Epic | Raises a Route Charter by one tier, adding a modifier. | Tradable |
+| Black Ink | Epic | One last gamble on a Route Charter. It may warp, even out, ascend or be destroyed. | Tradable |
 
 Take currency out as items to trade it, then redeem the items with Deposit. A 3% fee, rounded up, is paid on top of a withdrawal. Tower Marks are bound to you and can never be taken out.
 

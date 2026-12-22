@@ -30,7 +30,33 @@ public final class CraftException extends IllegalArgumentException {
         /** Stars: a destroyed star cannot be used, set or corrupted. */
         STAR_DESTROYED,
         /** Stars: no star of this kind exists in the catalog. */
-        UNKNOWN_STAR
+        UNKNOWN_STAR,
+        /** Charters: the Charter was destroyed by a corruption. */
+        CHARTER_DESTROYED,
+        /** Charters: a corrupted Charter takes no more changes. */
+        CHARTER_CORRUPTED,
+        /** Charters: the Charter is already at the top Charter tier. */
+        CHARTER_MAX_TIER,
+        /** Charters: there is no modifier in that position to lock. */
+        CHARTER_UNKNOWN_MODIFIER,
+        /** Charters: no record has this id, so the item is forged. */
+        CHARTER_UNKNOWN,
+        /** Charters: the Charter already opened its run; this item is a copy or left over. */
+        CHARTER_USED,
+        /** Charting Atlas: no star has this id. */
+        ATLAS_STAR,
+        /** Charting Atlas: no route joins the star to a lit one. */
+        ATLAS_UNREACHABLE,
+        /** Charting Atlas: the star asks for a higher Charter tier. */
+        ATLAS_TIER,
+        /** Charting Atlas: the player already has a portal open. */
+        ATLAS_BUSY,
+        /** Charting Atlas: there is no portal of theirs to step through or close. */
+        ATLAS_NO_PORTAL,
+        /** Charters: the Charter changed since it was shown. */
+        CHARTER_CHANGED,
+        /** Every rumor on the Charter is already read. */
+        CHARTER_SURVEYED
     }
 
     private final Reason reason;

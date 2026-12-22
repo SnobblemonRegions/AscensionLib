@@ -14,5 +14,26 @@ public enum Kind {
     /** Imprints (docs/IMPRINTS-DESIGN.md): the free Imprint a prestige grants, and a paid reroll of a Pokemon's Imprints. */
     GRANT_IMPRINT, REROLL_IMPRINTS,
     /** Stars (Season Design Bible): set a crafted star in a socket, pry one out (it is destroyed), corrupt one with a Voidglass. */
-    PLACE_STAR, PRY_STAR, CORRUPT_STAR, MINT_STAR, CRAFT_STAR
+    PLACE_STAR, PRY_STAR, CORRUPT_STAR, MINT_STAR, CRAFT_STAR,
+    /** Route Charters (docs/CHARTERS-DESIGN.md): a new Charter, the three paid changes, and opening its run. */
+    MINT_CHARTER, REROLL_CHARTER, UPGRADE_CHARTER, CORRUPT_CHARTER, USE_CHARTER,
+    /**
+     * Charting Atlas: a portal opened (the Charter is used), stepped through (the star is lit, or for a hunt not yet: ENTER_ATLAS), a hunt finished
+     * (the star is lit: CHART_STAR), or the portal closed unused (the Charter comes back).
+     */
+    OPEN_ATLAS, CHART_STAR, ENTER_ATLAS, RETURN_CHARTER,
+    /** One more of a Charter's rumors read, for Surveyor's Ink. */
+    SURVEY_CHARTER,
+    /** The boss of a Charter run was beaten (a new Charter, and now and then a Cosmic Candy), and a Cosmic Candy eaten. */
+    BOSS_SPOILS, EAT_CANDY,
+    /** A wild Pokemon beaten in a Charter's run dropped an Imprint Shard. One that drops nothing is not recorded. */
+    WILD_SHARD,
+    /** The Route Charter a player's first celestial boss leaves them, once ever. */
+    FIRST_CHARTER,
+    /** The Charter a finished map pays, of the map's own tier. */
+    MAP_CHARTER,
+    /** The Route Charter a celestial boss drops now and then. One that drops none is not recorded. */
+    CELESTIAL_CHARTER,
+    /** Charter materials: what a celestial boss drops, and a prestige's reward box. */
+    CELESTIAL_MATERIALS, PRESTIGE_BOX
 }

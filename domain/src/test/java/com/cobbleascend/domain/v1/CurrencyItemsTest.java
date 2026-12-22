@@ -19,7 +19,9 @@ class CurrencyItemsTest {
             "minecraft:breeze_rod",
             // Star Core: only a crafting ingredient (arrows, flint and steel); no right-click use, not fuel, not a brewing ingredient.
             "minecraft:flint",
-            "minecraft:quartz");
+            "minecraft:quartz",
+            // Charter materials: pottery sherds only go into a decorated pot; no right-click use, not fuel, not a brewing ingredient.
+            "minecraft:angler_pottery_sherd", "minecraft:explorer_pottery_sherd", "minecraft:skull_pottery_sherd", "minecraft:heart_pottery_sherd");
 
     @Test void everyItemHasARarityThatExistsAndTheTiersAreOrderedByValue() {
         for (var spec : CurrencyItems.all().values()) {

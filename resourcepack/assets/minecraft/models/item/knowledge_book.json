@@ -36,6 +36,12 @@
     },
     {
       "predicate": {
+        "custom_model_data": 8151
+      },
+      "model": "ascensionlib:item/charting_atlas"
+    },
+    {
+      "predicate": {
         "custom_model_data": 8211
       },
       "model": "ascensionlib:item/research_bench_idle"
