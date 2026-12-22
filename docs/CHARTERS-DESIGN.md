@@ -11,10 +11,28 @@ value are protected.
 - Materials: Surveyor's Ink, Cartographer's Seal and Black Ink. They are voucher items only: spent on a Charter, never deposited.
 - Operator commands: `/ascend admin charter give <type> <tier>`, then `reroll [lock <n>]`, `upgrade` or `corrupt` on the Charter in hand.
   Materials come from `/ascend admin grant <player> <material> <amount>`, then `/ascend admin wallet withdraw <material> <amount>`.
-- The materials have no loot table and no row on the wallet page: whatever drops them later must hand out voucher items.
+- The materials have no loot table and no row on the wallet page. Two things drop them (`domain/v1/CharterDrops`, paid by `charter/CharterMaterials`),
+  always as voucher items, so inks from different drops do not stack together:
 
-The Charting Atlas and the expeditions of all eighteen types are described below. Not built: what drops
-the Charter materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
+  | From | Surveyor's Ink | Cartographer's Seal | Black Ink |
+  |---|---|---|---|
+  | Celestial boss, small | 1 | 10% | 5% |
+  | Celestial boss, medium | 2 | 25% | 15% |
+  | Celestial boss, large | 4 | 1 | 50% |
+  | Prestige reward box | 3 | 1 | 25% |
+
+  Every player a celestial boss pays rolls their own. A prestige from the Constellation page opens its box on the spot; a player is paid at most three
+  a week (UTC, from Monday). An admin's `/snobbleprestige prestige` pays none.
+
+  - **Threat model: the materials**
+    - A payout repeated, or repeated until it drops more → one store operation for each boss and player, and the roll is settled by the store's secret.
+    - One rank of a Pokemon prestiged twice (a rollback, a trade back) → the box is keyed on the Pokemon and the rank, whoever holds it.
+    - Prestiging only for the boxes → three a week. A crash or a repeat uses none up.
+    - Boxes past the limit by passing Pokemon to a friend → the friend spends one of their own three, and the Pokemon had to climb to 100 again.
+    - Offline, a full inventory or a crash → the rows are in the store first and are handed over when there is room.
+
+The Charting Atlas and the expeditions of all eighteen types are described below. Not built: a way for players to reroll,
+upgrade or corrupt a Charter (only the operator commands above do; players can spend ink on reading rumors), and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
 
 ## Tooltips
 

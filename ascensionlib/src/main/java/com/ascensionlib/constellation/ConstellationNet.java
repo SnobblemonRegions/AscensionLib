@@ -169,6 +169,11 @@ public final class ConstellationNet {
         return out;
     }
 
+    /** For the test command: the page's Prestige button, pressed for this Pokemon. */
+    public static void pressPrestige(ServerPlayer player, Pokemon pokemon) {
+        change(player, "prestige", UUID.randomUUID().toString(), pokemon.getUuid().toString(), "", "");
+    }
+
     /** The changes the page can ask for. Each is one store transaction, bounded in rate, and re-checked here whatever the page says. */
     private static void change(ServerPlayer player, String kind, String operationId, String pokemonId, String socketId, String itemId) {
         // Every distinct operation id is a store transaction (an fsync): bound how fast one player can submit them.
@@ -218,6 +223,7 @@ public final class ConstellationNet {
                     LOG.info("Player {} prestiged Pokemon {} from the Constellation page (operation {})", player.getUUID(), pokemon.getUuid(), operation);
                     done = new ConstellationPayloads.Done(operationId, true, "", kind, "", pokemon.getDisplayName(false).getString(),
                             String.valueOf(answer.get("rank")));
+                    com.ascensionlib.charter.CharterMaterials.payPrestigeBox(player, pokemon.getUuid(), PrestigeRank.of(pokemon));
                 }
                 default -> {
                     StarSocket socket = StarSocket.parse(socketId);

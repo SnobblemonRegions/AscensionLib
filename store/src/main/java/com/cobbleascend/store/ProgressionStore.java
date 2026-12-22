@@ -540,6 +540,13 @@ public final class ProgressionStore implements AutoCloseable {
                         type TEXT NOT NULL,
                         habitat TEXT NOT NULL,
                         PRIMARY KEY(player_id, seat)) STRICT""");
+            // reward boxes a player's prestiges were paid, by UTC week
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS prestige_boxes(
+                        player_id TEXT NOT NULL,
+                        week INTEGER NOT NULL,
+                        used INTEGER NOT NULL CHECK(used > 0),
+                        PRIMARY KEY(player_id, week)) STRICT""");
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS atlas_stakes(
                         pokemon_id TEXT PRIMARY KEY,
@@ -1588,6 +1595,56 @@ public final class ProgressionStore implements AutoCloseable {
             insertCharter(id, charter, operationId);
             insertWaiting(id, playerId, "celestial");
             return new Fresh(Kind.CELESTIAL_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), type + " 1");
+        }));
+    }
+
+    /**
+     * The Charter materials a celestial boss drops for one player ({@link com.cobbleascend.domain.v1.CharterDrops#celestial}), waiting among the
+     * vouchers to be handed over. The caller passes one operation ID for each boss and player, which settles the roll with the store's secret.
+     */
+    public synchronized Outcome payCelestialMaterials(UUID operationId, UUID playerId, com.cobbleascend.domain.v1.MeteorRewards.Size size) {
+        Objects.requireNonNull(playerId);
+        var drops = com.cobbleascend.domain.v1.CharterDrops.celestial(size, charterRandom(operationId, operationId));
+        return run(operationId, "CELESTIAL_MATERIALS|" + playerId + "|" + size.id(), () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            for (var drop : drops.entrySet()) insertVoucher(rewardBatchId(operationId, drop.getKey()), playerId, drop.getKey(), drop.getValue());
+            return new Fresh(Kind.CELESTIAL_MATERIALS, playerId, null, null, null, drops, 0).moved(Map.of(), drops, size.id());
+        });
+    }
+
+    /** How many prestige reward boxes this player has been paid this UTC week. */
+    public synchronized int prestigeBoxesThisWeek(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT used FROM prestige_boxes WHERE player_id = ? AND week = ?")) {
+                statement.setString(1, playerId.toString());
+                statement.setLong(2, com.cobbleascend.domain.v1.FieldResearch.utcWeek(options.clock().millis()));
+                try (var rows = statement.executeQuery()) { return rows.next() ? rows.getInt(1) : 0; }
+            }
+        });
+    }
+
+    /**
+     * The reward box of one prestige ({@link com.cobbleascend.domain.v1.CharterDrops#prestigeBox}): empty when the player has had this week's, else
+     * its materials wait among the vouchers. The operation ID is made from the Pokemon and the rank it reached, so each rank of a Pokemon pays one
+     * box, whoever holds it. Server code only, once the prestige has happened.
+     */
+    public synchronized Optional<Outcome> payPrestigeBox(UUID playerId, UUID pokemonId, int rank) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(pokemonId);
+        var operationId = UUID.nameUUIDFromBytes(("prestige-box|" + pokemonId + "|" + rank).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (prestigeBoxesThisWeek(playerId) >= com.cobbleascend.domain.v1.CharterDrops.BOXES_PER_WEEK) return Optional.empty();
+        var drops = com.cobbleascend.domain.v1.CharterDrops.prestigeBox(charterRandom(operationId, operationId));
+        return Optional.of(run(operationId, "PRESTIGE_BOX|" + pokemonId + "|" + rank, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            try (var count = db.prepareStatement("""
+                    INSERT INTO prestige_boxes(player_id, week, used) VALUES(?, ?, 1)
+                    ON CONFLICT(player_id, week) DO UPDATE SET used = used + 1""")) {
+                count.setString(1, playerId.toString());
+                count.setLong(2, com.cobbleascend.domain.v1.FieldResearch.utcWeek(options.clock().millis()));
+                count.executeUpdate();
+            }
+            for (var drop : drops.entrySet()) insertVoucher(rewardBatchId(operationId, drop.getKey()), playerId, drop.getKey(), drop.getValue());
+            return new Fresh(Kind.PRESTIGE_BOX, playerId, pokemonId, null, null, drops, 0).moved(Map.of(), drops, "rank " + rank);
         }));
     }
 

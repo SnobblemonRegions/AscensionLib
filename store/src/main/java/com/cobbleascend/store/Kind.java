@@ -33,5 +33,7 @@ public enum Kind {
     /** The Charter a finished map pays, of the map's own tier. */
     MAP_CHARTER,
     /** The Route Charter a celestial boss drops now and then. One that drops none is not recorded. */
-    CELESTIAL_CHARTER
+    CELESTIAL_CHARTER,
+    /** Charter materials: what a celestial boss drops, and a prestige's reward box. */
+    CELESTIAL_MATERIALS, PRESTIGE_BOX
 }

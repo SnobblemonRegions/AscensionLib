@@ -401,6 +401,87 @@ class CharterStoreTest {
         assertEquals(1, store.atlasReturning(PLAYER).size());
     }
 
+    // ---- the inks and the seal: celestial bosses and prestige boxes ----------------------------------------------------------------------------------
+
+    private static Map<MaterialId, Long> waiting(ProgressionStore store, UUID player) {
+        var held = new EnumMap<MaterialId, Long>(MaterialId.class);
+        for (var voucher : store.undeliveredVouchers(player)) held.merge(voucher.material(), voucher.outstanding(), Long::sum);
+        return held;
+    }
+
+    @Test void aCelestialBossPaysItsMaterialsOnceAsItemsWaitingToBeHandedOver() {
+        var store = open(Faults.NONE);
+        for (var size : MeteorRewards.Size.values()) {
+            var player = UUID.randomUUID();
+            var op = run("materials|" + size);
+            var paid = store.payCelestialMaterials(op, player, size);
+            assertEquals(Kind.CELESTIAL_MATERIALS, paid.kind());
+            assertTrue(store.payCelestialMaterials(op, player, size).replayed());
+            assertEquals(paid.cost(), waiting(store, player), "each once, as items");
+            for (var material : CharterRules.MATERIALS) assertEquals(0, store.wallet(player).balance(material), "and none in the wallet");
+        }
+    }
+
+    @Test void inkFromACelestialBossPaysForAReroll() {
+        var store = open(Faults.NONE);
+        var id = mint(store, "water", 1);
+        var op = run("materials|spend");
+        store.payCelestialMaterials(op, PLAYER, MeteorRewards.Size.SMALL);
+        var ink = ProgressionStore.rewardBatchId(op, MaterialId.SURVEYORS_INK);
+        assertEquals(Kind.REROLL_CHARTER, store.rerollCharter(UUID.randomUUID(), PLAYER, id, 1, null, Map.of(ink, 1L)).kind());
+        assertEquals(0, outstanding(store, ink));
+    }
+
+    @Test void aPlayerIsPaidThreePrestigeBoxesAWeekAndThenAgainFromMonday() {
+        var now = new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.parse("2026-12-25T12:00:00Z"));      // a Friday
+        var clock = new java.time.Clock() {
+            @Override public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+            @Override public java.time.Clock withZone(java.time.ZoneId zone) { return this; }
+            @Override public java.time.Instant instant() { return now.get(); }
+        };
+        var store = ProgressionStore.open(dir.resolve("world").resolve("progression.db"), rules, AUTH,
+                ProgressionStore.Options.defaults().withRandom(new Random(1)).withClock(clock));
+        opened.add(store);
+        for (int box = 1; box <= 3; box++) {
+            assertEquals(Kind.PRESTIGE_BOX, store.payPrestigeBox(PLAYER, UUID.randomUUID(), 1).orElseThrow().kind());
+            assertEquals(box, store.prestigeBoxesThisWeek(PLAYER));
+        }
+        now.set(java.time.Instant.parse("2026-12-27T23:59:00Z"));
+        assertTrue(store.payPrestigeBox(PLAYER, UUID.randomUUID(), 1).isEmpty(), "a fourth this week");
+        assertEquals(9, waiting(store, PLAYER).get(MaterialId.SURVEYORS_INK));
+        assertEquals(3, waiting(store, PLAYER).get(MaterialId.CARTOGRAPHERS_SEAL));
+        assertTrue(store.payPrestigeBox(UUID.randomUUID(), UUID.randomUUID(), 1).isPresent(), "someone else's are their own");
+        now.set(java.time.Instant.parse("2026-12-28T00:00:00Z"));
+        assertTrue(store.payPrestigeBox(PLAYER, UUID.randomUUID(), 1).isPresent());
+    }
+
+    @Test void oneRankOfAPokemonPaysOneBoxWhoeverHoldsIt() {
+        var store = open(Faults.NONE);
+        var pokemon = UUID.randomUUID();
+        assertFalse(store.payPrestigeBox(PLAYER, pokemon, 1).orElseThrow().replayed());
+        assertTrue(store.payPrestigeBox(PLAYER, pokemon, 1).orElseThrow().replayed());
+        var friend = UUID.randomUUID();
+        assertTrue(store.payPrestigeBox(friend, pokemon, 1).orElseThrow().replayed());
+        assertTrue(waiting(store, friend).isEmpty());
+        assertEquals(0, store.prestigeBoxesThisWeek(friend));
+        assertEquals(1, store.prestigeBoxesThisWeek(PLAYER), "a repeat uses up no box");
+        assertFalse(store.payPrestigeBox(PLAYER, pokemon, 2).orElseThrow().replayed(), "the next rank pays its own");
+    }
+
+    @Test void aCrashWhileMaterialsArePaidLeavesNothingAndTheRetryPaysThem() {
+        var crashing = open(point -> { if (point == Faults.Point.AFTER_VALIDATION) throw new IllegalStateException("crash"); });
+        var pokemon = UUID.randomUUID();
+        var op = run("materials|crash");
+        assertThrows(RuntimeException.class, () -> crashing.payCelestialMaterials(op, PLAYER, MeteorRewards.Size.LARGE));
+        assertThrows(RuntimeException.class, () -> crashing.payPrestigeBox(PLAYER, pokemon, 1));
+        crashing.close();
+        var store = open(Faults.NONE);
+        assertTrue(waiting(store, PLAYER).isEmpty());
+        assertEquals(0, store.prestigeBoxesThisWeek(PLAYER));
+        assertFalse(store.payCelestialMaterials(op, PLAYER, MeteorRewards.Size.LARGE).replayed());
+        assertFalse(store.payPrestigeBox(PLAYER, pokemon, 1).orElseThrow().replayed());
+    }
+
     // ---- the wilds: an Imprint Shard now and then ---------------------------------------------------------------------------------------------------
 
     private static UUID dropping(ProgressionStore store) {

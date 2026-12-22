@@ -131,10 +131,15 @@ public final class ExpeditionTestCommand {
                             AscensionApi.store().ifPresent(store -> AtlasPortals.payBoss(ctx.getSource().getServer(), store, UUID.randomUUID(), who.getUUID(), get(ctx, "tier")));
                             return say(ctx.getSource(), "Paid a boss's drops");
                         })))
-                        .then(Commands.literal("meteor").executes(ctx -> {                // as CobbleRaids pays a beaten celestial boss
-                            var who = EntityArgument.getPlayer(ctx, "player").getUUID();
-                            return say(ctx.getSource(), "Paid: " + com.ascensionlib.AscensionRewards.settleMeteor("meteor:test-" + UUID.randomUUID(), "small", java.util.Map.of(who, 1.0)));
-                        }))
+                        .then(Commands.literal("prestige").then(number("slot", 1).executes(ctx -> {       // the Constellation page's button
+                            var who = EntityArgument.getPlayer(ctx, "player");
+                            var pokemon = com.cobblemon.mod.common.Cobblemon.INSTANCE.getStorage().getParty(who).get(get(ctx, "slot") - 1);
+                            if (pokemon == null) return say(ctx.getSource(), "Nothing in that slot");
+                            com.ascensionlib.constellation.ConstellationNet.pressPrestige(who, pokemon);
+                            return say(ctx.getSource(), pokemon.getSpecies().getName() + " is level " + pokemon.getLevel() + ", rank " + com.ascensionlib.PrestigeRank.of(pokemon));
+                        })))
+                        .then(Commands.literal("meteor").executes(ctx -> meteor(ctx, "small"))                // as CobbleRaids pays a beaten celestial boss
+                                .then(word("size").executes(ctx -> meteor(ctx, StringArgumentType.getString(ctx, "size")))))
                         .then(Commands.literal("shard").then(number("wilds", 1).executes(ctx -> {
                             var who = EntityArgument.getPlayer(ctx, "player");
                             int fell = 0;
@@ -292,6 +297,11 @@ public final class ExpeditionTestCommand {
         var result = BattleBuilder.INSTANCE.pve(player, wild);
         return say(source, "Fight with " + wild.getPokemon().getSpecies().getName() + " L" + wild.getPokemon().getLevel() + ": "
                 + result.getClass().getSimpleName());
+    }
+
+    private static int meteor(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx, String size) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var who = EntityArgument.getPlayer(ctx, "player").getUUID();
+        return say(ctx.getSource(), "Paid: " + com.ascensionlib.AscensionRewards.settleMeteor("meteor:test-" + UUID.randomUUID(), size, java.util.Map.of(who, 1.0)));
     }
 
     private static int move(CommandSourceStack source, ServerPlayer player) {
