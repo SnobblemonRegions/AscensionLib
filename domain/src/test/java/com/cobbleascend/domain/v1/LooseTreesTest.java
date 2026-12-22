@@ -60,6 +60,30 @@ class LooseTreesTest {
     }
 
     @Test
+    void aTreeOnThePathIsFelledWholeAndItsNeighbourStays() {
+        for (int y = 2; y < 6; y++) {
+            for (int x = 4; x <= 5; x++) {
+                for (int z = 4; z <= 5; z++) put(Part.TRUNK, x, y, z);          // two wide: only half of it is on the path
+            }
+            put(Part.TRUNK, 9, y, 9);
+        }
+        put(Part.CROWN, 4, 6, 4);
+        put(Part.CROWN, 9, 6, 9);
+        var found = LooseTrees.find(12, 12, 12, (x, y, z) -> world.getOrDefault(new Cell(x, y, z), y <= 1 ? Part.GROUND : Part.NOTHING), (x, y, z) -> x == 4);
+        assertEquals(17, found.size(), "sixteen trunk blocks and the crown");
+        assertTrue(found.stream().allMatch(cell -> cell.x() < 6), "the neighbour was touched");
+        assertEquals(found.size(), found.stream().distinct().count(), "a block came back twice");
+    }
+
+    @Test
+    void onlyATrunkOnThePathFellsATree() {
+        for (int y = 2; y < 6; y++) put(Part.TRUNK, 5, y, 5);
+        for (int x = 2; x <= 6; x++) put(Part.CROWN, x, 6, 5);
+        assertEquals(List.of(), LooseTrees.find(12, 12, 12, (x, y, z) -> world.getOrDefault(new Cell(x, y, z), y <= 1 ? Part.GROUND : Part.NOTHING), (x, y, z) -> x == 2),
+                "leaves over the path are no obstacle");
+    }
+
+    @Test
     void anEmptyBoxHasNothing() {
         assertTrue(find().isEmpty());
         assertTrue(LooseTrees.find(1, 1, 1, (x, y, z) -> Part.CROWN).isEmpty(), "a one-block box is all edge");

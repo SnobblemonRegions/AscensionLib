@@ -145,7 +145,8 @@ def court(p):
             if x in (0, E) and z in (0, E): h = 5 if (x, z) != (E, 0) else 2
             for y in range(1, h + 1):
                 p.set(x, D + y, z, (STONE if y == 1 else CHISELED if y == h else BASALT) if post else TUFF if y == 1 else "minecraft:mossy_cobblestone" if p.chance(0.12) else masonry(p))
-            if not post and p.chance(0.45): p.set(x, D + h + 1, z, slab_state("cobbled_deepslate" if p.chance(0.5) else "deepslate_tile"))
+            if i % 12 == 6: p.set(x, D + h + 1, z, lantern(False))           # a lamp on every other post
+            elif not post and p.chance(0.45): p.set(x, D + h + 1, z, slab_state("cobbled_deepslate" if p.chance(0.5) else "deepslate_tile"))
     for sx in (-1, 1):                                              # the gate: two piers, a copper beam that has lost its middle
         for x in (C + 3 * sx, C + 4 * sx):
             for y in range(1, 8): p.set(x, D + y, 23, STONE if y == 1 else OLD_COPPER if y == 7 else CHISELED if y == 5 else masonry(p) if x == C + 4 * sx else BASALT)

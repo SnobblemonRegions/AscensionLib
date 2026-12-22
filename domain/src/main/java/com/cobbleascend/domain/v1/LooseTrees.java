@@ -24,6 +24,12 @@ public final class LooseTrees {
         Part at(int x, int y, int z);
     }
 
+    /** The part of the box that has to be free of trees. */
+    @FunctionalInterface
+    public interface Path {
+        boolean covers(int x, int y, int z);
+    }
+
     public record Cell(int x, int y, int z) {}
 
     private LooseTrees() {}
@@ -34,6 +40,14 @@ public final class LooseTrees {
      * of the box or its bottom, because then the rest of the tree lies outside and nothing can be said about it.
      */
     public static List<Cell> find(int sizeX, int sizeY, int sizeZ, Blocks blocks) {
+        return find(sizeX, sizeY, sizeZ, blocks, (x, y, z) -> false);
+    }
+
+    /**
+     * As {@link #find(int, int, int, Blocks)}, but first fells every tree with a trunk block on {@code path}: all the trunk that hangs together with it
+     * comes back too, and then whatever of its crown is left without a footing. A crown that has grown into a standing neighbour's stays.
+     */
+    public static List<Cell> find(int sizeX, int sizeY, int sizeZ, Blocks blocks, Path path) {
         var parts = new Part[sizeX * sizeY * sizeZ];
         for (int x = 0; x < sizeX; x++) {
             for (int y = 0; y < sizeY; y++) {
@@ -42,6 +56,7 @@ public final class LooseTrees {
         }
         var seen = new BitSet(parts.length);
         var loose = new ArrayList<Cell>();
+        fell(sizeX, sizeY, sizeZ, parts, path, loose);
         for (int start = 0; start < parts.length; start++) {
             if (seen.get(start) || !isTree(parts[start])) continue;
             var group = new ArrayList<Cell>();
@@ -69,6 +84,26 @@ public final class LooseTrees {
             if (!stays) loose.addAll(group);
         }
         return loose;
+    }
+
+    /** Takes the trunks on the path out of {@code parts} and adds them to {@code felled}. */
+    private static void fell(int sizeX, int sizeY, int sizeZ, Part[] parts, Path path, List<Cell> felled) {
+        var todo = new ArrayDeque<Integer>();
+        for (int index = 0; index < parts.length; index++) {
+            if (parts[index] == Part.TRUNK && path.covers(index / sizeZ / sizeY, index / sizeZ % sizeY, index % sizeZ)) todo.add(index);
+        }
+        while (!todo.isEmpty()) {
+            int index = todo.poll();
+            if (parts[index] != Part.TRUNK) continue;
+            parts[index] = Part.NOTHING;
+            int z = index % sizeZ, y = index / sizeZ % sizeY, x = index / sizeZ / sizeY;
+            felled.add(new Cell(x, y, z));
+            for (int nx = Math.max(0, x - 1); nx <= Math.min(sizeX - 1, x + 1); nx++) {
+                for (int ny = Math.max(0, y - 1); ny <= Math.min(sizeY - 1, y + 1); ny++) {
+                    for (int nz = Math.max(0, z - 1); nz <= Math.min(sizeZ - 1, z + 1); nz++) todo.add((nx * sizeY + ny) * sizeZ + nz);
+                }
+            }
+        }
     }
 
     private static boolean isTree(Part part) { return part == Part.TRUNK || part == Part.CROWN; }
