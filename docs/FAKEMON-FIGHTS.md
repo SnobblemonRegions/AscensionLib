@@ -24,4 +24,4 @@ changes its form (`battle/BossFights.java`). Only a wild Pokémon the server mar
 Simulated level 100 teams that ignore every rule win in 11 to 15 turns, losing 2 to 5 Pokémon.
 By hand: `/ascendtestboss <player> set <boss>`, then `fight` (needs `-Dascensionlib.testResearch=true`).
 
-Not done: placing the islands from a real Charter.
+A Calling is the same fight with no last stand. Getting there and what it pays: `LEGENDS-TRACK.md`.
