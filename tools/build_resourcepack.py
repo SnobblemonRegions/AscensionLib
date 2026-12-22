@@ -58,6 +58,7 @@ ATLAS_PART_FIRST_MODEL = 8301
 ATLAS_PARTS = ['atlas_isle', 'atlas_glow', 'atlas_water', 'atlas_lid', 'atlas_globe', 'atlas_orbit', 'atlas_stars', 'atlas_beam', 'atlas_gate',
                'atlas_gate_glow', 'atlas_gate_shards', 'atlas_gate_vortex', 'atlas_gate_window',
                'atlas_isle_side', 'atlas_lid_side', 'atlas_gate_side']
+CROWN_FIRST_MODEL = 8321                     # keep in step with ItemModelOverrides.CROWN_FIRST_MODEL: the star burning, then out
 DOME_BASE = 'ender_eye'      # keep in step with ItemModelOverrides.DOME_BASE
 DOME_FIRST_MODEL = 8201      # and ItemModelOverrides.DOME_FIRST_MODEL; variants 0 to 2 swirl, the last is the crossing flash
 
@@ -124,8 +125,8 @@ def main():
         }
         table = {'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
             {'type': 'minecraft:item', 'name': spec['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}
-        # Charter materials have none: a loose item is absorbed into the wallet, and these are only ever voucher items
-        if material not in ('surveyors_ink', 'cartographers_seal', 'black_ink'):
+        # Charter materials and the candy have none: a loose item is absorbed into the wallet, and these are only ever voucher items
+        if material not in ('surveyors_ink', 'cartographers_seal', 'black_ink', 'cosmic_candy'):
             write(LOOT / f'{material}.json', json.dumps(table, indent=2) + '\n')
     # the tools: the AscensionDex and the Research Journal. Not currencies, so no icon list entry, but the same pack; each has a loot table
     # an operator can give (DexItem, ResearchJournal: the tag key is the item's identity, never rename it)
@@ -231,6 +232,12 @@ def main():
     for number, name in enumerate(ATLAS_PARTS, ATLAS_PART_FIRST_MODEL):
         write(PACK / f'assets/{NS}/models/item/{name}.json', (BLOCKBENCH / f'{name}.json').read_bytes())
         overrides.setdefault(ATLAS_PART_BASE, []).append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
+    # the stars of a Starcrowned boss (atlas/ExpeditionCrown): flat pictures, which the game gives the thickness of a texel
+    for number, name in enumerate(('crown_star', 'crown_star_out'), CROWN_FIRST_MODEL):
+        write(PACK / f'assets/{NS}/textures/item/{name}.png', pixel_art.png_bytes(pixel_art.crown_star(name == 'crown_star').rows()))
+        write(PACK / f'assets/{NS}/models/item/{name}.json',
+              json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{name}'}}, indent=2) + '\n')
+        overrides[ATLAS_PART_BASE].append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
     for name, grid in bossbar_art.sprites().items():
         write(PACK / 'assets/minecraft/textures/gui/sprites/boss_bar' / name, pixel_art.png_bytes(grid))
     # the mod's own icon (shown by mod menus and launchers): the Ascension Sigil at 128x128 on the dark tablet colour

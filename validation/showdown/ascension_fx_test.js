@@ -1965,13 +1965,95 @@ test('S9. a hostile star payload never stops a battle', async () => {
   assert.strictEqual(parsed.byUuid.get(U1).filter(e => e.i.startsWith('star_')).length, 4, 'stars go first, so the limit never cuts them');
 });
 
+// ================================ the boss of a Charter run ==========================================================
+
+const BOSS = (...effects) => ({v: 1, mons: {[U2]: effects}});
+const HIDE = {id: 'boss_hide', pct: 12}, STARS = n => ({id: 'crown', pct: n});
+const BOSS_MON = (hp = '', moves = ['splash'], ability = 'immunity') => pack('Snorlax', U2, ability, moves, 100, hp);
+const HITTER = (moves, level = 100, species = 'Machamp') => pack(species, U1, 'noguard', moves, level);
+const third = (b, n) => Math.floor(mon(b, 1).maxhp * n / 3);
+
+test('B1. crown: no blow, however hard, takes it past the star it is on', async () => {
+  for (const move of ['closecombat', 'fissure', 'superfang']) {
+    const b = await battle({teams: [HITTER([move]), BOSS_MON()], moves: ['move 1', 'move 1'], turns: 6, fx: BOSS(STARS(3))});
+    assert.strictEqual(mon(b, 1).hp, third(b, 2), move + ' stops at two thirds');
+    assert.ok(!b.battle.ended, 'and the battle is still on: the server ends it');
+  }
+});
+
+test('B2. crown: the line that names the type it learns, in the words the server reads', async () => {
+  const b = await battle({teams: [HITTER(['closecombat']), BOSS_MON()], moves: ['move 1', 'move 1'], turns: 3, fx: BOSS(STARS(3))});
+  const said = b.lines.filter(l => /crown loses a star/.test(l));
+  assert.deepStrictEqual([...new Set(said)], ["|-message|Snorlax's crown loses a star! It guards against Fighting moves from now on."]);
+  assert.strictEqual(b.battle.log.filter(l => /crown loses a star/.test(l)).length, 1, 'said once');
+});
+
+test('B3. crown: later stars have lower floors, and the last has none', async () => {
+  const max = mon(await battle({teams: [HITTER(['splash']), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(STARS(3))}), 1).maxhp;
+  const second = await battle({teams: [HITTER(['closecombat']), BOSS_MON(Math.floor(max * 2 / 3))], moves: ['move 1', 'move 1'], turns: 4, fx: BOSS(STARS(2))});
+  assert.strictEqual(mon(second, 1).hp, third(second, 1));
+  const last = await battle({teams: [HITTER(['closecombat']), BOSS_MON(Math.floor(max / 3))], moves: ['move 1', 'move 1'], turns: 4, fx: BOSS(STARS(1))});
+  assert.ok(last.battle.ended, 'the last star can be beaten');
+  assert.strictEqual(last.battle.winner, 'A');
+});
+
+test('B4. crown: poison, Perish Song and Destiny Bond cannot get round it', async () => {
+  const toxic = await battle({teams: [HITTER(['toxic', 'splash']), BOSS_MON('', ['splash'], 'thickfat')], moves: t => [t === 0 ? 'move 1' : 'move 2', 'move 1'], turns: 14, fx: BOSS(STARS(3))});
+  assert.strictEqual(mon(toxic, 1).hp, third(toxic, 2), 'poison stops there too');
+  assert.ok(toxic.lines.some(l => /Snorlax's crown loses a star!$/.test(l)), 'and puts the star out, teaching it nothing');
+  const song = await battle({teams: [HITTER(['perishsong', 'splash'], 100, 'Lapras') + ']' + pack('Pikachu', '33333333-3333-3333-3333-333333333333', 'static', ['splash'], 50), BOSS_MON()],
+    moves: t => [t === 0 ? 'move 1' : t === 3 ? 'switch 2' : 'move 2', 'move 1'], turns: 5, fx: BOSS(STARS(1))});
+  assert.ok(mon(song, 1).hp === mon(song, 1).maxhp || mon(song, 1).hp > 0, 'Perish Song does not knock it out');
+  assert.ok(!song.battle.ended && logHas(song, /stands its ground/));
+});
+
+test('B5. hide: one move takes at most its share, multi-hits together, and much less than it would', async () => {
+  const plain = await battle({teams: [HITTER(['doublekick'], 50), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(STARS(3))});
+  const tough = await battle({teams: [HITTER(['doublekick'], 50), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(HIDE, STARS(3))});
+  assert.ok(Math.abs(lost(tough, 1) / lost(plain, 1) - 0.35) < 0.04, 'ratio ' + lost(tough, 1) / lost(plain, 1));
+  for (const move of ['fissure', 'closecombat', 'bulletseed']) {
+    const b = await battle({teams: [HITTER([move]), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(HIDE, STARS(3))});
+    assert.ok(lost(b, 1) <= Math.floor(mon(b, 1).maxhp * 0.12), move + ' took ' + lost(b, 1) + ' of ' + mon(b, 1).maxhp);
+  }
+});
+
+test('B6. guard: half from the types it has learned, all of the rest', async () => {
+  const hit = async (move, ...more) => lost(await battle({teams: [HITTER([move], 50), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(STARS(3), ...more)}), 1);
+  const guard = {id: 'crown_guard', pct: 1, type: 'fighting'};
+  assert.ok(Math.abs(await hit('brickbreak', guard) / await hit('brickbreak') - 0.5) < 0.03);
+  assert.strictEqual(await hit('rockslide', guard), await hit('rockslide'));
+  assert.ok(logHas(await battle({teams: [HITTER(['splash']), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(STARS(2), guard)}), /guards against Fighting moves/), 'and says so as it starts');
+});
+
+test('B7. winded lowers its defences, the last star raises its power, and neither happens otherwise', async () => {
+  const start = async (...effects) => mon(await battle({teams: [HITTER(['splash']), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(...effects)}), 1).boosts;
+  const winded = await start(STARS(2), {id: 'crown_winded', pct: 1}), last = await start(STARS(1)), plain = await start(STARS(2));
+  assert.deepStrictEqual([winded.def, winded.spd, winded.atk], [-1, -1, 0]);
+  assert.deepStrictEqual([last.atk, last.spa, last.spe, last.def], [1, 1, 1, 0]);
+  assert.ok(Object.values(plain).every(v => v === 0));
+});
+
+test('B8. crown: it cannot heal back over a star that is out', async () => {
+  const max = 100 * 5;
+  const b = await battle({teams: [HITTER(['splash']), BOSS_MON(200, ['slackoff'])], moves: ['move 1', 'move 1'], turns: 3, fx: BOSS(STARS(2))});
+  assert.strictEqual(mon(b, 1).hp, third(b, 2), 'healed to its star and no further (max ' + max + ')');
+});
+
+test('B9. a boss effect on nobody, or malformed, leaves a battle as it was', async () => {
+  const b = await battle({teams: TEAMS(), moves: ['move 3', 'move 1'], fx: {v: 1, mons: {'99999999-9999-9999-9999-999999999999': [STARS(3), HIDE]}}});
+  assert.strictEqual(lost(b, 1), lost(baseline, 1));
+  const bad = await battle({teams: TEAMS(), moves: ['move 3', 'move 1'], fx: {v: 1, mons: {[U2]: [{id: 'crown', pct: 'x'}, {id: 'crown_guard', pct: 1, type: 'nonsense'}]}}});
+  assert.strictEqual(lost(bad, 1), lost(baseline, 1));
+});
+
 (async () => {
   baseline = await battle({teams: TEAMS(), moves: ['move 3', 'move 1']});          // before the module is installed
   fx.install({Battle});
   let failed = 0;
   const only = args.indexOf('--only') >= 0 ? args[args.indexOf('--only') + 1] : null;   // e.g. --only 25 runs tests whose name starts with '25'
-  for (const {name, fn} of tests) {
-    if (only && !name.startsWith(only)) continue;
+  const shard = args.indexOf('--shard') >= 0 ? args[args.indexOf('--shard') + 1].split('/').map(Number) : null;   // e.g. --shard 0/8, eight side by side
+  for (const [index, {name, fn}] of tests.entries()) {
+    if (only && !name.startsWith(only) || shard && index % shard[1] !== shard[0]) continue;
     try { await fn(); console.log('  ok   ' + name); } catch (err) { failed++; console.log('  FAIL ' + name + '\n       ' + (err && err.message)); }
   }
   console.log(failed ? `\n${failed} of ${tests.length} failed` : `\nall ${tests.length} passed`);

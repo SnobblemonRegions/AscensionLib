@@ -45,6 +45,10 @@ public final class ItemModelOverrides {
             "atlas_globe", "atlas_orbit", "atlas_stars", "atlas_beam", "atlas_gate", "atlas_gate_glow", "atlas_gate_shards",
             "atlas_gate_vortex", "atlas_gate_window", "atlas_isle_side", "atlas_lid_side", "atlas_gate_side");
 
+    /** The stars over a Starcrowned boss (atlas/ExpeditionCrown), burning and out: more models of {@link #ATLAS_PART_BASE}, after its last number. */
+    public static final int CROWN_FIRST_MODEL = 8321;
+    public static final java.util.List<String> CROWN_STARS = java.util.List.of("crown_star", "crown_star_out");
+
     private ItemModelOverrides() {}
 
     /** The overrides AscensionLib needs, by base item name (without the namespace): every material, its voucher form when tradable, the Dex and the Research Journal. */
@@ -80,6 +84,7 @@ public final class ItemModelOverrides {
         for (int i = 0; i < BENCH_STATES.size(); i++) states.add(entry(BENCH_STATE_FIRST_MODEL + i, "research_bench_" + BENCH_STATES.get(i)));
         var parts = byBase.computeIfAbsent(ATLAS_PART_BASE, k -> new JsonArray());
         for (int i = 0; i < ATLAS_PARTS.size(); i++) parts.add(entry(ATLAS_PART_FIRST_MODEL + i, ATLAS_PARTS.get(i)));
+        for (int i = 0; i < CROWN_STARS.size(); i++) parts.add(entry(CROWN_FIRST_MODEL + i, CROWN_STARS.get(i)));
         return byBase;
     }
 

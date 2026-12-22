@@ -80,7 +80,10 @@ public final class WalletItems {
         var lore = new ArrayList<Component>();
         lore.add(rarityLine(spec.rarity(), spec.kind()));
         for (var line : spec.lore()) lore.add(Component.literal(line).withStyle(plain.withColor(net.minecraft.ChatFormatting.GRAY)));
-        if (batch == null) {
+        if (material == MaterialId.COSMIC_CANDY) {
+            lore.add(Component.literal("Right-click to feed it.").withStyle(plain.withColor(net.minecraft.ChatFormatting.YELLOW)));
+            lore.add(Component.literal("Dropped by Charter bosses. Tradable.").withStyle(plain.withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
+        } else if (batch == null) {
             lore.add(Component.literal("Joins your wallet when you carry it.").withStyle(plain.withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
         } else {
             lore.add(Component.literal("Right-click to deposit into your wallet,").withStyle(plain.withColor(net.minecraft.ChatFormatting.YELLOW)));
@@ -150,7 +153,7 @@ public final class WalletItems {
     public static Optional<Result> depositHeld(ServerPlayer player, net.minecraft.world.InteractionHand hand) {
         var stack = player.getItemInHand(hand);
         var parsed = parse(stack);
-        if (parsed.isEmpty() || parsed.get().batch() == null || CharterRules.MATERIALS.contains(parsed.get().material()))
+        if (parsed.isEmpty() || parsed.get().batch() == null || CharterRules.ITEMS_ONLY.contains(parsed.get().material()))
             return Optional.empty();
         var service = AscensionApi.service().orElse(null);
         if (service == null) return Optional.of(new Result(false, "Progression is unavailable."));
@@ -263,7 +266,7 @@ public final class WalletItems {
             long outstanding = voucher.outstanding();
             // No free slot means the stack would drop at the player's feet (lost in a tower), so all of it goes to the wallet.
             long items = carriesVoucher(player, material) || freeSlots(player) == 0 ? 0 : Math.min(outstanding, CurrencyItems.STACK);
-            if (CharterRules.MATERIALS.contains(material)) {
+            if (CharterRules.ITEMS_ONLY.contains(material)) {
                 // Items only: nothing may go to the wallet, so the batch waits until every stack of it has a slot.
                 if (freeSlots(player) < (outstanding + CurrencyItems.STACK - 1) / CurrencyItems.STACK) continue;
                 items = outstanding;
@@ -284,7 +287,7 @@ public final class WalletItems {
                 for (long left = items; left > 0; left -= CurrencyItems.STACK)
                     give(player, material, (int) Math.min(left, CurrencyItems.STACK), voucher.batchId());
                 player.sendSystemMessage(Component.literal("[Wallet] " + items + " " + CurrencyItems.spec(material).name() + " delivered as items. "
-                        + (CharterRules.MATERIALS.contains(material) ? "Keep them for a Charter, or trade them." : "Right-click to deposit, or keep them to trade.")));
+                        + (material == MaterialId.COSMIC_CANDY ? "Right-click to feed one to a prestiged Pokemon, or trade it." : CharterRules.MATERIALS.contains(material) ? "Keep them for a Charter, or trade them." : "Right-click to deposit, or keep them to trade.")));
             }
             store.markVoucherDelivered(voucher.batchId());
             LOG.info("Delivered voucher batch {} to {}: {} {} as items, {} into the wallet", voucher.batchId(), player.getGameProfile().getName(), items,
@@ -334,7 +337,7 @@ public final class WalletItems {
             var parsed = parse(stack);
             if (parsed.isEmpty() || parsed.get().batch() == null) continue;
             if (only.isPresent() && only.get() != parsed.get().material()) continue;
-            if (CharterRules.MATERIALS.contains(parsed.get().material())) {
+            if (CharterRules.ITEMS_ONLY.contains(parsed.get().material())) {
                 itemOnly++;
                 continue;
             }
@@ -352,7 +355,7 @@ public final class WalletItems {
                 LOG.warn("Redeeming a voucher refused for {}: {}", player.getGameProfile().getName(), exception.getMessage());
             }
         }
-        if (found == 0 && itemOnly > 0) return new Result(false, "Charter materials stay as items; they are spent on a Charter.");
+        if (found == 0 && itemOnly > 0) return new Result(false, "What you carry stays as items: Charter materials are spent on a Charter, a Cosmic Candy is fed to a Pokemon.");
         if (found == 0) return new Result(false, "You are carrying no voucher items" + (only.isPresent() ? " of that kind." : "."));
         var text = new StringBuilder();
         credited.forEach((material, amount) -> { if (amount > 0) text.append(text.length() == 0 ? "Deposited " : ", ").append(amount).append(' ').append(CurrencyItems.spec(material).name()); });

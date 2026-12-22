@@ -40,6 +40,23 @@ public final class AscensionBattles {
     /** Which players' Pokemon fight without anything of ours just now: no traits, Haunting, Imprints or stars. Their opponents keep theirs. */
     public static void plainTeams(Predicate<UUID> players) { plain = players; }
 
+    /** The rules a Charter's boss fights by, first in its list so the module's limit never cuts them. */
+    private static Map<String, List<BattleFx.Effect>> withBosses(com.cobblemon.mod.common.api.battles.model.PokemonBattle battle, Map<String, List<BattleFx.Effect>> plan) {
+        var out = plan;
+        for (var actor : battle.getActors()) {
+            if (actor.getType() != ActorType.WILD) continue;
+            for (var member : actor.getPokemonList()) {
+                var crown = BossCrown.of(member.getOriginalPokemon());
+                if (crown == null) continue;
+                if (out == plan) out = new HashMap<>(plan);
+                var effects = new ArrayList<>(crown.effects());
+                effects.addAll(out.getOrDefault(member.getUuid().toString(), List.of()));
+                out.put(member.getUuid().toString(), effects);
+            }
+        }
+        return out;
+    }
+
     public static Map<String, String> fieldsFor(UUID battleId, List<UUID> playerIds) {
         if (BattleNormalization.isSuppressed(battleId)) return BattleNormalization.fieldsFor(battleId);
         try {
@@ -107,6 +124,7 @@ public final class AscensionBattles {
                     return owned == null ? java.util.List.of() : starRules.battleEffects(PrestigeRank.of(owned), service.get().starsOf(pokemonId));
                 });
             }
+            plan = withBosses(battle, plan);
             String payload = BattleFx.payload(plan, rules.base());
             if (payload == null) return Map.of();
             LOG.debug("Battle {}: ascension effects for {} Pokemon", battleId, plan.size());

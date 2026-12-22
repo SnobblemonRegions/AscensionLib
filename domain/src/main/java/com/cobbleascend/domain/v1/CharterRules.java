@@ -19,6 +19,11 @@ public final class CharterRules {
     /** The crafting materials. They live as item stacks only: spent on a Charter, never deposited. */
     public static final Set<MaterialId> MATERIALS = Collections.unmodifiableSet(
             EnumSet.of(MaterialId.SURVEYORS_INK, MaterialId.CARTOGRAPHERS_SEAL, MaterialId.BLACK_INK));
+    /** Everything that is only ever an item: the crafting materials, and the candy a boss drops. No wallet holds any of them. */
+    public static final Set<MaterialId> ITEMS_ONLY = Collections.unmodifiableSet(EnumSet.of(MaterialId.SURVEYORS_INK, MaterialId.CARTOGRAPHERS_SEAL,
+            MaterialId.BLACK_INK, MaterialId.COSMIC_CANDY));
+    /** How often a beaten boss drops a Cosmic Candy besides its Charter, in percent. */
+    public static final int CANDY_PERCENT = 10;
 
     private static final Set<String> MODIFIER_IDS = Set.of("blind", "thin_herd", "spooked", "skittish", "few_balls", "short_night");
 

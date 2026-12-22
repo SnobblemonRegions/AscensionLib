@@ -121,7 +121,7 @@ after a restart only if nothing was caught, which needs the open run stored.
 1. Sparkle. **Built.**
 2. Tracks, Quarry, finish, and the star lighting on finish. **Built** (Grass only; see `CHARTERS-DESIGN.md`).
 3. Field tools and the Atlas page.
-4. The four uniques. **Built.** The Charter boss and its drops.
+4. The four uniques. **Built.** The Charter boss and its drops. **Built.**
 5. Events inside a run (crystal, ring, wanderer).
 6. Fragment slots, in a later season.
 

@@ -23,5 +23,7 @@ public enum Kind {
      */
     OPEN_ATLAS, CHART_STAR, ENTER_ATLAS, RETURN_CHARTER,
     /** One more of a Charter's rumors read, for Surveyor's Ink. */
-    SURVEY_CHARTER
+    SURVEY_CHARTER,
+    /** The boss of a Charter run was beaten (a new Charter, and now and then a Cosmic Candy), and a Cosmic Candy eaten. */
+    BOSS_SPOILS, EAT_CANDY
 }

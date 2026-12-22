@@ -1479,20 +1479,77 @@ public final class ProgressionStore implements AutoCloseable {
         var id = charterId(operationId);
         var charter = charterRules.roll(type, tier, charterRandom(operationId, id));   // a bad type or tier is refused before any write
         return run(operationId, "CHARTER_MINT|" + type + "|" + tier, () -> {
-            try (var insert = db.prepareStatement("""
-                    INSERT INTO charters(charter_id, type, tier, modifiers, state, revision, operation_id, created_at, updated_at)
-                    VALUES(?, ?, ?, ?, 'held', 1, ?, ?, ?)""")) {
-                insert.setString(1, id.toString());
-                insert.setString(2, charter.type());
-                insert.setInt(3, charter.tier());
-                insert.setString(4, encodeModifiers(charter));
-                insert.setString(5, operationId.toString());
-                insert.setLong(6, options.clock().millis());
-                insert.setLong(7, options.clock().millis());
-                insert.executeUpdate();
-            }
+            insertCharter(id, charter, operationId);
             return new Fresh(Kind.MINT_CHARTER, null, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), type + " " + tier);
         });
+    }
+
+    private void insertCharter(UUID id, Charter charter, UUID operationId) throws SQLException {
+        try (var insert = db.prepareStatement("""
+                INSERT INTO charters(charter_id, type, tier, modifiers, state, revision, operation_id, created_at, updated_at)
+                VALUES(?, ?, ?, ?, 'held', 1, ?, ?, ?)""")) {
+            insert.setString(1, id.toString());
+            insert.setString(2, charter.type());
+            insert.setInt(3, charter.tier());
+            insert.setString(4, encodeModifiers(charter));
+            insert.setString(5, operationId.toString());
+            insert.setLong(6, options.clock().millis());
+            insert.setLong(7, options.clock().millis());
+            insert.executeUpdate();
+        }
+    }
+
+    /**
+     * What the boss of a Charter run drops: a new Charter of any type, of the run's own tier, and {@link CharterRules#CANDY_PERCENT} times in a
+     * hundred a Cosmic Candy. One commit: the Charter waits among those to be handed over ({@link #atlasReturning}) and the candy among the
+     * vouchers ({@link #undeliveredVouchers}), so a crash or a full inventory loses neither. The caller passes one operation ID for each Charter
+     * run, which makes a second call change nothing. The candy is in the outcome's cost map when there was one.
+     */
+    public synchronized Outcome payBossSpoils(UUID operationId, UUID playerId, int tier) {
+        Objects.requireNonNull(playerId);
+        var id = charterId(operationId);
+        var random = charterRandom(operationId, id);
+        var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var charter = charterRules.roll(type, tier, random);
+        boolean candy = random.nextInt(100) < CharterRules.CANDY_PERCENT;
+        return run(operationId, "BOSS_SPOILS|" + playerId + "|" + tier, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            insertCharter(id, charter, operationId);
+            try (var insert = db.prepareStatement("INSERT INTO atlas_portals(charter_id, player_id, star_id, state, opened_at) VALUES(?, ?, 'boss', 'returning', ?)")) {
+                insert.setString(1, id.toString());
+                insert.setString(2, playerId.toString());
+                insert.setLong(3, options.clock().millis());
+                insert.executeUpdate();
+            }
+            var gained = candy ? Map.of(MaterialId.COSMIC_CANDY, 1L) : Map.<MaterialId, Long>of();
+            if (candy) insertVoucher(rewardBatchId(operationId, MaterialId.COSMIC_CANDY), playerId, MaterialId.COSMIC_CANDY, 1);
+            return new Fresh(Kind.BOSS_SPOILS, playerId, null, null, null, gained, 0).moved(Map.of(), gained, type + " " + tier);
+        });
+    }
+
+    /** One Cosmic Candy out of the batch it came from. Only a committed result may feed anything; a copied stack is refused here. */
+    public synchronized Outcome eatCandy(UUID operationId, UUID playerId, UUID pokemonId, UUID batchId) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(pokemonId);
+        return run(operationId, "EAT_CANDY|" + playerId + "|" + pokemonId + "|" + batchId, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            burnVouchers(Map.of(batchId, 1L), MaterialId.COSMIC_CANDY, "Cosmic Candies");
+            var spent = Map.of(MaterialId.COSMIC_CANDY, 1L);
+            return new Fresh(Kind.EAT_CANDY, playerId, pokemonId, null, null, spent, 0).moved(spent, Map.of(), "");
+        });
+    }
+
+    private void insertVoucher(UUID batchId, UUID playerId, MaterialId material, long units) throws SQLException {
+        try (var statement = db.prepareStatement(
+                "INSERT INTO vouchers(batch_id, player_id, material_id, minted, outstanding, delivered, created_at) VALUES(?, ?, ?, ?, ?, 0, ?)")) {
+            statement.setString(1, batchId.toString());
+            statement.setString(2, playerId.toString());
+            statement.setString(3, material.id());
+            statement.setLong(4, units);
+            statement.setLong(5, units);
+            statement.setLong(6, options.clock().millis());
+            statement.executeUpdate();
+        }
     }
 
     /** Rolls the modifiers again (keeping the one at {@code locked}, null for none) for the Surveyor's Ink in {@code batches}. */
@@ -1989,16 +2046,7 @@ public final class ProgressionStore implements AutoCloseable {
             var after = before.debit(debit);
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             saveWallet(playerId, before, after);
-            try (var statement = db.prepareStatement(
-                    "INSERT INTO vouchers(batch_id, player_id, material_id, minted, outstanding, delivered, created_at) VALUES(?, ?, ?, ?, ?, 0, ?)")) {
-                statement.setString(1, voucherBatchId(operationId).toString());
-                statement.setString(2, playerId.toString());
-                statement.setString(3, material.id());
-                statement.setLong(4, amount);
-                statement.setLong(5, amount);
-                statement.setLong(6, options.clock().millis());
-                statement.executeUpdate();
-            }
+            insertVoucher(voucherBatchId(operationId), playerId, material, amount);
             return new Fresh(Kind.MINT_VOUCHER, playerId, null, null, after, Map.of(material, amount), 0).moved(debit, Map.of(), "voucher");
         });
     }
@@ -2029,18 +2077,7 @@ public final class ProgressionStore implements AutoCloseable {
             var after = before.debit(issued);
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             saveWallet(playerId, before, after);
-            for (var entry : issued.entrySet()) {
-                try (var statement = db.prepareStatement(
-                        "INSERT INTO vouchers(batch_id, player_id, material_id, minted, outstanding, delivered, created_at) VALUES(?, ?, ?, ?, ?, 0, ?)")) {
-                    statement.setString(1, rewardBatchId(operationId, entry.getKey()).toString());
-                    statement.setString(2, playerId.toString());
-                    statement.setString(3, entry.getKey().id());
-                    statement.setLong(4, entry.getValue());
-                    statement.setLong(5, entry.getValue());
-                    statement.setLong(6, options.clock().millis());
-                    statement.executeUpdate();
-                }
-            }
+            for (var entry : issued.entrySet()) insertVoucher(rewardBatchId(operationId, entry.getKey()), playerId, entry.getKey(), entry.getValue());
             return new Fresh(Kind.MINT_VOUCHER, playerId, null, null, after, Map.copyOf(issued), 0).moved(Map.copyOf(issued), Map.of(), "reward_voucher");
         });
         return Map.copyOf(issued);
@@ -2104,7 +2141,7 @@ public final class ProgressionStore implements AutoCloseable {
                     batch = readVoucher(rows);
                 }
             }
-            if (CharterRules.MATERIALS.contains(batch.material()))
+            if (CharterRules.ITEMS_ONLY.contains(batch.material()))
                 throw new CraftException(CraftException.Reason.INVALID_AMOUNT,
                         CurrencyItems.spec(batch.material()).name() + " stays an item and cannot be deposited");
             long credit = Math.min(amount, batch.outstanding());
@@ -3709,7 +3746,7 @@ public final class ProgressionStore implements AutoCloseable {
      * never held as a balance, so they are written only while there is one.
      */
     private static boolean leftOutOfWallet(MaterialId id, MaterialWallet wallet) {
-        return wallet.balance(id) == 0 && CharterRules.MATERIALS.contains(id);
+        return wallet.balance(id) == 0 && CharterRules.ITEMS_ONLY.contains(id);
     }
 
     private Recorded lookupOperation(UUID operationId) throws SQLException {

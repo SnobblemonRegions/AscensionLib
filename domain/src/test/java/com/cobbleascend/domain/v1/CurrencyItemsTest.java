@@ -21,7 +21,7 @@ class CurrencyItemsTest {
             "minecraft:flint",
             "minecraft:quartz",
             // Charter materials: pottery sherds only go into a decorated pot; no right-click use, not fuel, not a brewing ingredient.
-            "minecraft:angler_pottery_sherd", "minecraft:explorer_pottery_sherd", "minecraft:skull_pottery_sherd");
+            "minecraft:angler_pottery_sherd", "minecraft:explorer_pottery_sherd", "minecraft:skull_pottery_sherd", "minecraft:heart_pottery_sherd");
 
     @Test void everyItemHasARarityThatExistsAndTheTiersAreOrderedByValue() {
         for (var spec : CurrencyItems.all().values()) {

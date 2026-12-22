@@ -33,7 +33,8 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Threat model: it is fought and never caught (it is not one of the run's wilds, so no ball can hold it). It never comes to the camp, nor to an
  * isle behind a secret bridge, so there is always somewhere to rest; it leaves alone whoever rides, fights or has just fought. It is one Pokemon for
- * the whole run and is healed when it slips away, so it cannot be worn down over many short fights. Its beating counts once.
+ * the whole run and is healed when it slips away, so it cannot be worn down over many short fights. Its beating counts once,
+ * and pays what any Charter's boss drops.
  */
 final class ExpeditionStalker implements Part {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
@@ -67,6 +68,8 @@ final class ExpeditionStalker implements Part {
 
     boolean is(UUID entity) { return entity.equals(body); }
 
+    boolean fights(UUID id) { return !beaten && pokemon != null && pokemon.getUuid().equals(id); }
+
     private Pokemon pokemon(ExpeditionRun run) {
         if (pokemon == null) {
             var properties = new PokemonProperties();
@@ -74,6 +77,7 @@ final class ExpeditionStalker implements Part {
             properties.setLevel(LEVEL);
             pokemon = properties.create();
             pokemon.setScaleModifier(SIZE);
+            BossMind.teach(pokemon);
             pokemon.getPersistentData().putInt(ProfileZones.POKEMON_TIER_KEY,
                     Math.min(ExpeditionHunt.tier(run.terms.rarityHalves(), run.random) + HARDER, ProfileZones.MAX_TIER));
             ProfileZones.markFloor(pokemon, Rarity.LEGENDARY);
@@ -89,13 +93,14 @@ final class ExpeditionStalker implements Part {
 
     /** A Pokemon was knocked out; true when it was this one. */
     boolean fainted(ExpeditionRun run, UUID id) {
-        if (beaten || pokemon == null || !pokemon.getUuid().equals(id)) return false;
+        if (!fights(id)) return false;
         beaten = true;
         body = null;
         fight = null;
         LOG.info("Expedition hunt for slot {}: the hunter {} was beaten", run.where.slot(), species.getName());
         run.say("The hunter, " + species.getName() + ", is beaten. Nothing follows you now.", ChatFormatting.GOLD);
         run.sound(SoundEvents.PLAYER_LEVELUP, 0.8f);
+        run.spoils();
         return true;
     }
 

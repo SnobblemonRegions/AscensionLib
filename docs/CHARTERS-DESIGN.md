@@ -13,8 +13,8 @@ value are protected.
   Materials come from `/ascend admin grant <player> <material> <amount>`, then `/ascend admin wallet withdraw <material> <amount>`.
 - The materials have no loot table and no row on the wallet page: whatever drops them later must hand out voucher items.
 
-The Charting Atlas and the expeditions of all eighteen types are described below. Not built: the boss of an ordinary run and what any
-boss drops, what drops Charters and their materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
+The Charting Atlas and the expeditions of all eighteen types are described below. Not built: what drops
+Charters (other than a boss) and their materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
 
 ## Tooltips
 
@@ -359,9 +359,48 @@ face" on the chart. `ExpeditionUniques`, and `ExpeditionStalker` for the hunter.
     each time it slips away.
   - **Accepted:** a Master Ball never misses, so it never pays One Throw's cost. An All or Nothing player may let a Short Night end a losing fight.
 
-**Not built:** Evened's level cap (the Charter's tooltip already names it), the boss of an ordinary run, everything a boss drops (the Charter, the
-Cosmic Candy) with the hunter's too, how strong a boss is beyond its level and traits, and the Catalyst drop. A boss chance on a Charter does nothing.
-Do not give Charters to players before these are built.
+**Not built:** Evened's level cap (the Charter's tooltip already names it) and the Catalyst drop. Do not give Charters to players before the
+Catalyst drop is built.
+
+#### The boss
+
+A run has a boss as often as its Charter says: 5%, 10 more for each rarity tier above the first and 3 for each modifier level, 50% at most. A
+Hunted run has none, because its hunter is the boss. Rolled as the run begins, never more than one. `ExpeditionBoss`, `ExpeditionCrown`, `BossMind`,
+`battle/BossCrown`, and `applyBoss` in `ascension-fx.js`.
+
+A Starcrowned Pokemon is fought by chasing it. It is level 100, Legendary or better, two tiers up, and picks its moves with Cobblemon's strong AI.
+
+- **The crown:** three stars, each a third of its health. When one goes out the bout is over, and it flees about three bridges to an isle that can be
+  walked to. The panel, a title and the hint line say where.
+- **Winded:** whoever reaches it in time (15 seconds and 25 more for each bridge) fights it winded: a stage down
+  in both defences.
+- **Guards:** it halves the type of move that hurt it most in each bout.
+- **The hide:** one move takes at most 12% of its health. Nothing passes a star's third, and nothing knocks it out before its last star.
+- **Losing or leaving a bout:** it gets back what it lost in that bout. Stars that are out stay out.
+- **The stars in the world** are item displays (`crown_star`, `crown_star_out`: `leather_horse_armor` models 8321 and 8322) that circle its head.
+  Without Polymer they are particles.
+
+The boss and the hunter drop the same, once per Charter, and only on a run from a real Charter: a new Charter of any type, of the run's own tier,
+and one time in ten a Cosmic Candy. No crafting items.
+
+A **Cosmic Candy** (`charter/CosmicCandy`) is a voucher item, tradable, never deposited. It feeds a prestiged Pokemon below level 100 a tenth of all
+the experience to level 100. Nothing multiplies that, and the level cap applies. On a fresh climb the first one is worth about 45 levels, because
+low levels need so little.
+
+- **Threat model: the boss, its drops and the candy**
+  - Catching it → it is not one of the run's wilds, so no ball holds it.
+  - One-hit moves, poison, Perish Song, Destiny Bond → stopped at the star's third in the battle script.
+  - Wearing it down over many fights → a bout that is left or lost is healed.
+  - A nickname that reads like "crown loses a star!" → Cobblemon's server cuts nicknames at 12 characters, too few for the line that is read.
+  - Someone else fighting it → a battle without the run's owner is refused.
+  - Its body going in a fight (the player falls off the isle and the ground unloads) → after three seconds the battle is stopped and it is set down again.
+  - Two payouts from one Charter, by the hunter and a boss or by going in again → one store operation per Charter (`boss|<charter id>`).
+  - Working out the drop beforehand from the Charter's id → the roll is mixed with the store's secret.
+  - A full inventory, logging out or a crash after the win → both drops are rows in the store first, and are handed over when there is room.
+  - Copied candies → each is one unit of its batch, taken in the store before any experience is given.
+  - A choice made on an old screen (Pokemon traded, stored or at 100, candy gone) → everything is looked up again when the answer arrives.
+  - A candy to get past the level cap → the experience goes the usual way, and a candy that would not fit whole is refused and kept.
+  - **Accepted:** a boss can drop a Charter that has a boss. At most half of runs have one (Hunted always), so Charters still run out.
 
 Removing the mod's atlas dimension again (rolling back the jar) logs one "Failed to decode value" error at start; the world still loads.
 

@@ -398,6 +398,18 @@
         "One last gamble on a Route Charter. It may warp,",
         "even out, ascend or be destroyed."
       ]
+    },
+    "cosmic_candy": {
+      "base": "minecraft:heart_pottery_sherd",
+      "model": 8152,
+      "name": "Cosmic Candy",
+      "color": "#c58bff",
+      "rarity": "legendary",
+      "kind": "Treat",
+      "lore": [
+        "Gives a prestiged Pokemon a tenth of",
+        "the way back to level 100."
+      ]
     }
   },
   "rarities": {

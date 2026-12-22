@@ -243,4 +243,82 @@ class CharterStoreTest {
             return out;
         }
     }
+
+    // ---- the boss: what it drops, and the candy ---------------------------------------------------------------------------------------------------
+
+    private static UUID run(String name) { return UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+
+    @Test void aBeatenBossDropsOneCharterOfTheRunsTierWaitingToBeHandedOver() {
+        var store = open(Faults.NONE);
+        var op = run("boss|a");
+        assertEquals(Kind.BOSS_SPOILS, store.payBossSpoils(op, PLAYER, 2).kind());
+        var record = store.charter(ProgressionStore.charterId(op)).orElseThrow();
+        assertTrue(record.held());
+        assertEquals(2, record.charter().tier());
+        assertEquals(List.of(record.id()), store.atlasReturning(PLAYER).stream().map(ProgressionStore.AtlasPortal::charterId).toList());
+        assertTrue(store.atlasPortal(PLAYER).isEmpty(), "it is not a portal standing open");
+        assertTrue(store.payBossSpoils(op, PLAYER, 2).replayed(), "a second beating of the same run pays nothing");
+        assertEquals(1, store.atlasReturning(PLAYER).size());
+        store.atlasReturned(PLAYER, record.id());
+        assertTrue(store.payBossSpoils(op, PLAYER, 2).replayed(), "nor after it was handed over");
+        assertTrue(store.atlasReturning(PLAYER).isEmpty());
+    }
+
+    @Test void aDroppedCharterCanBeSetInAStarLikeAnyOther() {
+        var store = open(Faults.NONE);
+        var op = run("boss|b");
+        store.payBossSpoils(op, PLAYER, 1);
+        var id = ProgressionStore.charterId(op);
+        store.atlasReturned(PLAYER, id);
+        var star = store.atlasRules().stars().stream().filter(s -> { try { store.atlasRules().check(s.id(), 1, Set.of()); return true; } catch (CraftException no) { return false; } }).findFirst().orElseThrow();
+        assertEquals(Kind.OPEN_ATLAS, store.openAtlasPortal(UUID.randomUUID(), PLAYER, id, 1, star.id()).kind());
+    }
+
+    @Test void aboutOneBossInTenDropsACandyAndEveryTypeOfCharterComesUp() {
+        var store = open(Faults.NONE);
+        int candies = 0, bosses = 1500;
+        var types = new HashSet<String>();
+        for (int i = 0; i < bosses; i++) {
+            var op = run("boss|many|" + i);
+            candies += store.payBossSpoils(op, PLAYER, 1).cost().getOrDefault(MaterialId.COSMIC_CANDY, 0L);
+            types.add(store.charter(ProgressionStore.charterId(op)).orElseThrow().charter().type());
+        }
+        assertTrue(candies > bosses * 0.07 && candies < bosses * 0.13, candies + " candies from " + bosses);
+        assertEquals(18, types.size());
+        assertEquals(candies, store.undeliveredVouchers(PLAYER).stream().filter(v -> v.material() == MaterialId.COSMIC_CANDY).mapToLong(v -> v.outstanding()).sum(),
+                "each waits to be handed over");
+        assertEquals(0, store.wallet(PLAYER).balance(MaterialId.COSMIC_CANDY), "and none is in the wallet");
+    }
+
+    @Test void aCrashWhilePayingLeavesNothingAndTheNextTryPaysInFull() {
+        var op = run("boss|crash");
+        var crashing = open(point -> { if (point == Faults.Point.AFTER_VALIDATION) throw new IllegalStateException("crash"); });
+        assertThrows(RuntimeException.class, () -> crashing.payBossSpoils(op, PLAYER, 3));
+        crashing.close();
+        var store = open(Faults.NONE);
+        assertTrue(store.charter(ProgressionStore.charterId(op)).isEmpty());
+        assertTrue(store.atlasReturning(PLAYER).isEmpty());
+        assertFalse(store.payBossSpoils(op, PLAYER, 3).replayed());
+        assertEquals(1, store.atlasReturning(PLAYER).size());
+    }
+
+    @Test void aCandyIsEatenOnceHoweverManyCopiesThereAre() {
+        var store = open(Faults.NONE);
+        var batch = batch(store, MaterialId.COSMIC_CANDY, 2);
+        var pokemon = UUID.randomUUID();
+        assertEquals(Kind.EAT_CANDY, store.eatCandy(UUID.randomUUID(), PLAYER, pokemon, batch).kind());
+        store.eatCandy(UUID.randomUUID(), UUID.randomUUID(), pokemon, batch);                  // whoever holds it may eat it: it is tradable
+        assertEquals(0, outstanding(store, batch));
+        assertEquals(Reason.INSUFFICIENT_FUNDS, reasonOf(() -> store.eatCandy(UUID.randomUUID(), PLAYER, pokemon, batch)));
+        assertEquals(Code.UNKNOWN_VOUCHER, assertThrows(StoreException.class, () -> store.eatCandy(UUID.randomUUID(), PLAYER, pokemon, UUID.randomUUID())).code());
+        var ink = batch(store, MaterialId.SURVEYORS_INK, 1);
+        assertEquals(Reason.INSUFFICIENT_FUNDS, reasonOf(() -> store.eatCandy(UUID.randomUUID(), PLAYER, pokemon, ink)));
+        assertEquals(1, outstanding(store, ink), "and nothing else can be eaten in its place");
+    }
+
+    @Test void aCandyCannotBeDeposited() {
+        var store = open(Faults.NONE);
+        var batch = batch(store, MaterialId.COSMIC_CANDY, 1);
+        assertEquals(Reason.INVALID_AMOUNT, reasonOf(() -> store.redeemVoucher(UUID.randomUUID(), PLAYER, batch, 1)));
+    }
 }

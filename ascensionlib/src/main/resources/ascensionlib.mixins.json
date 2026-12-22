@@ -4,6 +4,7 @@
   "package": "com.ascensionlib.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AIBattleActorAccessor",
     "ProjectFusionServiceMixin",
     "ProjectFusionBondMixin",
     "ProjectFusionRefundMixin",

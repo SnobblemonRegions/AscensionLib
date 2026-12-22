@@ -649,7 +649,7 @@ def voucher(name):
 
 
 def render_voucher(name):
-    if name in ('surveyors_ink', 'cartographers_seal', 'black_ink'):   # only ever voucher items: a tag would hide the picture
+    if name in ('surveyors_ink', 'cartographers_seal', 'black_ink', 'cosmic_candy'):   # only ever voucher items: a tag would hide the picture
         return render(name)
     return voucher(name).rows()
 
@@ -1073,6 +1073,73 @@ def black_ink():
     return c
 
 
+COSMOS = ramp('1a0f3a', '35207a', '5a37b8', '8a5fe0', 'd9b8ff')
+WRAPPER = ramp('5a2a08', '9a5a12', 'd9962a', 'ffcf5a', 'fff3bd')
+
+
+def cosmic_candy():
+    c = Canvas()
+    # Cosmic Candy: a round sweet of night sky, striped like a boiled one, with a gold star in it and a gold twist of wrapper at each end.
+    fan = [(21, 11), (24, 3), (27, 5.5), (31, 5), (29.5, 8.5), (31, 13), (25, 14)]       # the upper right end; the other is the same, turned round
+    for turned in (False, True):
+        end = Canvas()
+        at = (lambda x, y: (32 - x, 32 - y)) if turned else (lambda x, y: (x, y))
+        end.poly([at(*point) for point in fan], WRAPPER[2])
+        for (x, y), tone in (((25, 4), 4 if not turned else 1), ((27, 7), 3), ((29, 9), 1 if not turned else 4), ((29, 12), 1 if not turned else 3)):
+            far = at(x, y)
+            near = at(22, 12)
+            end.line(near[0], near[1], far[0], far[1], WRAPPER[tone])
+        _over(c, end)
+    sweet = Canvas()
+    sweet.sphere(16, 16, 10.5, COSMOS)
+    for y in range(SIZE):                                              # the stripes: one tone lighter, bent round the ball
+        for x in range(SIZE):
+            dx, dy = x + 0.5 - 16, y + 0.5 - 16
+            if sweet.get(x, y) in COSMOS and int((dx + dy + 0.035 * (dx - dy) ** 2 + 40) // 4) % 3 == 0:
+                sweet.set(x, y, COSMOS[min(4, COSMOS.index(sweet.get(x, y)) + 1)])
+    for x, y in ((11, 21), (22, 10), (23, 19)):                        # far stars
+        sweet.set(x, y, SHINE)
+    _over(c, sweet)
+    star = Canvas()
+    star.poly([(16, 9), (18.2, 13.4), (23, 14), (19.5, 17.3), (20.5, 22), (16, 19.7), (11.5, 22), (12.5, 17.3), (9, 14), (13.8, 13.4)], WRAPPER[3])
+    star.poly([(16, 9), (18.2, 13.4), (16, 16), (13.8, 13.4)], WRAPPER[4]); star.poly([(9, 14), (13.8, 13.4), (16, 16), (12.5, 17.3)], WRAPPER[4])
+    star.poly([(20.5, 22), (16, 19.7), (16, 16), (19.5, 17.3)], WRAPPER[2])
+    star.outline(COSMOS[0])
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if star.get(x, y) is not None:
+                c.set(x, y, star.get(x, y))
+    c.set(15, 13, SHINE); c.set(15, 14, SHINE)
+    for x, y in ((8, 11), (9, 10), (10, 9), (9, 9), (8, 12)):          # the gloss of the glaze
+        c.set(x, y, SHINE if (x, y) == (9, 9) else COSMOS[4])
+    c.outline()
+    return c
+
+
+CROWN_GOLD = ramp('9c4f08', 'e8901a', 'ffc02e', 'ffe066', 'fffbe0')       # light, as the game shades a star that faces the viewer by a third
+CROWN_ASH = ramp('16141d', '24212e', '383446', '504b60', '6f6a80')
+
+
+def crown_star(lit=True):
+    """One star of a Starcrowned boss's crown, cut in ten facets: gold while it burns, cold slag with a dying crack once it is out."""
+    tones = CROWN_GOLD if lit else CROWN_ASH
+    c = Canvas()
+    middle, turn = (16, 16.6), math.pi / 5
+    rim = [(middle[0] + math.sin(i * turn) * (15 if i % 2 == 0 else 5.8), middle[1] - math.cos(i * turn) * (15 if i % 2 == 0 else 5.8)) for i in range(10)]
+    # each point is two facets, the left one lit; the points at the upper left are lighter than those at the lower right
+    for i, tone in enumerate((2, 3, 1, 2, 0, 1, 1, 2, 3, 4)):
+        c.poly([middle, rim[i], rim[(i + 1) % 10]], tones[tone])
+    if lit:
+        c.disc(16, 16.4, 3.4, tones[4]); c.disc(15.5, 16, 1.6, SHINE)
+        for x, y in ((14, 6), (14, 7), (6, 13), (7, 13)): c.set(x, y, SHINE)
+    else:
+        for x, y in ((15, 11), (15, 12), (16, 13), (16, 14), (15, 15), (16, 16), (17, 17), (18, 18), (18, 19), (14, 16), (13, 17)):
+            c.set(x, y, CROWN_GOLD[0])
+        c.set(16, 15, CROWN_GOLD[1]); c.set(16, 16, CROWN_GOLD[1])
+    c.outline(CROWN_GOLD[0] if lit else OUTLINE)
+    return c
+
+
 def _ball(c, cx, cy, r):
     """A Poke Ball lit from the upper left."""
     lx, ly = -0.55, -0.65
@@ -1169,6 +1236,7 @@ ICONS = {
     'surveyors_ink': surveyors_ink,
     'cartographers_seal': cartographers_seal,
     'black_ink': black_ink,
+    'cosmic_candy': cosmic_candy,
     'charter': charter,
 }
 

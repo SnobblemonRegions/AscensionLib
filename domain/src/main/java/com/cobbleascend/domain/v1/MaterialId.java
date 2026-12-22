@@ -65,7 +65,12 @@ public enum MaterialId {
      */
     SURVEYORS_INK("surveyors_ink"),
     CARTOGRAPHERS_SEAL("cartographers_seal"),
-    BLACK_INK("black_ink");
+    BLACK_INK("black_ink"),
+    /**
+     * Gives a prestiged Pokemon a tenth of the way back to level 100 (docs/CHARTERS-DESIGN.md, "The boss"). Dropped only by the boss of a Charter
+     * run, one win in ten. An item only, like the Charter materials, and tradable; eaten from the stack.
+     */
+    COSMIC_CANDY("cosmic_candy");
 
     private final String id;
     MaterialId(String id) { this.id = id; }

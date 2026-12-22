@@ -2,6 +2,7 @@ package com.ascensionlib.atlas;
 
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.charter.CharterItems;
+import com.cobbleascend.domain.v1.MaterialId;
 import com.ascensionlib.station.Station;
 import com.ascensionlib.station.StationSites;
 import com.cobblemon.mod.common.battles.BattleRegistry;
@@ -324,13 +325,29 @@ public final class AtlasPortals {
         if (there.expedition()) store.charter(standing.charterId).ifPresent(record -> {
             // one operation per Charter: however many times the callback runs, the star lights once
             var chart = UUID.nameUUIDFromBytes(("chart|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            var spoils = UUID.nameUUIDFromBytes(("boss|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             ExpeditionWilds.start(player, there, AtlasExpedition.ground(there.slot()), store.charterRules().run(record.charter()), record.charter().tier(),
-                    () -> store.chartAtlasStar(chart, standing.owner, standing.starId, standing.type), standing.starId);
+                    () -> store.chartAtlasStar(chart, standing.owner, standing.starId, standing.type), standing.starId,
+                    () -> payBoss(server, store, spoils, standing.owner, record.charter().tier()));
         });
         String way = AtlasIsland.DESIGNED.containsKey(standing.type) ? "The gold gate behind you leads home." : "Walk into the gold gate to go home.";
         player.displayClientMessage(Component.literal((there.expedition() ? "" : "A new star is charted. ") + way)
                 .withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} stepped through to island {} (star {}, charter {})", standing.ownerName, island.slot(), standing.starId, standing.charterId);
+    }
+
+    /** What a run's boss drops: recorded first, then handed over, now or as soon as there is room for it. */
+    static void payBoss(MinecraftServer server, ProgressionStore store, UUID operation, UUID owner, int tier) {
+        var paid = store.payBossSpoils(operation, owner, tier);
+        if (paid.replayed()) return;
+        boolean candy = paid.cost().containsKey(MaterialId.COSMIC_CANDY);
+        LOG.info("{} beat a Charter's boss: charter {}{}", owner, ProgressionStore.charterId(operation), candy ? " and a Cosmic Candy" : "");
+        WAITING.add(owner);
+        var player = server.getPlayerList().getPlayer(owner);
+        if (player == null) return;
+        player.sendSystemMessage(Component.literal("It drops a new Route Charter" + (candy ? " and a Cosmic Candy!" : ".")).withStyle(ChatFormatting.LIGHT_PURPLE));
+        deliver(player, store);
+        if (candy) com.ascensionlib.wallet.WalletItems.deliverPending(player);
     }
 
     /** A slow swirl round the window, for everyone nearby who has not asked for calm effects. */

@@ -182,6 +182,8 @@ final class ExpeditionRun {
     /** Lights the star the Charter was set in, once the contract is done; null where there is no star (an operator's visit). */
     final Runnable onCharted;
     final String starId;
+    /** Pays what a beaten boss drops, once a Charter; null on an operator's visit, which drops nothing. */
+    final Runnable onSpoils;
 
     final Habitats habitats;
     final ExpeditionPlaces places;
@@ -192,6 +194,8 @@ final class ExpeditionRun {
     final ExpeditionQuests.Quest quest;
     /** What the Charter's unique adds, or null. */
     final Part unique;
+    /** The boss of an ordinary run, or null. A Hunted run's is its hunter. */
+    final ExpeditionBoss boss;
     final List<Part> parts = new ArrayList<>();
     private final Map<Species, Integer> drawn = new HashMap<>();
 
@@ -233,7 +237,7 @@ final class ExpeditionRun {
     private boolean panelOpen, panelTried;
 
     ExpeditionRun(UUID owner, AtlasIsland.Island where, AtlasExpedition.Ground ground, Habitats habitats, CharterRun charter, int charterTier,
-                  Runnable onCharted, String starId) {
+                  Runnable onCharted, String starId, Runnable onSpoils) {
         this.owner = owner;
         this.where = where;
         this.ground = ground;
@@ -245,6 +249,7 @@ final class ExpeditionRun {
         this.charterTier = Math.max(1, charterTier);
         this.onCharted = onCharted;
         this.starId = starId;
+        this.onSpoils = onSpoils;
         this.dimension = where.sky().dimension;
         this.catches = new ExpeditionHunt.Catches(terms.catches());
         this.throwsAllowed = new ExpeditionHunt.Balls(terms.ballLimit());
@@ -264,6 +269,8 @@ final class ExpeditionRun {
         for (var rumor : plan.rumors()) parts.add(ExpeditionRumors.of(rumor));
         this.unique = ExpeditionUniques.of(terms.unique());
         if (unique != null) parts.add(unique);
+        this.boss = !(unique instanceof ExpeditionStalker) && random.nextInt(100) < terms.bossPercent() ? new ExpeditionBoss() : null;
+        if (boss != null) parts.add(boss);
     }
 
     ExpeditionLayout layout() { return plan.layout(); }
@@ -302,7 +309,7 @@ final class ExpeditionRun {
                 + ", and the " + quest.contract.prize + " besides.", ChatFormatting.GREEN);
         for (var part : parts) {
             var line = part.told();
-            if (line != null) say(line, part == quest ? ChatFormatting.AQUA : part == unique ? ChatFormatting.RED : part instanceof ExpeditionRumors.Find ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.YELLOW);
+            if (line != null) say(line, part == quest ? ChatFormatting.AQUA : part == unique ? ChatFormatting.RED : part == boss ? ChatFormatting.GOLD : part instanceof ExpeditionRumors.Find ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.YELLOW);
         }
         var costs = costs(terms);
         if (terms.evened()) costs.addAll(0, ExpeditionUniques.costs(terms).subList(unique == null ? 0 : 1, unique == null ? 1 : 2));
@@ -497,6 +504,17 @@ final class ExpeditionRun {
             onCharted.run();
         } catch (RuntimeException failure) {
             LOG.error("Could not chart the star for slot {}", where.slot(), failure);
+        }
+    }
+
+    /** What the boss drops is paid: the store makes sure a repeat pays nothing, and a failure is told rather than breaking the run. */
+    void spoils() {
+        if (onSpoils == null) return;
+        try {
+            onSpoils.run();
+        } catch (RuntimeException failure) {
+            LOG.error("Could not pay the boss's drops for slot {}", where.slot(), failure);
+            say("The boss's drops could not be paid just now. Tell an admin: this is logged.", ChatFormatting.RED);
         }
     }
 
@@ -801,6 +819,7 @@ final class ExpeditionRun {
                 + ": waiting " + waiting.size() + ", set down " + out.size() + ", caught " + catches.caught() + " of " + catches.limit() + " +" + prizeCatch.caught()
                 + ", throws left " + (throwsAllowed.limited() ? throwsAllowed.left() : "any") + ", seconds " + ticks / 20 + ", steps " + quest.done + " of " + quest.total()
                 + ", " + outcome + (unique instanceof ExpeditionStalker hunter ? ", hunter " + hunter.state(this) : terms.unique() != null ? ", " + terms.unique() : "")
+                + (boss == null ? "" : ", boss " + boss.state())
                 + ", " + spans.state() + ", isle " + isle.name() + ", seen " + seen.size();
         return line + "; prize " + quest.prize.name() + (known(quest.prize) ? " (out) " : " (hidden) ") + at(quest.prize.at);
     }

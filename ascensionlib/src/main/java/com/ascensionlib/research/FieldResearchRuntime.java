@@ -58,6 +58,7 @@ public final class FieldResearchRuntime {
         com.ascensionlib.station.AltarWeb.register();
         com.ascensionlib.atlas.AtlasWeb.register();
         com.ascensionlib.station.CaptureTickets.register();
+        com.ascensionlib.charter.CosmicCandy.register();
     }
 
     private static Optional<ProgressionStore> store() { return AscensionApi.store(); }

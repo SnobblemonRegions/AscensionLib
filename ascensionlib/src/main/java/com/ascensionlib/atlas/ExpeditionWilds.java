@@ -10,6 +10,7 @@ import com.cobbleascend.domain.v1.CharterUnique;
 import com.cobblemon.mod.common.api.Priority;
 import com.cobblemon.mod.common.api.events.CobblemonEvents;
 import com.cobblemon.mod.common.api.events.battles.BattleFaintedEvent;
+import com.cobblemon.mod.common.api.events.battles.BattleStartedEvent;
 import com.cobblemon.mod.common.api.events.entity.SpawnEvent;
 import com.cobblemon.mod.common.api.events.pokeball.PokeBallCaptureCalculatedEvent;
 import com.cobblemon.mod.common.api.events.pokemon.PokemonCapturedEvent;
@@ -37,7 +38,8 @@ import org.slf4j.LoggerFactory;
  * The runs that are under way, and what the game tells them: a ball thrown, a ball that rolled its result, a capture, a knockout. A run itself is
  * {@link ExpeditionRun}.
  *
- * <p>Threat model: a run is worth as many Pokemon as its Charter says, one prize, and one more at most; never items, money or experience.
+ * <p>Threat model: a run is worth as many Pokemon as its Charter says, one prize, and one more at most; never items or
+ * money, but for what its boss drops ({@link ExpeditionBoss}).
  * <ul>
  * <li>Two balls in the air for the last catch: a catch is reserved when a ball's result is rolled, not when it lands.</li>
  * <li>A Pokemon captured and also saved with its chunk (a crash), or left over from an old run: every wild carries its run's tag, and a tagged
@@ -101,6 +103,7 @@ final class ExpeditionWilds {
             if (run == null || run.gone.contains(entity.getUUID())) level.getServer().execute(entity::discard);
         });
         ExpeditionUniques.register();
+        CobblemonEvents.BATTLE_STARTED_PRE.subscribe((Consumer<BattleStartedEvent.Pre>) ExpeditionBoss::starting);
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, from, to) -> ExpeditionMechanics.ground(player));
         ScoutEncounters.wildTerms(new ScoutEncounters.WildTerms() {
             @Override public int cost(UUID player, UUID pokemon) {
@@ -118,21 +121,22 @@ final class ExpeditionWilds {
 
     /** An operator's visit: a hunt as a tier I Charter with no modifiers would be, and no star to light. */
     static void start(ServerPlayer player, AtlasIsland.Island where, AtlasExpedition.Ground ground, CharterRun terms) {
-        start(player, where, ground, terms, 1, null, null);
+        start(player, where, ground, terms, 1, null, null, null);
     }
 
     /**
      * Begins a run for the player standing on their expedition, ending the one they had. {@code onCharted} lights the star the Charter was set in;
-     * it runs once, when the prize is caught or beaten, and never otherwise.
+     * it runs once, when the prize is caught or beaten, and never otherwise. {@code onSpoils} pays what the run's boss drops, when it is beaten.
      */
-    static void start(ServerPlayer player, AtlasIsland.Island where, AtlasExpedition.Ground ground, CharterRun terms, int charterTier, Runnable onCharted, String starId) {
+    static void start(ServerPlayer player, AtlasIsland.Island where, AtlasExpedition.Ground ground, CharterRun terms, int charterTier, Runnable onCharted, String starId,
+                      Runnable onSpoils) {
         end(player.getServer(), player.getUUID());
         var habitats = Habitats.of(where.type());
         if (habitats.isEmpty()) {
             LOG.error("No wild {} species to set on an expedition", where.type());
             return;
         }
-        var run = new ExpeditionRun(player.getUUID(), where, ground, habitats, terms, charterTier, onCharted, starId);
+        var run = new ExpeditionRun(player.getUUID(), where, ground, habitats, terms, charterTier, onCharted, starId, onSpoils);
         run.begin();
         RUNS.put(run.owner, run);
         run.greet(player);
@@ -181,7 +185,7 @@ final class ExpeditionWilds {
     static boolean restart(ServerPlayer player, UnaryOperator<CharterRun> change) {
         var run = RUNS.get(player.getUUID());
         if (run == null) return false;
-        start(player, run.where, run.ground, change.apply(run.charter), run.charterTier, run.onCharted, run.starId);
+        start(player, run.where, run.ground, change.apply(run.charter), run.charterTier, run.onCharted, run.starId, run.onSpoils);
         return true;
     }
 
@@ -191,7 +195,7 @@ final class ExpeditionWilds {
         if (run == null) return false;
         var owner = player.getUUID();
         start(player, run.where, run.ground, run.charter, run.charterTier, () -> AscensionApi.store().ifPresent(store ->
-                store.chartAtlasStar(UUID.nameUUIDFromBytes(("test-chart|" + owner + "|" + star).getBytes(StandardCharsets.UTF_8)), owner, star, run.where.type())), star);
+                store.chartAtlasStar(UUID.nameUUIDFromBytes(("test-chart|" + owner + "|" + star).getBytes(StandardCharsets.UTF_8)), owner, star, run.where.type())), star, run.onSpoils);
         return true;
     }
 
@@ -239,6 +243,7 @@ final class ExpeditionWilds {
         }
         boolean counted = owns && run.throwsAllowed.counted(ball.getUUID());
         boolean prize = owns && wild != null && wild == run.quest.prize && run.prizeOpen();
+        boolean boss = run != null && run.boss != null && run.boss.is(body.getUUID());
         boolean hunter = run != null && run.unique instanceof ExpeditionStalker stalker && stalker.is(body.getUUID());
         if (counted && wild != null && !wild.wary && (prize ? run.prizeCatch : run.catches).reserve(ball.getUUID())) {
             run.held.put(ball.getUUID(), ball);
@@ -246,7 +251,7 @@ final class ExpeditionWilds {
             return;
         }
         event.setCaptureResult(new CaptureContext(Math.min(result.getNumberOfShakes(), 3), false, false));
-        if (thrower != null) thrower.displayClientMessage(red(!owns ? "This Pokemon is part of someone else's expedition." : hunter ? "The hunter cannot be caught." : wild != null && wild.wary ? "One ball was all it had." : wild == null ? "It has already moved on."
+        if (thrower != null) thrower.displayClientMessage(red(!owns ? "This Pokemon is part of someone else's expedition." : boss ? "A Starcrowned Pokemon cannot be caught." : hunter ? "The hunter cannot be caught." : wild != null && wild.wary ? "One ball was all it had." : wild == null ? "It has already moved on."
                 : counted ? "You have no catches left on this Charter." : "You have no throws left on this Charter."), true);
     }
 
@@ -265,7 +270,7 @@ final class ExpeditionWilds {
     private static void fainted(BattleFaintedEvent event) {
         var pokemon = event.getKilled().getOriginalPokemon().getUuid();
         for (var run : List.copyOf(RUNS.values())) {
-            if (run.unique instanceof ExpeditionStalker hunter && hunter.fainted(run, pokemon)) return;
+            if (run.unique instanceof ExpeditionStalker hunter && hunter.fainted(run, pokemon) || run.boss != null && run.boss.fainted(run, pokemon)) return;
             var wild = wild(run, pokemon);
             var server = AscensionApi.server();
             var level = server == null || wild == null ? null : server.getLevel(run.dimension);
@@ -275,6 +280,13 @@ final class ExpeditionWilds {
             run.gone(wild, How.BEATEN);
             return;
         }
+    }
+
+    /** The run whose boss (or hunter) this Pokemon is, or null. */
+    static ExpeditionRun bossed(UUID pokemon) {
+        for (var run : RUNS.values())
+            if (run.boss != null && run.boss.fights(pokemon) || run.unique instanceof ExpeditionStalker hunter && hunter.fights(pokemon)) return run;
+        return null;
     }
 
     /** The run's wild with this Pokemon in it, or null. */

@@ -16,7 +16,7 @@ class CurrencyLootTablesTest {
         for (var material : MaterialId.values()) {
             var spec = CurrencyItems.spec(material);
             var stream = getClass().getResourceAsStream("/data/ascensionlib/loot_table/currency/" + material.id() + ".json");
-            if (CharterRules.MATERIALS.contains(material)) {
+            if (CharterRules.ITEMS_ONLY.contains(material)) {
                 assertNull(stream, material.id() + " is only ever a voucher item: a loose one would be absorbed into the wallet");
                 continue;
             }

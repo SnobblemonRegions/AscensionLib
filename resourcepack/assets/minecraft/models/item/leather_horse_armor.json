@@ -99,6 +99,18 @@
         "custom_model_data": 8316
       },
       "model": "ascensionlib:item/atlas_gate_side"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8321
+      },
+      "model": "ascensionlib:item/crown_star"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8322
+      },
+      "model": "ascensionlib:item/crown_star_out"
     }
   ]
 }
