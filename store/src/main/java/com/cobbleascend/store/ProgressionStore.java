@@ -1,5 +1,7 @@
 package com.cobbleascend.store;
 
+import com.cobbleascend.domain.v1.LegendRules;
+import com.cobbleascend.domain.v1.LegendRules.Legend;
 import com.cobbleascend.domain.v1.*;
 import com.cobbleascend.store.StoreException.Code;
 import com.google.gson.JsonArray;
@@ -80,6 +82,7 @@ public final class ProgressionStore implements AutoCloseable {
     private final ProfileV1Codec codec;
     private final Connection db;
     private byte[] wildSecret;
+    private final LegendTable legends;
     private final ImprintRules imprintRules = ImprintRules.defaults();
     private final StarRules starRules = StarRules.defaults();
     private final CharterRules charterRules = CharterRules.defaults();
@@ -92,6 +95,7 @@ public final class ProgressionStore implements AutoCloseable {
         this.options = options;
         this.codec = new ProfileV1Codec(rules);
         this.db = db;
+        this.legends = new LegendTable(db);
     }
 
     public static ProgressionStore open(Path file, RankedRules rules, UUID authorityId) {
@@ -267,6 +271,7 @@ public final class ProgressionStore implements AutoCloseable {
             createChartersTable();
             // Charting Atlas: likewise extra tables with no version bump.
             createAtlasTables();
+            legends.create();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -1799,6 +1804,9 @@ public final class ProgressionStore implements AutoCloseable {
             var record = changeable(charterId, revision);
             if (!portals("state = 'open' AND player_id = ?", playerId.toString()).isEmpty())
                 throw new CraftException(CraftException.Reason.ATLAS_BUSY, "You already have a portal open");
+            var owner = legends.owner(charterId);
+            if (owner.isPresent() && !owner.get().equals(playerId))
+                throw new CraftException(CraftException.Reason.CHARTER_NOT_YOURS, "This free Charter works only for the player it was given to");
             atlasRules.check(starId, record.charter().tier(), loadAtlasStars(playerId).keySet());
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             saveCharter(record, record.charter(), "used", playerId, operationId);
@@ -1994,6 +2002,246 @@ public final class ProgressionStore implements AutoCloseable {
                 }
             }
         });
+    }
+
+    // ---- Legends -----------------------------------------------------------------------------------------------
+
+    /** Where a player stands with one legendary. {@code tries} are those already used of the Super Charter they are on. */
+    public record LegendProgress(int marks, int charters, int tries, int fragments, int stars, int golden, int wins, int owned) {
+        LegendProgress marks(int gained) {
+            int all = marks + gained;
+            return new LegendProgress(all % LegendRules.MARKS_PER_CHARTER, charters + all / LegendRules.MARKS_PER_CHARTER, tries, fragments, stars, golden, wins, owned);
+        }
+
+        LegendProgress charters(int more, int usedTries) { return new LegendProgress(marks, charters + more, usedTries, fragments, stars, golden, wins, owned); }
+
+        LegendProgress fragments(int more) { return new LegendProgress(marks, charters, tries, fragments + more, stars, golden, wins, owned); }
+
+        LegendProgress stars(int more, int moreGolden) { return new LegendProgress(marks, charters, tries, fragments, stars + more, golden + moreGolden, wins, owned); }
+    }
+
+    /** One battle for a legendary: {@code kind} is super, calling or golden, {@code state} open, won, lost or void. The last two are what a win paid. */
+    public record LegendBattle(UUID id, UUID playerId, Legend legend, String kind, String state, int fragments, boolean lucky) {
+        public boolean calling() { return !kind.equals("super"); }
+    }
+
+    /** A legendary that is a player's but was not put in their hands yet. The Pokemon must be made with this id. */
+    public record LegendCatch(UUID pokemonId, UUID playerId, Legend legend, boolean shiny) {}
+
+    /**
+     * All a page needs. {@code open} once a tier III star is lit, {@code gift} while the first Super Charter waits for a legendary to be picked.
+     * {@code freeAt} is when the next free Charter is ready (0 when this player has not met a celestial boss), {@code freeTier} the tier it would be.
+     */
+    public record LegendState(boolean open, boolean gift, Legend tracked, Map<Legend, LegendProgress> progress, int freeCharters, long freeAt, int freeTier) {}
+
+    public synchronized LegendState legends(UUID playerId) {
+        return read(() -> {
+            var player = legends.player(playerId);
+            var lit = loadAtlasStars(playerId).keySet();
+            var progress = new EnumMap<Legend, LegendProgress>(Legend.class);
+            for (var legend : Legend.values()) progress.put(legend, legends.progress(playerId, legend));
+            boolean open = LegendRules.open(atlasRules, lit);
+            Long since = freeSince(playerId, player);
+            int free = since == null ? 0 : LegendRules.freeCharters(since, options.clock().millis());
+            long at = since == null ? 0 : free == LegendRules.FREE_CHARTERS_WAITING ? options.clock().millis() : since + (free + 1) * LegendRules.FREE_CHARTER_MILLIS;
+            return new LegendState(open, open && !player.gifted(), player.tracked(), progress, free, at, LegendRules.freeCharterTier(atlasRules, lit));
+        });
+    }
+
+    /** Their first free Charter is ready the moment they have met a celestial boss, so the clock is set one wait back from there. */
+    private Long freeSince(UUID playerId, LegendTable.Player player) throws SQLException {
+        if (player.freeSince() != null) return player.freeSince();
+        var first = UUID.nameUUIDFromBytes(("first-charter|" + playerId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Long began = legends.began(first, playerId);
+        return began == null ? null : began - LegendRules.FREE_CHARTER_MILLIS;
+    }
+
+    /** Picks the legendary whose trail finished maps will find. The first pick ever also brings its first Super Charter. */
+    public synchronized Outcome trackLegend(UUID operationId, UUID playerId, Legend legend) {
+        Objects.requireNonNull(legend);
+        return run(operationId, "LEGEND_TRACK|" + playerId + "|" + legend.id(), () -> {
+            needLegends(playerId);
+            var player = legends.player(playerId);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            if (!player.gifted()) legends.save(playerId, legend, legends.progress(playerId, legend).charters(1, legends.progress(playerId, legend).tries()));
+            legends.save(playerId, new LegendTable.Player(legend, true, player.freeSince(), player.week()));
+            return legendChange(Kind.LEGEND_TRACK, playerId, legend.id());
+        });
+    }
+
+    /**
+     * What a finished map leaves of the trail of the legendary its owner tracks; empty when it leaves nothing. The caller passes one operation ID for
+     * each Charter run. Server code only, after the star is lit.
+     */
+    public synchronized Optional<Outcome> payTrailMarks(UUID operationId, UUID playerId, String mapType, int mapTier) {
+        var tracked = read(() -> LegendRules.open(atlasRules, loadAtlasStars(playerId).keySet()) ? legends.player(playerId).tracked() : null);
+        if (tracked == null || LegendRules.marks(tracked, mapType, mapTier) == 0) return Optional.empty();
+        return Optional.of(run(operationId, "LEGEND_MARKS|" + playerId + "|" + mapType + "|" + mapTier, () -> {
+            int marks = LegendRules.marks(tracked, mapType, mapTier);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            legends.save(playerId, tracked, legends.progress(playerId, tracked).marks(marks));
+            return legendChange(Kind.LEGEND_MARKS, playerId, tracked.id() + " " + marks);
+        }));
+    }
+
+    /** Begins a try with a Super Charter. The try is used from here on, so leaving does not save it; only {@link #voidLegendBattle} gives it back. */
+    public synchronized Outcome openLegendTry(UUID battleId, UUID playerId, Legend legend) {
+        return run(battleId, "LEGEND_TRY|" + playerId + "|" + legend.id(), () -> {
+            var progress = readyFor(playerId, legend);
+            if (progress.charters() < 1) throw new CraftException(CraftException.Reason.LEGEND_NOT_ENOUGH, "You need a Super Charter for this");
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            legends.save(playerId, legend, progress.charters(0, progress.tries() + 1));
+            legends.open(battleId, playerId, legend, "super", options.clock().millis());
+            return legendChange(Kind.LEGEND_TRY, playerId, legend.id() + " try " + (progress.tries() + 1));
+        });
+    }
+
+    /** Begins the battle a Calling Star opens. The star is spent only when the legendary is caught ({@link #catchLegend}). */
+    public synchronized Outcome openCalling(UUID battleId, UUID playerId, Legend legend, boolean golden) {
+        return run(battleId, "LEGEND_CALLING|" + playerId + "|" + legend.id() + "|" + golden, () -> {
+            var progress = readyFor(playerId, legend);
+            if ((golden ? progress.golden() : progress.stars()) < 1)
+                throw new CraftException(CraftException.Reason.LEGEND_NOT_ENOUGH, "You need a " + (golden ? "Golden " : "") + "Calling Star for this");
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            legends.open(battleId, playerId, legend, golden ? "golden" : "calling", options.clock().millis());
+            return legendChange(Kind.LEGEND_TRY, playerId, legend.id() + (golden ? " golden" : " calling"));
+        });
+    }
+
+    private LegendProgress readyFor(UUID playerId, Legend legend) throws SQLException {
+        needLegends(playerId);
+        if (legends.openBattle(playerId).isPresent()) throw new CraftException(CraftException.Reason.LEGEND_BUSY, "You are already in a battle for a legendary");
+        return legends.progress(playerId, legend);
+    }
+
+    /** A battle is over, won or not. A Super Charter's win is paid here; a Calling is only ever lost here, at no cost. */
+    public synchronized LegendBattle endLegendBattle(UUID battleId, boolean won) {
+        var operationId = UUID.nameUUIDFromBytes(("legend-end|" + battleId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        run(operationId, "LEGEND_END|" + battleId, () -> {
+            var battle = openLegendBattle(battleId);
+            if (battle.calling() && won) throw new CraftException(CraftException.Reason.LEGEND_BUSY, "A Calling ends with a catch");
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            var progress = legends.progress(battle.playerId(), battle.legend());
+            int fragments = 0;
+            boolean lucky = false;
+            if (won) {
+                var player = legends.player(battle.playerId());
+                long week = com.cobbleascend.domain.v1.FieldResearch.utcWeek(options.clock().millis());
+                fragments = LegendRules.fragments(progress.wins() == 0, player.week() < week);
+                lucky = charterRandom(operationId, battleId).nextInt(100) < LegendRules.LUCKY_STAR_PERCENT;
+                legends.save(battle.playerId(), new LegendTable.Player(player.tracked(), player.gifted(), player.freeSince(), Math.max(week, player.week())));
+                progress = new LegendProgress(progress.marks(), progress.charters() - 1, 0, progress.fragments() + fragments, progress.stars() + (lucky ? 1 : 0),
+                        progress.golden(), progress.wins() + 1, progress.owned());
+            } else if (!battle.calling() && progress.tries() >= LegendRules.TRIES) {
+                fragments = LegendRules.LOST_FRAGMENTS;
+                progress = progress.charters(-1, 0).fragments(fragments).marks(LegendRules.LOST_MARKS);
+            }
+            legends.save(battle.playerId(), battle.legend(), progress);
+            legends.close(battleId, won ? "won" : "lost", fragments, lucky);
+            return legendChange(Kind.LEGEND_END, battle.playerId(), battle.legend().id() + (won ? " won" : " lost") + (lucky ? " lucky" : ""));
+        });
+        return legendBattle(battleId).orElseThrow();
+    }
+
+    /** The server stopped during this battle: it never happened, and its try is given back. */
+    public synchronized void voidLegendBattle(UUID battleId) {
+        transaction(() -> {
+            var battle = legends.battle(battleId).orElse(null);
+            if (battle == null || !battle.state().equals("open")) return null;
+            var progress = legends.progress(battle.playerId(), battle.legend());
+            if (!battle.calling()) legends.save(battle.playerId(), battle.legend(), progress.charters(0, Math.max(0, progress.tries() - 1)));
+            legends.close(battleId, "void", 0, false);
+            return null;
+        });
+    }
+
+    /** Battles no run holds any more. Asked when the server starts, when that is all of them. */
+    public synchronized List<LegendBattle> openLegendBattles() { return read(legends::openBattles); }
+
+    public synchronized Optional<LegendBattle> legendBattle(UUID battleId) { return read(() -> legends.battle(battleId)); }
+
+    /**
+     * The legendary of a Calling was caught: the star is spent and the Pokemon is recorded as this player's, waiting to be handed over
+     * ({@link #undeliveredLegends}). Its id comes from the battle, so there can only ever be one.
+     */
+    public synchronized LegendCatch catchLegend(UUID battleId) {
+        var pokemonId = UUID.nameUUIDFromBytes(("legend-pokemon|" + battleId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var operationId = UUID.nameUUIDFromBytes(("legend-catch|" + battleId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        run(operationId, "LEGEND_CATCH|" + battleId, () -> {
+            var battle = openLegendBattle(battleId);
+            if (!battle.calling()) throw new CraftException(CraftException.Reason.LEGEND_BUSY, "Only a Calling can end with a catch");
+            boolean golden = battle.kind().equals("golden");
+            boolean shiny = golden || charterRandom(operationId, battleId).nextInt(100) < LegendRules.SHINY_PERCENT;
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            var p = legends.progress(battle.playerId(), battle.legend());
+            legends.save(battle.playerId(), battle.legend(), new LegendProgress(p.marks(), p.charters(), p.tries(), p.fragments(), p.stars() - (golden ? 0 : 1),
+                    p.golden() - (golden ? 1 : 0), p.wins(), p.owned() + 1));
+            legends.caught(pokemonId, battle.playerId(), battle.legend(), shiny, options.clock().millis());
+            legends.close(battleId, "won", 0, false);
+            return new Fresh(Kind.LEGEND_CATCH, battle.playerId(), pokemonId, null, null, Map.of(), 0).moved(Map.of(), Map.of(), battle.legend().id() + (shiny ? " shiny" : ""));
+        });
+        return read(() -> legends.caughtAs(pokemonId)).orElseThrow();
+    }
+
+    /** Legendaries caught but not known to be in their owner's party or boxes. */
+    public synchronized List<LegendCatch> undeliveredLegends(UUID playerId) { return read(() -> legends.undelivered(playerId)); }
+
+    /** The Pokemon is saved with its owner. Until this is called it is offered again, so the caller must first look for one with this id. */
+    public synchronized void legendDelivered(UUID pokemonId) {
+        transaction(() -> { legends.delivered(pokemonId); return null; });
+    }
+
+    /** Turns fragments into a Calling Star, or into a golden one for a legendary they already own. */
+    public synchronized Outcome makeCallingStar(UUID operationId, UUID playerId, Legend legend, boolean golden) {
+        return run(operationId, "LEGEND_STAR|" + playerId + "|" + legend.id() + "|" + golden, () -> {
+            needLegends(playerId);
+            var progress = legends.progress(playerId, legend);
+            int cost = golden ? LegendRules.FRAGMENTS_PER_GOLDEN_STAR : LegendRules.FRAGMENTS_PER_STAR;
+            if (golden && progress.owned() == 0) throw new CraftException(CraftException.Reason.LEGEND_CLOSED, "Catch it once before you call a golden one");
+            if (progress.fragments() < cost) throw new CraftException(CraftException.Reason.LEGEND_NOT_ENOUGH, "This takes " + cost + " fragments");
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            legends.save(playerId, legend, progress.fragments(-cost).stars(golden ? 0 : 1, golden ? 1 : 0));
+            return legendChange(Kind.LEGEND_STAR, playerId, legend.id() + (golden ? " golden" : ""));
+        });
+    }
+
+    /** One of the free Charters every player gets, of the tier they need next. Only they can use it. It waits to be handed over like any other. */
+    public synchronized Outcome takeFreeCharter(UUID operationId, UUID playerId) {
+        Objects.requireNonNull(playerId);
+        var id = charterId(operationId);
+        return run(operationId, "FREE_CHARTER|" + playerId, () -> {
+            var player = legends.player(playerId);
+            Long since = freeSince(playerId, player);
+            long now = options.clock().millis();
+            if (since == null) throw new CraftException(CraftException.Reason.FREE_CHARTER_WAIT, "Beat a celestial boss first");
+            if (LegendRules.freeCharters(since, now) < 1) throw new CraftException(CraftException.Reason.FREE_CHARTER_WAIT, "Your next free Charter is not ready yet");
+            var random = charterRandom(operationId, id);
+            var types = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList();
+            var charter = charterRules.roll(types.get(random.nextInt(types.size())), LegendRules.freeCharterTier(atlasRules, loadAtlasStars(playerId).keySet()), random);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            legends.save(playerId, new LegendTable.Player(player.tracked(), player.gifted(), LegendRules.afterFreeCharter(since, now), player.week()));
+            insertCharter(id, charter, operationId);
+            legends.bind(id, playerId);
+            insertWaiting(id, playerId, "free");
+            return legendChange(Kind.FREE_CHARTER, playerId, charter.type() + " " + charter.tier());
+        });
+    }
+
+    /** The only player a Charter works for, if it is a free one. */
+    public synchronized Optional<UUID> charterOwner(UUID charterId) { return read(() -> legends.owner(charterId)); }
+
+    private LegendBattle openLegendBattle(UUID battleId) throws SQLException {
+        return legends.battle(battleId).filter(battle -> battle.state().equals("open"))
+                .orElseThrow(() -> new CraftException(CraftException.Reason.LEGEND_BUSY, "That battle is over"));
+    }
+
+    private void needLegends(UUID playerId) throws SQLException {
+        if (!LegendRules.open(atlasRules, loadAtlasStars(playerId).keySet()))
+            throw new CraftException(CraftException.Reason.LEGEND_CLOSED, "Light a tier III star to follow their trail");
+    }
+
+    private static Fresh legendChange(Kind kind, UUID playerId, String detail) {
+        return new Fresh(kind, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), detail);
     }
 
     /** A place in a player's party plan: the type and the habitat they want there. It is a note to themselves and is worth nothing. */

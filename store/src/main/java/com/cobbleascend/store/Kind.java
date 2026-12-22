@@ -35,5 +35,10 @@ public enum Kind {
     /** The Route Charter a celestial boss drops now and then. One that drops none is not recorded. */
     CELESTIAL_CHARTER,
     /** Charter materials: what a celestial boss drops, and a prestige's reward box. */
-    CELESTIAL_MATERIALS, PRESTIGE_BOX
+    CELESTIAL_MATERIALS, PRESTIGE_BOX,
+    /**
+     * The legends track (docs/LEGENDS-TRACK.md): a legendary tracked, the marks a finished map leaves, a try begun and ended, a Calling Star made,
+     * a legendary caught, and a free Charter taken.
+     */
+    LEGEND_TRACK, LEGEND_MARKS, LEGEND_TRY, LEGEND_END, LEGEND_STAR, LEGEND_CATCH, FREE_CHARTER
 }
