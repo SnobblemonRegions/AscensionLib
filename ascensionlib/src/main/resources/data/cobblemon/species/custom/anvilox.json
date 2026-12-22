@@ -1,0 +1,117 @@
+{
+  "_inventedMoves": {
+    "hammerfall": "Steel, physical, 120 power, 90 accuracy, 5 PP. The great hammer drops. Power grows with Anvilox's heat (x1.0 to x1.5)."
+  },
+  "_bossNotes": [
+    "Heat +1 each turn (max 6), each step +8% damage.",
+    "A Water move takes 2 heat away and steam gives Anvilox one turn of raised evasion.",
+    "At 30% health: play 'phase_change', then set the aspect 'furnace_open' so the pose 'battle-open' keeps the door open. Damage dealt and taken x1.3."
+  ],
+  "implemented": true,
+  "name": "Anvilox",
+  "nationalPokedexNumber": 9003,
+  "primaryType": "fire",
+  "secondaryType": "steel",
+  "abilities": [
+    "flashfire",
+    "h:sturdy"
+  ],
+  "baseStats": {
+    "hp": 110,
+    "attack": 145,
+    "defence": 130,
+    "special_attack": 100,
+    "special_defence": 90,
+    "speed": 55
+  },
+  "catchRate": 3,
+  "maleRatio": -1,
+  "shoulderMountable": false,
+  "baseExperienceYield": 306,
+  "baseFriendship": 0,
+  "evYield": {
+    "hp": 0,
+    "attack": 3,
+    "defence": 0,
+    "special_attack": 0,
+    "special_defence": 0,
+    "speed": 0
+  },
+  "experienceGroup": "slow",
+  "eggCycles": 120,
+  "eggGroups": [
+    "undiscovered"
+  ],
+  "drops": {
+    "amount": 0,
+    "entries": []
+  },
+  "moves": [
+    "1:ironhead",
+    "1:ember",
+    "1:stomp",
+    "8:smog",
+    "16:flamecharge",
+    "24:irondefense",
+    "32:heatcrash",
+    "40:bulldoze",
+    "48:heavyslam",
+    "56:lavaplume",
+    "64:swordsdance",
+    "72:flareblitz",
+    "80:earthquake",
+    "96:hammerfall",
+    "tm:protect",
+    "tm:rest",
+    "tm:bodypress",
+    "tm:stoneedge",
+    "tm:willowisp",
+    "tm:fireblast"
+  ],
+  "labels": [
+    "legendary",
+    "custom",
+    "fakemon",
+    "boss"
+  ],
+  "pokedex": [
+    "cobblemon.species.anvilox.desc"
+  ],
+  "preEvolution": null,
+  "evolutions": [],
+  "baseScale": 1.0,
+  "hitbox": {
+    "width": 4.6,
+    "height": 6.0,
+    "fixed": false
+  },
+  "height": 78,
+  "weight": 31000,
+  "aspects": [],
+  "behaviour": {
+    "resting": {
+      "canSleep": true,
+      "depth": "normal",
+      "times": [
+        "any"
+      ]
+    },
+    "moving": {
+      "walk": {
+        "walkSpeed": 0.22
+      },
+      "swim": {
+        "avoidsWater": true
+      }
+    },
+    "combat": {
+      "willDefendSelf": true,
+      "willDefendOwner": true,
+      "willFlee": false
+    }
+  },
+  "lightingData": {
+    "lightLevel": 12,
+    "liquidGlowMode": "LAND"
+  }
+}

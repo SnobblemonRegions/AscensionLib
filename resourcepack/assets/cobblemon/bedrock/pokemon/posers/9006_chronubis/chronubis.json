@@ -1,0 +1,123 @@
+{
+  "portraitScale": 0.46,
+  "portraitTranslation": [
+    -0.28,
+    3.5,
+    0
+  ],
+  "profileScale": 0.24,
+  "profileTranslation": [
+    0,
+    1.35,
+    0
+  ],
+  "rootBone": "chronubis",
+  "animations": {
+    "cry": "q.bedrock_stateful('chronubis', 'cry')",
+    "recoil": "q.bedrock_stateful('chronubis', 'recoil')",
+    "faint": "q.bedrock_primary('chronubis', 'faint', q.curve('one'))",
+    "physical": "q.bedrock_primary('chronubis', 'physical', q.curve('symmetrical_wide'))",
+    "special": "q.bedrock_primary('chronubis', 'special', q.curve('symmetrical_wide'))",
+    "status": "q.bedrock_primary('chronubis', 'status', q.curve('symmetrical_wide'))",
+    "turntheglass": "q.bedrock_primary('chronubis', 'turn_the_glass', q.curve('symmetrical_wide'))",
+    "phase_change": "q.bedrock_primary('chronubis', 'phase_change', q.curve('symmetrical_wide'))"
+  },
+  "poses": {
+    "standing": {
+      "poseTypes": [
+        "STAND",
+        "NONE",
+        "PORTRAIT",
+        "PROFILE"
+      ],
+      "isBattle": false,
+      "animations": [
+        "q.look('head_ai')",
+        "q.bedrock('chronubis', 'ground_idle')"
+      ],
+      "quirks": [
+        "q.bedrock_quirk('chronubis', 'blink')",
+        "q.bedrock_quirk('chronubis', 'idle_quirk')"
+      ]
+    },
+    "battle-standing": {
+      "poseTypes": [
+        "STAND",
+        "PORTRAIT",
+        "PROFILE"
+      ],
+      "isBattle": true,
+      "condition": "!q.has_aspect('phase-two')",
+      "animations": [
+        "q.look('head_ai')",
+        "q.bedrock('chronubis', 'battle_idle')"
+      ],
+      "quirks": [
+        "q.bedrock_quirk('chronubis', 'blink')"
+      ]
+    },
+    "battle-phase-two": {
+      "poseTypes": [
+        "STAND",
+        "PORTRAIT",
+        "PROFILE"
+      ],
+      "isBattle": true,
+      "condition": "q.has_aspect('phase-two')",
+      "animations": [
+        "q.look('head_ai')",
+        "q.bedrock('chronubis', 'battle_idle2')"
+      ],
+      "quirks": [
+        "q.bedrock_quirk('chronubis', 'blink')"
+      ]
+    },
+    "walking": {
+      "poseTypes": [
+        "WALK"
+      ],
+      "animations": [
+        "q.look('head_ai')",
+        "q.bedrock('chronubis', 'ground_walk')"
+      ],
+      "quirks": [
+        "q.bedrock_quirk('chronubis', 'blink')"
+      ]
+    },
+    "hover": {
+      "poseTypes": [
+        "HOVER",
+        "FLOAT"
+      ],
+      "animations": [
+        "q.look('head_ai')",
+        "q.bedrock('chronubis', 'air_idle')"
+      ],
+      "quirks": [
+        "q.bedrock_quirk('chronubis', 'blink')"
+      ]
+    },
+    "fly": {
+      "poseTypes": [
+        "FLY",
+        "SWIM"
+      ],
+      "animations": [
+        "q.pitch_tilt('body')",
+        "q.look('head_ai')",
+        "q.bedrock('chronubis', 'air_fly')"
+      ],
+      "quirks": [
+        "q.bedrock_quirk('chronubis', 'blink')"
+      ]
+    },
+    "sleep": {
+      "poseTypes": [
+        "SLEEP"
+      ],
+      "animations": [
+        "q.bedrock('chronubis', 'sleep')"
+      ]
+    }
+  }
+}

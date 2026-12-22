@@ -1,0 +1,50 @@
+{
+  "timeline": [
+    {
+      "type": "add_holds",
+      "holds": [
+        "effects"
+      ]
+    },
+    {
+      "type": "animation",
+      "animation": [
+        "last_beacon",
+        "special"
+      ],
+      "delay": 4.4
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:pharolume_flash",
+      "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false",
+      "locators": [
+        "middle",
+        "root"
+      ]
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:pharolume_souls_burst",
+      "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false",
+      "locators": [
+        "middle",
+        "root"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 0.8
+    },
+    {
+      "type": "remove_holds",
+      "holds": [
+        "effects"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 1.2
+    }
+  ]
+}

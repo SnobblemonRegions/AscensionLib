@@ -1,0 +1,87 @@
+{
+  "species": "cobblemon:chronubis",
+  "order": 0,
+  "variations": [
+    {
+      "aspects": [],
+      "poser": "cobblemon:chronubis",
+      "model": "cobblemon:chronubis.geo",
+      "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis.png",
+      "layers": [
+        {
+          "name": "emissive",
+          "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_emissive.png",
+          "emissive": true,
+          "translucent": true
+        },
+        {
+          "name": "transparency",
+          "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_transparency.png",
+          "translucent": true,
+          "translucent_cull": true
+        }
+      ]
+    },
+    {
+      "aspects": [
+        "shiny"
+      ],
+      "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_shiny.png",
+      "layers": [
+        {
+          "name": "emissive",
+          "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_shiny_emissive.png",
+          "emissive": true,
+          "translucent": true
+        },
+        {
+          "name": "transparency",
+          "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_shiny_transparency.png",
+          "translucent": true,
+          "translucent_cull": true
+        }
+      ]
+    },
+    {
+      "aspects": [
+        "phase-two"
+      ],
+      "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_phase2.png",
+      "layers": [
+        {
+          "name": "emissive",
+          "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_phase2_emissive.png",
+          "emissive": true,
+          "translucent": true
+        },
+        {
+          "name": "transparency",
+          "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_phase2_transparency.png",
+          "translucent": true,
+          "translucent_cull": true
+        }
+      ]
+    },
+    {
+      "aspects": [
+        "phase-two",
+        "shiny"
+      ],
+      "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_phase2_shiny.png",
+      "layers": [
+        {
+          "name": "emissive",
+          "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_phase2_shiny_emissive.png",
+          "emissive": true,
+          "translucent": true
+        },
+        {
+          "name": "transparency",
+          "texture": "cobblemon:textures/pokemon/9006_chronubis/chronubis_phase2_shiny_transparency.png",
+          "translucent": true,
+          "translucent_cull": true
+        }
+      ]
+    }
+  ]
+}
