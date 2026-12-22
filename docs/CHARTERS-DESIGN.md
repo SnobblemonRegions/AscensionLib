@@ -14,7 +14,7 @@ value are protected.
 - The materials have no loot table and no row on the wallet page: whatever drops them later must hand out voucher items.
 
 The Charting Atlas and the expeditions of all eighteen types are described below. Not built: what drops
-Charters (other than a boss) and their materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
+Charters after the first (other than a Charter's own boss) and their materials, and the Field Kit. Nature, ability and size targeting are for later. The draft that came first is `docs/CHARTERS-HUNT-DRAFT.md`.
 
 ## Tooltips
 
@@ -43,10 +43,28 @@ inventory. Their batches are already burned, so they buy nothing. A run's entran
 
 ## Charting Atlas
 
-A placed device (`station/Station.ATLAS`; `/ascend admin charter atlas` gives one) opens the page `ascensionlib_atlas`: 18 stars in three
+A placed device (`station/Station.ATLAS`) opens the page `ascensionlib_atlas`: 18 stars in three
 tiers on the player's own sky (`domain/AtlasRules`). A Charter set in a star opens a portal beside the device for that player only, for two
 minutes. Stepping through lights the star in the Charter's type colour; a portal nobody stepped through returns the Charter (on close,
 expiry, logout or restart). A Charter's tier must be at least the star's, and a star is reachable from home or from a lit star.
+
+**One Atlas serves everyone.** It stands at spawn. Nobody crafts it, and only an operator places it (`/ascend admin charter atlas` gives one) or
+picks it up. Each player who opens it has their own stars. Every portal stands in the same place, and only its owner sees it, hears it or can step
+through, so any number are open at once. By default that place is beside the Atlas; an operator standing within 24 blocks can choose another with
+`/ascend admin charter atlas portal` (its front faces the operator's back), and `portal reset` undoes it. The parts of a portal are displays that
+answer `broadcastToPlayer` for the owner alone and are never saved; if their chunk goes, they are drawn again within a second. The way home leads
+back to where the player stood. With vanilla spawn protection on, only operators can click blocks near the world spawn, the Atlas included.
+
+**The first Charter:** the first celestial boss a player is paid for leaves them a tier 1 Route Charter of any type, once ever
+(`payFirstCharter`, called by `AscensionRewards.settleMeteor`). Someone whose share of the damage was too small for Star Cores gets it from the
+next one instead.
+
+- **Threat model: the shared Atlas and the first Charter**
+  - Walking into someone else's portal → a portal only takes its owner.
+  - A second first Charter, by more bosses or a repeated payout → the operation ID is made from the player alone.
+  - Being offline or full when it is paid → it waits in the store and is handed over at login or when there is room.
+  - A player taking the Atlas away, or placing one of their own → refused without operator rights; a sneaking click opens the page.
+  - **Accepted:** a new account can earn one first Charter. It is tradable like any other.
 
 Every type's Charter leads to an **expedition**: 28 to 50 connected isles. Fifteen of them are the type's landmarks, one structure each
 (`data/ascensionlib/structure/atlas/<type>/`, written by `tools/atlas_<type>.py`); the rest are wild isles made for that Charter (`atlas/IsleForge`).

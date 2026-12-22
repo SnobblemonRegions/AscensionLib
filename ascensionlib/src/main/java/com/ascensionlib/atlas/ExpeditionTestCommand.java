@@ -131,6 +131,10 @@ public final class ExpeditionTestCommand {
                             AscensionApi.store().ifPresent(store -> AtlasPortals.payBoss(ctx.getSource().getServer(), store, UUID.randomUUID(), who.getUUID(), get(ctx, "tier")));
                             return say(ctx.getSource(), "Paid a boss's drops");
                         })))
+                        .then(Commands.literal("meteor").executes(ctx -> {                // as CobbleRaids pays a beaten celestial boss
+                            var who = EntityArgument.getPlayer(ctx, "player").getUUID();
+                            return say(ctx.getSource(), "Paid: " + com.ascensionlib.AscensionRewards.settleMeteor("meteor:test-" + UUID.randomUUID(), "small", java.util.Map.of(who, 1.0)));
+                        }))
                         .then(Commands.literal("shard").then(number("wilds", 1).executes(ctx -> {
                             var who = EntityArgument.getPlayer(ctx, "player");
                             int fell = 0;

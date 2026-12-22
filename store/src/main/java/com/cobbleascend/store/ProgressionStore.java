@@ -1515,15 +1515,40 @@ public final class ProgressionStore implements AutoCloseable {
         return run(operationId, "BOSS_SPOILS|" + playerId + "|" + tier, () -> {
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             insertCharter(id, charter, operationId);
-            try (var insert = db.prepareStatement("INSERT INTO atlas_portals(charter_id, player_id, star_id, state, opened_at) VALUES(?, ?, 'boss', 'returning', ?)")) {
-                insert.setString(1, id.toString());
-                insert.setString(2, playerId.toString());
-                insert.setLong(3, options.clock().millis());
-                insert.executeUpdate();
-            }
+            insertWaiting(id, playerId, "boss");
             var gained = candy ? Map.of(MaterialId.COSMIC_CANDY, 1L) : Map.<MaterialId, Long>of();
             if (candy) insertVoucher(rewardBatchId(operationId, MaterialId.COSMIC_CANDY), playerId, MaterialId.COSMIC_CANDY, 1);
             return new Fresh(Kind.BOSS_SPOILS, playerId, null, null, null, gained, 0).moved(Map.of(), gained, type + " " + tier);
+        });
+    }
+
+    /** Puts a new Charter among those to be handed over ({@link #atlasReturning}); {@code from} says where it came from. */
+    private void insertWaiting(UUID id, UUID playerId, String from) throws SQLException {
+        try (var insert = db.prepareStatement("INSERT INTO atlas_portals(charter_id, player_id, star_id, state, opened_at) VALUES(?, ?, ?, 'returning', ?)")) {
+            insert.setString(1, id.toString());
+            insert.setString(2, playerId.toString());
+            insert.setString(3, from);
+            insert.setLong(4, options.clock().millis());
+            insert.executeUpdate();
+        }
+    }
+
+    /**
+     * The Route Charter a player's first celestial boss leaves them: tier 1, of any type, waiting to be handed over. The operation ID is made from
+     * the player alone, so it happens once however many bosses they beat.
+     */
+    public synchronized Outcome payFirstCharter(UUID playerId) {
+        Objects.requireNonNull(playerId);
+        var operationId = UUID.nameUUIDFromBytes(("first-charter|" + playerId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var id = charterId(operationId);
+        var random = charterRandom(operationId, id);
+        var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var charter = charterRules.roll(type, 1, random);
+        return run(operationId, "FIRST_CHARTER|" + playerId, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            insertCharter(id, charter, operationId);
+            insertWaiting(id, playerId, "first");
+            return new Fresh(Kind.FIRST_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), type + " 1");
         });
     }
 

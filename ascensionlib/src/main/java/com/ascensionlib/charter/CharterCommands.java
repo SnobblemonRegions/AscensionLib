@@ -32,7 +32,7 @@ import org.slf4j.LoggerFactory;
 /**
  * {@code /ascend admin charter give <type> <tier>}, and {@code reroll [lock <n>]}, {@code upgrade} and {@code corrupt} on the Charter in hand,
  * paid with the material stacks carried; {@code visit <type>} goes to that type's island. Operator commands: players set Charters in stars at the Charting Atlas, which {@code charter atlas}
- * gives; crafting at it is not built.
+ * gives and only operators place. {@code charter atlas portal} makes its portals stand where the operator does, {@code portal reset} beside it.
  */
 public final class CharterCommands {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Charters");
@@ -48,7 +48,8 @@ public final class CharterCommands {
                 .then(Commands.literal("atlas").executes(ctx -> {
                     com.ascensionlib.station.Stations.give(ctx.getSource().getPlayerOrException(), com.ascensionlib.station.Station.ATLAS);
                     return done(ctx.getSource(), "Gave a Charting Atlas.");
-                }))
+                }).then(Commands.literal("portal").executes(ctx -> portal(ctx.getSource(), true))
+                        .then(Commands.literal("reset").executes(ctx -> portal(ctx.getSource(), false)))))
                 .then(Commands.literal("visit")
                         .then(Commands.argument("type", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(Rules.TYPES, builder))
@@ -72,6 +73,23 @@ public final class CharterCommands {
 
     private static ProfileService service() {
         return AscensionApi.service().orElseThrow(() -> new IllegalStateException("Progression is unavailable"));
+    }
+
+    /** How far from its Atlas a portal may stand: players should see it open. */
+    private static final int PORTAL_REACH = 24;
+
+    /** Makes the nearest Atlas raise its portals where the operator stands, its front the way they came from; or beside it again. */
+    private static int portal(CommandSourceStack source, boolean here) throws CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var sites = com.ascensionlib.station.StationSites.of(source.getServer());
+        var at = player.blockPosition();
+        var site = sites.all().stream().filter(s -> s.kind() == com.ascensionlib.station.Station.ATLAS && s.dimension().equals(player.level().dimension()))
+                .min(java.util.Comparator.comparingDouble(s -> s.pos().distSqr(at))).orElse(null);
+        if (site == null || site.pos().distSqr(at) > PORTAL_REACH * PORTAL_REACH) return fail(source, "Stand within " + PORTAL_REACH + " blocks of a Charting Atlas.");
+        if (here && site.pos().equals(at)) return fail(source, "Stand beside the Atlas, not in it.");
+        sites.setPortal(site, here ? at : null, player.getDirection().getOpposite());
+        return done(source, here ? "Portals now stand at " + at.toShortString() + ", facing " + player.getDirection().getOpposite().getName() + "."
+                : "Portals now stand beside the Atlas.");
     }
 
     private static int give(CommandSourceStack source, String type, int tier) throws CommandSyntaxException {

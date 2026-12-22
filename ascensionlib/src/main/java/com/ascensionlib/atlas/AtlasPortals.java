@@ -38,7 +38,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The standing portals. A portal is opened by setting a Charter in a star: the store marks the Charter used and records the portal before
  * anything appears. Only its owner can step through, within {@link #OPEN_TICKS}; if nobody does (time, logout, the Atlas picked up, a
- * restart), the Charter is held again and handed back, the next time there is room in the owner's inventory.
+ * restart), the Charter is held again and handed back, the next time there is room in the owner's inventory. One Atlas serves everyone, so only
+ * its owner sees a portal, and any number stand in the same place at once.
  *
  * <p>Threat model: the client only names a Charter, a revision and a star (AtlasWeb); the store decides whether that may open. Stepping
  * through and closing are each one store change keyed by owner and Charter, so only one of them can happen. A Charter item is a pointer to
@@ -146,9 +147,11 @@ public final class AtlasPortals {
     /**
      * A free, open space with a floor near the atlas, facing the way the atlas does, so whoever opened it sees both whole. The gate is two
      * blocks wide: two blocks off and with clear shoulders first, then closer or tighter; to a side before behind, and in front only when there
-     * is nothing else.
+     * is nothing else. Other players' portals do not count: nobody sees or enters them but their owners. An operator can choose the place
+     * instead ({@link StationSites#setPortal}).
      */
     static Spot spot(ServerLevel level, StationSites.Site site) {
+        if (site.portal() != null) return room(level, site.portal()) ? new Spot(site.portal(), site.portalFacing()) : null;
         Direction front = Direction.fromYRot(site.yaw());
         Direction[] sides = {front.getClockWise(), front.getCounterClockWise(), front.getOpposite(), front};
         for (boolean wide : new boolean[] {true, false})
@@ -158,9 +161,7 @@ public final class AtlasPortals {
                     if (!room(level, pos) || (away == 2 && !room(level, site.pos().relative(side)))) continue;
                     if (!level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) continue;
                     if (wide && !(room(level, pos.relative(front.getClockWise())) && room(level, pos.relative(front.getCounterClockWise())))) continue;
-                    boolean taken = PORTALS.values().stream()
-                            .anyMatch(p -> p.dimension.equals(level.dimension()) && p.spot.distSqr(pos) < 9);
-                    if (!taken) return new Spot(pos, front);
+                    return new Spot(pos, front);
                 }
         return null;
     }
@@ -184,16 +185,20 @@ public final class AtlasPortals {
         standing.raisedAt = server.getTickCount();
         PORTALS.put(standing.owner, standing);
         try {
-            AtlasDisplays.portal(level, spot.pos(), spot.facing(), AtlasDisplays.look(type), label(standing, OPEN_TICKS / 20), standing.id());
+            draw(level, standing, OPEN_TICKS / 20);
         } catch (RuntimeException failure) {
             LOG.error("Raising an atlas portal for {} failed", standing.ownerName, failure);
             close(server, standing, "The portal could not form.");
             return;
         }
         prepare(player, standing);
-        level.playSound(null, spot.pos(), SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.2f, 0.7f);
+        player.playNotifySound(SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.2f, 0.7f);
         player.displayClientMessage(Component.literal("Your portal is open. Step through within 2 minutes.").withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} opened an atlas portal at {} ({} on star {}, charter {})", standing.ownerName, spot.pos().toShortString(), type, starId, charterId);
+    }
+
+    private static void draw(ServerLevel level, Standing standing, int seconds) {
+        AtlasDisplays.portal(level, standing.spot, standing.facing, AtlasDisplays.look(standing.type), label(standing, seconds), standing.id(), standing.owner);
     }
 
     /** An expedition starts forming as soon as its portal opens. */
@@ -278,9 +283,10 @@ public final class AtlasPortals {
         if (ticks % 20 == 0) {
             var site = StationSites.of(server).byKey(standing.siteKey);
             if (site == null || site.kind() != Station.ATLAS) { close(server, standing, "The Atlas is gone. Your Charter is back."); return; }
-            if (level.isLoaded(standing.spot)) AtlasDisplays.relabel(level, standing.spot, standing.id(), label(standing, left / 20));
+            if (level.isPositionEntityTicking(standing.spot) && AtlasDisplays.missing(level, standing.spot, standing.id())) draw(level, standing, left / 20);
+            else if (level.isLoaded(standing.spot)) AtlasDisplays.relabel(level, standing.spot, standing.id(), label(standing, left / 20));
         }
-        if (ticks % 3 == 0 && level.isLoaded(standing.spot)) sparks(level, standing);
+        if (ticks % 3 == 0 && level.isLoaded(standing.spot)) sparks(level, standing, player);
         // from a few ticks old, so that clients have the gate before it is told to move
         int age = server.getTickCount() - standing.raisedAt;
         if (age >= 3 && (age - 3) % 10 == 0 && level.isLoaded(standing.spot)) AtlasDisplays.animate(level, standing.spot, standing.id(), 10);
@@ -351,6 +357,21 @@ public final class AtlasPortals {
         if (candy) com.ascensionlib.wallet.WalletItems.deliverPending(player);
     }
 
+    /** The first celestial boss a player beats leaves them a Route Charter: once ever, whoever asks and however often. */
+    public static void payFirstCharter(MinecraftServer server, ProgressionStore store, UUID owner) {
+        var paid = store.payFirstCharter(owner);
+        if (paid.replayed()) return;
+        LOG.info("{} beat their first celestial boss: a Route Charter", owner);
+        server.execute(() -> {
+            WAITING.add(owner);
+            var player = server.getPlayerList().getPlayer(owner);
+            if (player == null) return;                                       // it waits in the store, and is handed over when they join
+            player.sendSystemMessage(Component.literal("Your first celestial boss left you a Route Charter. Take it to the Charting Atlas at spawn.")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+            deliver(player, store);
+        });
+    }
+
     /** What a beaten wild drops now and then: an Imprint Shard, recorded first, then handed over, now or at the next delivery. True when it did. */
     static boolean payWild(MinecraftServer server, ProgressionStore store, UUID operation, UUID owner) {
         var paid = store.payWildShard(operation, owner).orElse(null);
@@ -363,23 +384,21 @@ public final class AtlasPortals {
         return true;
     }
 
-    /** A slow swirl round the window, for everyone nearby who has not asked for calm effects. */
-    private static void sparks(ServerLevel level, Standing standing) {
+    /** A slow swirl round the window, for its owner, unless they asked for calm effects. */
+    private static void sparks(ServerLevel level, Standing standing, ServerPlayer viewer) {
+        if (viewer.level() != level || AscensionApi.calmEffects(viewer.getUUID())) return;
         int rgb = AtlasDisplays.look(standing.type).rgb();
         var dust = new DustParticleOptions(new Vector3f((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f), 0.8f);
         double turn = ticks * 0.18;
         boolean alongX = standing.facing.getAxis() == Direction.Axis.Z;          // the gate lies across the way it faces
         double x = standing.spot.getX() + 0.5 + standing.facing.getStepX() * 0.12;
         double z = standing.spot.getZ() + 0.5 + standing.facing.getStepZ() * 0.12;
-        for (var viewer : level.players()) {
-            if (viewer.distanceToSqr(x, standing.spot.getY() + 1, z) > 32 * 32) continue;
-            if (AscensionApi.calmEffects(viewer.getUUID())) continue;
-            for (int arm = 0; arm < 3; arm++) {
-                double angle = turn + arm * Math.PI * 2 / 3;
-                double across = Math.cos(angle) * 0.56, up = 1.0 + Math.sin(angle) * 0.56;
-                level.sendParticles(viewer, dust, false, x + (alongX ? across : 0), standing.spot.getY() + up,
-                        z + (alongX ? 0 : across), 1, 0.02, 0.02, 0.02, 0);
-            }
+        if (viewer.distanceToSqr(x, standing.spot.getY() + 1, z) > 32 * 32) return;
+        for (int arm = 0; arm < 3; arm++) {
+            double angle = turn + arm * Math.PI * 2 / 3;
+            double across = Math.cos(angle) * 0.56, up = 1.0 + Math.sin(angle) * 0.56;
+            level.sendParticles(viewer, dust, false, x + (alongX ? across : 0), standing.spot.getY() + up,
+                    z + (alongX ? 0 : across), 1, 0.02, 0.02, 0.02, 0);
         }
     }
 

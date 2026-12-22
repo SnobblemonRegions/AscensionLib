@@ -302,6 +302,33 @@ class CharterStoreTest {
         assertEquals(1, store.atlasReturning(PLAYER).size());
     }
 
+    // ---- the first Charter: once ever, from a player's first celestial boss ------------------------------------------------------------------------
+
+    @Test void theFirstCharterIsPaidOnceEverAndWaitsToBeHandedOver() {
+        var store = open(Faults.NONE);
+        assertFalse(store.payFirstCharter(PLAYER).replayed());
+        for (int boss = 0; boss < 3; boss++) assertTrue(store.payFirstCharter(PLAYER).replayed(), "later bosses leave none");
+        var waiting = store.atlasReturning(PLAYER);
+        assertEquals(1, waiting.size());
+        var record = store.charter(waiting.get(0).charterId()).orElseThrow();
+        assertTrue(record.held());
+        assertEquals(1, record.charter().tier());
+        store.atlasReturned(PLAYER, record.id());
+        store.payFirstCharter(PLAYER);
+        assertTrue(store.atlasReturning(PLAYER).isEmpty(), "handed over once");
+        assertFalse(store.payFirstCharter(UUID.randomUUID()).replayed(), "everyone gets their own");
+    }
+
+    @Test void aCrashWhileTheFirstCharterIsPaidLeavesNothingAndTheNextBossPaysIt() {
+        var crashing = open(point -> { if (point == Faults.Point.AFTER_VALIDATION) throw new IllegalStateException("crash"); });
+        assertThrows(RuntimeException.class, () -> crashing.payFirstCharter(PLAYER));
+        crashing.close();
+        var store = open(Faults.NONE);
+        assertTrue(store.atlasReturning(PLAYER).isEmpty());
+        assertFalse(store.payFirstCharter(PLAYER).replayed());
+        assertEquals(1, store.atlasReturning(PLAYER).size());
+    }
+
     // ---- the wilds: an Imprint Shard now and then ---------------------------------------------------------------------------------------------------
 
     private static UUID dropping(ProgressionStore store) {

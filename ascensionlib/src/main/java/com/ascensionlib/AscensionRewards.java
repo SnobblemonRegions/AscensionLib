@@ -225,7 +225,8 @@ public final class AscensionRewards {
      * Pays a defeated meteor boss (CobbleRaids' METEOR World Boss): Star Cores for everyone who took a real part, and now and then Voidglass, by the
      * meteor's size and each player's share of the damage ({@link com.cobbleascend.domain.v1.MeteorRewards}). A player under a quarter of an even
      * split is paid nothing ({@code TOO_SMALL}). Each player is paid once per meteor; a retry replays. Not tied to the Threat system and not
-     * budgeted: the meteors are rare and the cores are what the season is for.
+     * budgeted: the meteors are rare and the cores are what the season is for. The first meteor a player is paid for also leaves them their first Route
+     * Charter ({@link com.cobbleascend.store.ProgressionStore#payFirstCharter}).
      *
      * @param encounterId the meteor boss's own id (any string without {@code |})
      * @param size        {@code small}, {@code medium} or {@code large}
@@ -249,6 +250,14 @@ public final class AscensionRewards {
         if (!payouts.isEmpty()) {
             result.putAll(settle(UUID.nameUUIDFromBytes(("ascensionlib:meteor|" + encounterId).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                     "VICTORY", "meteor_" + meteor.id(), payouts));
+            var server = AscensionApi.server();
+            if (server != null) for (var player : paidPlayers(result)) {
+                try {
+                    AscensionApi.store().ifPresent(store -> com.ascensionlib.atlas.AtlasPortals.payFirstCharter(server, store, player));
+                } catch (RuntimeException failure) {                           // the next meteor tries again; the cores are paid either way
+                    LOG.error("The first Charter of {} could not be paid", player, failure);
+                }
+            }
         }
         return result;
     }
