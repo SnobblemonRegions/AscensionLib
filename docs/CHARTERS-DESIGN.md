@@ -381,7 +381,7 @@ A Starcrowned Pokemon is fought by chasing it. It is level 100, Legendary or bet
   Without Polymer they are particles.
 
 The boss and the hunter drop the same, once per Charter, and only on a run from a real Charter: a new Charter of any type, of the run's own tier,
-and one time in ten a Cosmic Candy. No crafting items.
+and one time in five a Cosmic Candy. No crafting items.
 
 A **Cosmic Candy** (`charter/CosmicCandy`) is a voucher item, tradable, never deposited. It feeds a prestiged Pokemon below level 100 a tenth of all
 the experience to level 100. Nothing multiplies that, and the level cap applies. On a fresh climb the first one is worth about 45 levels, because

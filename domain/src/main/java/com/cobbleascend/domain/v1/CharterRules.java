@@ -23,7 +23,7 @@ public final class CharterRules {
     public static final Set<MaterialId> ITEMS_ONLY = Collections.unmodifiableSet(EnumSet.of(MaterialId.SURVEYORS_INK, MaterialId.CARTOGRAPHERS_SEAL,
             MaterialId.BLACK_INK, MaterialId.COSMIC_CANDY));
     /** How often a beaten boss drops a Cosmic Candy besides its Charter, in percent. */
-    public static final int CANDY_PERCENT = 10;
+    public static final int CANDY_PERCENT = 20;
 
     private static final Set<String> MODIFIER_IDS = Set.of("blind", "thin_herd", "spooked", "skittish", "few_balls", "short_night");
 
