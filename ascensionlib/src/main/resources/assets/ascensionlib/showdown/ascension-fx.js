@@ -222,12 +222,15 @@ const IMPRINT_MECHANICS = new Set([SECOND_WIND]);
 //   crown_winded  it was caught up with in time: it starts with lowered defences
 const BOSS_HIDE = 'boss_hide', CROWN = 'crown', CROWN_GUARD = 'crown_guard', CROWN_WINDED = 'crown_winded';
 const BOSS_IDS = new Set([BOSS_HIDE, CROWN, CROWN_GUARD, CROWN_WINDED]);
+// An Evened Charter (docs/CHARTERS-DESIGN.md). Sent for the player's own Pokemon.
+//   level_cap     p = the level it fights at, at most
+const LEVEL_CAP = 'level_cap';
 const HIDE_TAKES = 0.35;      // share of a move's damage that gets through
 const HIDE_SEEPS = 0.5;       // share of poison, burns, traps and the like
 const CROWN_STARS = 3;
 
 const HANDLED = new Set([...Object.keys(OUTGOING), ...Object.keys(INCOMING), ...Object.keys(HEALING),
-  ...Object.keys(POTENCY), RENDING, ...Object.keys(UNIQUES), ...MECHANICS, ...HAUNT_MECHANICS, ...YULE_MECHANICS, ...IMPRINT_MECHANICS, ...STAR_IDS, AURA, ...BOSS_IDS]);
+  ...Object.keys(POTENCY), RENDING, ...Object.keys(UNIQUES), ...MECHANICS, ...HAUNT_MECHANICS, ...YULE_MECHANICS, ...IMPRINT_MECHANICS, ...STAR_IDS, AURA, ...BOSS_IDS, LEVEL_CAP]);
 for (const id of INTERNAL) HANDLED.delete(id);   // only a validated transcendent may create these
 
 function clamp(value, low, high, fallback) {
@@ -557,7 +560,74 @@ function apply(battle, payload) {
   if (stars) stars.apply(battle, byUuid, note);
   transcend = applyTranscendents({battle, byUuid, weatherNow, rawHeal, shared});
   applyBoss(battle, byUuid);
+  applyLevelCap(battle, byUuid);   // last: it rescales what every effect above has made of a hit
   return byUuid.size;
+}
+
+const COPIED_DAMAGE = new Set(['counter', 'mirrorcoat', 'metalburst', 'comeuppance', 'finalgambit']);
+
+/**
+ * An Evened Charter: a Pokemon above the cap fights with the stats and the level it would have at the cap.
+ *
+ * Its HP numbers stay its own, because Cobblemon writes them back to the Pokemon as they are. Instead every amount that crosses over from the other
+ * side is put on the scale of its larger pool, so a hit takes the same share of its health as it would at the cap. Shares of max HP (burn, sand,
+ * Super Fang, Leftovers) need nothing.
+ */
+function applyLevelCap(battle, byUuid) {
+  const pools = new Map();         // Pokemon -> its max HP over what that would be at the cap
+  const pool = mon => pools.get(mon) || 1;
+  let cap = 0;
+  for (const side of battle.sides) {
+    if (!side) continue;
+    for (const holder of side.pokemon) {
+      const fx = (byUuid.get(holder.uuid) || []).find(each => each.i === LEVEL_CAP);
+      if (!fx || !(fx.p >= 1) || holder.level <= fx.p) continue;
+      const set = Object.assign({}, holder.set, {level: fx.p});
+      const own = battle.spreadModify(holder.baseSpecies.baseStats, set);
+      const now = battle.spreadModify(holder.species.baseStats, set);
+      if (!holder.baseSpecies.maxHP) pools.set(holder, Math.max(1, holder.baseMaxhp / own.hp));
+      holder.set = set;            // a change of form works its stats out from here
+      holder.level = fx.p;
+      Object.assign(holder.baseStoredStats, own, {hp: holder.baseStoredStats.hp});
+      if (!holder.transformed) {
+        for (const stat of Object.keys(holder.storedStats)) {
+          holder.storedStats[stat] = now[stat];
+          if (holder.modifiedStats) holder.modifiedStats[stat] = now[stat];
+        }
+        holder.speed = holder.storedStats.spe;
+      }
+      cap = fx.p;
+    }
+  }
+  if (!cap) return;
+  const scaled = (amount, by) => by === 1 || typeof amount !== 'number' || !(amount > 0) ? amount : Math.max(1, Math.floor(amount * by));
+  const actions = battle.actions;
+  const rawDamage = actions.getDamage, rawConfusion = actions.getConfusionDamage, rawRecoil = actions.calcRecoilDamage, rawHeal = battle.heal;
+  actions.getDamage = function (source, target, move) {
+    const amount = rawDamage.apply(this, arguments);
+    if (!source || !target || typeof amount !== 'number') return amount;
+    const active = move && typeof move === 'object' ? move : null;
+    if (active && active.ohko) return amount;
+    if (active && active.id === 'endeavor') return amount > 0 ? Math.max(1, Math.floor(target.hp - source.hp * pool(target) / pool(source))) : amount;
+    if (active && active.damageCallback && active.id !== 'psywave')
+      return COPIED_DAMAGE.has(active.id) ? scaled(amount, pool(target) / pool(source)) : amount;
+    return scaled(amount, pool(target));
+  };
+  actions.getConfusionDamage = function (mon) { return scaled(rawConfusion.apply(this, arguments), pool(mon)); };
+  actions.calcRecoilDamage = function (dealt, move, mon) {
+    const amount = rawRecoil.apply(this, arguments);
+    if (move.id === 'chloroblast') return amount;      // a share of its own max HP
+    const foes = mon.side.foe ? mon.side.foe.active.filter(Boolean) : [];
+    return scaled(amount, pool(mon) / Math.max(1, ...foes.map(pool)));
+  };
+  battle.heal = function (amount, target, source, effect) {
+    const healed = target || (this.event && this.event.target), from = source || (this.event && this.event.source), cause = effect || (this.event && this.effect);
+    const id = typeof cause === 'string' ? cause : cause && cause.id;
+    if ((id === 'drain' || id === 'leechseed') && healed && from && healed !== from)
+      return rawHeal.call(this, scaled(amount, pool(healed) / pool(from)), target, source, effect);
+    return rawHeal.apply(this, arguments);
+  };
+  note(battle, `This Charter is Evened: your Pokemon fight at level ${cap} at most.`);
 }
 
 /**

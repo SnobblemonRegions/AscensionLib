@@ -37,8 +37,26 @@ public final class AscensionBattles {
 
     private AscensionBattles() {}
 
-    /** Which players' Pokemon fight without anything of ours just now: no traits, Haunting, Imprints or stars. Their opponents keep theirs. */
+    /**
+     * Which players' Pokemon fight without anything of ours just now: no traits, Haunting, Imprints or stars, and no level above the wild's they
+     * face. Their opponents keep theirs.
+     */
     public static void plainTeams(Predicate<UUID> players) { plain = players; }
+
+    /** Caps the level of each of a player's Pokemon at the highest of the wild ones it faces; the simulator does the rest (applyLevelCap). */
+    private static Map<String, List<BattleFx.Effect>> withLevelCap(com.cobblemon.mod.common.api.battles.model.PokemonBattle battle, Map<String, List<BattleFx.Effect>> plan) {
+        int cap = 0;
+        for (var actor : battle.getActors())
+            if (actor.getType() == ActorType.WILD) for (var member : actor.getPokemonList()) cap = Math.max(cap, member.getEffectedPokemon().getLevel());
+        if (cap == 0) return plan;
+        var out = new HashMap<>(plan);
+        for (var actor : battle.getActors()) {
+            if (actor.getType() != ActorType.PLAYER) continue;
+            for (var member : actor.getPokemonList())
+                if (member.getEffectedPokemon().getLevel() > cap) out.put(member.getUuid().toString(), List.of(new BattleFx.Effect("level_cap", cap, null)));
+        }
+        return out;
+    }
 
     /** The rules a Charter's boss fights by, first in its list so the module's limit never cuts them. */
     private static Map<String, List<BattleFx.Effect>> withBosses(com.cobblemon.mod.common.api.battles.model.PokemonBattle battle, Map<String, List<BattleFx.Effect>> plan) {
@@ -125,6 +143,7 @@ public final class AscensionBattles {
                 });
             }
             plan = withBosses(battle, plan);
+            if (bare && !battle.isPvP()) plan = withLevelCap(battle, plan);
             String payload = BattleFx.payload(plan, rules.base());
             if (payload == null) return Map.of();
             LOG.debug("Battle {}: ascension effects for {} Pokemon", battleId, plan.size());

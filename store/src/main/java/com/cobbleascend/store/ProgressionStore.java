@@ -1527,6 +1527,22 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    /**
+     * What a wild Pokemon beaten in a Charter's run drops: {@link CharterRules#SHARD_PERCENT} times in a hundred an Imprint Shard, which waits among
+     * the vouchers ({@link #undeliveredVouchers}); otherwise nothing, and empty. The caller passes one operation ID for each wild. The ID and the
+     * store's secret settle the roll, so a second call finds the same answer: a drop is not paid again, and a miss needs no record.
+     */
+    public synchronized Optional<Outcome> payWildShard(UUID operationId, UUID playerId) {
+        Objects.requireNonNull(playerId);
+        if (charterRandom(operationId, operationId).nextInt(100) >= CharterRules.SHARD_PERCENT) return Optional.empty();
+        return Optional.of(run(operationId, "WILD_SHARD|" + playerId, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            var gained = Map.of(MaterialId.IMPRINT_SHARD, 1L);
+            insertVoucher(rewardBatchId(operationId, MaterialId.IMPRINT_SHARD), playerId, MaterialId.IMPRINT_SHARD, 1);
+            return new Fresh(Kind.WILD_SHARD, playerId, null, null, null, gained, 0).moved(Map.of(), gained, "");
+        }));
+    }
+
     /** One Cosmic Candy out of the batch it came from. Only a committed result may feed anything; a copied stack is refused here. */
     public synchronized Outcome eatCandy(UUID operationId, UUID playerId, UUID pokemonId, UUID batchId) {
         Objects.requireNonNull(playerId);

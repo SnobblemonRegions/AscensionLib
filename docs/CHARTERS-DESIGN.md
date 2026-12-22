@@ -345,7 +345,7 @@ face" on the chart. `ExpeditionUniques`, and `ExpeditionStalker` for the hunter.
 | Lone Hunter | The first Pokemon in the party that can fight is the hunter for the whole run, and is named. A battle is sent with it alone, and refused when something else leads. Shinies are three times as likely |
 | All or Nothing | Catches are doubled, and taken into keeping as they land. They come back when the run ends, or at the next login. If the whole team is knocked out they are gone; the run goes on. Breaking off a fight (running, walking off, logging out, a warp) ends the run with what it holds |
 | Hunted | A level 100 hunter, Legendary or better and two tiers up, from the quarter of the type's grown species that hits hardest, sets out after a minute from the far end of the map, an isle every 12 seconds, with a heartbeat and its distance from three isles away. On the player's isle it is announced, walks up and starts the battle itself. If it wins or the player gets away it is whole again and back in two minutes. Beaten once, it is gone. It never comes to the camp and leaves alone whoever rides, fights or fought in the last ten seconds |
-| Evened | The player's Pokemon fight without traits, Hauntings, Imprints or stars. Wilds keep theirs |
+| Evened | The player's Pokemon fight without traits, Hauntings, Imprints or stars, and at no higher level than the wild they face. Wilds keep theirs |
 
 - **Threat model: the corruptions**
   - All or Nothing, trading, selling or storing a catch before a loss → it leaves the player a tick after it lands and is a row in `atlas_stakes`.
@@ -359,8 +359,24 @@ face" on the chart. `ExpeditionUniques`, and `ExpeditionStalker` for the hunter.
     each time it slips away.
   - **Accepted:** a Master Ball never misses, so it never pays One Throw's cost. An All or Nothing player may let a Short Night end a losing fight.
 
-**Not built:** Evened's level cap (the Charter's tooltip already names it) and the Catalyst drop. Do not give Charters to players before the
-Catalyst drop is built.
+**Evened's level cap** (`level_cap`, `applyLevelCap` in `ascension-fx.js`) lasts for the battle only. A Pokemon above the wild's level gets the level
+and stats it would have at that level. Its HP numbers stay its own, because Cobblemon writes them back to the Pokemon afterwards; what it takes is
+put on the scale of its larger pool, so a hit costs it the same share of its health as it would at the cap. Drain, recoil, Leech Seed and Counter
+are scaled the same way. Against a level 100 boss or hunter it changes nothing.
+
+#### What a beaten wild drops
+
+One beaten wild in about seven (15%) drops an **Imprint Shard**, the Season Design Bible's "Charter Catalyst". Caught, scared and fled wilds drop
+nothing, and neither do the boss, the hunter or an operator's visit. Only as many wilds as the Charter holds can pay, the prize among them. The
+shard is handed over like any wallet voucher: as an item, or straight into the wallet when the player already carries one or has no free slot.
+
+- **Threat model: the shards**
+  - Beating more wilds than the Charter holds (Echoes, herds, guardians) → the extra ones pay nothing.
+  - Going in again, or a payout repeated → one store operation per wild number per Charter (`shard|<charter id>|<n>`).
+  - Working out beforehand which wild pays → the roll is mixed with the store's secret.
+  - A crash or logging out after the drop → the voucher is a row in the store first, and is handed over later.
+  - Copied shards → each is one unit of its batch, so a copy deposits nothing.
+  - **Accepted:** when the store fails, that wild's drop is lost; it is logged and the player is told.
 
 #### The boss
 

@@ -39,7 +39,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * What a corrupted Charter does to its run: one of four uniques, and the traits and stars an Evened one leaves at home. One Throw is mostly in
+ * What a corrupted Charter does to its run: one of four uniques, and the traits, stars and levels an Evened one leaves at home. One Throw is mostly in
  * {@link ExpeditionRun} itself (a floor under every wild, and a failed ball that costs it), and Hunted is {@link ExpeditionStalker}.
  *
  * <p>Threat model:
@@ -97,7 +97,7 @@ final class ExpeditionUniques {
             case ALL_OR_NOTHING -> "If your team is knocked out, every catch is lost.";
             case HUNTED -> "Something hunts you, isle by isle.";
         });
-        if (terms.evened()) out.add("Your Pokemon's traits and stars do not work.");
+        if (terms.evened()) out.add("Your Pokemon fight without traits or stars, and no higher than the wild's level.");
         return out;
     }
 

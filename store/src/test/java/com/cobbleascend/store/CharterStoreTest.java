@@ -302,6 +302,57 @@ class CharterStoreTest {
         assertEquals(1, store.atlasReturning(PLAYER).size());
     }
 
+    // ---- the wilds: an Imprint Shard now and then ---------------------------------------------------------------------------------------------------
+
+    private static UUID dropping(ProgressionStore store) {
+        for (int i = 0; ; i++) if (store.payWildShard(run("shard|look|" + i), PLAYER).isPresent()) return run("shard|look|" + i);
+    }
+
+    @Test void aboutOneBeatenWildInSevenDropsAShardAndASecondCallChangesNothing() {
+        var store = open(Faults.NONE);
+        int shards = 0, wilds = 3000;
+        for (int i = 0; i < wilds; i++) {
+            var op = run("shard|many|" + i);
+            var paid = store.payWildShard(op, PLAYER);
+            paid.ifPresent(outcome -> {
+                assertEquals(Kind.WILD_SHARD, outcome.kind());
+                assertEquals(Map.of(MaterialId.IMPRINT_SHARD, 1L), outcome.cost());
+                assertFalse(outcome.replayed());
+            });
+            shards += paid.isPresent() ? 1 : 0;
+            var again = store.payWildShard(op, PLAYER);
+            assertEquals(paid.isPresent(), again.isPresent(), "a miss stays a miss");
+            again.ifPresent(outcome -> assertTrue(outcome.replayed()));
+        }
+        assertTrue(shards > wilds * 0.12 && shards < wilds * 0.18, shards + " shards from " + wilds);
+        assertEquals(shards, store.undeliveredVouchers(PLAYER).stream().filter(v -> v.material() == MaterialId.IMPRINT_SHARD).mapToLong(v -> v.outstanding()).sum(),
+                "each waits to be handed over, once");
+        assertEquals(0, store.wallet(PLAYER).balance(MaterialId.IMPRINT_SHARD), "and none is in the wallet before it is deposited");
+    }
+
+    @Test void aDroppedShardIsDepositedOnceHoweverManyCopiesThereAre() {
+        var store = open(Faults.NONE);
+        dropping(store);
+        var batch = store.undeliveredVouchers(PLAYER).get(0).batchId();
+        store.redeemVoucher(UUID.randomUUID(), PLAYER, batch, 1);
+        store.redeemVoucher(UUID.randomUUID(), PLAYER, batch, 1);
+        assertEquals(1, store.wallet(PLAYER).balance(MaterialId.IMPRINT_SHARD));
+    }
+
+    @Test void aCrashWhileAShardDropsLeavesNothingAndTheNextTryPaysIt() {
+        var crashing = open(point -> { if (point == Faults.Point.AFTER_VALIDATION) throw new IllegalStateException("crash"); });
+        UUID op = null;                                                                      // the first that would drop one: only that reaches the fault
+        for (int i = 0; op == null; i++) {
+            var tried = run("shard|crash|" + i);
+            try { crashing.payWildShard(tried, PLAYER); } catch (RuntimeException crash) { op = tried; }
+        }
+        crashing.close();
+        var store = open(Faults.NONE);
+        assertTrue(store.undeliveredVouchers(PLAYER).isEmpty());
+        assertFalse(store.payWildShard(op, PLAYER).orElseThrow().replayed());
+        assertEquals(1, store.undeliveredVouchers(PLAYER).size());
+    }
+
     @Test void aCandyIsEatenOnceHoweverManyCopiesThereAre() {
         var store = open(Faults.NONE);
         var batch = batch(store, MaterialId.COSMIC_CANDY, 2);

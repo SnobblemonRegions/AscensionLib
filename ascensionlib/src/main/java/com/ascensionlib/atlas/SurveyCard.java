@@ -73,7 +73,7 @@ record SurveyCard(String map, String shape, int isles, List<Region> regions, Str
             case ALL_OR_NOTHING -> "A wipe loses every catch.";
             case HUNTED -> "A boss hunts you.";
         });
-        if (terms.evened()) out.add("No traits or stars.");
+        if (terms.evened()) out.add("Level cap, no traits/stars.");
         if (terms.minuteLimit() > 0) out.add(terms.minuteLimit() + " minutes.");
         if (terms.ballLimit() > 0) out.add(terms.ballLimit() + " balls.");
         if (terms.fleeAfterTurns() > 0) out.add("Wilds flee after " + terms.fleeAfterTurns() + " turns.");

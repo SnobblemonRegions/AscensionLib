@@ -131,6 +131,13 @@ public final class ExpeditionTestCommand {
                             AscensionApi.store().ifPresent(store -> AtlasPortals.payBoss(ctx.getSource().getServer(), store, UUID.randomUUID(), who.getUUID(), get(ctx, "tier")));
                             return say(ctx.getSource(), "Paid a boss's drops");
                         })))
+                        .then(Commands.literal("shard").then(number("wilds", 1).executes(ctx -> {
+                            var who = EntityArgument.getPlayer(ctx, "player");
+                            int fell = 0;
+                            for (int i = Math.min(get(ctx, "wilds"), 1000); i > 0; i--)
+                                if (AscensionApi.store().map(store -> AtlasPortals.payWild(ctx.getSource().getServer(), store, UUID.randomUUID(), who.getUUID())).orElse(false)) fell++;
+                            return say(ctx.getSource(), fell + " Imprint Shards dropped");
+                        })))
                         .then(Commands.literal("hurry").executes(ctx -> {
                             var run = ExpeditionWilds.of(EntityArgument.getPlayer(ctx, "player").getUUID());
                             if (run == null || !(run.unique instanceof ExpeditionStalker hunter)) return say(ctx.getSource(), "Nothing hunts here");
@@ -195,7 +202,7 @@ public final class ExpeditionTestCommand {
                         for (var link : plan.layout().bridges()) bridges.put(link, ExpeditionBridge.of(plan, link));
                         var ground = AtlasExpedition.Ground.of(plan, spots, bridges);
                         long begun = System.nanoTime();
-                        var run = new ExpeditionRun(new UUID(0, runs), where, ground, habitats, corrupted(seed), 1 + seed % 5, null, null, null);
+                        var run = new ExpeditionRun(new UUID(0, runs), where, ground, habitats, corrupted(seed), 1 + seed % 5, null, null, null, null);
                         run.begin();
                         worst = Math.max(worst, System.nanoTime() - begun);
                         if (run.unique instanceof ExpeditionStalker hunter) hunters.computeIfAbsent(map.type(), t -> new java.util.TreeSet<>()).add(hunter.name());

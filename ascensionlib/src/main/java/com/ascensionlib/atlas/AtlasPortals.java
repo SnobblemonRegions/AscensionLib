@@ -328,7 +328,8 @@ public final class AtlasPortals {
             var spoils = UUID.nameUUIDFromBytes(("boss|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             ExpeditionWilds.start(player, there, AtlasExpedition.ground(there.slot()), store.charterRules().run(record.charter()), record.charter().tier(),
                     () -> store.chartAtlasStar(chart, standing.owner, standing.starId, standing.type), standing.starId,
-                    () -> payBoss(server, store, spoils, standing.owner, record.charter().tier()));
+                    () -> payBoss(server, store, spoils, standing.owner, record.charter().tier()),
+                    beaten -> payWild(server, store, UUID.nameUUIDFromBytes(("shard|" + standing.charterId + "|" + beaten).getBytes(java.nio.charset.StandardCharsets.UTF_8)), standing.owner));
         });
         String way = AtlasIsland.DESIGNED.containsKey(standing.type) ? "The gold gate behind you leads home." : "Walk into the gold gate to go home.";
         player.displayClientMessage(Component.literal((there.expedition() ? "" : "A new star is charted. ") + way)
@@ -348,6 +349,18 @@ public final class AtlasPortals {
         player.sendSystemMessage(Component.literal("It drops a new Route Charter" + (candy ? " and a Cosmic Candy!" : ".")).withStyle(ChatFormatting.LIGHT_PURPLE));
         deliver(player, store);
         if (candy) com.ascensionlib.wallet.WalletItems.deliverPending(player);
+    }
+
+    /** What a beaten wild drops now and then: an Imprint Shard, recorded first, then handed over, now or at the next delivery. True when it did. */
+    static boolean payWild(MinecraftServer server, ProgressionStore store, UUID operation, UUID owner) {
+        var paid = store.payWildShard(operation, owner).orElse(null);
+        if (paid == null || paid.replayed()) return false;
+        LOG.info("{} beat a Charter's wild: an Imprint Shard", owner);
+        var player = server.getPlayerList().getPlayer(owner);
+        if (player == null) return true;
+        player.sendSystemMessage(Component.literal("It drops an Imprint Shard!").withStyle(ChatFormatting.LIGHT_PURPLE));
+        com.ascensionlib.wallet.WalletItems.deliverPending(player);
+        return true;
     }
 
     /** A slow swirl round the window, for everyone nearby who has not asked for calm effects. */

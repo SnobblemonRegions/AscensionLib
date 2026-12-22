@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
@@ -121,22 +122,23 @@ final class ExpeditionWilds {
 
     /** An operator's visit: a hunt as a tier I Charter with no modifiers would be, and no star to light. */
     static void start(ServerPlayer player, AtlasIsland.Island where, AtlasExpedition.Ground ground, CharterRun terms) {
-        start(player, where, ground, terms, 1, null, null, null);
+        start(player, where, ground, terms, 1, null, null, null, null);
     }
 
     /**
      * Begins a run for the player standing on their expedition, ending the one they had. {@code onCharted} lights the star the Charter was set in;
-     * it runs once, when the prize is caught or beaten, and never otherwise. {@code onSpoils} pays what the run's boss drops, when it is beaten.
+     * it runs once, when the prize is caught or beaten, and never otherwise. {@code onSpoils} pays what the run's boss drops, when it is beaten,
+     * and {@code onBeaten} what each beaten wild may drop.
      */
     static void start(ServerPlayer player, AtlasIsland.Island where, AtlasExpedition.Ground ground, CharterRun terms, int charterTier, Runnable onCharted, String starId,
-                      Runnable onSpoils) {
+                      Runnable onSpoils, IntConsumer onBeaten) {
         end(player.getServer(), player.getUUID());
         var habitats = Habitats.of(where.type());
         if (habitats.isEmpty()) {
             LOG.error("No wild {} species to set on an expedition", where.type());
             return;
         }
-        var run = new ExpeditionRun(player.getUUID(), where, ground, habitats, terms, charterTier, onCharted, starId, onSpoils);
+        var run = new ExpeditionRun(player.getUUID(), where, ground, habitats, terms, charterTier, onCharted, starId, onSpoils, onBeaten);
         run.begin();
         RUNS.put(run.owner, run);
         run.greet(player);
@@ -185,7 +187,7 @@ final class ExpeditionWilds {
     static boolean restart(ServerPlayer player, UnaryOperator<CharterRun> change) {
         var run = RUNS.get(player.getUUID());
         if (run == null) return false;
-        start(player, run.where, run.ground, change.apply(run.charter), run.charterTier, run.onCharted, run.starId, run.onSpoils);
+        start(player, run.where, run.ground, change.apply(run.charter), run.charterTier, run.onCharted, run.starId, run.onSpoils, run.onBeaten);
         return true;
     }
 
@@ -195,7 +197,7 @@ final class ExpeditionWilds {
         if (run == null) return false;
         var owner = player.getUUID();
         start(player, run.where, run.ground, run.charter, run.charterTier, () -> AscensionApi.store().ifPresent(store ->
-                store.chartAtlasStar(UUID.nameUUIDFromBytes(("test-chart|" + owner + "|" + star).getBytes(StandardCharsets.UTF_8)), owner, star, run.where.type())), star, run.onSpoils);
+                store.chartAtlasStar(UUID.nameUUIDFromBytes(("test-chart|" + owner + "|" + star).getBytes(StandardCharsets.UTF_8)), owner, star, run.where.type())), star, run.onSpoils, run.onBeaten);
         return true;
     }
 

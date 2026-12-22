@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntConsumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -184,6 +185,9 @@ final class ExpeditionRun {
     final String starId;
     /** Pays what a beaten boss drops, once a Charter; null on an operator's visit, which drops nothing. */
     final Runnable onSpoils;
+    /** Pays what a beaten wild may drop, by its number among the beaten; null on an operator's visit. */
+    final IntConsumer onBeaten;
+    private int beaten;
 
     final Habitats habitats;
     final ExpeditionPlaces places;
@@ -237,7 +241,7 @@ final class ExpeditionRun {
     private boolean panelOpen, panelTried;
 
     ExpeditionRun(UUID owner, AtlasIsland.Island where, AtlasExpedition.Ground ground, Habitats habitats, CharterRun charter, int charterTier,
-                  Runnable onCharted, String starId, Runnable onSpoils) {
+                  Runnable onCharted, String starId, Runnable onSpoils, IntConsumer onBeaten) {
         this.owner = owner;
         this.where = where;
         this.ground = ground;
@@ -250,6 +254,7 @@ final class ExpeditionRun {
         this.onCharted = onCharted;
         this.starId = starId;
         this.onSpoils = onSpoils;
+        this.onBeaten = onBeaten;
         this.dimension = where.sky().dimension;
         this.catches = new ExpeditionHunt.Catches(terms.catches());
         this.throwsAllowed = new ExpeditionHunt.Balls(terms.ballLimit());
@@ -460,6 +465,7 @@ final class ExpeditionRun {
             if (how.won()) finish(how);
             else lose("The " + quest.contract.prize + " got away.");
         }
+        if (how == How.BEATEN) drop();
         for (var part : parts) part.gone(this, wild, how);
     }
 
@@ -515,6 +521,20 @@ final class ExpeditionRun {
         } catch (RuntimeException failure) {
             LOG.error("Could not pay the boss's drops for slot {}", where.slot(), failure);
             say("The boss's drops could not be paid just now. Tell an admin: this is logged.", ChatFormatting.RED);
+        }
+    }
+
+    /**
+     * A wild was beaten, and may drop something. Only as many as the Charter itself holds: what a mechanic, a twist or a contract adds past that
+     * drops nothing, so no map is a farm.
+     */
+    private void drop() {
+        if (onBeaten == null || beaten >= terms.wilds()) return;
+        try {
+            onBeaten.accept(beaten++);
+        } catch (RuntimeException failure) {
+            LOG.error("Could not pay what a wild dropped for slot {}", where.slot(), failure);
+            say("What it dropped could not be paid just now. Tell an admin: this is logged.", ChatFormatting.RED);
         }
     }
 

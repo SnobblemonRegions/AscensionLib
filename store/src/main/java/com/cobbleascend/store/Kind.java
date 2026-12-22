@@ -25,5 +25,7 @@ public enum Kind {
     /** One more of a Charter's rumors read, for Surveyor's Ink. */
     SURVEY_CHARTER,
     /** The boss of a Charter run was beaten (a new Charter, and now and then a Cosmic Candy), and a Cosmic Candy eaten. */
-    BOSS_SPOILS, EAT_CANDY
+    BOSS_SPOILS, EAT_CANDY,
+    /** A wild Pokemon beaten in a Charter's run dropped an Imprint Shard. One that drops nothing is not recorded. */
+    WILD_SHARD
 }

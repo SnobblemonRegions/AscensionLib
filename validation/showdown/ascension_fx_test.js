@@ -2046,6 +2046,73 @@ test('B9. a boss effect on nobody, or malformed, leaves a battle as it was', asy
   assert.strictEqual(lost(bad, 1), lost(baseline, 1));
 });
 
+// ================================ an Evened Charter's level cap =====================================================
+
+const CAP = (n, uuid = U1) => ({v: 1, mons: {[uuid]: [{id: 'level_cap', pct: n}]}});
+const share = (b, side) => lost(b, side) / mon(b, side).maxhp;
+/** A level 100 Pokemon capped at 50 against the same Pokemon at level 50, in one battle each with the same dice. */
+async function capped(name, moves, foe, foeMoves, {ability = 'sturdy', orders = ['move 1', 'move 1'], turns = 1, health = ['', ''], foeLevel = 50} = {}) {
+  const at = (level, hp, fx) => battle({teams: [pack(name, U1, ability, moves, level, hp), pack(foe, U2, 'pressure', foeMoves, foeLevel)], moves: orders, turns, fx});
+  return [await at(100, health[0], CAP(50)), await at(50, health[1], CAP(50))];
+}
+const same = (a, b, what, by = 0.02) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} against ${b}`);
+
+test('L1. cap: it has the stats and level it would have at the cap, and its own HP', async () => {
+  const [high, low] = await capped('Blastoise', ['splash'], 'Snorlax', ['splash']);
+  assert.deepStrictEqual(Object.assign({}, mon(high, 0).storedStats), Object.assign({}, mon(low, 0).storedStats));
+  assert.strictEqual(mon(high, 0).level, 50);
+  assert.ok(mon(high, 0).maxhp > mon(low, 0).maxhp * 1.8, 'the HP Cobblemon will write back is untouched');
+  assert.strictEqual(mon(high, 0).hp, mon(high, 0).maxhp);
+  assert.ok(logHas(high, /fight at level 50 at most/) && !logHas(low, /fight at level/));
+});
+
+test('L2. cap: what it deals and the share it takes are those of the cap', async () => {
+  for (const move of ['surf', 'seismictoss', 'superfang']) {
+    const [high, low] = await capped('Blastoise', [move], 'Snorlax', ['splash']);
+    assert.strictEqual(lost(high, 1), lost(low, 1), move + ' deals the same');
+    assert.ok(lost(high, 1) > 0);
+  }
+  for (const move of ['bodyslam', 'seismictoss', 'superfang', 'doublekick']) {
+    const [high, low] = await capped('Blastoise', ['splash'], 'Snorlax', [move]);
+    assert.ok(share(low, 0) > 0, move + ' lands');
+    same(share(high, 0), share(low, 0), move + ' takes the same share');
+  }
+});
+
+test('L3. cap: drain, recoil, Leech Seed and Counter are worked out on the right pool', async () => {
+  let [high, low] = await capped('Venusaur', ['gigadrain'], 'Snorlax', ['splash'], {health: [100, 50]});
+  same(mon(high, 0).hp / mon(high, 0).maxhp, mon(low, 0).hp / mon(low, 0).maxhp, 'its own drain');
+  [high, low] = await capped('Tauros', ['doubleedge'], 'Snorlax', ['splash'], {ability: 'pressure'});
+  assert.ok(share(low, 0) > 0);
+  same(share(high, 0), share(low, 0), 'its own recoil');
+  [high, low] = await capped('Blastoise', ['splash'], 'Tauros', ['doubleedge']);
+  assert.ok(share(low, 1) > 0);
+  same(share(high, 1), share(low, 1), 'recoil of who hits it');
+  [high, low] = await capped('Blastoise', ['counter'], 'Snorlax', ['bodyslam']);
+  assert.ok(share(low, 1) > 0);
+  same(share(high, 1), share(low, 1), 'its Counter');
+  [high, low] = await capped('Blastoise', ['bodyslam'], 'Snorlax', ['counter']);
+  assert.ok(share(low, 0) > 0);
+  same(share(high, 0), share(low, 0), 'a Counter against it');
+  [high, low] = await capped('Blastoise', ['seismictoss', 'splash'], 'Venusaur', ['leechseed'], {orders: t => [t < 2 ? 'move 1' : 'move 2', 'move 1'], turns: 4});
+  same(share(high, 1), share(low, 1), 'what Leech Seed gives back');
+});
+
+test('L4. cap: a bench Pokemon and a change of form are capped too, and nothing goes up', async () => {
+  const U3 = '33333333-3333-3333-3333-333333333333';
+  const b = await battle({teams: [BLASTOISE() + ']' + pack('Aegislash', U3, 'stancechange', ['ironhead'], 100), pack('Snorlax', U2, 'pressure', ['splash'], 50)],
+    moves: t => [t === 0 ? 'switch 2' : 'move 1', 'move 1'], turns: 2, fx: {v: 1, mons: {[U1]: [{id: 'level_cap', pct: 80}], [U3]: [{id: 'level_cap', pct: 50}]}}});
+  const plain = await battle({teams: [pack('Aegislash', U3, 'stancechange', ['ironhead'], 50), pack('Snorlax', U2, 'pressure', ['splash'], 50)], moves: ['move 1', 'move 1']});
+  assert.strictEqual(mon(b, 0).species.id, 'aegislashblade');
+  assert.deepStrictEqual(Object.assign({}, mon(b, 0).storedStats), Object.assign({}, mon(plain, 0).storedStats));
+  assert.strictEqual(b.battle.sides[0].pokemon.find(p => p.uuid === U1).level, 50, 'a level 50 one under a cap of 80 stays at 50');
+});
+
+test('L5. cap: malformed or for nobody, the battle is as it was', async () => {
+  for (const bad of [CAP(0), CAP('x'), CAP(-5), CAP(50, '99999999-9999-9999-9999-999999999999')])
+    assert.strictEqual(lost(await battle({teams: TEAMS(), moves: ['move 3', 'move 1'], fx: bad}), 1), lost(baseline, 1));
+});
+
 (async () => {
   baseline = await battle({teams: TEAMS(), moves: ['move 3', 'move 1']});          // before the module is installed
   fx.install({Battle});

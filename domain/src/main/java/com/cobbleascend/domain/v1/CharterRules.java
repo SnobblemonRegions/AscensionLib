@@ -24,6 +24,8 @@ public final class CharterRules {
             MaterialId.BLACK_INK, MaterialId.COSMIC_CANDY));
     /** How often a beaten boss drops a Cosmic Candy besides its Charter, in percent. */
     public static final int CANDY_PERCENT = 33;
+    /** How often a wild Pokemon beaten in a Charter's run drops an Imprint Shard, in percent. */
+    public static final int SHARD_PERCENT = 15;
 
     private static final Set<String> MODIFIER_IDS = Set.of("blind", "thin_herd", "spooked", "skittish", "few_balls", "short_night");
 
