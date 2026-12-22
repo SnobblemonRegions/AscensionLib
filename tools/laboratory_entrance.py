@@ -8,6 +8,7 @@ Preview: py -3 tools/laboratory_entrance.py --peek [out_dir] [view ...]
 """
 import math
 import os
+import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -15,7 +16,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import lab_kit as K  # noqa: E402
-from laboratory_structures import pot  # noqa: E402
+from laboratory_structures import comp, lst, pot, s as text  # noqa: E402
 from lab_kit import NS, Piece, DEAD_LAMP, bulb, ladder, lantern, sign, slab_state, stair, trapdoor  # noqa: E402
 from laboratory_reactor import AIR, BASALT, OPP, SIDES, is_air, masonry, solid, state  # noqa: E402
 from laboratory_rooms import CHISELED, GRATE, OLD_GRATE, SCREEN, STONE, TUFF, VALVE  # noqa: E402
@@ -23,6 +24,7 @@ from laboratory_wings import COPPER, OLD_COPPER  # noqa: E402
 
 SHAFT, SIZE, C, RISE = 24, 25, 12, 24
 DARK = "minecraft:waxed_weathered_cut_copper"
+RED, BLACK, WHITE = "minecraft:red_concrete", "minecraft:black_concrete", "minecraft:smooth_quartz"
 MOSSY = ("minecraft:moss_block", "minecraft:mossy_cobblestone")
 
 
@@ -152,8 +154,8 @@ def court(p):
             for y in range(1, 8): p.set(x, D + y, 23, STONE if y == 1 else OLD_COPPER if y == 7 else CHISELED if y == 5 else masonry(p) if x == C + 4 * sx else BASALT)
         p.set(C + 3 * sx, D + 8, 23, bulb(0) if sx < 0 else DEAD_LAMP); p.set(C + 4 * sx, D + 8, 23, slab_state("polished_deepslate"))
     for x in (10, 11, 14): p.set(x, D + 7, 23, OLD_COPPER)
-    sign(p, 9, D + 3, 24, "south", ["MERIDIAN", "RESONANCE INSTITUTE", "Deep Campus", "AUTHORISED ONLY"], wood="dark_oak")
-    sign(p, 15, D + 3, 24, "south", ["CLOSED", "pending review", "-- The Board", ""], wood="dark_oak")
+    sign(p, 9, D + 3, 24, "south", ["MERIDIAN", "Pok\u00e9mon", "Laboratory", "AUTHORISED ONLY"], wood="dark_oak")
+    sign(p, 15, D + 3, 24, "south", ["CLOSED", "Trainers keep out", "pending review.", "-- The Board"], wood="dark_oak")
     mx, mz, my = 5, 5, 13                                           # the dish: a stone foot, a copper mast, a bowl nine wide tipped toward the south-east sky
     for ax in (-1, 0, 1):
         for az in (-1, 0, 1): p.set(mx + ax, D + 1, mz + az, STONE if ax == 0 or az == 0 else slab_state("polished_deepslate"))
@@ -204,6 +206,50 @@ def court(p):
             elif p.chance(0.08): p.set(x, D + 1, z, "minecraft:moss_carpet")
 
 
+def banner(p, x, y, z, facing):
+    """A white wall banner with a Poke Ball on it."""
+    layers = (("red", "half_horizontal"), ("black", "stripe_middle"), ("white", "circle"), ("black", "border"))
+    p.set(x, y, z, "minecraft:white_wall_banner[facing=" + facing + "]",
+          {"id": text("minecraft:banner"), "patterns": lst(10, [comp({"color": text(colour), "pattern": text("minecraft:" + shape)}) for colour, shape in layers])})
+
+
+def machine(p, x, y, z, front, state):
+    """A Cobblemon machine; its `facing` is the side its back is on. The natural ones, as in Cobblemon's villages, do not
+    drop themselves when mined, only a few iron ingots."""
+    p.set(x, y, z, "cobblemon:" + state.replace("[", "[facing=" + OPP[front] + ",", 1))
+
+
+def marks(p):
+    """What says that this was a Pokemon laboratory. It only repaints or adds to the finished building and has its own dice, so nothing else moves.
+    The roof is the upper half of a Poke Ball, its paint flaking off the copper, with the button over the door."""
+    D, rng = SHAFT, random.Random(1102)
+    worn = lambda x, y, z: math.sin(x * 0.9 + y * 1.3) + math.sin(z * 0.8 - y * 0.7 + 1.1) + rng.uniform(-0.35, 0.35)
+    for x in range(C - 7, C + 8):
+        for z in range(C - 7, C + 8):
+            for y in range(5, 12):
+                was = state(p, x, D + y, z)
+                if octo(x, z) >= {8: 6.0, 9: 5.0, 10: 4.0, 11: 2.4}.get(y, 7.6): continue      # the dome's own steps, not the dish beside it
+                if y >= 7 and "copper" not in was or y < 7 and not 6.0 <= octo(x, z) < 7.0 or was == AIR or was == BASALT and y < 7: continue
+                if "bulb" in was or "grate" in was or y >= 9 and octo(x, z) < 1.6 and y < 11: continue      # the lamps under the crown
+                if y > 7:
+                    flake = worn(x, y, z)
+                    if flake < 1.0: p.set(x, D + y, z, RED if flake < 0.45 else "minecraft:red_terracotta")
+                elif y == 7: p.set(x, D + y, z, BLACK)
+                elif y < 7: p.set(x, D + y, z, WHITE if rng.random() < 0.8 else "minecraft:calcite")
+    for x in (C - 1, C, C + 1):                                 # the button, over the door
+        for y in (6, 7, 8): p.set(x, D + y, C + 7, "minecraft:sea_lantern" if (x, y) == (C, 7) else BLACK)
+    for x in range(C - 6, C + 7):                                   # the floor of the house: a ball whose button is the hatch
+        for z in range(C - 6, C + 7):
+            a, b = abs(x - C), abs(z - C)
+            if octo(x, z) >= 6.0 or max(a, b) <= 2 or rng.random() < 0.07: continue
+            p.set(x, D, z, BLACK if max(a, b) == 3 or b <= 1 else RED if z < C else WHITE)
+    machine(p, C - 5, D + 1, C + 2, "east", "healing_machine[charge=0,natural=true]")
+    for part, y in (("bottom", 1), ("top", 2)): machine(p, C - 5, D + y, C - 2, "east", "pc[natural=true,on=false,part=" + part + "]")
+    p.set(C + 5, D + 1, C + 2, STONE)
+    machine(p, C + 5, D + 2, C + 2, "west", "damaged_monitor[screen=glitching]")
+    for x in (C - 4, C + 4): banner(p, x, D + 5, 24, "south")
+
+
 def pavilion():
     p = Piece("cx_pavilion", SIZE, SHAFT + RISE, SIZE, 1101)
     for x in range(SIZE):
@@ -213,6 +259,7 @@ def pavilion():
     house(p)
     shaft(p)
     court(p)
+    marks(p)
     return p
 
 
