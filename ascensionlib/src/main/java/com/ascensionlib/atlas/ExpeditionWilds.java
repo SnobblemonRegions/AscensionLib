@@ -170,19 +170,21 @@ final class ExpeditionWilds {
             var level = server.getLevel(run.dimension);
             if (level == null) continue;
             try {
-                if (run.over == null && run.tick(level) && run.over == null) continue;
+                if (run.over == null) run.tick(level);
+                if (run.over == null) continue;
             } catch (RuntimeException failure) {                                        // one broken run must not stop the server, nor the others
                 LOG.error("The expedition of slot {} ({}) broke and was ended", run.where.slot(), run.state(), failure);
             }
-            nightOver(server, run);
+            over(server, run);
         }
     }
 
-    private static void nightOver(MinecraftServer server, ExpeditionRun run) {
+    private static void over(MinecraftServer server, ExpeditionRun run) {
         var player = server.getPlayerList().getPlayer(run.owner);
-        LOG.info("Expedition hunt for slot {}: {} after {} ticks", run.where.slot(), run.over == null ? "the night is over" : "ended early (" + run.over + ")", run.ticks);
+        LOG.info("Expedition hunt for slot {}: {} after {} ticks", run.where.slot(), run.over == null ? "broke" : "ended early (" + run.over + ")", run.ticks);
         end(server, run.owner);
-        if (player != null) player.sendSystemMessage(red(run.over == null ? "The night is over, and the wild Pokemon have gone." : (run.over + " The expedition is over.").trim()));
+        if (player != null && AtlasIsland.isAtlas(player.level())) AtlasIsland.home(player);     // nobody is left on isles whose bridges have stopped
+        if (player != null) player.sendSystemMessage(red(((run.over == null ? "" : run.over) + " The expedition is over.").trim()));
     }
 
     // ------------------------------------------------------------------------------------------------------------------ for the test command
@@ -285,8 +287,8 @@ final class ExpeditionWilds {
             var level = server == null || wild == null ? null : server.getLevel(run.dimension);
             if (level == null) continue;
             run.out.remove(wild.body);
+            run.gone(wild, How.BEATEN);                                               // it counts before others are scared off by it
             if (wild != run.quest.prize && run.terms.wildsPerKnockout() > 0) run.scare(level, null, "knockout");     // the prize scares nothing: the contract is over
-            run.gone(wild, How.BEATEN);
             return;
         }
     }

@@ -64,6 +64,10 @@ final class ExpeditionRun {
     /** Ticks off the owner's isles before the run ends without them, and what a fall takes from a Short Night. */
     private static final int AWAY = 100, FALL = 300;
     private static final double SPARKLE_RANGE = 32;
+    /** Ticks to stand in a way home while there is still something to stay for, and ticks offline after which the Charter is spent. */
+    private static final int LEAVING = 40, OFFLINE = 6000;
+    /** With this many wilds left or fewer, the panel says where the nearest is; and how long the world is left before it is asked again to take one. */
+    private static final int FEW = 3, AGAIN = 100;
 
     enum Role {
         WILD, HERD, CUB, GUARDIAN, PRIZE;
@@ -94,6 +98,10 @@ final class ExpeditionRun {
         int tier;
         Rarity floor;
         boolean raised, glows;
+        /** The owner has been told that it is about to break off. */
+        boolean restless;
+        /** The tick it is next tried to be set down, after the world would not take it. */
+        int notBefore;
         /** Shiny whatever its own roll says. */
         boolean lucky;
         /** It has broken a ball that was the only one for it. */
@@ -160,6 +168,9 @@ final class ExpeditionRun {
         /** The owner has set foot on another isle than the last. */
         default void entered(ExpeditionRun run, Placed isle) {}
 
+        /** Why a bridge is not there, for an owner who stands before it, or null when it is not this part's doing. */
+        default String shut(ExpeditionRun run, ExpeditionLayout.Bridge link) { return null; }
+
         /** One line, told on arrival, or null. */
         default String told() { return null; }
 
@@ -192,7 +203,11 @@ final class ExpeditionRun {
     final IntConsumer onBeaten;
     /** Hears that the Charter is spent for good; null where there is none. */
     private Runnable onSpent;
-    private int beaten;
+    private int beaten, knockedOut;
+    /** Whether the clock has run out: the wilds are gone, and only the way home is left. */
+    private boolean dark;
+    /** Why the contract was lost, for the panel. */
+    private String lost = "";
 
     final Habitats habitats;
     final ExpeditionPlaces places;
@@ -250,6 +265,9 @@ final class ExpeditionRun {
     private String lastPanel = "";
     private boolean panelOpen, panelTried;
     private Object connection;
+    /** Whether the isle the owner is on is one they have been to before. */
+    private boolean retracing;
+    private int leaving, leavingAt, offline;
 
     ExpeditionRun(UUID owner, AtlasIsland.Island where, AtlasExpedition.Ground ground, Habitats habitats, CharterRun charter, int charterTier,
                   Runnable onCharted, String starId, Runnable onSpoils, IntConsumer onBeaten, Runnable onSpent) {
@@ -347,7 +365,7 @@ final class ExpeditionRun {
         if (terms.ballLimit() > 0) out.add("You may throw " + terms.ballLimit() + " Poke Balls.");
         if (terms.minuteLimit() > 0) out.add("The night ends in " + terms.minuteLimit() + " minutes.");
         if (terms.wildsPerKnockout() > 0) out.add("Each knockout or missed ball scares " + terms.wildsPerKnockout() + " more away.");
-        if (terms.fleeAfterTurns() > 0) out.add("A wild flees after " + terms.fleeAfterTurns() + " turns, and a missed ball is one.");
+        if (terms.fleeAfterTurns() > 0) out.add("A wild flees after " + terms.fleeAfterTurns() + " turns, and a missed ball is one. The one you came for stays twice as long.");
         if (terms.scoutLimit() == 0) out.add("No Scouters work here.");
         else if (terms.scoutLimit() > 0) out.add("You may scout " + terms.scoutLimit() + " wilds.");
         else if (terms.scoutCost() > 1) out.add("Scouting costs " + terms.scoutCost() + " Scouters.");
@@ -483,9 +501,13 @@ final class ExpeditionRun {
     void gone(Wild wild, How how) {
         if (wild == quest.prize) {
             if (how.won()) finish(how);
-            else lose("The " + quest.contract.prize + " got away.");
+            else lose("The " + quest.contract.prize + (how == How.FLED ? " broke off the fight and got away." : " got away."));
         }
-        if (how == How.BEATEN) drop();
+        if (how == How.BEATEN) {
+            knockedOut++;
+            drop();
+            spend();                                                                  // what it taught the team stays theirs, so the run is not given back
+        }
         for (var part : parts) part.gone(this, wild, how);
     }
 
@@ -514,11 +536,14 @@ final class ExpeditionRun {
         outcome = how == How.CAUGHT ? HuntPanel.Outcome.CAUGHT : HuntPanel.Outcome.BEATEN;
         spend();
         LOG.info("Expedition hunt for slot {}: the {} {} {}", where.slot(), quest.contract.prize, quest.prize.name(), how);
-        chart();
         var player = player();
-        if (player == null) return;
+        if (player != null) won(player, how);                                         // the news first, and then what it pays
+        chart();
+    }
+
+    private void won(ServerPlayer player, How how) {
         panel(player);
-        var line = "The " + quest.contract.prize + ", " + quest.prize.name() + ", was " + (how == How.CAUGHT ? "caught" : "beaten") + ". ";
+        var line = "The " + quest.contract.prize + ", " + rating(quest.prize).displayName() + " " + quest.prize.name() + ", was " + (how == How.CAUGHT ? "caught" : "beaten") + ". ";
         title(player, onCharted != null ? "Star charted" : quest.contract.label + " complete", line.trim(), 70);
         sound(SoundEvents.PLAYER_LEVELUP, 1f);
         say(line + (onCharted != null ? "The star is charted." : quest.contract.label + " complete."), ChatFormatting.GOLD);
@@ -576,8 +601,14 @@ final class ExpeditionRun {
     void lose(String why) {
         if (outcome != HuntPanel.Outcome.HUNTING) return;
         outcome = HuntPanel.Outcome.LOST;
+        lost = why;
         spend();
         say(why + (onCharted != null ? " The star stays dark." : ""), ChatFormatting.RED);
+        var player = player();
+        if (player != null) {
+            title(player, quest.contract.label + " lost", why, 60);
+            panel(player);
+        }
         sound(SoundEvents.BEACON_DEACTIVATE, 1f);
     }
 
@@ -647,12 +678,11 @@ final class ExpeditionRun {
 
     // ------------------------------------------------------------------------------------------------------------------ every tick
 
-    /** False once the night is over. */
-    boolean tick(ServerLevel level) {
+    void tick(ServerLevel level) {
         ticks++;
         var player = owner(level);
-        if (left(level, player)) return true;
-        if (clockRunOut(player)) return false;
+        if (left(level, player)) return;
+        if (!dark && clockRunOut(player)) fallDark(level);
         held.entrySet().removeIf(ball -> {
             if (!ball.getValue().isRemoved()) return false;
             catches.release(ball.getKey());
@@ -664,16 +694,34 @@ final class ExpeditionRun {
         flee(level);
         if (player != null && ticks % 5 == 0) walk(player);
         rides.tick(level, player);
-        sites.tick(level, player);
+        if (!dark) sites.tick(level, player);
         spans.tick(level);
         for (var part : parts) part.tick(this, level, player);
+        if (dark) waiting.clear();                                                    // whatever a part would still send out
         setDown(level);
         if (ticks % 40 == 0) bringBack(level);
-        if (player == null) return true;
+        if (player == null) return;
         if (ticks % 4 == 0) marks(level, player);
         if (ticks % 20 == 0 || ticks == 1) panel(player);
         if (gate.tick(level, player)) AtlasIsland.home(player);                       // which ends the run: nothing may follow
-        return true;
+    }
+
+    /**
+     * The clock has run out: a contract still open is lost, and everything wild goes. The run itself goes on, with its bridges and the gate home,
+     * until the owner leaves, so that nobody is left at the far end of a dark map.
+     */
+    private void fallDark(ServerLevel level) {
+        dark = true;
+        LOG.info("Expedition hunt for slot {}: the night is over after {} ticks", where.slot(), ticks);
+        boolean open = outcome == HuntPanel.Outcome.HUNTING;
+        lose("The night is over.");
+        say(open ? "The wild Pokemon have gone." : "The night is over, and the wild Pokemon have gone.", ChatFormatting.RED);
+        for (var part : boss != null ? List.of(boss) : unique instanceof ExpeditionStalker ? List.of(unique) : List.<Part>of()) {
+            part.end(this, player());
+            parts.remove(part);
+        }
+        waiting.clear();
+        for (var wild : List.copyOf(out.values())) dismiss(level, wild, true);
     }
 
     private int ticksLeft() { return terms.minuteLimit() * 1200 + extraTime - ticks; }
@@ -683,6 +731,9 @@ final class ExpeditionRun {
         var gone = player != null ? null : level.getServer().getPlayerList().getPlayer(owner);
         away = gone != null && gone.isAlive() && !gone.level().dimension().equals(dimension) ? away + 1 : 0;
         if (away > AWAY) over = "You left.";
+        // logging out does not wait for a restart to give a poor run back; a crash while playing still does
+        offline = level.getServer().getPlayerList().getPlayer(owner) == null ? offline + 1 : 0;
+        if (offline == OFFLINE) spend();
         return over != null;
     }
 
@@ -708,7 +759,10 @@ final class ExpeditionRun {
             extraTime -= FALL;
             say("That cost you " + FALL / 20 + " seconds of the night.", ChatFormatting.RED);
         }
-        if (stood.camp() || !spans.home(stood.cell())) return false;
+        rides.stop();
+        // where bridges come and go with the owner, there is always a way on, though none that stands all the way back
+        boolean follows = plan.has(Mechanic.LANTERN_PATHS) || plan.has(Mechanic.VINES);
+        if (stood.camp() || !follows && !spans.home(stood.cell())) return false;
         var by = entrance != null ? entrance : spans.every().stream().map(b -> b.link).filter(l -> l.touches(stood.cell()) && spans.up(l)).findFirst().orElse(null);
         if (by == null) return false;
         var at = spans.pad(by, stood.cell());
@@ -716,6 +770,7 @@ final class ExpeditionRun {
         player.teleportTo(player.serverLevel(), at.x, at.y, at.z, Set.of(), (float) Math.toDegrees(Math.atan2(-dx, dz)), 0f);
         player.setDeltaMovement(Vec3.ZERO);
         player.fallDistance = 0;
+        sites.settle(at);
         hint(why + " Back to " + stood.name() + ".");
         sound(SoundEvents.ENDERMAN_TELEPORT, 1.3f);
         return true;
@@ -725,7 +780,9 @@ final class ExpeditionRun {
     private void walk(ServerPlayer player) {
         var here = places.under(player.getX() - camp.getX(), player.getZ() - camp.getZ());
         var bridge = spans.under(player);
-        ExpeditionMechanics.brisk(player, bridge != null);
+        ExpeditionMechanics.brisk(player, bridge != null || retracing && here == isle);
+        player.getFoodData().setExhaustion(0);                                        // the walk is long, and hunger is no part of it
+        if (bridge == null && here != null && !busy(player)) shutWay(player, here);
         if (bridge != null) crossed = bridge.link;
         else if (here != null && here != stood && player.onGround() && !rides.riding() && player.getY() >= camp.getY() + here.height() - 8) {
             stood = here;
@@ -733,8 +790,48 @@ final class ExpeditionRun {
         }
         if (here == null || here == isle || player.getY() < camp.getY() + here.height() - 8) return;
         isle = here;
-        if (seen.add(here) && !rides.riding()) hint(capital(here.name()) + "  \u00b7  " + seen.size() + " of " + layout().islands().size() + " isles");
+        retracing = !seen.add(here);
+        if (!retracing && !rides.riding()) hint(capital(here.name()) + "  \u00b7  " + seen.size() + " of " + layout().islands().size() + " isles" + (plan.has(Twist.SILENT_RUN) ? "" : company(here)));
         for (var part : parts) part.entered(this, here);
+    }
+
+    /** Says why a bridge the owner has walked up to is not there, and when it will be. */
+    private void shutWay(ServerPlayer player, Placed here) {
+        for (var bridge : spans.every()) {
+            var link = bridge.link;
+            if (!link.touches(here.cell()) || spans.up(link) || layout().secret(link.from()) || layout().secret(link.to())) continue;
+            if (spans.pad(link, here.cell()).distanceToSqr(player.position()) > 12) continue;
+            var line = parts.stream().map(part -> part.shut(this, link)).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+            if (line != null) hint(line);
+            return;
+        }
+    }
+
+    /**
+     * Whether the owner, who stands in a way home, goes. While there is still something to stay for they must stand in it for a moment: it ends the
+     * run for good, and a step back on arrival should not.
+     */
+    boolean goingHome(ServerPlayer player) {
+        if (busy(player)) return false;
+        if (outcome != HuntPanel.Outcome.HUNTING && (about().isEmpty() || catches.caught() >= catches.limit())) return true;
+        leaving = ticks - leavingAt > 2 ? 1 : leaving + 1;
+        leavingAt = ticks;
+        if (leaving % 4 == 1) hint("Going home ends this run  " + ExpeditionSites.bar(leaving, LEAVING));
+        return leaving >= LEAVING;
+    }
+
+    /** How many wilds are on an isle, for the line that names it. */
+    private String company(Placed here) {
+        long wild = about().stream().filter(w -> w.isle == here && w != quest.prize).count();
+        return "  \u00b7  " + (wild == 0 ? "nothing wild here" : wild + " wild here");
+    }
+
+    /** The way to the nearest wild when few are left, or null: never to one on a hidden isle, which is told of nowhere. */
+    private String lastOnes(ServerPlayer player) {
+        var all = about().stream().filter(w -> w != quest.prize).toList();
+        if (all.isEmpty() || all.size() > FEW) return null;
+        return all.stream().filter(w -> !layout().secret(w.isle.cell())).map(w -> position(player.serverLevel(), w))
+                .min(Comparator.comparingDouble(at -> at.distanceToSqr(player.position()))).map(at -> toward(player, at)).orElse(null);
     }
 
     /**
@@ -777,7 +874,13 @@ final class ExpeditionRun {
             var body = body(level, wild);
             if (body == null || !body.isBattling() || wild.role.patience() == 0) continue;
             var battle = BattleRegistry.getBattle(body.getBattleId());
-            if (battle != null && wild.turns.played(battle.getBattleId(), battle.getTurn()) >= terms.fleeAfterTurns() * wild.role.patience()) leave(level, wild);
+            if (battle == null) continue;
+            int left = terms.fleeAfterTurns() * wild.role.patience() - wild.turns.played(battle.getBattleId(), battle.getTurn());
+            if (left <= 0) leave(level, wild);
+            else if (left == 1 && !wild.restless) {
+                wild.restless = true;
+                say((wild == quest.prize ? "The " + quest.contract.prize : "The wild " + wild.name()) + " will break off after this turn.", ChatFormatting.GOLD);
+            }
         }
     }
 
@@ -812,6 +915,7 @@ final class ExpeditionRun {
         var timid = new ArrayList<Wild>();
         for (int i = waiting.size() - 1; i >= 0; i--) if (waiting.get(i).role.timid()) timid.add(waiting.get(i));
         out.values().stream().filter(w -> w != spared && w.role.timid()).sorted(Comparator.comparingDouble(w -> -w.at.distanceToSqr(from))).forEach(timid::add);
+        timid.sort(Comparator.comparing(w -> quest.wants(this, w)));                  // what the contract still needs goes last
         int fled = 0;
         for (var wild : timid) {
             if (fled == terms.wildsPerKnockout()) break;
@@ -828,7 +932,7 @@ final class ExpeditionRun {
         int done = 0;
         for (var wild : List.copyOf(waiting)) {
             if (done == PER_TICK) return;
-            if (!level.isPositionEntityTicking(BlockPos.containing(wild.at))) continue;
+            if (wild.notBefore > ticks || !level.isPositionEntityTicking(BlockPos.containing(wild.at))) continue;
             waiting.remove(wild);
             done++;
             try {
@@ -840,14 +944,22 @@ final class ExpeditionRun {
                 wild.body = entity.getUUID();
                 out.put(wild.body, wild);
                 if (!level.addFreshEntity(entity)) {
-                    out.remove(wild.body);
-                    wild.body = null;
                     LOG.warn("The world would not take a wild {} at {}", wild.name(), BlockPos.containing(wild.at));
+                    later(wild);
                 }
             } catch (RuntimeException failure) {
                 LOG.error("Could not set down a wild {}", wild.name(), failure);
+                later(wild);
             }
         }
+    }
+
+    /** A wild that could not be set down waits and is tried again: a contract may need it. */
+    private void later(Wild wild) {
+        if (wild.body != null) out.remove(wild.body);
+        wild.body = null;
+        wild.notBefore = ticks + AGAIN;
+        waiting.add(wild);
     }
 
     /** Wilds that fell, flew or walked off are put back where they were. */
@@ -869,15 +981,18 @@ final class ExpeditionRun {
         spend();
         rides.stop();
         gate.close(server.getLevel(dimension));
+        if (leaver != null) ExpeditionMechanics.ground(leaver);
         for (var part : parts) part.end(this, leaver);
         if (leaver != null) {
-            ExpeditionMechanics.ground(leaver);
             if (panelOpen) {
                 WebUi.emitTo(leaver, PANEL, "hunt", "{\"on\":false}");                // a bridge that cannot close the layer still empties it
                 WebUi.closeLayer(leaver, PANEL);
             }
             if (outcome == HuntPanel.Outcome.HUNTING && onCharted != null)
                 leaver.sendSystemMessage(Component.literal("The expedition is over, and the star stays dark.").withStyle(ChatFormatting.RED));
+            if (catches.caught() + prizeCatch.caught() + knockedOut > 0)
+                leaver.sendSystemMessage(Component.literal("This run: " + (catches.caught() + prizeCatch.caught()) + " caught, " + knockedOut + " beaten, " + seen.size() + " of "
+                        + layout().islands().size() + " isles, " + HuntPanel.clock(ticks / 20) + ".").withStyle(ChatFormatting.GRAY));
         }
         waiting.clear();
         var level = server.getLevel(dimension);
@@ -915,10 +1030,26 @@ final class ExpeditionRun {
         var prize = quest.prize;
         boolean hunting = outcome == HuntPanel.Outcome.HUNTING;
         String at = hunting && known(prize) ? toward(player, position(player.serverLevel(), prize)) : null;
-        return new HuntPanel.Facts(starId, plan.map().name(), where.type(), quest.contract.prize, quest.letters(this), prize.floor, prize.level, at, quest.rows(this, player), plan.twist().label,
-                catches.caught(), catches.limit(), (int) about().stream().filter(w -> w != prize).count(), hunting && terms.minuteLimit() > 0 ? Math.max(0, ticksLeft() / 20) : 0, outcome,
-                onCharted != null);
+        return new HuntPanel.Facts(starId, plan.map().name(), where.type(), quest.contract.prize, quest.letters(this), prize.floor, prize.level, at, rows(player, at), plan.twist().label,
+                catches.caught(), catches.limit(), (int) about().stream().filter(w -> w != prize).count(), lastOnes(player), !dark && terms.minuteLimit() > 0 ? Math.max(0, ticksLeft() / 20) : 0, outcome,
+                hunting ? quest.contract.line : lost, onCharted != null);
     }
+
+    /** The contract's steps, and once they are done what is left of it: the prize itself. */
+    private List<HuntPanel.Row> rows(ServerPlayer player, String prizeAt) {
+        var rows = new ArrayList<>(quest.rows(this, player));
+        if (outcome == HuntPanel.Outcome.LOST)                                        // nothing leads anywhere now
+            rows.replaceAll(row -> row.state().equals("done") ? row : new HuntPanel.Row(row.title(), "Not done", "todo"));
+        if (prizeAt != null && rows.stream().noneMatch(row -> row.state().equals("next")))
+            rows.add(new HuntPanel.Row("Catch or beat the " + quest.contract.prize, capital(quest.prize.isle.name()) + " \u00b7 " + prizeAt, "next"));
+        return rows;
+    }
+
+    /** Whether a map's gates still stand between the camp and an isle. */
+    boolean shutOff(Placed there) { return GATED.contains(plan.map().mechanic()) && !spans.home(there.cell()); }
+
+    private static final Set<Mechanic> GATED = Set.of(Mechanic.THORNS, Mechanic.SIEGE_GATES, Mechanic.MASTERS, Mechanic.BRACKET, Mechanic.CHARGE, Mechanic.RAINBOW_STAIRS,
+            Mechanic.RIDDLES);
 
     /** For the test command. */
     String state() {

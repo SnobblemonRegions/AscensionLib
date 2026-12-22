@@ -258,7 +258,12 @@ public final class AtlasPortals {
             recovered = true;
             for (var left : store.atlasOpenPortals()) {
                 if (PORTALS.containsKey(left.playerId())) continue;
-                store.closeAtlasPortal(UUID.randomUUID(), left.playerId(), left.charterId());
+                try {
+                    store.closeAtlasPortal(UUID.randomUUID(), left.playerId(), left.charterId());
+                } catch (RuntimeException failure) {                                    // one bad row must not keep the others' Charters
+                    LOG.error("Could not close the portal of Charter {} of {}", left.charterId(), left.playerId(), failure);
+                    continue;
+                }
                 if (server.getPlayerList().getPlayer(left.playerId()) != null) WAITING.add(left.playerId());
             }
             // and runs it cut off before anything was taken from them
@@ -357,7 +362,7 @@ public final class AtlasPortals {
                         }
                     }, standing.starId,
                     () -> payBoss(server, store, spoils, standing.owner, record.charter().tier()),
-                    beaten -> { if (payWild(server, store, UUID.nameUUIDFromBytes(("shard|" + standing.charterId + "|" + beaten).getBytes(java.nio.charset.StandardCharsets.UTF_8)), standing.owner)) store.settleAtlasRun(standing.charterId); },
+                    beaten -> payWild(server, store, UUID.nameUUIDFromBytes(("shard|" + standing.charterId + "|" + beaten).getBytes(java.nio.charset.StandardCharsets.UTF_8)), standing.owner),
                     () -> store.settleAtlasRun(standing.charterId));
         });
         String way = AtlasIsland.DESIGNED.containsKey(standing.type) ? "The gold gate behind you leads home." : "Walk into the gold gate to go home.";
@@ -457,6 +462,8 @@ public final class AtlasPortals {
         for (var waiting : store.atlasReturning(player.getUUID())) {
             var record = store.charter(waiting.charterId()).orElse(null);
             if (record == null || !record.held()) { store.atlasReturned(player.getUUID(), waiting.charterId()); continue; }
+            // after a crash the item itself may have come back with the rolled-back inventory: one Charter is one item
+            if (AtlasWeb.slotOf(player, waiting.charterId()) >= 0) { store.atlasReturned(player.getUUID(), waiting.charterId()); continue; }
             var stack = CharterItems.create(record, store.charterRules());
             if (player.getInventory().getFreeSlot() < 0 || !player.getInventory().add(stack)) {
                 if (TOLD.add(player.getUUID()))

@@ -133,6 +133,9 @@ public final class AtlasIsland {
         // lava, magma and drops are scenery: nothing on an island costs a player what they carry
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer && isAtlas(entity.level())
                 && (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_FALL))));
+        // a run's wild Pokemon are caught or beaten in battle, never worn down by a sword or the scenery: the contract would wait for one that is gone
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !isAtlas(entity.level()) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                || entity.getTags().stream().noneMatch(tag -> tag.startsWith(ExpeditionRun.TAG)));
         // and nobody dies there: they are set down again as after a fall. An operator's /kill still kills
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             if (!(entity instanceof ServerPlayer player) || !isAtlas(player.level()) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return true;
@@ -220,7 +223,11 @@ public final class AtlasIsland {
         boolean here = island.sky().dimension.equals(player.level().dimension());          // an admin may wander a world's empty rows
         boolean inRing = here && Math.abs(player.getX() - (ring.getX() + 0.5)) < 0.5 && Math.abs(player.getZ() - (ring.getZ() + 0.5)) < 0.35
                 && player.getY() >= ring.getY() - 0.1 && player.getY() < ring.getY() + 1;
-        if (inRing) { home(player); return; }
+        if (inRing) {
+            var run = ExpeditionWilds.of(player.getUUID());
+            if (run == null || !run.where.equals(island) || run.goingHome(player)) home(player);
+            return;
+        }
         if (here && player.tickCount % 10 == 0) AtlasDisplays.animate((ServerLevel) player.level(), ring, island.homeId(), 10);
         if (player.getY() < LOST && !player.isCreative()) {                           // an admin may fly under an island
             setBack(player, "You fell.");
@@ -243,11 +250,12 @@ public final class AtlasIsland {
 
     /** Someone who joins on an expedition that is no longer running (the server stopped meanwhile) is taken home rather than left among empty isles. */
     static void cutOff(ServerPlayer player) {
+        boolean back = AtlasPortals.givenBack(player.getUUID());                       // asked first: it is told once, wherever they are
+        if (back) player.sendSystemMessage(Component.literal("The server restarted, so your expedition ended. Your Charter is back.").withStyle(net.minecraft.ChatFormatting.YELLOW));
         if (!isAtlas(player.level()) || player.isCreative() || player.isSpectator() || ExpeditionWilds.of(player.getUUID()) != null
                 || !Island.at(player.getX(), player.getZ()).expedition()) return;
         home(player);
-        boolean back = AtlasPortals.givenBack(player.getUUID());
-        player.sendSystemMessage(Component.literal("The server restarted, so your expedition ended." + (back ? " Your Charter is back." : "")).withStyle(net.minecraft.ChatFormatting.YELLOW));
+        if (!back) player.sendSystemMessage(Component.literal("Your expedition ended while you were away.").withStyle(net.minecraft.ChatFormatting.YELLOW));
     }
 
     /** Back to where the player stepped through, or to the world's spawn when that world is gone. */

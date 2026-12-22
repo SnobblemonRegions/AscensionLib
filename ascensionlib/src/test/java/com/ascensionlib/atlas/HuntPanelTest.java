@@ -14,7 +14,7 @@ class HuntPanelTest {
     private static final List<Row> ROWS = List.of(new Row("Track 1", "clue one", "done"), new Row("Track 2 \u00b7 the Gorge", "40 m north-east", "next"), new Row("Track 3", "Unread", "todo"));
 
     private static HuntPanel.Facts facts(String star, List<String> letters, List<Row> rows, Outcome outcome) {
-        return new HuntPanel.Facts(star, "The Canopy Crown", "grass", "Quarry", letters, Rarity.RARE, 100, null, rows, "Mirror", 1, 6, 14, 0, outcome, star != null);
+        return new HuntPanel.Facts(star, "The Canopy Crown", "grass", "Quarry", letters, Rarity.RARE, 100, null, rows, "Mirror", 1, 6, 14, null, 0, outcome, outcome == Outcome.LOST ? "The night is over." : "Read the tracks", star != null);
     }
 
     @Test void noRunIsAnEmptyPanel() { assertFalse(HuntPanel.json(null).get("on").getAsBoolean()); }
@@ -38,14 +38,14 @@ class HuntPanelTest {
     }
 
     @Test void theStarLineFollowsTheOutcome() {
-        assertEquals("Dark until the Quarry falls", HuntPanel.json(facts("a2", null, ROWS, Outcome.HUNTING)).get("starText").getAsString());
+        assertEquals("Read the tracks", HuntPanel.json(facts("a2", null, ROWS, Outcome.HUNTING)).get("starText").getAsString());
         var lit = HuntPanel.json(facts("a2", null, ROWS, Outcome.CAUGHT));
         assertEquals("lit", lit.get("star").getAsString());
         assertEquals("Star charted", lit.get("starText").getAsString());
         assertEquals("Contract complete", HuntPanel.json(facts(null, null, ROWS, Outcome.BEATEN)).get("starText").getAsString());
         var lost = HuntPanel.json(facts("a2", null, ROWS, Outcome.LOST));
         assertEquals("lost", lost.get("star").getAsString());
-        assertTrue(lost.get("starText").getAsString().contains("stays dark"));
+        assertEquals("The night is over. The star stays dark.", lost.get("starText").getAsString());
     }
 
     @Test void distancesAreToTheNearestFiveAndTheClockReads() {

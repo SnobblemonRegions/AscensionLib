@@ -53,7 +53,7 @@ final class ExpeditionMechanics {
             case SILK -> new ExpeditionTwists.Crumbling("A silk strand frays once you have crossed it, and is spun again after 45 seconds.", 900);
             case LANTERN_PATHS -> new LanternPaths();
             case SHIFTING_SANDS -> new Shuffle("Every 90 seconds a sandstorm moves the bridges.", "The sand shifts. Some bridges are gone and others are back.", 1800);
-            case HEX_DOORS -> new Shuffle("Every minute the hive turns, and other ways open.", "The hive turns.", 1200);
+            case HEX_DOORS -> new Shuffle("Every two minutes the hive turns, and other ways open.", "The hive turns.", 2400);
             case DISSOLVE -> new Shuffle("Cloud bridges dissolve and form again elsewhere every two minutes.", "The clouds part and join again.", 2400);
             case SIGNALS -> new Signals();
             case RIBS -> told("Every bridge here is a rib of something very old.");
@@ -167,6 +167,8 @@ final class ExpeditionMechanics {
         return open.stream().min(Comparator.comparingInt(p -> ways.stream().mapToInt(w -> Math.min(p.cell().steps(w.from()), p.cell().steps(w.to()))).min().orElse(9))).orElse(null);
     }
 
+    private static String seconds(int ticks) { return Math.max(1, (ticks + 19) / 20) + " s"; }
+
     /** Gates between the regions, all shut at first. */
     private abstract static class Gates extends Living {
         Gates(String told) { super(told); }
@@ -174,6 +176,11 @@ final class ExpeditionMechanics {
         @Override public void rules(ExpeditionRun run) { for (int i = 0; i < run.stages.gates(); i++) if (shuts(run, i)) run.spans.want(run.stages.gate(i), link -> false); }
 
         boolean shuts(ExpeditionRun run, int gate) { return true; }
+
+        @Override public String shut(ExpeditionRun run, Bridge link) {
+            for (int i = 0; i < run.stages.gates(); i++) if (run.stages.gate(i).contains(link)) return "This way is still shut. " + super.told();
+            return null;
+        }
 
         static void open(ExpeditionRun run, int gate, String line) {
             run.spans.want(run.stages.gate(gate), link -> true);
@@ -238,6 +245,8 @@ final class ExpeditionMechanics {
             if (at == 0) turn(run, true, "Low water. The sand bridges are clear.");
         }
 
+        @Override public String shut(ExpeditionRun run, Bridge link) { return sand.contains(link) ? "Under water. The tide goes out in " + seconds(ROUND - run.ticks % ROUND) : null; }
+
         private void turn(ExpeditionRun run, boolean low, String line) {
             run.spans.want(sand, link -> low);
             run.hint(line);
@@ -248,6 +257,8 @@ final class ExpeditionMechanics {
     /** Every 40 seconds rocks close half the ways for ten. */
     private static final class Rockfall extends Living {
         private Set<Bridge> shut = Set.of();
+
+        @Override public String shut(ExpeditionRun run, Bridge link) { return shut.contains(link) ? "Blocked by rocks for " + seconds(200 - run.ticks % 800) : null; }
 
         Rockfall() { super("Rockfalls close about half the bridges for ten seconds, every forty."); }
 
@@ -300,8 +311,11 @@ final class ExpeditionMechanics {
 
         private static void shuffle(ExpeditionRun run) {
             var away = ExpeditionStages.loose(run.layout(), 0.9, run.random);
-            run.spans.want(run.layout().bridges(), link -> !away.contains(link));
+            // the ways off the isle the owner is on stay: one more bridge never shuts anyone out
+            run.spans.want(run.layout().bridges(), link -> link.touches(run.isle.cell()) || !away.contains(link));
         }
+
+        @Override public String shut(ExpeditionRun run, Bridge link) { return "No bridge here now. They move in " + seconds(every - run.ticks % every); }
     }
 
     /** Lanterns to light; each is answered from an isle nobody could reach. */
@@ -428,7 +442,7 @@ final class ExpeditionMechanics {
         }
     }
 
-    /** Three stones on one isle, and a line that says which to trust. A wrong one leads back to the camp. */
+    /** Three stones on one isle, and a line that says which to trust. After a wrong one they rest a while, and the line is another. */
     private static final class Riddles extends Gates {
         private record Stone(String name, ExpeditionMarks.Look look, Block block, List<String> riddles) {}
 
@@ -444,8 +458,9 @@ final class ExpeditionMechanics {
         private final Map<Integer, Integer> answers = new HashMap<>();
         private final Map<Integer, String> lines = new HashMap<>();
         private final Set<Integer> opened = new HashSet<>();
+        private final Map<Integer, List<ExpeditionSites.Site>> stones = new HashMap<>();
 
-        Riddles() { super("Riddle gates bar the way: three stones on one isle, and a line that tells you which to trust. A wrong one leads back to camp."); }
+        Riddles() { super("Riddle gates bar the way: three stones on one isle, and a line that tells you which to trust. A wrong one shuts all three for 30 seconds."); }
 
         @Override public void begin(ExpeditionRun run) {
             for (int i = 0; i < run.stages.gates(); i++) {
@@ -456,8 +471,8 @@ final class ExpeditionMechanics {
                 ask(run, gate);
                 for (int s = 0; s < STONES.size(); s++) {
                     int stone = s;
-                    run.sites.at(run.places.any(isle), STONES.get(s).look(), b(STONES.get(s).block()), () -> choose(run, gate, stone)).dwell(40, STONES.get(s).name()).stays()
-                            .beam().when(() -> !opened.contains(gate));
+                    stones.computeIfAbsent(gate, g -> new ArrayList<>()).add(run.sites.at(run.places.any(isle), STONES.get(s).look(), b(STONES.get(s).block()), () -> choose(run, gate, stone)).dwell(40, STONES.get(s).name()).stays()
+                            .beam().when(() -> !opened.contains(gate)));
                 }
             }
         }
@@ -475,14 +490,17 @@ final class ExpeditionMechanics {
                 return;
             }
             ask(run, gate);
-            run.say(STONES.get(stone).name() + " was not to be trusted. You are back where the story began, and the riddle has changed.", ChatFormatting.RED);
-            var player = run.player();
-            if (player != null) run.rides.step(player.serverLevel(), player, run.camp.getBottomCenter().add(0, 1, 0));
+            run.say(STONES.get(stone).name() + " was not to be trusted. The stones go quiet for 30 seconds, and the line has changed.", ChatFormatting.RED);
+            run.sound(SoundEvents.BEACON_DEACTIVATE, 0.8f);
+            for (var each : stones.get(gate)) each.readyAt = run.ticks + 600;
+            read(run, gate);
         }
+
+        private void read(ExpeditionRun run, int gate) { run.say("Three stones, and a line cut above them: \"" + lines.get(gate) + "\"", ChatFormatting.YELLOW); }
 
         @Override public void entered(ExpeditionRun run, Placed isle) {
             var gate = gates.get(isle);
-            if (gate != null && !opened.contains(gate)) run.say("Three stones, and a line cut above them: \"" + lines.get(gate) + "\"", ChatFormatting.YELLOW);
+            if (gate != null && !opened.contains(gate)) read(run, gate);
         }
     }
 
@@ -889,14 +907,14 @@ final class ExpeditionMechanics {
         }
     }
 
-    /** A bank of gas that goes with the wind; the owner has breath for half a minute in it. */
+    /** A bank of gas that goes with the wind; the owner has breath for 40 seconds in it, a little longer than it takes to pass someone who stands still. */
     private static final class Gas extends Living {
-        private static final int BREATH = 600, CROSSES = 4800;
+        private static final int BREATH = 800, CROSSES = 4800;
         private static final double DEEP = 78;
         private int breath = BREATH;
         private int dx, dz;
 
-        Gas() { super("Gas drifts across the marsh with the wind. You have breath for 30 seconds in it, then you wake at camp. Its wilds are a tier rarer."); }
+        Gas() { super("Gas drifts across the marsh with the wind. You have breath for 40 seconds in it, then you wake at camp. Its wilds are a tier rarer."); }
 
         @Override public void rules(ExpeditionRun run) {
             int[] way = new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}[run.random.nextInt(4)];

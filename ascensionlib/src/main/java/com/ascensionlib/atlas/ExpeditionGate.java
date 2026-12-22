@@ -39,7 +39,7 @@ final class ExpeditionGate {
         boolean inside = Math.abs(player.getX() - (spot.getX() + 0.5)) < 0.45 && Math.abs(player.getZ() - (spot.getZ() + 0.5)) < 0.45
                 && player.getY() >= spot.getY() - 0.2 && player.getY() < spot.getY() + 1;
         if (!inside) armed = true;
-        return inside && armed && !player.isPassenger() && !run.busy(player);
+        return inside && armed && !player.isPassenger() && run.goingHome(player);
     }
 
     void close(ServerLevel level) {
@@ -60,7 +60,8 @@ final class ExpeditionGate {
                     spot = at;
                     facing = faces;
                     draw(level);
-                    run.say("A way home stands beside you. Step through when you are ready.", ChatFormatting.AQUA);
+                    int more = run.about().isEmpty() ? 0 : run.catches.limit() - run.catches.caught();
+                    run.say((more > 0 ? "You have " + more + (more == 1 ? " catch" : " catches") + " left. " : "") + "A way home stands beside you. Step through when you are ready.", ChatFormatting.AQUA);
                     run.sound(SoundEvents.END_PORTAL_FRAME_FILL, 0.8f);
                     return;
                 }

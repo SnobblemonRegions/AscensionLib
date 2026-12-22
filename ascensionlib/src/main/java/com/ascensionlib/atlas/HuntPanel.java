@@ -21,9 +21,10 @@ final class HuntPanel {
     /** One line of the contract: {@code state} is done, next or todo. */
     record Row(String title, String text, String state) {}
 
-    /** Where the run stands, in plain values. {@code letters} are the prize's name with blanks for what is not known, or null for none of it. */
+    /** Where the run stands, in plain values. {@code letters} are the prize's name with blanks for what is not known, or null for none of it; {@code nearest}
+     * is the way to the nearest wild when few are left, or null; {@code line} is what the contract asks while it is open, and why it was lost after. */
     record Facts(String starId, String map, String type, String prize, List<String> letters, Rarity floor, int level, String where, List<Row> rows,
-                 String twist, int caught, int limit, int wilds, int secondsLeft, Outcome outcome, boolean charts) {}
+                 String twist, int caught, int limit, int wilds, String nearest, int secondsLeft, Outcome outcome, String line, boolean charts) {}
 
     enum Outcome { HUNTING, CAUGHT, BEATEN, LOST }
 
@@ -62,6 +63,7 @@ final class HuntPanel {
         out.addProperty("caught", f.caught());
         out.addProperty("limit", f.limit());
         out.addProperty("wilds", f.wilds());
+        if (f.nearest() != null) out.addProperty("nearest", f.nearest());
         if (f.secondsLeft() > 0) out.addProperty("night", clock(f.secondsLeft()));
         out.addProperty("star", switch (f.outcome()) {
             case CAUGHT, BEATEN -> "lit";
@@ -70,8 +72,8 @@ final class HuntPanel {
         });
         out.addProperty("starText", switch (f.outcome()) {
             case CAUGHT, BEATEN -> f.charts() ? "Star charted" : "Contract complete";
-            case LOST -> f.charts() ? "Contract lost. The star stays dark." : "Contract lost";
-            case HUNTING -> f.charts() ? "Dark until the " + f.prize() + " falls" : "Catch or beat the " + f.prize();
+            case LOST -> f.line() + (f.charts() ? " The star stays dark." : "");
+            case HUNTING -> f.line();
         });
         return out;
     }

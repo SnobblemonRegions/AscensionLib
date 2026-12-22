@@ -399,9 +399,9 @@ final class ExpeditionQuests {
             while (out.size() < done) out.add(done("Waived", "One entry fewer"));
             if (done < needed) {
                 var level = player.serverLevel();
-                var near = run.out.values().stream().filter(w -> !recorded.containsKey(w.species) && counts(run, w.species))
+                var near = run.about().stream().filter(w -> !run.layout().secret(w.isle.cell()) && !recorded.containsKey(w.species) && counts(run, w.species))
                         .min(Comparator.comparingDouble(w -> run.position(level, w).distanceToSqr(player.position()))).orElse(null);
-                out.add(next(home.label + " species", near == null ? "None close by. Look on other isles" : near.name() + " \u00b7 " + run.toward(player, run.position(level, near))));
+                out.add(next(home.label + " species", near == null ? "None in the open. Look for a hidden isle" : near.name() + " \u00b7 " + run.toward(player, run.position(level, near))));
                 while (out.size() < Math.min(4, needed)) out.add(todo(home.label + " species", "Not recorded"));
             }
             return out.subList(Math.max(0, out.size() - 4), out.size());
@@ -530,7 +530,7 @@ final class ExpeditionQuests {
         }
 
         @Override public void tick(ExpeditionRun run, ServerLevel level, ServerPlayer player) {
-            if (run.outcome != HuntPanel.Outcome.HUNTING || --moves > 0) return;
+            if (run.outcome != HuntPanel.Outcome.HUNTING || run.shutOff(route.get(stop)) || --moves > 0) return;      // it waits for whoever is still behind a gate
             if (run.engaged(level, prize)) { moves = 100; return; }                    // the herd does not leave its leader in a fight
             if (++stop >= route.size()) {
                 for (var wild : herd) run.dismiss(level, wild, false);
@@ -558,7 +558,7 @@ final class ExpeditionQuests {
         @Override List<Row> rows(ExpeditionRun run, ServerPlayer player) {
             if (run.outcome != HuntPanel.Outcome.HUNTING) return List.of(done("The herd", route.size() + " stops"));
             return List.of(next("Stop " + (stop + 1) + " of " + route.size() + " \u00b7 " + route.get(stop).name(), run.toward(player, run.position(player.serverLevel(), prize))),
-                    todo(stop + 1 < route.size() ? "Moves on in" : "Leaves the map in", HuntPanel.clock(Math.max(0, moves / 100 * 5))));
+                    run.shutOff(route.get(stop)) ? todo("Behind a gate", "It waits until the way is open") : todo(stop + 1 < route.size() ? "Moves on in" : "Leaves the map in", HuntPanel.clock(Math.max(0, moves / 100 * 5))));
         }
     }
 
@@ -581,6 +581,7 @@ final class ExpeditionQuests {
         }
 
         @Override List<Row> rows(ExpeditionRun run, ServerPlayer player) {
+            if (run.isle == prize.isle && run.outcome == HuntPanel.Outcome.HUNTING) return List.of(done("Reach " + prize.isle.name(), "Done"));
             return List.of(run.outcome == HuntPanel.Outcome.HUNTING ? next("Reach " + prize.isle.name(), run.toward(player, prize.at)) : done("Reach " + prize.isle.name(), "Done"));
         }
     }

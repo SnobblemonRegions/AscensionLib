@@ -326,20 +326,28 @@ no modifiers: 20 wild, 5 catches, ordinary rarity.
 
 - **A fall or a death** puts the player back at the entrance of the last isle they stood on, healed after a death. On a Short Night it costs 15 seconds
   of the clock while the hunt is on.
-- **Bridges** are walked faster than isles; the speed goes when the player steps off or leaves.
+- **Bridges** are walked faster than isles, and so is an isle the player has been to before; the speed goes at the end of the run. Walking costs no
+  hunger.
+- **A bridge that is not there** says why to whoever walks up to it, and for how long: the tide, a rockfall, a gate, bridges that move. A shuffle leaves
+  the bridges at the player's own isle standing.
+- **Pads, barges and doors** that carry someone wait at the far end until they have stepped off, so no ride leads straight into the next.
+- **The way home** takes two seconds of standing in it while there is still something to stay for, because it ends the run.
 - **Short Night's clock** stands still while the owner is in a battle.
 - **Winning** opens a gate home beside the player, so nobody walks back to the camp.
 - **Leaving** the atlas world any other way for about five seconds ends the run and clears the hunt panel.
 - **Arriving** says one line; hovering `[Map rules]` shows the rest. The hunt panel counts the wild Pokemon left.
+- **When the night ends** the wilds, the boss and an open contract go, but the run stays until the player leaves: its bridges still move, and the gate
+  home opens beside them.
 - **A server restart or crash** gives the Charter back if nothing had been taken from the run, and brings the player home.
 
 **Threat model: the Charter given back**
 - **Inputs:** a server stop. **Client sends:** nothing.
-- Taking something and hoping for a restart → a catch, a drop, a finish, a loss or leaving spends the Charter for good in the store
+- Taking something and hoping for a restart → a catch, a knockout, a drop, a finish, a loss or leaving spends the Charter for good in the store
   (`settleAtlasRun`).
 - Being paid back twice → the row in `atlas_runs` is deleted in the commit that returns the Charter, and the operation ID covers a repeat.
-- Copying the old item → the Charter comes back as a new revision, so an older copy is refused.
-- Scouting a map for free with restarts → a map is the same on every copy, and players cannot restart the server.
+- Logging out of a poor run to wait for the nightly restart → five minutes offline spend the Charter too.
+- Two items for one Charter after a crash rolled the inventory back → none is handed over while the player carries that Charter.
+- Wearing a wild down with a sword or fire, so that a contract waits for one that is gone → a run's wilds take no damage outside battle.
 
 #### The Hunt contract: tracks and a Quarry
 
@@ -405,7 +413,7 @@ The run takes the whole `CharterRun`, so each cost below applies to a Charter th
 | Few Balls | Every ball that leaves the hand counts, hit or miss, in a battle or out. At the limit a right-click is refused and the ball is kept |
 | Spooked | A wild knocked out in battle, or a ball that hits a wild and fails, takes others with it: ones not yet set down first, then those farthest from the player (never the wild the ball was thrown at) |
 | Skittish | A wild that has fought that many turns, added up over every battle, breaks off and is gone. A ball that hits it and fails outside battle is a turn too; in battle the throw already is one |
-| Short Night | Counted from arrival, with warnings at 5 minutes, 1 minute and 10 seconds. Then the battle stops and the wilds go; the player walks out |
+| Short Night | Counted from arrival, with warnings at 5 minutes, 1 minute and 10 seconds. It stands still in a battle. At the end the wilds go and a gate home opens beside the player |
 | Blind | Scouting costs two Scouters, or only five different wilds can be scouted, or none. Asked inside `ScoutEncounters.use`, so every way of scouting obeys it |
 
 - **Threat model: the costs**

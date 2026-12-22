@@ -103,6 +103,7 @@ final class ExpeditionRides {
         player.setDeltaMovement(Vec3.ZERO);
         player.hurtMarked = true;
         player.fallDistance = 0;
+        run.sites.settle(to);
     }
 
     /** Ends a ride where it is; the rider is somebody else's to place. */

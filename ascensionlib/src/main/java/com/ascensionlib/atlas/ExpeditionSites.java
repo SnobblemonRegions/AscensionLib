@@ -114,11 +114,10 @@ final class ExpeditionSites {
         Site chosen = null;
         for (var site : List.copyOf(all)) {
             double dx = player.getX() - site.at.x, dz = player.getZ() - site.at.z;
-            boolean on = site.live() && dx * dx + dz * dz <= site.range * site.range && Math.abs(player.getY() - site.at.y) <= 3;
-            if (!on) {
-                site.held = 0;
-                site.armed = true;
-            } else if (site.armed && chosen == null) chosen = site;                    // one a tick is plenty
+            boolean on = dx * dx + dz * dz <= site.range * site.range && Math.abs(player.getY() - site.at.y) <= 3;
+            if (!on) site.armed = true;
+            if (!on || !site.live()) site.held = 0;
+            else if (site.armed && chosen == null) chosen = site;                      // one a tick is plenty
         }
         if (chosen == null) return;
         if (chosen.readyAt > run.ticks) {
@@ -133,6 +132,14 @@ final class ExpeditionSites {
         chosen.armed = false;
         if (chosen.once) chosen.done = true;
         chosen.then.run();
+    }
+
+    /** Someone was set down here: a pad they landed on waits until they have stepped off it, so that no ride leads straight into the next. */
+    void settle(Vec3 at) {
+        for (var site : all) if (!site.once && site.at.distanceToSqr(at) <= 16) {
+            site.armed = false;
+            site.held = 0;
+        }
     }
 
     static String bar(int held, int dwell) {

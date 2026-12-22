@@ -316,7 +316,7 @@ public final class AtlasWeb {
         }
     }
 
-    private static int slotOf(ServerPlayer player, UUID charterId) {
+    static int slotOf(ServerPlayer player, UUID charterId) {
         var inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++)
             if (CharterItems.parse(inventory.getItem(i)).filter(charterId::equals).isPresent()) return i;
