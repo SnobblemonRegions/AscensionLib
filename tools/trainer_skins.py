@@ -62,7 +62,7 @@ def person(name, skin, hair, eyes, long_hair=False, beard=None):
         s.fill("head", hair, (side,), slice(3, 7 if long_hair else 5), slice(0, 4) if side == "right" else slice(4, 8), noise=8)
     s.fill("head", hair, ("front",), slice(0, 2), noise=8)
     for x in (0, 7): s.dot("head", "front", x, 2, rgb(hair) * 0.9)
-    for x in (1, 2, 5, 6): s.dot("head", "front", x, 3, rgb(hair) * 0.75)                       # brows
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 3, rgb(hair) * 0.45 + rgb(skin) * 0.5)     # brows, soft enough not to run into dark eyes
     for x, c in ((1, "#f4f4f0"), (2, eyes), (5, eyes), (6, "#f4f4f0")): s.dot("head", "front", x, 4, c)
     for x in (3, 4): s.dot("head", "front", x, 5, dark)
     for x in (3, 4): s.dot("head", "front", x, 6, rgb(skin) * (0.62, 0.5, 0.5))

@@ -72,6 +72,7 @@ public final class GarrisonRuntime {
     private static final Map<UUID, Trainer> TRAINERS = new HashMap<>();
     private static final ArrayDeque<Pending> PENDING = new ArrayDeque<>();
     private static final Map<UUID, Long> BATTLE_ENDED = new HashMap<>();      // game time each player's last trainer battle ended
+    private static final ArrayDeque<NPCEntity> TWINS = new ArrayDeque<>();                 // trainers to take away: their post has one already
     private static boolean missingClassLogged;
 
     private GarrisonRuntime() {}
@@ -135,6 +136,7 @@ public final class GarrisonRuntime {
                 if (scanChunk(next)) scanned++;
                 else if (next.tries() > 0) PENDING.add(new Pending(next.level(), next.pos(), next.tries() - 1));
             }
+            for (var twin = TWINS.poll(); twin != null; twin = TWINS.poll()) if (!twin.isRemoved()) twin.discard();
             if (server.getTickCount() % THINK_EVERY == 0 && !TRAINERS.isEmpty()) {
                 for (var trainer : new java.util.ArrayList<>(TRAINERS.values())) {
                     try {
@@ -148,6 +150,7 @@ public final class GarrisonRuntime {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             TRAINERS.clear();
             PENDING.clear();
+            TWINS.clear();
             BATTLE_ENDED.clear();
         });
         CobblemonEvents.BATTLE_VICTORY.subscribe((Consumer<BattleVictoryEvent>) GarrisonRuntime::onVictory);
@@ -197,6 +200,10 @@ public final class GarrisonRuntime {
         if (!post.isEmpty()) {
             marker = new Garrison.Marker(marker.rank(), false);
             ExpeditionRecords.get(level.getServer()).rememberPost(lab.get(), post, pos);
+        }
+        if (at(lab.get(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5) != null) {      // the marker came back after a crash, its trainer was saved
+            if (level.getBlockState(pos).is(Blocks.LIGHT)) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            return;
         }
         var rankId = ResourceLocation.fromNamespaceAndPath(Laboratories.NAMESPACE, (gate ? "gate_" : "lab_") + marker.rank().id());
         var npcClass = NPCClasses.getByIdentifier(rankId);
@@ -290,6 +297,16 @@ public final class GarrisonRuntime {
                 && !level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty();
     }
 
+    /**
+     * The trainer whose post this is, or null. The world saves its blocks and its entities apart, so a crash between the two can bring a marker back beside
+     * the trainer it already became; without this look there would be two of them on one spot.
+     */
+    private static Trainer at(String lab, double x, double y, double z) {
+        for (var t : TRAINERS.values())
+            if (t.lab.equals(lab) && Math.abs(t.homeX - x) < 0.1 && Math.abs(t.homeY - y) < 0.1 && Math.abs(t.homeZ - z) < 0.1 && !t.npc.isRemoved()) return t;
+        return null;
+    }
+
     // ------------------------------------------------------------------ loading a trainer back
     private static void adopt(NPCEntity npc) {
         Garrison.Rank rank = null;
@@ -312,6 +329,12 @@ public final class GarrisonRuntime {
             }
         }
         if (rank == null || home == null) return;
+        var twin = lab.isEmpty() ? null : at(lab, home[0], home[1], home[2]);
+        if (twin != null && twin.npc != npc) {
+            LOG.info("Two trainers have the post at {} {} {}; keeping one", home[0], home[1], home[2]);
+            TWINS.add(npc);
+            return;
+        }
         var trainer = new Trainer(npc, rank, home, patrol, lab, post);
         TRAINERS.put(npc.getUUID(), trainer);
         TrainerLooks.dress(npc, trainer.atGate(), rank);         // every time, so trainers from before the skins get theirs too
