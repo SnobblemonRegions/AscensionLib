@@ -1,6 +1,8 @@
 package com.ascensionlib.wallet;
 
 import com.ascensionlib.AscensionApi;
+import com.ascensionlib.charter.ItemTooltip;
+import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.MaterialId;
 import com.cobbleascend.store.CraftRequest;
@@ -71,25 +73,8 @@ public final class WalletItems {
         stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(batch == null ? spec.model() : spec.model() + CurrencyItems.VOUCHER_MODEL_OFFSET));
         var plain = Style.EMPTY.withItalic(false);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(spec.name()).withStyle(plain.withColor(TextColor.fromRgb(spec.color()))));
-        var lore = new ArrayList<Component>();
-        lore.add(rarityLine(spec.rarity(), spec.kind()));
-        for (var line : spec.lore()) lore.add(Component.literal(line).withStyle(plain.withColor(net.minecraft.ChatFormatting.GRAY)));
-        if (batch == null) {
-            lore.add(Component.literal("Joins your wallet when you carry it.").withStyle(plain.withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
-        } else {
-            lore.add(Component.literal("Right-click to deposit into your wallet,").withStyle(plain.withColor(net.minecraft.ChatFormatting.YELLOW)));
-            lore.add(Component.literal("or use the Wallet tab of your AscensionDex. Tradable.").withStyle(plain.withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
-        }
-        stack.set(DataComponents.LORE, new ItemLore(lore));
+        stack.set(DataComponents.LORE, new ItemLore(ItemTooltip.material(material, batch != null)));
         return stack;
-    }
-
-    /** The first line of every tooltip: the rarity in its colour, bold, then what kind of item it is. Shared with the AscensionDex. */
-    public static Component rarityLine(String rarityId, String kind) {
-        var rarity = CurrencyItems.rarity(rarityId);
-        var plain = Style.EMPTY.withItalic(false);
-        return Component.literal(rarity.label()).withStyle(plain.withBold(true).withColor(TextColor.fromRgb(rarity.color())))
-                .append(Component.literal(" \u00b7 " + kind).withStyle(plain.withBold(false).withColor(net.minecraft.ChatFormatting.DARK_GRAY)));
     }
 
     /** Reads a stack: present only for our tag on the base item that material uses (a tagged dirt block is not currency). */
@@ -144,7 +129,8 @@ public final class WalletItems {
     public static Optional<Result> depositHeld(ServerPlayer player, net.minecraft.world.InteractionHand hand) {
         var stack = player.getItemInHand(hand);
         var parsed = parse(stack);
-        if (parsed.isEmpty() || parsed.get().batch() == null) return Optional.empty();
+        if (parsed.isEmpty() || parsed.get().batch() == null || CharterRules.ITEMS_ONLY.contains(parsed.get().material()))
+            return Optional.empty();
         var service = AscensionApi.service().orElse(null);
         if (service == null) return Optional.of(new Result(false, "Progression is unavailable."));
         try {
@@ -256,6 +242,17 @@ public final class WalletItems {
             long outstanding = voucher.outstanding();
             // No free slot means the stack would drop at the player's feet (lost in a tower), so all of it goes to the wallet.
             long items = carriesVoucher(player, material) || freeSlots(player) == 0 ? 0 : Math.min(outstanding, CurrencyItems.STACK);
+            if (CharterRules.ITEMS_ONLY.contains(material)) {
+                // Items only: nothing may go to the wallet, so the batch waits until all of it fits. It joins the player's earlier batch, to stack.
+                if (outstanding > room(player, material, store.stackingBatch(voucher.batchId()))) continue;
+                var into = store.stackVoucher(voucher.batchId()).orElse(null);
+                if (into == null) continue;
+                give(player, material, (int) outstanding, into);
+                player.sendSystemMessage(itemsLine(material, outstanding));
+                LOG.info("Delivered voucher batch {} to {}: {} {} as items of batch {}", voucher.batchId(), player.getGameProfile().getName(), outstanding,
+                        material.id(), into);
+                continue;
+            }
             long rest = outstanding - items;
             if (rest > 0) {
                 try {
@@ -269,15 +266,33 @@ public final class WalletItems {
                 }
             }
             if (items > 0) {
-                give(player, material, (int) items, voucher.batchId());
-                player.sendSystemMessage(Component.literal("[Wallet] " + items + " " + CurrencyItems.spec(material).name()
-                        + " delivered as items. Right-click to deposit, or keep them to trade."));
+                for (long left = items; left > 0; left -= CurrencyItems.STACK)
+                    give(player, material, (int) Math.min(left, CurrencyItems.STACK), voucher.batchId());
+                player.sendSystemMessage(itemsLine(material, items));
             }
             store.markVoucherDelivered(voucher.batchId());
             LOG.info("Delivered voucher batch {} to {}: {} {} as items, {} into the wallet", voucher.batchId(), player.getGameProfile().getName(), items,
                     material.id(), rest);
         }
         if (!deposited.isEmpty()) player.sendSystemMessage(overflowLine(deposited));
+    }
+
+    private static Component itemsLine(MaterialId material, long count) {
+        return Component.literal("[Wallet] " + count + " " + CurrencyItems.spec(material).name() + " delivered as items. "
+                + (material == MaterialId.COSMIC_CANDY ? "Right-click to feed one to a prestiged Pokemon, or trade it."
+                : CharterRules.MATERIALS.contains(material) ? "Keep them for a Charter, or trade them." : "Right-click to deposit, or keep them to trade."));
+    }
+
+    /** How many units of a batch fit in the main inventory: its free slots, and what is left of the stacks of that batch. */
+    private static long room(ServerPlayer player, MaterialId material, UUID batch) {
+        long room = (long) freeSlots(player) * CurrencyItems.STACK;
+        for (int slot = 0; slot < MAIN_SLOTS; slot++) {
+            var stack = player.getInventory().getItem(slot);
+            var parsed = parse(stack);
+            if (parsed.isPresent() && parsed.get().material() == material && batch.equals(parsed.get().batch()))
+                room += Math.max(0, stack.getMaxStackSize() - stack.getCount());
+        }
+        return room;
     }
 
     /** Whether the player already carries a voucher (any batch) of this material in their main inventory. */
@@ -315,12 +330,16 @@ public final class WalletItems {
         var inventory = player.getInventory();
         var credited = new EnumMap<MaterialId, Long>(MaterialId.class);
         long discarded = 0;
-        int unknown = 0, found = 0;
+        int unknown = 0, found = 0, itemOnly = 0;
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             var stack = inventory.getItem(slot);
             var parsed = parse(stack);
             if (parsed.isEmpty() || parsed.get().batch() == null) continue;
             if (only.isPresent() && only.get() != parsed.get().material()) continue;
+            if (CharterRules.ITEMS_ONLY.contains(parsed.get().material())) {
+                itemOnly++;
+                continue;
+            }
             found++;
             try {
                 var outcome = service.store().redeemVoucher(UUID.randomUUID(), player.getUUID(), parsed.get().batch(), stack.getCount());
@@ -335,6 +354,7 @@ public final class WalletItems {
                 LOG.warn("Redeeming a voucher refused for {}: {}", player.getGameProfile().getName(), exception.getMessage());
             }
         }
+        if (found == 0 && itemOnly > 0) return new Result(false, "What you carry stays as items: Charter materials are spent on a Charter, a Cosmic Candy is fed to a Pokemon.");
         if (found == 0) return new Result(false, "You are carrying no voucher items" + (only.isPresent() ? " of that kind." : "."));
         var text = new StringBuilder();
         credited.forEach((material, amount) -> { if (amount > 0) text.append(text.length() == 0 ? "Deposited " : ", ").append(amount).append(' ').append(CurrencyItems.spec(material).name()); });

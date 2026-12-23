@@ -1,0 +1,23 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.8,
+  "downfall": 0.5,
+  "effects": {
+    "sky_color": 14723178,
+    "fog_color": 15978122,
+    "water_color": 4164266,
+    "water_fog_color": 2115136,
+    "grass_color": 10274364,
+    "foliage_color": 7319086,
+    "particle": {
+      "options": {
+        "type": "minecraft:falling_nectar"
+      },
+      "probability": 0.006
+    }
+  },
+  "spawners": {},
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

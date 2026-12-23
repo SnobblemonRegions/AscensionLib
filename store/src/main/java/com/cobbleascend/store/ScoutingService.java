@@ -47,14 +47,20 @@ public final class ScoutingService {
      * encounter's participants only. The Scouter is always spent from the user's own wallet.
      */
     public synchronized Result use(UUID playerId, String encounterId, CombatSnapshot enemy, Scope scope) {
+        return use(playerId, encounterId, enemy, scope, 1);
+    }
+
+    /** As above, where a reveal costs {@code cost} Scouters: all of them are spent, or none. */
+    public synchronized Result use(UUID playerId, String encounterId, CombatSnapshot enemy, Scope scope, long cost) {
+        if (cost < 1) throw new IllegalArgumentException("A reveal costs at least one Scouter");
         if (enemy.source() != CombatSnapshot.Source.ENEMY)
             throw new IllegalArgumentException("Only an encounter enemy can be scouted");
         if (encounterId.isBlank() || encounterId.contains("|")) throw new IllegalArgumentException("Invalid encounter ID");
         if (isRevealed(playerId, encounterId, enemy.subjectId())) return new Result(Status.ALREADY_SCOUTED, enemy);
         String key = (scope == Scope.SHARED ? "shared" : playerId.toString()) + "|" + encounterId;
-        if (store.wallet(playerId).balance(MaterialId.SCOUTER) < 1) return new Result(Status.NO_SCOUTER, null);
+        if (store.wallet(playerId).balance(MaterialId.SCOUTER) < cost) return new Result(Status.NO_SCOUTER, null);
         UUID operation = UUID.nameUUIDFromBytes(("scout|" + scope + "|" + key + "|" + enemy.subjectId()).getBytes(StandardCharsets.UTF_8));
-        store.spend(operation, playerId, Map.of(MaterialId.SCOUTER, 1L), "scout " + encounterId + " " + enemy.subjectId());
+        store.spend(operation, playerId, Map.of(MaterialId.SCOUTER, cost), "scout " + encounterId + " " + enemy.subjectId());
         revealed.computeIfAbsent(key, k -> new HashSet<>()).add(enemy.subjectId());
         return new Result(Status.REVEALED, enemy);
     }

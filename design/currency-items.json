@@ -1,7 +1,7 @@
 {
   "version": 1,
   "namespace": "ascensionlib",
-  "note": "Each wallet material as a vanilla item: tagged with custom_data {ascensionlib:{material, batch?}} and a custom_model_data the server resource pack maps to art. Base items are inert and stack to 64. A tradable value of false keeps a material out of withdrawal (default true). An item with no batch is LOOT FORM (absorbed into the wallet when carried); an item with a batch is a VOUCHER (tradable, redeemed with /ascend wallet deposit). Each item has a rarity (see \"rarities\"): its tooltip opens with a coloured rarity line, and the lore line after it says what kind of item it is.",
+  "note": "Each wallet material as a vanilla item: tagged with custom_data {ascensionlib:{material, batch?}} and a custom_model_data the server resource pack maps to art. Base items are inert and stack to 64. A tradable value of false keeps a material out of withdrawal (default true). An item with no batch is LOOT FORM (absorbed into the wallet when carried); an item with a batch is a VOUCHER (tradable, redeemed with /ascend wallet deposit). Each item has a rarity (see \"rarities\"): its tooltip opens with a coloured rarity line, and the lore line after it says what kind of item it is. \"uses\" and \"notes\" are the words of the item's tooltip (a table of what it is spent on and what that gives, then plain lines); \"lore\" stays as the sentence other places quote. Charter materials have none: charter/CharterTooltip writes theirs from the costs.",
   "dex": {
     "base": "minecraft:knowledge_book",
     "model": 8110,
@@ -12,7 +12,51 @@
       "and pick a Pokemon to inspect."
     ],
     "rarity": "rare",
-    "kind": "Tool"
+    "kind": "Tool",
+    "uses": [
+      [
+        "Right-click",
+        "review your party"
+      ]
+    ],
+    "notes": [
+      "Pick a Pokemon to inspect it."
+    ]
+  },
+  "atlas": {
+    "base": "minecraft:knowledge_book",
+    "model": 8151,
+    "name": "Charting Atlas",
+    "color": "#8fb4ff",
+    "lore": [
+      "Place it on a block, then right-click it",
+      "to chart your stars with Route Charters.",
+      "Sneak and right-click with an empty hand to pick it up."
+    ],
+    "rarity": "epic",
+    "kind": "Tool",
+    "uses": [
+      [
+        "Right-click",
+        "chart your stars"
+      ]
+    ],
+    "notes": [
+      "Place it on a block first.",
+      "Sneak and right-click with an",
+      "empty hand to pick it up."
+    ]
+  },
+  "charter": {
+    "base": "minecraft:paper",
+    "model": 8132,
+    "name": "Route Charter",
+    "color": "#e8d3a0",
+    "rarity": "rare",
+    "kind": "Charter",
+    "lore": [
+      "A map to a solo catching run."
+    ]
   },
   "journal": {
     "base": "minecraft:knowledge_book",
@@ -24,7 +68,17 @@
       "families, the Bench and your serums."
     ],
     "rarity": "rare",
-    "kind": "Tool"
+    "kind": "Tool",
+    "uses": [
+      [
+        "Right-click",
+        "Field Research"
+      ]
+    ],
+    "notes": [
+      "Your families, the Bench",
+      "and your serums."
+    ]
   },
   "bench": {
     "base": "minecraft:knowledge_book",
@@ -37,7 +91,18 @@
       "Sneak and right-click with an empty hand to pick it up."
     ],
     "rarity": "epic",
-    "kind": "Tool"
+    "kind": "Tool",
+    "uses": [
+      [
+        "Right-click",
+        "study and craft"
+      ]
+    ],
+    "notes": [
+      "Place it on a block first.",
+      "Sneak and right-click with an",
+      "empty hand to pick it up."
+    ]
   },
   "reclaimer": {
     "base": "minecraft:knowledge_book",
@@ -50,7 +115,22 @@
       "Sneak and right-click with an empty hand to pick it up."
     ],
     "rarity": "rare",
-    "kind": "Tool"
+    "kind": "Tool",
+    "uses": [
+      [
+        "Right-click",
+        "read requests"
+      ],
+      [
+        "Hand in Pokemon",
+        "rewards"
+      ]
+    ],
+    "notes": [
+      "Place it on a block first.",
+      "Sneak and right-click with an",
+      "empty hand to pick it up."
+    ]
   },
   "altar": {
     "base": "minecraft:knowledge_book",
@@ -63,7 +143,18 @@
       "Sneak and right-click with an empty hand to pick it up."
     ],
     "rarity": "epic",
-    "kind": "Tool"
+    "kind": "Tool",
+    "uses": [
+      [
+        "Stake materials",
+        "win a prize"
+      ]
+    ],
+    "notes": [
+      "Place it on a block first.",
+      "Sneak and right-click with an",
+      "empty hand to pick it up."
+    ]
   },
   "capture_tickets": {
     "rare": {
@@ -94,6 +185,20 @@
       "Right-click to arm it. While it is armed, your next",
       "wild catch rated below {floor} is raised to {floor}.",
       "A catch already {floor} or better keeps the ticket."
+    ],
+    "uses": [
+      [
+        "Right-click",
+        "arm it"
+      ],
+      [
+        "Next catch",
+        "at least {floor}"
+      ]
+    ],
+    "notes": [
+      "Wild catches only. One that good",
+      "already keeps the ticket."
     ]
   },
   "items": {
@@ -107,7 +212,26 @@
         "refining and perfecting."
       ],
       "rarity": "common",
-      "kind": "Currency"
+      "kind": "Currency",
+      "uses": [
+        [
+          "Refine",
+          "rerolls a value"
+        ],
+        [
+          "Reforge",
+          "rerolls a trait"
+        ],
+        [
+          "Perfect",
+          "a higher floor"
+        ],
+        [
+          "Promote",
+          "the next rarity"
+        ]
+      ],
+      "notes": []
     },
     "facet": {
       "base": "minecraft:amethyst_shard",
@@ -119,7 +243,22 @@
         "Spent on reforging and overreaching."
       ],
       "rarity": "uncommon",
-      "kind": "Currency"
+      "kind": "Currency",
+      "uses": [
+        [
+          "Reforge",
+          "rerolls a trait"
+        ],
+        [
+          "Overreach",
+          "beat the limit"
+        ],
+        [
+          "Promote",
+          "the next rarity"
+        ]
+      ],
+      "notes": []
     },
     "ascension_core": {
       "base": "minecraft:heart_of_the_sea",
@@ -131,7 +270,16 @@
         "Earned in the Tower."
       ],
       "rarity": "epic",
-      "kind": "Currency"
+      "kind": "Currency",
+      "uses": [
+        [
+          "Promote",
+          "the top rarities"
+        ]
+      ],
+      "notes": [
+        "Earned in the Tower."
+      ]
     },
     "apex_shard": {
       "base": "minecraft:shulker_shell",
@@ -143,7 +291,16 @@
         "Needed for the highest promotions."
       ],
       "rarity": "epic",
-      "kind": "Currency"
+      "kind": "Currency",
+      "uses": [
+        [
+          "Promote",
+          "the top rarities"
+        ]
+      ],
+      "notes": [
+        "Won from raid bosses."
+      ]
     },
     "unique_fragment": {
       "base": "minecraft:echo_shard",
@@ -155,7 +312,14 @@
         "a Unique Catalyst."
       ],
       "rarity": "rare",
-      "kind": "Currency"
+      "kind": "Currency",
+      "uses": [
+        [
+          "Collect a set",
+          "Unique Catalyst"
+        ]
+      ],
+      "notes": []
     },
     "unique_catalyst": {
       "base": "minecraft:nether_star",
@@ -166,7 +330,20 @@
         "Installs or replaces a Unique power."
       ],
       "rarity": "legendary",
-      "kind": "Currency"
+      "kind": "Currency",
+      "uses": [
+        [
+          "Install",
+          "a Unique power"
+        ],
+        [
+          "Replace",
+          "a different one"
+        ]
+      ],
+      "notes": [
+        "Also takes a Tower Mark."
+      ]
     },
     "scouter": {
       "base": "minecraft:prismarine_crystals",
@@ -177,7 +354,16 @@
         "Reveals one enemy's rating."
       ],
       "rarity": "uncommon",
-      "kind": "Currency"
+      "kind": "Currency",
+      "uses": [
+        [
+          "One enemy",
+          "rarity and traits"
+        ]
+      ],
+      "notes": [
+        "Use it before you fight."
+      ]
     },
     "ascension_sigil": {
       "base": "minecraft:nautilus_shell",
@@ -189,7 +375,14 @@
         "a rolled rarity."
       ],
       "rarity": "epic",
-      "kind": "Currency"
+      "kind": "Currency",
+      "uses": [
+        [
+          "No profile yet",
+          "a rolled rarity"
+        ]
+      ],
+      "notes": []
     },
     "tower_mark": {
       "base": "minecraft:disc_fragment_5",
@@ -202,7 +395,20 @@
         "Bound to you; it cannot be traded."
       ],
       "rarity": "rare",
-      "kind": "Currency"
+      "kind": "Currency",
+      "uses": [
+        [
+          "Install",
+          "a Unique power"
+        ],
+        [
+          "Overreach",
+          "beat the limit"
+        ]
+      ],
+      "notes": [
+        "Proof of a Tower clear."
+      ]
     },
     "rank_respec": {
       "base": "minecraft:ghast_tear",
@@ -216,6 +422,21 @@
         "returns its upgrade credits to spend again.",
         "Materials are not refunded. Never works",
         "on an Overreached Pokemon."
+      ],
+      "uses": [
+        [
+          "One Pokemon",
+          "all ranks to I"
+        ],
+        [
+          "Its credits",
+          "spend them again"
+        ]
+      ],
+      "notes": [
+        "Materials are not refunded.",
+        "Never works on an",
+        "Overreached Pokemon."
       ]
     },
     "unique_respec": {
@@ -228,6 +449,16 @@
       "lore": [
         "Swaps a Pokemon's Unique for another,",
         "with no Catalyst and no Tower Mark."
+      ],
+      "uses": [
+        [
+          "Swap a Unique",
+          "a different one"
+        ]
+      ],
+      "notes": [
+        "Needs no Unique Catalyst",
+        "or Tower Mark."
       ]
     },
     "spooky_essence": {
@@ -242,6 +473,17 @@
         "to give a Pokemon a random Haunting.",
         "Earned from the World Boss; trade it",
         "freely. It works after the event ends."
+      ],
+      "uses": [
+        [
+          "One Pokemon",
+          "random Haunting"
+        ]
+      ],
+      "notes": [
+        "Use it with /ascend haunt.",
+        "Halloween 2026. It still works",
+        "after the event."
       ]
     },
     "tinsel": {
@@ -256,6 +498,17 @@
         "to give it a random Yuletide affix.",
         "Earned in Tinselpeak; trade it",
         "freely. It works after the event ends."
+      ],
+      "uses": [
+        [
+          "One Pokemon",
+          "Yuletide affix"
+        ]
+      ],
+      "notes": [
+        "Earned in Tinselpeak.",
+        "Snobblemas 2026. It still works",
+        "after the event."
       ]
     },
     "floor_serum": {
@@ -270,6 +523,17 @@
         "you have researched to level 2: your next",
         "wild catch of that family gets one chosen",
         "stat raised to at least 20."
+      ],
+      "uses": [
+        [
+          "One stat you pick",
+          "at least 20"
+        ]
+      ],
+      "notes": [
+        "Arm it at a Research Bench for",
+        "your next wild catch of a family",
+        "researched to level 2."
       ]
     },
     "focus_serum": {
@@ -284,6 +548,17 @@
         "you have researched to level 3: your next",
         "wild catch of that family gets two chosen",
         "stats raised to at least 25."
+      ],
+      "uses": [
+        [
+          "Two stats you pick",
+          "at least 25"
+        ]
+      ],
+      "notes": [
+        "Arm it at a Research Bench for",
+        "your next wild catch of a family",
+        "researched to level 3."
       ]
     },
     "prime_serum": {
@@ -298,6 +573,152 @@
         "you have researched to level 4: your next",
         "wild catch of that family gets a chosen",
         "stat and one random stat set to 31."
+      ],
+      "uses": [
+        [
+          "One stat you pick",
+          "31"
+        ],
+        [
+          "One random stat",
+          "31"
+        ]
+      ],
+      "notes": [
+        "Arm it at a Research Bench for",
+        "your next wild catch of a family",
+        "researched to level 4."
+      ]
+    },
+    "imprint_shard": {
+      "base": "minecraft:quartz",
+      "model": 8126,
+      "name": "Imprint Shard",
+      "color": "#7fd6d0",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "A sliver of prestige, spent to reroll",
+        "a Pokemon's Imprints. Two per tier of",
+        "its ceiling; locking one doubles it."
+      ],
+      "uses": [
+        [
+          "Reroll",
+          "new Imprints"
+        ],
+        [
+          "Keep one",
+          "costs double"
+        ]
+      ],
+      "notes": [
+        "For a prestiged Pokemon."
+      ]
+    },
+    "voidglass": {
+      "base": "minecraft:breeze_rod",
+      "model": 8127,
+      "name": "Voidglass",
+      "color": "#a98bff",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "Black glass with a violet fracture. Spent",
+        "to corrupt a star in a constellation:",
+        "it warps, inverts, ascends or is destroyed."
+      ],
+      "uses": [
+        [
+          "Corrupt a star",
+          "one last gamble"
+        ]
+      ],
+      "notes": [
+        "It may warp, invert, ascend",
+        "or be destroyed."
+      ]
+    },
+    "star_core": {
+      "base": "minecraft:flint",
+      "model": 8128,
+      "name": "Star Core",
+      "color": "#ffd36b",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "The ember heart of a fallen star, taken from a",
+        "celestial boss. The season's material for",
+        "crafting stars to set in a constellation."
+      ],
+      "uses": [
+        [
+          "Craft",
+          "a star to set"
+        ]
+      ],
+      "notes": [
+        "For a constellation. Taken from",
+        "celestial bosses."
+      ]
+    },
+    "surveyors_ink": {
+      "base": "minecraft:angler_pottery_sherd",
+      "model": 8129,
+      "name": "Surveyor's Ink",
+      "color": "#5fd6c8",
+      "rarity": "rare",
+      "kind": "Currency",
+      "lore": [
+        "Rolls every modifier on a Route Charter again.",
+        "Two hold one modifier where it is."
+      ]
+    },
+    "cartographers_seal": {
+      "base": "minecraft:explorer_pottery_sherd",
+      "model": 8130,
+      "name": "Cartographer's Seal",
+      "color": "#ffd36b",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "Raises a Route Charter by one tier,",
+        "adding a modifier."
+      ]
+    },
+    "black_ink": {
+      "base": "minecraft:skull_pottery_sherd",
+      "model": 8131,
+      "name": "Black Ink",
+      "color": "#a78bfa",
+      "rarity": "epic",
+      "kind": "Currency",
+      "lore": [
+        "One last gamble on a Route Charter. It may warp,",
+        "even out, ascend or be destroyed."
+      ]
+    },
+    "cosmic_candy": {
+      "base": "minecraft:heart_pottery_sherd",
+      "model": 8152,
+      "name": "Cosmic Candy",
+      "color": "#c58bff",
+      "rarity": "legendary",
+      "kind": "Treat",
+      "lore": [
+        "Gives a prestiged Pokemon a tenth of",
+        "the way back to level 100."
+      ],
+      "uses": [
+        [
+          "Right-click",
+          "feed a Pokemon"
+        ]
+      ],
+      "notes": [
+        "A tenth of the way back to level",
+        "100, for a prestiged Pokemon.",
+        "Dropped by Charter bosses."
       ]
     }
   },

@@ -80,6 +80,10 @@ public final class ProgressionStore implements AutoCloseable {
     private final ProfileV1Codec codec;
     private final Connection db;
     private byte[] wildSecret;
+    private final ImprintRules imprintRules = ImprintRules.defaults();
+    private final StarRules starRules = StarRules.defaults();
+    private final CharterRules charterRules = CharterRules.defaults();
+    private final AtlasRules atlasRules = AtlasRules.defaults();
 
     private ProgressionStore(Path file, RankedRules rules, UUID authorityId, Options options, Connection db) {
         this.file = file;
@@ -253,6 +257,16 @@ public final class ProgressionStore implements AutoCloseable {
             createAltarTable();
             // The Professor's Requests: extra tables with no version bump, like the ones above.
             createProfessorTables();
+            // Imprints: likewise an extra table with no version bump; an older build never reads it.
+            createImprintsTable();
+            // Stars: the crafted stars set in a Pokemon's constellation sockets; likewise an extra table with no version bump.
+            createStarsTable();
+            createStarItemsTable();
+            createStarBookTables();
+            // Route Charters: likewise an extra table with no version bump.
+            createChartersTable();
+            // Charting Atlas: likewise extra tables with no version bump.
+            createAtlasTables();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -408,6 +422,159 @@ public final class ProgressionStore implements AutoCloseable {
                         fuse_operation_id TEXT NOT NULL,
                         price TEXT NOT NULL,
                         bonded_at INTEGER NOT NULL) STRICT""");
+        }
+    }
+
+    private void createImprintsTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS imprints(
+                        pokemon_id TEXT NOT NULL,
+                        slot_id TEXT NOT NULL,
+                        imprint_id TEXT NOT NULL,
+                        tier INTEGER NOT NULL CHECK(tier BETWEEN 1 AND 5),
+                        rolled_value INTEGER NOT NULL CHECK(rolled_value BETWEEN 0 AND 100),
+                        definition_version INTEGER NOT NULL CHECK(definition_version >= 1),
+                        pity_misses INTEGER NOT NULL CHECK(pity_misses >= 0),
+                        operation_id TEXT NOT NULL,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY(pokemon_id, slot_id)) STRICT""");
+        }
+    }
+
+    private void createStarsTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS stars(
+                        pokemon_id TEXT NOT NULL,
+                        socket TEXT NOT NULL CHECK(socket IN ('when', 'then', 'twist', 'crown')),
+                        star_id TEXT NOT NULL,
+                        corruption TEXT CHECK(corruption IS NULL OR corruption IN ('warped', 'inverted', 'ascended', 'destroyed')),
+                        variant_id TEXT,
+                        definition_version INTEGER NOT NULL CHECK(definition_version >= 1),
+                        operation_id TEXT NOT NULL,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY(pokemon_id, socket)) STRICT""");
+        }
+    }
+
+    /**
+     * The ledger of star items. A star in a player's inventory is only an item; this row is what makes it real, so a copy of the item (a dupe, a
+     * restored backup) finds the row already used and does nothing. Same idea as a voucher's batch.
+     */
+    private void createStarItemsTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS star_items(
+                        item_id TEXT PRIMARY KEY,
+                        star_id TEXT NOT NULL,
+                        state TEXT NOT NULL CHECK(state IN ('minted', 'used')),
+                        used_on TEXT,
+                        minted_operation TEXT NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        used_at INTEGER) STRICT""");
+        }
+    }
+
+    /** What each player has found, and who made each star first. A recipe is shown only to a player whose book holds its star. */
+    private void createStarBookTables() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS star_book(
+                        player_id TEXT NOT NULL,
+                        star_id TEXT NOT NULL,
+                        found_at INTEGER NOT NULL,
+                        PRIMARY KEY(player_id, star_id)) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS star_firsts(
+                        star_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        player_name TEXT NOT NULL,
+                        found_at INTEGER NOT NULL) STRICT""");
+        }
+    }
+
+    /**
+     * One row per Charter, and the row is the Charter: the item in an inventory only names it, so a copy of the item changes and spends with it.
+     * {@code state} is held until the Charter opens its run (used) or a corruption destroys it.
+     */
+    private void createChartersTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS charters(
+                        charter_id TEXT PRIMARY KEY,
+                        type TEXT NOT NULL,
+                        tier INTEGER NOT NULL,
+                        modifiers TEXT NOT NULL,
+                        corruption TEXT,
+                        unique_mod TEXT,
+                        granted TEXT,
+                        state TEXT NOT NULL CHECK(state IN ('held', 'used', 'destroyed')),
+                        revision INTEGER NOT NULL,
+                        used_by TEXT,
+                        operation_id TEXT NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL) STRICT""");
+        }
+    }
+
+    private void createAtlasTables() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_stars(
+                        player_id TEXT NOT NULL,
+                        star_id TEXT NOT NULL,
+                        type TEXT NOT NULL,
+                        charted_at INTEGER NOT NULL,
+                        PRIMARY KEY(player_id, star_id)) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_portals(
+                        charter_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        star_id TEXT NOT NULL,
+                        state TEXT NOT NULL CHECK(state IN ('open', 'returning')),
+                        opened_at INTEGER NOT NULL) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_runs(
+                        charter_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        star_id TEXT NOT NULL,
+                        entered_at INTEGER NOT NULL) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_islands(
+                        player_id TEXT PRIMARY KEY,
+                        slot INTEGER NOT NULL UNIQUE,
+                        return_dim TEXT NOT NULL,
+                        return_x REAL NOT NULL,
+                        return_y REAL NOT NULL,
+                        return_z REAL NOT NULL,
+                        return_yaw REAL NOT NULL) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS charter_surveys(
+                        charter_id TEXT PRIMARY KEY,
+                        bought INTEGER NOT NULL CHECK(bought > 0)) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_party_plans(
+                        player_id TEXT NOT NULL,
+                        seat INTEGER NOT NULL,
+                        type TEXT NOT NULL,
+                        habitat TEXT NOT NULL,
+                        PRIMARY KEY(player_id, seat)) STRICT""");
+            // reward boxes a player's prestiges were paid, by UTC week
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS prestige_boxes(
+                        player_id TEXT NOT NULL,
+                        week INTEGER NOT NULL,
+                        used INTEGER NOT NULL CHECK(used > 0),
+                        PRIMARY KEY(player_id, week)) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS atlas_stakes(
+                        pokemon_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        run_id TEXT NOT NULL,
+                        data BLOB NOT NULL,
+                        state TEXT NOT NULL CHECK(state IN ('held', 'returned', 'lost')),
+                        held_at INTEGER NOT NULL) STRICT""");
         }
     }
 
@@ -881,6 +1048,1192 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    // ---- imprints: prestige traits, several per Pokemon (docs/IMPRINTS-DESIGN.md) ---------------------------------------
+
+    /** Mixed into the seed so an Imprint roll never shares a draw with a Haunting or any other roll made under the same operation ID. */
+    private static final long IMPRINT_SEED_SALT = 0x1F3D5B79A2C4E680L;
+
+    /** The Imprints this Pokemon holds, by slot. Empty before its first prestige. */
+    public synchronized List<ImprintSlot> imprints(UUID pokemonId) {
+        return read(() -> loadImprints(pokemonId));
+    }
+
+    /** Every Pokemon that holds Imprints, for the battle payload and the guide: one small query. */
+    public synchronized Map<UUID, List<ImprintSlot>> imprintedPokemon() {
+        return read(() -> {
+            var out = new LinkedHashMap<UUID, List<ImprintSlot>>();
+            try (var statement = db.createStatement(); var rows = statement.executeQuery(
+                    "SELECT pokemon_id, slot_id, imprint_id, tier, rolled_value, definition_version, pity_misses FROM imprints ORDER BY pokemon_id, slot_id")) {
+                while (rows.next()) {
+                    out.computeIfAbsent(UUID.fromString(rows.getString(1)), id -> new ArrayList<>()).add(imprintOf(rows, 2));
+                }
+            }
+            return out;
+        });
+    }
+
+    private static ImprintSlot imprintOf(ResultSet rows, int first) throws SQLException {
+        return new ImprintSlot(rows.getString(first), rows.getString(first + 1), rows.getInt(first + 2), rows.getInt(first + 3),
+                rows.getInt(first + 4), rows.getInt(first + 5));
+    }
+
+    private List<ImprintSlot> loadImprints(UUID pokemonId) throws SQLException {
+        var out = new ArrayList<ImprintSlot>();
+        try (var statement = db.prepareStatement("SELECT pokemon_id, slot_id, imprint_id, tier, rolled_value, definition_version, pity_misses"
+                + " FROM imprints WHERE pokemon_id = ? ORDER BY slot_id")) {
+            statement.setString(1, pokemonId.toString());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) out.add(imprintOf(rows, 2));
+            }
+        }
+        return out;
+    }
+
+    /** Replaces every Imprint row of a Pokemon with {@code slots}, inside the caller's transaction. */
+    private void saveImprints(UUID pokemonId, List<ImprintSlot> slots, UUID operationId) throws SQLException {
+        try (var delete = db.prepareStatement("DELETE FROM imprints WHERE pokemon_id = ?")) {
+            delete.setString(1, pokemonId.toString());
+            delete.executeUpdate();
+        }
+        try (var insert = db.prepareStatement("INSERT INTO imprints(pokemon_id, slot_id, imprint_id, tier, rolled_value, definition_version,"
+                + " pity_misses, operation_id, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            for (var slot : slots) {
+                insert.setString(1, pokemonId.toString());
+                insert.setString(2, slot.slotId());
+                insert.setString(3, slot.imprintId());
+                insert.setInt(4, slot.tier());
+                insert.setInt(5, slot.rolledValue());
+                insert.setInt(6, slot.definitionVersion());
+                insert.setInt(7, slot.pityMisses());
+                insert.setString(8, operationId.toString());
+                insert.setLong(9, options.clock().millis());
+                insert.executeUpdate();
+            }
+        }
+    }
+
+    private static RandomGenerator imprintRandom(UUID operationId, UUID pokemonId) {
+        return new SplittableRandom(Hauntings.seed(operationId, pokemonId) ^ IMPRINT_SEED_SALT);
+    }
+
+    /**
+     * The free Imprint a prestige grants when it unlocks a new slot (ranks 1, 3, 6 and 10), rolled at that rank's tier ceiling. Server-driven: no
+     * player or wallet. In one transaction: the Pokemon must have a profile, the Imprint is drawn from a seed made of the operation ID and the
+     * Pokemon (so a retry lands on the same one) and recorded, and the profile revision advances so every cache of it refreshes. A rank that unlocks
+     * nothing, or whose slot is already filled (a second operation for the same prestige), is refused with {@code NOTHING_TO_GRANT} and changes nothing.
+     * The caller passes the prestige rank it just read from the Pokemon; the operation does not know where it comes from.
+     */
+    public synchronized Outcome grantImprint(UUID operationId, UUID pokemonId, int newPrestigeRank) {
+        Objects.requireNonNull(pokemonId);
+        return run(operationId, "IMPRINT_GRANT|" + pokemonId + "|" + newPrestigeRank, () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var held = loadImprints(pokemonId);
+            var granted = imprintRules.grantOnPrestige(newPrestigeRank, held, imprintRandom(operationId, pokemonId)).orElseThrow(
+                    () -> new CraftException(CraftException.Reason.NOTHING_TO_GRANT, "Prestige rank " + newPrestigeRank + " grants no new Imprint"));
+            var next = new ArrayList<>(held);
+            next.add(granted);
+            next.sort(Comparator.comparingInt(ImprintSlot::index));
+            imprintRules.validate(newPrestigeRank, next);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveImprints(pokemonId, next, operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            return new Fresh(Kind.GRANT_IMPRINT, null, pokemonId, bumped, null, Map.of(), 0).moved(Map.of(), Map.of(),
+                    granted.imprintId() + " tier " + granted.tier());
+        });
+    }
+
+    /**
+     * Rerolls every Imprint of a Pokemon except an optionally locked one, for Imprint Shards: two per tier of its ceiling, doubled to lock one. In one
+     * transaction: the Pokemon must have a profile and Imprints, the wallet revision the caller saw must still hold, the shards are debited, the new
+     * Imprints are drawn from a seed made of the operation ID and the Pokemon (a retry lands on the same set) and recorded, and the profile revision
+     * advances. A refusal (no Imprint, nothing to lock, too few shards) changes nothing and costs nothing. Craft locks and ownership are checked by the
+     * caller; read the result with {@link #imprints}.
+     *
+     * @param lockedSlotId the one slot to keep as it is, or null
+     */
+    public synchronized Outcome rerollImprints(UUID operationId, UUID playerId, UUID pokemonId, int prestigeRank, String lockedSlotId,
+                                               long expectedWalletRevision) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(pokemonId);
+        String fingerprint = "IMPRINT_REROLL|" + playerId + "|" + pokemonId + "|" + prestigeRank + "|" + (lockedSlotId == null ? "" : lockedSlotId)
+                + "|" + expectedWalletRevision;
+        return run(operationId, fingerprint, () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var before = loadWallet(playerId);
+            if (expectedWalletRevision != CraftRequest.ANY_REVISION && before.revision() != expectedWalletRevision)
+                throw new StoreException(Code.STALE_WALLET, "Wallet changed since it was shown");
+            var rolled = imprintRules.reroll(prestigeRank, loadImprints(pokemonId), lockedSlotId, imprintRandom(operationId, pokemonId));
+            imprintRules.validate(prestigeRank, rolled.slots());
+            var cost = Map.of(MaterialId.IMPRINT_SHARD, rolled.cost());
+            var after = before.debit(cost);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveImprints(pokemonId, rolled.slots(), operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            saveWallet(playerId, before, after);
+            return new Fresh(Kind.REROLL_IMPRINTS, playerId, pokemonId, bumped, after, cost, 0).moved(cost, Map.of(),
+                    rolled.pitySlots().isEmpty() ? "" : "pity " + String.join(",", rolled.pitySlots()));
+        });
+    }
+
+    // ---- stars: crafted stars set in a Pokemon's constellation sockets (Season Design Bible, "Stars") ----------------------
+
+    /** Mixed into the seed so a corruption never shares a draw with an Imprint roll or a Haunting made under the same operation ID. */
+    private static final long STAR_SEED_SALT = 0x6B8E1D3F57A92C04L;
+
+    /** The seed source a caller uses to corrupt a star that is still an item, so a retried operation lands on the same outcome. */
+    public static RandomGenerator starRandom(UUID operationId, UUID subjectId) {
+        return new SplittableRandom(Hauntings.seed(operationId, subjectId) ^ STAR_SEED_SALT);
+    }
+
+    public StarRules starRules() { return starRules; }
+
+    /** The stars set in this Pokemon's sockets. Empty before it has any. */
+    public synchronized StarLayout stars(UUID pokemonId) {
+        return read(() -> loadStars(pokemonId));
+    }
+
+    /** Every Pokemon that has stars set, for the battle payload and the guide: one small query. */
+    public synchronized Map<UUID, StarLayout> starredPokemon() {
+        return read(() -> {
+            var grouped = new LinkedHashMap<UUID, Map<StarSocket, Star>>();
+            try (var statement = db.createStatement(); var rows = statement.executeQuery(
+                    "SELECT pokemon_id, socket, star_id, corruption, variant_id FROM stars ORDER BY pokemon_id, socket")) {
+                while (rows.next()) {
+                    grouped.computeIfAbsent(UUID.fromString(rows.getString(1)), id -> new EnumMap<>(StarSocket.class))
+                            .put(StarSocket.parse(rows.getString(2)), starOf(rows, 3));
+                }
+            }
+            var out = new LinkedHashMap<UUID, StarLayout>();
+            grouped.forEach((id, map) -> out.put(id, new StarLayout(map)));
+            return out;
+        });
+    }
+
+    private static Star starOf(ResultSet rows, int first) throws SQLException {
+        String corruption = rows.getString(first + 1);
+        return new Star(rows.getString(first), corruption == null ? null : Corruption.valueOf(corruption.toUpperCase(java.util.Locale.ROOT)),
+                rows.getString(first + 2));
+    }
+
+    private StarLayout loadStars(UUID pokemonId) throws SQLException {
+        var map = new EnumMap<StarSocket, Star>(StarSocket.class);
+        try (var statement = db.prepareStatement("SELECT socket, star_id, corruption, variant_id FROM stars WHERE pokemon_id = ?")) {
+            statement.setString(1, pokemonId.toString());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) map.put(StarSocket.parse(rows.getString(1)), starOf(rows, 2));
+            }
+        }
+        return new StarLayout(map);
+    }
+
+    /** Replaces every star row of a Pokemon with {@code layout}, inside the caller's transaction. */
+    private void saveStars(UUID pokemonId, StarLayout layout, UUID operationId) throws SQLException {
+        try (var delete = db.prepareStatement("DELETE FROM stars WHERE pokemon_id = ?")) {
+            delete.setString(1, pokemonId.toString());
+            delete.executeUpdate();
+        }
+        try (var insert = db.prepareStatement("INSERT INTO stars(pokemon_id, socket, star_id, corruption, variant_id, definition_version,"
+                + " operation_id, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)")) {
+            for (var entry : layout.stars().entrySet()) {
+                insert.setString(1, pokemonId.toString());
+                insert.setString(2, entry.getKey().id());
+                insert.setString(3, entry.getValue().definitionId());
+                insert.setString(4, entry.getValue().corruption() == null ? null : entry.getValue().corruption().id());
+                insert.setString(5, entry.getValue().variantId());
+                insert.setInt(6, starRules.catalogVersion());
+                insert.setString(7, operationId.toString());
+                insert.setLong(8, options.clock().millis());
+                insert.executeUpdate();
+            }
+        }
+    }
+
+    /**
+     * Sets a star into the socket its kind fits. Server-driven for the item it came from: the caller has already taken the star item from the
+     * player. In one transaction: the Pokemon must have a profile, the socket must be open at {@code prestigeRank} and free of a working star,
+     * and the profile revision advances. A refusal changes nothing, so the caller gives the item back.
+     */
+    public synchronized Outcome placeStar(UUID operationId, UUID pokemonId, int prestigeRank, Star star) {
+        Objects.requireNonNull(pokemonId);
+        Objects.requireNonNull(star);
+        String fingerprint = "STAR_PLACE|" + pokemonId + "|" + prestigeRank + "|" + star.definitionId() + "|" + star.corruption() + "|" + star.variantId();
+        return run(operationId, fingerprint, () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var next = starRules.place(prestigeRank, loadStars(pokemonId), star);
+            starRules.validate(prestigeRank, next);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveStars(pokemonId, next, operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            return new Fresh(Kind.PLACE_STAR, null, pokemonId, bumped, null, Map.of(), 0).moved(Map.of(), Map.of(), star.definitionId());
+        });
+    }
+
+    /** Pries the star out of a socket. The star is destroyed: nothing comes back, and the socket is empty. */
+    public synchronized Outcome pryStar(UUID operationId, UUID pokemonId, StarSocket socket) {
+        Objects.requireNonNull(pokemonId);
+        Objects.requireNonNull(socket);
+        return run(operationId, "STAR_PRY|" + pokemonId + "|" + socket.id(), () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var held = loadStars(pokemonId);
+            var next = starRules.pry(held, socket);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveStars(pokemonId, next, operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            return new Fresh(Kind.PRY_STAR, null, pokemonId, bumped, null, Map.of(), 0).moved(Map.of(), Map.of(), held.get(socket).definitionId());
+        });
+    }
+
+    /** The id of the star item a mint with this operation ID makes, so the caller (and a replay) knows it without asking the store. */
+    public static UUID starItemId(UUID operationId) {
+        return UUID.nameUUIDFromBytes(("star_item|" + operationId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Records a new star item in the ledger: one unused row for {@link #starItemId}. The caller then hands the player the item; a crash in between
+     * leaves an unclaimed row that nobody holds and that harms nothing. Idempotent per operation ID.
+     */
+    public synchronized Outcome mintStarItem(UUID operationId, String starId) {
+        Objects.requireNonNull(starId);
+        starRules.star(starId);                                                    // an unknown star is refused before anything is written
+        return run(operationId, "STAR_MINT|" + starId, () -> {
+            try (var insert = db.prepareStatement("INSERT INTO star_items(item_id, star_id, state, minted_operation, created_at) VALUES(?, ?, 'minted', ?, ?)")) {
+                insert.setString(1, starItemId(operationId).toString());
+                insert.setString(2, starId);
+                insert.setString(3, operationId.toString());
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
+            return new Fresh(Kind.MINT_STAR, null, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), starId);
+        });
+    }
+
+    /**
+     * Crafts a star at the crafting table. The cores are the voucher items in the grid, so they come out of those batches and not out of the
+     * wallet: {@code batches} is how many units each batch gives up, and together they must be exactly the star's cost. A batch that is unknown,
+     * is not Star Cores or has too few units outstanding (a duplicated or already deposited stack) refuses the whole craft. The star's ledger row
+     * for {@link #starItemId} is written in the same transaction. Idempotent per operation ID.
+     */
+    public synchronized Outcome craftStarItem(UUID operationId, UUID playerId, String playerName, String starId, Map<UUID, Long> batches) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(playerName);
+        Objects.requireNonNull(starId);
+        long cores = starRules.craftCores(starId);                                 // an unknown star is refused before anything is written
+        var taken = new TreeMap<>(batches);
+        if (taken.values().stream().anyMatch(units -> units < 1) || taken.values().stream().mapToLong(Long::longValue).sum() != cores)
+            throw new CraftException(CraftException.Reason.INVALID_AMOUNT, "That star takes " + cores + " Star Cores");
+        return run(operationId, "STAR_CRAFT|" + playerId + "|" + starId + "|" + taken, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            burnVouchers(taken, MaterialId.STAR_CORE, "Star Cores");
+            try (var insert = db.prepareStatement("INSERT INTO star_items(item_id, star_id, state, minted_operation, created_at) VALUES(?, ?, 'minted', ?, ?)")) {
+                insert.setString(1, starItemId(operationId).toString());
+                insert.setString(2, starId);
+                insert.setString(3, operationId.toString());
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
+            writeStarBook(playerId, starId);
+            try (var first = db.prepareStatement("INSERT OR IGNORE INTO star_firsts(star_id, player_id, player_name, found_at) VALUES(?, ?, ?, ?)")) {
+                first.setString(1, starId);
+                first.setString(2, playerId.toString());
+                first.setString(3, playerName);
+                first.setLong(4, options.clock().millis());
+                first.executeUpdate();
+            }
+            var spent = Map.of(MaterialId.STAR_CORE, cores);
+            return new Fresh(Kind.CRAFT_STAR, playerId, null, null, loadWallet(playerId), spent, 0).moved(spent, Map.of(), starId);
+        });
+    }
+
+    /**
+     * Takes units out of voucher batches of one material: the items a player hands over. Only for use inside an operation, so a refusal (an
+     * unknown batch, another material, or units already spent by a copy of the stack) rolls back every batch taken before it.
+     */
+    private void burnVouchers(Map<UUID, Long> taken, MaterialId material, String name) throws SQLException {
+        for (var entry : taken.entrySet()) {
+            var batch = loadVoucher(entry.getKey()).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
+            if (batch.material() != material)
+                throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "That voucher is not " + name);
+            if (batch.outstanding() < entry.getValue())
+                throw new CraftException(CraftException.Reason.INSUFFICIENT_FUNDS, "Those " + name + " were already used");
+            try (var update = db.prepareStatement("UPDATE vouchers SET outstanding = outstanding - ? WHERE batch_id = ?")) {
+                update.setLong(1, entry.getValue());
+                update.setString(2, entry.getKey().toString());
+                update.executeUpdate();
+            }
+        }
+    }
+
+    /** Adds a star to a player's book. Only for use inside an operation, so the finding commits with what earned it. */
+    private void writeStarBook(UUID playerId, String starId) throws SQLException {
+        try (var insert = db.prepareStatement("INSERT OR IGNORE INTO star_book(player_id, star_id, found_at) VALUES(?, ?, ?)")) {
+            insert.setString(1, playerId.toString());
+            insert.setString(2, starId);
+            insert.setLong(3, options.clock().millis());
+            insert.executeUpdate();
+        }
+    }
+
+    /** The stars in a player's book: the ones they have crafted or set. */
+    public synchronized Set<String> starBook(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT star_id FROM star_book WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                var found = new java.util.HashSet<String>();
+                try (var rows = statement.executeQuery()) { while (rows.next()) found.add(rows.getString(1)); }
+                return Set.copyOf(found);
+            }
+        });
+    }
+
+    /** Who made a star first. The name is kept as it was then. */
+    public record FirstFound(UUID playerId, String playerName) {}
+
+    /** The first crafter of every star anyone has made, by star id. */
+    public synchronized Map<String, FirstFound> starFirsts() {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT star_id, player_id, player_name FROM star_firsts")) {
+                var firsts = new java.util.HashMap<String, FirstFound>();
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) firsts.put(rows.getString(1), new FirstFound(UUID.fromString(rows.getString(2)), rows.getString(3)));
+                }
+                return Map.copyOf(firsts);
+            }
+        });
+    }
+
+    /** The star a ledger row stands for, or empty when the item id is unknown or already used (an unknown id is a forgery or a copy). */
+    public synchronized java.util.Optional<String> unusedStarItem(UUID itemId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT star_id FROM star_items WHERE item_id = ? AND state = 'minted'")) {
+                statement.setString(1, itemId.toString());
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() ? java.util.Optional.of(rows.getString(1)) : java.util.Optional.<String>empty();
+                }
+            }
+        });
+    }
+
+    /**
+     * Sets the star a ledger row stands for into its socket, and marks the row used, in one transaction. A refusal (socket closed or filled, the
+     * Pokemon not prestiged) changes nothing and leaves the row unused, so the caller keeps the item. A row that is unknown or already used is refused
+     * with STAR_ITEM_SPENT: that is how a duplicated item is stopped. The caller removes the item from the inventory after this returns.
+     */
+    public synchronized Outcome placeStarItem(UUID operationId, UUID playerId, UUID itemId, UUID pokemonId, int prestigeRank) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(itemId);
+        Objects.requireNonNull(pokemonId);
+        return run(operationId, "STAR_PLACE_ITEM|" + playerId + "|" + itemId + "|" + pokemonId + "|" + prestigeRank, () -> {
+            String starId;
+            try (var statement = db.prepareStatement("SELECT star_id FROM star_items WHERE item_id = ? AND state = 'minted'")) {
+                statement.setString(1, itemId.toString());
+                try (var rows = statement.executeQuery()) {
+                    if (!rows.next()) throw new CraftException(CraftException.Reason.STAR_ITEM_SPENT, "This star item was already used or is not real");
+                    starId = rows.getString(1);
+                }
+            }
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var star = Star.plain(starId);
+            var next = starRules.place(prestigeRank, loadStars(pokemonId), star);
+            starRules.validate(prestigeRank, next);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveStars(pokemonId, next, operationId);
+            try (var used = db.prepareStatement("UPDATE star_items SET state = 'used', used_on = ?, used_at = ? WHERE item_id = ? AND state = 'minted'")) {
+                used.setString(1, pokemonId.toString());
+                used.setLong(2, options.clock().millis());
+                used.setString(3, itemId.toString());
+                if (used.executeUpdate() != 1) throw new CraftException(CraftException.Reason.STAR_ITEM_SPENT, "This star item was already used");
+            }
+            writeStarBook(playerId, starId);                                        // setting one is finding it, though never a first
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            return new Fresh(Kind.PLACE_STAR, null, pokemonId, bumped, null, Map.of(), 0).moved(Map.of(), Map.of(), starId);
+        });
+    }
+
+    /**
+     * Corrupts the star set in a socket, once, for one Voidglass from the player's wallet. In one transaction the Voidglass is debited (too few
+     * refuses and costs nothing), the outcome is drawn from a seed made of the operation ID and the Pokemon (a retry lands on the same result) and
+     * recorded; a destroyed star stays in the socket as a husk. Read the result with {@link #stars}.
+     */
+    public synchronized Outcome corruptStar(UUID operationId, UUID playerId, UUID pokemonId, int prestigeRank, StarSocket socket) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(pokemonId);
+        Objects.requireNonNull(socket);
+        return run(operationId, "STAR_CORRUPT|" + playerId + "|" + pokemonId + "|" + socket.id(), () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            var held = loadStars(pokemonId);
+            var star = held.get(socket);
+            if (star == null) throw new CraftException(CraftException.Reason.STAR_SOCKET_EMPTY, "The " + socket.id() + " socket is empty");
+            var result = starRules.corrupt(star, starRandom(operationId, pokemonId));
+            var next = held.with(socket, result.star());
+            starRules.validate(prestigeRank, next);
+            var before = loadWallet(playerId);
+            var cost = Map.of(MaterialId.VOIDGLASS, 1L);
+            var after = before.debit(cost);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveStars(pokemonId, next, operationId);
+            var bumped = profile.bumped();
+            updateProfile(bumped, profile.revision());
+            saveWallet(playerId, before, after);
+            return new Fresh(Kind.CORRUPT_STAR, playerId, pokemonId, bumped, after, cost, 0).moved(cost, Map.of(),
+                    star.definitionId() + " " + result.outcome().id());
+        });
+    }
+
+    // ---- Route Charters ------------------------------------------------------------------------------------
+
+    /** A saved Charter. {@code revision} goes up with every change, so a confirm can name the Charter it showed. */
+    public record CharterRecord(UUID id, Charter charter, String state, int revision) {
+        public boolean held() { return state.equals("held"); }
+    }
+
+    /** The id of the Charter a mint with this operation ID makes, so the caller (and a replay) knows it without asking the store. */
+    public static UUID charterId(UUID operationId) {
+        return UUID.nameUUIDFromBytes(("charter|" + operationId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    public synchronized Optional<CharterRecord> charter(UUID charterId) { return read(() -> loadCharter(charterId)); }
+
+    public CharterRules charterRules() { return charterRules; }
+
+    /** Rolls a new Charter. The caller then hands out the item; a crash in between leaves a row nobody holds. Idempotent per operation ID. */
+    public synchronized Outcome mintCharter(UUID operationId, String type, int tier) {
+        Objects.requireNonNull(type);
+        var id = charterId(operationId);
+        var charter = charterRules.roll(type, tier, charterRandom(operationId, id));   // a bad type or tier is refused before any write
+        return run(operationId, "CHARTER_MINT|" + type + "|" + tier, () -> {
+            insertCharter(id, charter, operationId);
+            return new Fresh(Kind.MINT_CHARTER, null, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), type + " " + tier);
+        });
+    }
+
+    private void insertCharter(UUID id, Charter charter, UUID operationId) throws SQLException {
+        try (var insert = db.prepareStatement("""
+                INSERT INTO charters(charter_id, type, tier, modifiers, state, revision, operation_id, created_at, updated_at)
+                VALUES(?, ?, ?, ?, 'held', 1, ?, ?, ?)""")) {
+            insert.setString(1, id.toString());
+            insert.setString(2, charter.type());
+            insert.setInt(3, charter.tier());
+            insert.setString(4, encodeModifiers(charter));
+            insert.setString(5, operationId.toString());
+            insert.setLong(6, options.clock().millis());
+            insert.setLong(7, options.clock().millis());
+            insert.executeUpdate();
+        }
+    }
+
+    /**
+     * What the boss of a Charter run drops: a new Charter of any type, a tier above the run's ({@link CharterRules#bossDropTier}), and {@link CharterRules#CANDY_PERCENT} times in a
+     * hundred a Cosmic Candy. One commit: the Charter waits among those to be handed over ({@link #atlasReturning}) and the candy among the
+     * vouchers ({@link #undeliveredVouchers}), so a crash or a full inventory loses neither. The caller passes one operation ID for each Charter
+     * run, which makes a second call change nothing. The candy is in the outcome's cost map when there was one.
+     */
+    public synchronized Outcome payBossSpoils(UUID operationId, UUID playerId, int runTier) {
+        Objects.requireNonNull(playerId);
+        int tier = CharterRules.bossDropTier(runTier);
+        var id = charterId(operationId);
+        var random = charterRandom(operationId, id);
+        var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var charter = charterRules.roll(type, tier, random);
+        boolean candy = random.nextInt(100) < CharterRules.CANDY_PERCENT;
+        return run(operationId, "BOSS_SPOILS|" + playerId + "|" + tier, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            insertCharter(id, charter, operationId);
+            insertWaiting(id, playerId, "boss");
+            var gained = candy ? Map.of(MaterialId.COSMIC_CANDY, 1L) : Map.<MaterialId, Long>of();
+            if (candy) insertVoucher(rewardBatchId(operationId, MaterialId.COSMIC_CANDY), playerId, MaterialId.COSMIC_CANDY, 1);
+            return new Fresh(Kind.BOSS_SPOILS, playerId, null, null, null, gained, 0).moved(Map.of(), gained, type + " " + tier);
+        });
+    }
+
+    /**
+     * What a finished map pays: a new Charter of any type, of the map's own tier, waiting to be handed over. The caller passes one operation ID for
+     * each Charter run, other than the boss's, so a run can pay both and neither twice.
+     */
+    public synchronized Outcome payMapCharter(UUID operationId, UUID playerId, int tier) {
+        Objects.requireNonNull(playerId);
+        var id = charterId(operationId);
+        var random = charterRandom(operationId, id);
+        var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var charter = charterRules.roll(type, tier, random);
+        return run(operationId, "MAP_CHARTER|" + playerId + "|" + tier, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            insertCharter(id, charter, operationId);
+            insertWaiting(id, playerId, "map");
+            return new Fresh(Kind.MAP_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), type + " " + tier);
+        });
+    }
+
+    /** Puts a new Charter among those to be handed over ({@link #atlasReturning}); {@code from} says where it came from. */
+    private void insertWaiting(UUID id, UUID playerId, String from) throws SQLException {
+        try (var insert = db.prepareStatement("INSERT INTO atlas_portals(charter_id, player_id, star_id, state, opened_at) VALUES(?, ?, ?, 'returning', ?)")) {
+            insert.setString(1, id.toString());
+            insert.setString(2, playerId.toString());
+            insert.setString(3, from);
+            insert.setLong(4, options.clock().millis());
+            insert.executeUpdate();
+        }
+    }
+
+    /**
+     * The Route Charter a player's first celestial boss leaves them: tier 1, of any type, waiting to be handed over. The operation ID is made from
+     * the player alone, so it happens once however many bosses they beat.
+     */
+    public synchronized Outcome payFirstCharter(UUID playerId) {
+        Objects.requireNonNull(playerId);
+        var operationId = UUID.nameUUIDFromBytes(("first-charter|" + playerId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var id = charterId(operationId);
+        var random = charterRandom(operationId, id);
+        var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var charter = charterRules.roll(type, 1, random);
+        return run(operationId, "FIRST_CHARTER|" + playerId, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            insertCharter(id, charter, operationId);
+            insertWaiting(id, playerId, "first");
+            return new Fresh(Kind.FIRST_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), type + " 1");
+        });
+    }
+
+    /**
+     * What a celestial boss drops for one player: {@link CharterRules#CELESTIAL_CHARTER_PERCENT} times in a hundred a tier 1 Route Charter of any
+     * type, waiting to be handed over; otherwise nothing, and empty. The caller passes one operation ID for each boss and player. The ID and the
+     * store's secret settle the roll, so a second call finds the same answer.
+     */
+    public synchronized Optional<Outcome> payCelestialCharter(UUID operationId, UUID playerId) {
+        Objects.requireNonNull(playerId);
+        var id = charterId(operationId);
+        var random = charterRandom(operationId, id);
+        if (random.nextInt(100) >= CharterRules.CELESTIAL_CHARTER_PERCENT) return Optional.empty();
+        var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var charter = charterRules.roll(type, 1, random);
+        return Optional.of(run(operationId, "CELESTIAL_CHARTER|" + playerId, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            insertCharter(id, charter, operationId);
+            insertWaiting(id, playerId, "celestial");
+            return new Fresh(Kind.CELESTIAL_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), type + " 1");
+        }));
+    }
+
+    /**
+     * The Charter materials a celestial boss drops for one player ({@link com.cobbleascend.domain.v1.CharterDrops#celestial}), waiting among the
+     * vouchers to be handed over. The caller passes one operation ID for each boss and player, which settles the roll with the store's secret.
+     */
+    public synchronized Outcome payCelestialMaterials(UUID operationId, UUID playerId, com.cobbleascend.domain.v1.MeteorRewards.Size size) {
+        Objects.requireNonNull(playerId);
+        var drops = com.cobbleascend.domain.v1.CharterDrops.celestial(size, charterRandom(operationId, operationId));
+        return run(operationId, "CELESTIAL_MATERIALS|" + playerId + "|" + size.id(), () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            for (var drop : drops.entrySet()) insertVoucher(rewardBatchId(operationId, drop.getKey()), playerId, drop.getKey(), drop.getValue());
+            return new Fresh(Kind.CELESTIAL_MATERIALS, playerId, null, null, null, drops, 0).moved(Map.of(), drops, size.id());
+        });
+    }
+
+    /** How many prestige reward boxes this player has been paid this UTC week. */
+    public synchronized int prestigeBoxesThisWeek(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT used FROM prestige_boxes WHERE player_id = ? AND week = ?")) {
+                statement.setString(1, playerId.toString());
+                statement.setLong(2, com.cobbleascend.domain.v1.FieldResearch.utcWeek(options.clock().millis()));
+                try (var rows = statement.executeQuery()) { return rows.next() ? rows.getInt(1) : 0; }
+            }
+        });
+    }
+
+    /**
+     * The reward box of one prestige ({@link com.cobbleascend.domain.v1.CharterDrops#prestigeBox}): empty when the player has had this week's, else
+     * its materials wait among the vouchers. The operation ID is made from the Pokemon and the rank it reached, so each rank of a Pokemon pays one
+     * box, whoever holds it. Server code only, once the prestige has happened.
+     */
+    public synchronized Optional<Outcome> payPrestigeBox(UUID playerId, UUID pokemonId, int rank) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(pokemonId);
+        var operationId = UUID.nameUUIDFromBytes(("prestige-box|" + pokemonId + "|" + rank).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (prestigeBoxesThisWeek(playerId) >= com.cobbleascend.domain.v1.CharterDrops.BOXES_PER_WEEK) return Optional.empty();
+        var drops = com.cobbleascend.domain.v1.CharterDrops.prestigeBox(charterRandom(operationId, operationId));
+        return Optional.of(run(operationId, "PRESTIGE_BOX|" + pokemonId + "|" + rank, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            try (var count = db.prepareStatement("""
+                    INSERT INTO prestige_boxes(player_id, week, used) VALUES(?, ?, 1)
+                    ON CONFLICT(player_id, week) DO UPDATE SET used = used + 1""")) {
+                count.setString(1, playerId.toString());
+                count.setLong(2, com.cobbleascend.domain.v1.FieldResearch.utcWeek(options.clock().millis()));
+                count.executeUpdate();
+            }
+            for (var drop : drops.entrySet()) insertVoucher(rewardBatchId(operationId, drop.getKey()), playerId, drop.getKey(), drop.getValue());
+            return new Fresh(Kind.PRESTIGE_BOX, playerId, pokemonId, null, null, drops, 0).moved(Map.of(), drops, "rank " + rank);
+        }));
+    }
+
+    /**
+     * What a wild Pokemon beaten in a Charter's run drops: {@link CharterRules#SHARD_PERCENT} times in a hundred an Imprint Shard, which waits among
+     * the vouchers ({@link #undeliveredVouchers}); otherwise nothing, and empty. The caller passes one operation ID for each wild. The ID and the
+     * store's secret settle the roll, so a second call finds the same answer: a drop is not paid again, and a miss needs no record.
+     */
+    public synchronized Optional<Outcome> payWildShard(UUID operationId, UUID playerId) {
+        Objects.requireNonNull(playerId);
+        if (charterRandom(operationId, operationId).nextInt(100) >= CharterRules.SHARD_PERCENT) return Optional.empty();
+        return Optional.of(run(operationId, "WILD_SHARD|" + playerId, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            var gained = Map.of(MaterialId.IMPRINT_SHARD, 1L);
+            insertVoucher(rewardBatchId(operationId, MaterialId.IMPRINT_SHARD), playerId, MaterialId.IMPRINT_SHARD, 1);
+            return new Fresh(Kind.WILD_SHARD, playerId, null, null, null, gained, 0).moved(Map.of(), gained, "");
+        }));
+    }
+
+    /** One Cosmic Candy out of the batch it came from. Only a committed result may feed anything; a copied stack is refused here. */
+    public synchronized Outcome eatCandy(UUID operationId, UUID playerId, UUID pokemonId, UUID batchId) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(pokemonId);
+        return run(operationId, "EAT_CANDY|" + playerId + "|" + pokemonId + "|" + batchId, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            burnVouchers(Map.of(batchId, 1L), MaterialId.COSMIC_CANDY, "Cosmic Candies");
+            var spent = Map.of(MaterialId.COSMIC_CANDY, 1L);
+            return new Fresh(Kind.EAT_CANDY, playerId, pokemonId, null, null, spent, 0).moved(spent, Map.of(), "");
+        });
+    }
+
+    private void insertVoucher(UUID batchId, UUID playerId, MaterialId material, long units) throws SQLException {
+        try (var statement = db.prepareStatement(
+                "INSERT INTO vouchers(batch_id, player_id, material_id, minted, outstanding, delivered, created_at) VALUES(?, ?, ?, ?, ?, 0, ?)")) {
+            statement.setString(1, batchId.toString());
+            statement.setString(2, playerId.toString());
+            statement.setString(3, material.id());
+            statement.setLong(4, units);
+            statement.setLong(5, units);
+            statement.setLong(6, options.clock().millis());
+            statement.executeUpdate();
+        }
+    }
+
+    /** Rolls the modifiers again (keeping the one at {@code locked}, null for none) for the Surveyor's Ink in {@code batches}. */
+    public synchronized Outcome rerollCharter(UUID operationId, UUID playerId, UUID charterId, int revision, Integer locked,
+                                              Map<UUID, Long> batches) {
+        return changeCharter(operationId, Kind.REROLL_CHARTER, "CHARTER_REROLL|" + locked, playerId, charterId, revision,
+                charterRules.rerollCost(locked), batches, held -> charterRules.reroll(held, locked, charterRandom(operationId, charterId)));
+    }
+
+    /** One Charter tier up for a Cartographer's Seal. */
+    public synchronized Outcome upgradeCharter(UUID operationId, UUID playerId, UUID charterId, int revision, Map<UUID, Long> batches) {
+        return changeCharter(operationId, Kind.UPGRADE_CHARTER, "CHARTER_UPGRADE", playerId, charterId, revision,
+                charterRules.upgradeCost(), batches, held -> charterRules.upgrade(held, charterRandom(operationId, charterId)));
+    }
+
+    /** The one gamble, for Black Ink. A destroyed Charter keeps its row, marked destroyed. */
+    public synchronized Outcome corruptCharter(UUID operationId, UUID playerId, UUID charterId, int revision, Map<UUID, Long> batches) {
+        return changeCharter(operationId, Kind.CORRUPT_CHARTER, "CHARTER_CORRUPT", playerId, charterId, revision,
+                charterRules.corruptCost(), batches, held -> charterRules.corrupt(held, charterRandom(operationId, charterId)));
+    }
+
+    /** How many of a Charter's rumors were read with ink. Kept apart from the Charter: a reroll changes its modifiers, never its map. */
+    public synchronized int charterSurveys(UUID charterId) { return read(() -> loadSurveys(charterId)); }
+
+    /**
+     * Reads one more rumor of a Charter for ink. {@code unread} is how many the caller has left to show, so ink is never taken for nothing; the
+     * revision goes up as with every paid change, so two requests from one screen cannot both pay.
+     */
+    public synchronized Outcome surveyCharter(UUID operationId, UUID playerId, UUID charterId, int revision, int unread, Map<UUID, Long> batches) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(charterId);
+        var cost = charterRules.surveyCost();
+        var material = MaterialId.fromId(cost.item());
+        var taken = payment(cost, material, batches);
+        return run(operationId, "CHARTER_SURVEY|" + playerId + "|" + charterId + "|" + revision + "|" + taken, () -> {
+            var record = changeable(charterId, revision);
+            if (unread < 1) throw new CraftException(CraftException.Reason.CHARTER_SURVEYED, "Everything on this chart is already read");
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            burnVouchers(taken, material, CurrencyItems.spec(material).name());
+            try (var add = db.prepareStatement("""
+                    INSERT INTO charter_surveys(charter_id, bought) VALUES(?, 1) ON CONFLICT(charter_id) DO UPDATE SET bought = bought + 1""")) {
+                add.setString(1, charterId.toString());
+                add.executeUpdate();
+            }
+            saveCharter(record, record.charter(), "held", null, operationId);
+            var spent = Map.of(material, (long) cost.count());
+            return new Fresh(Kind.SURVEY_CHARTER, playerId, null, null, null, spent, 0).moved(spent, Map.of(), record.charter().type());
+        });
+    }
+
+    private int loadSurveys(UUID charterId) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT bought FROM charter_surveys WHERE charter_id = ?")) {
+            statement.setString(1, charterId.toString());
+            try (var rows = statement.executeQuery()) { return rows.next() ? rows.getInt(1) : 0; }
+        }
+    }
+
+    /** Marks the Charter used: whoever opens a run does this first, and only a committed result may open anything. */
+    public synchronized Outcome useCharter(UUID operationId, UUID playerId, UUID charterId, int revision) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(charterId);
+        return run(operationId, "CHARTER_USE|" + playerId + "|" + charterId + "|" + revision, () -> {
+            var record = changeable(charterId, revision);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveCharter(record, record.charter(), "used", playerId, operationId);
+            return new Fresh(Kind.USE_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), record.charter().type());
+        });
+    }
+
+    // ---- Charting Atlas --------------------------------------------------------------------------------------
+
+    /** A Charter set in a star. {@code state} is "open" while its portal stands, "returning" until the Charter is handed back. */
+    public record AtlasPortal(UUID charterId, UUID playerId, String starId, String state) {}
+
+    /** A player's island in the atlas world and where its way back leads. */
+    public record AtlasIsland(int slot, String returnDim, double returnX, double returnY, double returnZ, float returnYaw) {}
+
+    public AtlasRules atlasRules() { return atlasRules; }
+
+    /** The stars this player has lit, each with the type of the last Charter run there. Home is not listed. */
+    public synchronized Map<String, String> atlasStars(UUID playerId) { return read(() -> loadAtlasStars(playerId)); }
+
+    public synchronized Optional<AtlasPortal> atlasPortal(UUID playerId) {
+        return read(() -> portals("state = 'open' AND player_id = ?", playerId.toString()).stream().findFirst());
+    }
+
+    /** Every portal standing, for closing them all when the server comes back. */
+    public synchronized List<AtlasPortal> atlasOpenPortals() { return read(() -> portals("state = 'open'", null)); }
+
+    /** The Charters waiting to be handed back to this player. */
+    public synchronized List<AtlasPortal> atlasReturning(UUID playerId) {
+        return read(() -> portals("state = 'returning' AND player_id = ?", playerId.toString()));
+    }
+
+    /**
+     * Sets a Charter in a star: marks it used and records the open portal, in one change. Only a committed result may open anything.
+     * One portal per player at a time.
+     */
+    public synchronized Outcome openAtlasPortal(UUID operationId, UUID playerId, UUID charterId, int revision, String starId) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(charterId);
+        Objects.requireNonNull(starId);
+        return run(operationId, "ATLAS_OPEN|" + playerId + "|" + charterId + "|" + revision + "|" + starId, () -> {
+            var record = changeable(charterId, revision);
+            if (!portals("state = 'open' AND player_id = ?", playerId.toString()).isEmpty())
+                throw new CraftException(CraftException.Reason.ATLAS_BUSY, "You already have a portal open");
+            atlasRules.check(starId, record.charter().tier(), loadAtlasStars(playerId).keySet());
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveCharter(record, record.charter(), "used", playerId, operationId);
+            // a used Charter has no row here: one handed back and set again replaces nothing
+            try (var insert = db.prepareStatement("""
+                    INSERT OR REPLACE INTO atlas_portals(charter_id, player_id, star_id, state, opened_at) VALUES(?, ?, ?, 'open', ?)""")) {
+                insert.setString(1, charterId.toString());
+                insert.setString(2, playerId.toString());
+                insert.setString(3, starId);
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
+            return new Fresh(Kind.OPEN_ATLAS, playerId, null, null, null, Map.of(), 0)
+                    .moved(Map.of(), Map.of(), starId + " " + record.charter().type());
+        });
+    }
+
+    /** The owner stepped through: the star lights in the Charter's type colour and the portal is gone. */
+    public synchronized Outcome enterAtlasPortal(UUID operationId, UUID playerId, UUID charterId) {
+        return run(operationId, "ATLAS_ENTER|" + playerId + "|" + charterId, () -> {
+            var portal = openPortalOf(playerId, charterId);
+            var record = loadCharter(charterId)
+                    .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            lightStar(playerId, portal.starId(), record.charter().type());
+            deletePortal(charterId);
+            return new Fresh(Kind.CHART_STAR, playerId, null, null, null, Map.of(), 0)
+                    .moved(Map.of(), Map.of(), portal.starId() + " " + record.charter().type());
+        });
+    }
+
+    /**
+     * The owner stepped through to a hunt: the portal is gone and the Charter stays used, but the star stays dark until the hunt is finished
+     * ({@link #chartAtlasStar}). Returns the star the portal was set in, so the run can light it. Until something is taken from the run or it ends
+     * ({@link #settleAtlasRun}), a server that stops owes the Charter back ({@link #returnAtlasRun}).
+     */
+    public synchronized Outcome enterAtlasPortalForHunt(UUID operationId, UUID playerId, UUID charterId) {
+        return run(operationId, "ATLAS_ENTER_HUNT|" + playerId + "|" + charterId, () -> {
+            var portal = openPortalOf(playerId, charterId);
+            var record = loadCharter(charterId)
+                    .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            deletePortal(charterId);
+            try (var insert = db.prepareStatement("INSERT OR REPLACE INTO atlas_runs(charter_id, player_id, star_id, entered_at) VALUES(?, ?, ?, ?)")) {
+                insert.setString(1, charterId.toString());
+                insert.setString(2, playerId.toString());
+                insert.setString(3, portal.starId());
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
+            return new Fresh(Kind.ENTER_ATLAS, playerId, null, null, null, Map.of(), 0)
+                    .moved(Map.of(), Map.of(), portal.starId() + " " + record.charter().type());
+        });
+    }
+
+    /** The runs nothing was taken from yet, by the Charters they were set out on. Asked when the server starts: runs live in memory, so all of these were cut off. */
+    public synchronized List<AtlasPortal> atlasCutOffRuns() {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT charter_id, player_id, star_id FROM atlas_runs"); var rows = statement.executeQuery()) {
+                var out = new ArrayList<AtlasPortal>();
+                while (rows.next()) out.add(new AtlasPortal(UUID.fromString(rows.getString(1)), UUID.fromString(rows.getString(2)), rows.getString(3), "running"));
+                return out;
+            }
+        });
+    }
+
+    /** Something was taken from the run, or it ended: its Charter is spent for good. Harmless to repeat. */
+    public synchronized void settleAtlasRun(UUID charterId) {
+        transaction(() -> { deleteRun(charterId); return null; });
+    }
+
+    /**
+     * The server stopped in the middle of a run that nothing was taken from: its Charter is held again (as a new revision) and waits to be handed
+     * back. Works once for each time the Charter was set out on.
+     */
+    public synchronized Outcome returnAtlasRun(UUID operationId, UUID playerId, UUID charterId) {
+        return run(operationId, "ATLAS_CUT_OFF|" + playerId + "|" + charterId, () -> {
+            var cut = atlasCutOffRuns().stream().filter(r -> r.charterId().equals(charterId) && r.playerId().equals(playerId)).findFirst()
+                    .orElseThrow(() -> new CraftException(CraftException.Reason.ATLAS_NO_PORTAL, "That run is over"));
+            var record = loadCharter(charterId)
+                    .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveCharter(record, record.charter(), "held", null, operationId);
+            deleteRun(charterId);
+            try (var insert = db.prepareStatement("INSERT OR REPLACE INTO atlas_portals(charter_id, player_id, star_id, state, opened_at) VALUES(?, ?, ?, 'returning', ?)")) {
+                insert.setString(1, charterId.toString());
+                insert.setString(2, playerId.toString());
+                insert.setString(3, cut.starId());
+                insert.setLong(4, options.clock().millis());
+                insert.executeUpdate();
+            }
+            return new Fresh(Kind.RETURN_CHARTER, playerId, null, null, null, Map.of(), 0)
+                    .moved(Map.of(), Map.of(), cut.starId() + " " + record.charter().type());
+        });
+    }
+
+    private void deleteRun(UUID charterId) throws SQLException {
+        try (var delete = db.prepareStatement("DELETE FROM atlas_runs WHERE charter_id = ?")) {
+            delete.setString(1, charterId.toString());
+            delete.executeUpdate();
+        }
+    }
+
+    /**
+     * A hunt was finished: the star lights in the type's colour. Server code only, once the run itself has seen the Quarry caught or beaten; one
+     * operation ID per Charter makes a second call change nothing.
+     */
+    public synchronized Outcome chartAtlasStar(UUID operationId, UUID playerId, String starId, String type) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(type);
+        return run(operationId, "ATLAS_CHART|" + playerId + "|" + starId + "|" + type, () -> {
+            atlasRules.star(starId);
+            if (type.isBlank()) throw new CraftException(CraftException.Reason.ATLAS_STAR, "A star is charted in a type");
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            lightStar(playerId, starId, type);
+            return new Fresh(Kind.CHART_STAR, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), starId + " " + type);
+        });
+    }
+
+    private void lightStar(UUID playerId, String starId, String type) throws SQLException {
+        try (var upsert = db.prepareStatement("""
+                INSERT INTO atlas_stars(player_id, star_id, type, charted_at) VALUES(?, ?, ?, ?)
+                ON CONFLICT(player_id, star_id) DO UPDATE SET type = excluded.type, charted_at = excluded.charted_at""")) {
+            upsert.setString(1, playerId.toString());
+            upsert.setString(2, starId);
+            upsert.setString(3, type);
+            upsert.setLong(4, options.clock().millis());
+            upsert.executeUpdate();
+        }
+    }
+
+    /** The portal closed unused: the Charter is held again (as a new revision) and waits to be handed back. */
+    public synchronized Outcome closeAtlasPortal(UUID operationId, UUID playerId, UUID charterId) {
+        return run(operationId, "ATLAS_CLOSE|" + playerId + "|" + charterId, () -> {
+            var portal = openPortalOf(playerId, charterId);
+            var record = loadCharter(charterId)
+                    .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveCharter(record, record.charter(), "held", null, operationId);
+            try (var update = db.prepareStatement("UPDATE atlas_portals SET state = 'returning' WHERE charter_id = ?")) {
+                update.setString(1, charterId.toString());
+                update.executeUpdate();
+            }
+            return new Fresh(Kind.RETURN_CHARTER, playerId, null, null, null, Map.of(), 0)
+                    .moved(Map.of(), Map.of(), portal.starId() + " " + record.charter().type());
+        });
+    }
+
+    /**
+     * The Charter item is back in the player's hands. Handing it out and calling this are not one step, and need not be: a second item for the
+     * same record is worthless, since only one can ever be set.
+     */
+    public synchronized void atlasReturned(UUID playerId, UUID charterId) {
+        transaction(() -> {
+            try (var delete = db.prepareStatement("DELETE FROM atlas_portals WHERE charter_id = ? AND player_id = ? AND state = 'returning'")) {
+                delete.setString(1, charterId.toString());
+                delete.setString(2, playerId.toString());
+                delete.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    /** This player's island (the next free one the first time), now leading back to where they are about to leave from. */
+    public synchronized AtlasIsland atlasIsland(UUID playerId, String dim, double x, double y, double z, float yaw) {
+        transaction(() -> {
+            try (var upsert = db.prepareStatement("""
+                    INSERT INTO atlas_islands(player_id, slot, return_dim, return_x, return_y, return_z, return_yaw)
+                    VALUES(?, (SELECT COALESCE(MAX(slot) + 1, 0) FROM atlas_islands), ?, ?, ?, ?, ?)
+                    ON CONFLICT(player_id) DO UPDATE SET return_dim = excluded.return_dim, return_x = excluded.return_x,
+                        return_y = excluded.return_y, return_z = excluded.return_z, return_yaw = excluded.return_yaw""")) {
+                upsert.setString(1, playerId.toString());
+                upsert.setString(2, dim);
+                upsert.setDouble(3, x);
+                upsert.setDouble(4, y);
+                upsert.setDouble(5, z);
+                upsert.setDouble(6, yaw);
+                upsert.executeUpdate();
+            }
+            return null;
+        });
+        return atlasIsland(playerId).orElseThrow();
+    }
+
+    public synchronized Optional<AtlasIsland> atlasIsland(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement(
+                    "SELECT slot, return_dim, return_x, return_y, return_z, return_yaw FROM atlas_islands WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() ? Optional.of(new AtlasIsland(rows.getInt(1), rows.getString(2), rows.getDouble(3), rows.getDouble(4),
+                            rows.getDouble(5), rows.getFloat(6))) : Optional.<AtlasIsland>empty();
+                }
+            }
+        });
+    }
+
+    /** A place in a player's party plan: the type and the habitat they want there. It is a note to themselves and is worth nothing. */
+    public record PlanSeat(String type, String habitat) {}
+
+    /** The places this player has filled in, by number. */
+    public synchronized Map<Integer, PlanSeat> partyPlan(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT seat, type, habitat FROM atlas_party_plans WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    var out = new TreeMap<Integer, PlanSeat>();
+                    while (rows.next()) out.put(rows.getInt(1), new PlanSeat(rows.getString(2), rows.getString(3)));
+                    return out;
+                }
+            }
+        });
+    }
+
+    /** Writes one place of a party plan. The caller checks that the seat, type and habitat are real ones. */
+    public synchronized void planSeat(UUID playerId, int seat, PlanSeat wanted) {
+        transaction(() -> {
+            try (var insert = db.prepareStatement("INSERT OR REPLACE INTO atlas_party_plans(player_id, seat, type, habitat) VALUES(?, ?, ?, ?)")) {
+                insert.setString(1, playerId.toString());
+                insert.setInt(2, seat);
+                insert.setString(3, wanted.type());
+                insert.setString(4, wanted.habitat());
+                insert.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    /** A Pokemon caught on an All or Nothing run, kept here until the run says whose it is. {@code data} is the Pokemon as its game saves it. */
+    public record Stake(UUID pokemonId, String runId, byte[] data) {}
+
+    private static final long STAKE_KEPT = 30L * 24 * 60 * 60 * 1000;
+
+    /** Takes a caught Pokemon into keeping. The caller has already taken it from the player. Rows long settled are cleared on the way. */
+    public synchronized void holdStake(UUID playerId, String runId, UUID pokemonId, byte[] data) {
+        long now = options.clock().millis();
+        transaction(() -> {
+            try (var old = db.prepareStatement("DELETE FROM atlas_stakes WHERE state <> 'held' AND held_at < ?")) {
+                old.setLong(1, now - STAKE_KEPT);
+                old.executeUpdate();
+            }
+            // a Pokemon given back once can be caught again only as itself, so its settled row may be written over; a held one never is
+            try (var insert = db.prepareStatement("""
+                    INSERT INTO atlas_stakes(pokemon_id, player_id, run_id, data, state, held_at) VALUES(?, ?, ?, ?, 'held', ?)
+                    ON CONFLICT(pokemon_id) DO UPDATE SET player_id = excluded.player_id, run_id = excluded.run_id, data = excluded.data,
+                        state = 'held', held_at = excluded.held_at WHERE atlas_stakes.state <> 'held'""")) {
+                insert.setString(1, pokemonId.toString());
+                insert.setString(2, playerId.toString());
+                insert.setString(3, runId);
+                insert.setBytes(4, data);
+                insert.setLong(5, now);
+                if (insert.executeUpdate() != 1) throw new IllegalStateException("Already held: " + pokemonId);
+            }
+            return null;
+        });
+    }
+
+    /** What is held for this player, over every run, oldest first. */
+    public synchronized List<Stake> stakes(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT pokemon_id, run_id, data FROM atlas_stakes WHERE player_id = ? AND state = 'held' ORDER BY held_at, rowid")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    var out = new ArrayList<Stake>();
+                    while (rows.next()) out.add(new Stake(UUID.fromString(rows.getString(1)), rows.getString(2), rows.getBytes(3)));
+                    return out;
+                }
+            }
+        });
+    }
+
+    /**
+     * Marks a held Pokemon as given back; true for the one call that did it. Give it to the player only after that: a crash in between can then lose
+     * one (its row still has it, for an operator), and can never make two.
+     */
+    public synchronized boolean returnStake(UUID pokemonId) { return settleStakes("returned", "pokemon_id", pokemonId.toString()) == 1; }
+
+    /** The run was lost: everything still held for it is gone. Says how many that was. */
+    public synchronized int loseStakes(String runId) { return settleStakes("lost", "run_id", runId); }
+
+    private int settleStakes(String state, String column, String key) {
+        return transaction(() -> {
+            try (var update = db.prepareStatement("UPDATE atlas_stakes SET state = ? WHERE state = 'held' AND " + column + " = ?")) {
+                update.setString(1, state);
+                update.setString(2, key);
+                return update.executeUpdate();
+            }
+        });
+    }
+
+    private Map<String, String> loadAtlasStars(UUID playerId) throws SQLException {
+        var out = new TreeMap<String, String>();
+        try (var statement = db.prepareStatement("SELECT star_id, type FROM atlas_stars WHERE player_id = ?")) {
+            statement.setString(1, playerId.toString());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) out.put(rows.getString(1), rows.getString(2));
+            }
+        }
+        return out;
+    }
+
+    private List<AtlasPortal> portals(String where, String argument) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT charter_id, player_id, star_id, state FROM atlas_portals WHERE " + where)) {
+            if (argument != null) statement.setString(1, argument);
+            try (var rows = statement.executeQuery()) {
+                var out = new ArrayList<AtlasPortal>();
+                while (rows.next()) out.add(new AtlasPortal(UUID.fromString(rows.getString(1)), UUID.fromString(rows.getString(2)),
+                        rows.getString(3), rows.getString(4)));
+                return out;
+            }
+        }
+    }
+
+    private AtlasPortal openPortalOf(UUID playerId, UUID charterId) throws SQLException {
+        return portals("state = 'open' AND player_id = ?", playerId.toString()).stream()
+                .filter(portal -> portal.charterId().equals(charterId)).findFirst()
+                .orElseThrow(() -> new CraftException(CraftException.Reason.ATLAS_NO_PORTAL, "That portal has closed"));
+    }
+
+    private void deletePortal(UUID charterId) throws SQLException {
+        try (var delete = db.prepareStatement("DELETE FROM atlas_portals WHERE charter_id = ?")) {
+            delete.setString(1, charterId.toString());
+            delete.executeUpdate();
+        }
+    }
+
+    private Outcome changeCharter(UUID operationId, Kind kind, String request, UUID playerId, UUID charterId, int revision,
+                                  CharterCost cost, Map<UUID, Long> batches, java.util.function.UnaryOperator<Charter> change) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(charterId);
+        var material = MaterialId.fromId(cost.item());
+        var taken = payment(cost, material, batches);
+        return run(operationId, request + "|" + playerId + "|" + charterId + "|" + revision + "|" + taken, () -> {
+            var record = changeable(charterId, revision);
+            var next = change.apply(record.charter());
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            burnVouchers(taken, material, CurrencyItems.spec(material).name());
+            saveCharter(record, next, next.corruption() == CharterCorruption.DESTROYED ? "destroyed" : "held", null, operationId);
+            var spent = Map.of(material, (long) cost.count());
+            return new Fresh(kind, playerId, null, null, null, spent, 0).moved(spent, Map.of(), next.type());
+        });
+    }
+
+    /** The voucher batches offered, if they are the price and nothing else. */
+    private static TreeMap<UUID, Long> payment(CharterCost cost, MaterialId material, Map<UUID, Long> batches) {
+        var taken = new TreeMap<>(batches);
+        if (taken.values().stream().anyMatch(units -> units < 1) || taken.values().stream().mapToLong(Long::longValue).sum() != cost.count())
+            throw new CraftException(CraftException.Reason.INVALID_AMOUNT, "That takes " + cost.count() + " " + CurrencyItems.spec(material).name());
+        return taken;
+    }
+
+    /** The row, if it is real, still held (or only corrupted) and unchanged since it was shown. */
+    private CharterRecord changeable(UUID charterId, int revision) throws SQLException {
+        var record = loadCharter(charterId)
+                .orElseThrow(() -> new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "This Charter is not real"));
+        if (record.state().equals("used")) throw new CraftException(CraftException.Reason.CHARTER_USED, "This Charter was already used");
+        if (record.state().equals("destroyed"))
+            throw new CraftException(CraftException.Reason.CHARTER_DESTROYED, "This Charter was destroyed");
+        if (record.revision() != revision)
+            throw new CraftException(CraftException.Reason.CHARTER_CHANGED, "This Charter changed since it was shown");
+        return record;
+    }
+
+    private Optional<CharterRecord> loadCharter(UUID charterId) throws SQLException {
+        try (var statement = db.prepareStatement(
+                "SELECT type, tier, modifiers, corruption, unique_mod, granted, state, revision FROM charters WHERE charter_id = ?")) {
+            statement.setString(1, charterId.toString());
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) return Optional.empty();
+                try {
+                    var modifiers = new ArrayList<CharterModifier>();
+                    for (var part : rows.getString(3).split(",")) {
+                        var pair = part.split(":");
+                        modifiers.add(new CharterModifier(pair[0], Integer.parseInt(pair[1])));
+                    }
+                    var charter = new Charter(rows.getString(1), rows.getInt(2), modifiers,
+                            rows.getString(4) == null ? null : CharterCorruption.valueOf(rows.getString(4)),
+                            rows.getString(5) == null ? null : CharterUnique.valueOf(rows.getString(5)),
+                            rows.getString(6) == null ? null : CharterReward.valueOf(rows.getString(6)));
+                    return Optional.of(new CharterRecord(charterId, charter, rows.getString(7), rows.getInt(8)));
+                } catch (RuntimeException exception) {
+                    throw new StoreException(Code.STORED_DATA_INVALID, "Stored Charter failed validation (preserved)", exception);
+                }
+            }
+        }
+    }
+
+    private void saveCharter(CharterRecord record, Charter next, String state, UUID usedBy, UUID operationId) throws SQLException {
+        try (var update = db.prepareStatement("""
+                UPDATE charters SET tier = ?, modifiers = ?, corruption = ?, unique_mod = ?, granted = ?, state = ?, revision = ?,
+                    used_by = ?, operation_id = ?, updated_at = ? WHERE charter_id = ? AND revision = ?""")) {
+            update.setInt(1, next.tier());
+            update.setString(2, encodeModifiers(next));
+            update.setString(3, next.corruption() == null ? null : next.corruption().name());
+            update.setString(4, next.unique() == null ? null : next.unique().name());
+            update.setString(5, next.granted() == null ? null : next.granted().name());
+            update.setString(6, state);
+            update.setInt(7, record.revision() + 1);
+            update.setString(8, usedBy == null ? null : usedBy.toString());
+            update.setString(9, operationId.toString());
+            update.setLong(10, options.clock().millis());
+            update.setString(11, record.id().toString());
+            update.setInt(12, record.revision());
+            if (update.executeUpdate() != 1)
+                throw new CraftException(CraftException.Reason.CHARTER_CHANGED, "This Charter changed since it was shown");
+        }
+    }
+
+    private static String encodeModifiers(Charter charter) {
+        var text = new StringBuilder();
+        for (var modifier : charter.modifiers())
+            text.append(text.length() == 0 ? "" : ",").append(modifier.id()).append(':').append(modifier.level());
+        return text.toString();
+    }
+
+    /** The operation ID and the Charter pick the roll, mixed with the store's secret so nobody outside can work it out ahead. */
+    private java.util.random.RandomGenerator charterRandom(UUID operationId, UUID charterId) {
+        var digest = sha256(HexFormat.of().formatHex(wildSecret) + "|charter|" + operationId + "|" + charterId);
+        return new SplittableRandom(Long.parseUnsignedLong(digest.substring(0, 16), 16));
+    }
+
     // ---- vouchers: wallet currency as tradable items -------------------------------------------------------
 
     /** The batch id a mint with this operation ID gets, so the caller (and a replay) knows it without asking the store. */
@@ -906,16 +2259,7 @@ public final class ProgressionStore implements AutoCloseable {
             var after = before.debit(debit);
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             saveWallet(playerId, before, after);
-            try (var statement = db.prepareStatement(
-                    "INSERT INTO vouchers(batch_id, player_id, material_id, minted, outstanding, delivered, created_at) VALUES(?, ?, ?, ?, ?, 0, ?)")) {
-                statement.setString(1, voucherBatchId(operationId).toString());
-                statement.setString(2, playerId.toString());
-                statement.setString(3, material.id());
-                statement.setLong(4, amount);
-                statement.setLong(5, amount);
-                statement.setLong(6, options.clock().millis());
-                statement.executeUpdate();
-            }
+            insertVoucher(voucherBatchId(operationId), playerId, material, amount);
             return new Fresh(Kind.MINT_VOUCHER, playerId, null, null, after, Map.of(material, amount), 0).moved(debit, Map.of(), "voucher");
         });
     }
@@ -946,18 +2290,7 @@ public final class ProgressionStore implements AutoCloseable {
             var after = before.debit(issued);
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             saveWallet(playerId, before, after);
-            for (var entry : issued.entrySet()) {
-                try (var statement = db.prepareStatement(
-                        "INSERT INTO vouchers(batch_id, player_id, material_id, minted, outstanding, delivered, created_at) VALUES(?, ?, ?, ?, ?, 0, ?)")) {
-                    statement.setString(1, rewardBatchId(operationId, entry.getKey()).toString());
-                    statement.setString(2, playerId.toString());
-                    statement.setString(3, entry.getKey().id());
-                    statement.setLong(4, entry.getValue());
-                    statement.setLong(5, entry.getValue());
-                    statement.setLong(6, options.clock().millis());
-                    statement.executeUpdate();
-                }
-            }
+            for (var entry : issued.entrySet()) insertVoucher(rewardBatchId(operationId, entry.getKey()), playerId, entry.getKey(), entry.getValue());
             return new Fresh(Kind.MINT_VOUCHER, playerId, null, null, after, Map.copyOf(issued), 0).moved(Map.copyOf(issued), Map.of(), "reward_voucher");
         });
         return Map.copyOf(issued);
@@ -974,6 +2307,55 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    /**
+     * The batch a waiting drop's items should carry so that they stack with the player's earlier ones: their first delivered batch of that
+     * material, or the drop's own when there is none. Changes nothing.
+     */
+    public synchronized UUID stackingBatch(UUID batchId) {
+        return read(() -> {
+            var drop = loadVoucher(batchId).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
+            return stackingBatch(drop);
+        });
+    }
+
+    private UUID stackingBatch(Voucher drop) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT batch_id FROM vouchers WHERE player_id = ? AND material_id = ? AND delivered = 1 AND batch_id <> ? "
+                + "ORDER BY created_at, batch_id LIMIT 1")) {
+            statement.setString(1, drop.playerId().toString());
+            statement.setString(2, drop.material().id());
+            statement.setString(3, drop.batchId().toString());
+            try (var rows = statement.executeQuery()) { return rows.next() ? UUID.fromString(rows.getString(1)) : drop.batchId(); }
+        }
+    }
+
+    /**
+     * Moves everything a waiting drop still has into its {@link #stackingBatch} and records it as delivered, in one commit; the caller then hands
+     * over that many items of the batch returned. No unit is made or lost, and a drop already delivered moves nothing and answers empty. The units
+     * join the older batch, never the other way round, so items the player already has stay good whatever happens next.
+     */
+    public synchronized Optional<UUID> stackVoucher(UUID batchId) {
+        return transaction(() -> {
+            var drop = loadVoucher(batchId).orElseThrow(() -> new StoreException(Code.UNKNOWN_VOUCHER, "No such voucher batch"));
+            if (drop.delivered()) return Optional.<UUID>empty();
+            var into = stackingBatch(drop);
+            if (!into.equals(batchId)) {
+                try (var add = db.prepareStatement("UPDATE vouchers SET minted = minted + ?, outstanding = outstanding + ? WHERE batch_id = ?")) {
+                    add.setLong(1, drop.outstanding());
+                    add.setLong(2, drop.outstanding());
+                    add.setString(3, into.toString());
+                    add.executeUpdate();
+                }
+            }
+            try (var close = db.prepareStatement("UPDATE vouchers SET delivered = ?, outstanding = ? WHERE batch_id = ?")) {
+                close.setInt(1, into.equals(batchId) ? 1 : 2);               // 2: moved into another batch, so no later drop joins this one
+                close.setLong(2, into.equals(batchId) ? drop.outstanding() : 0);
+                close.setString(3, batchId.toString());
+                close.executeUpdate();
+            }
+            return Optional.of(into);
+        });
+    }
+
     /** Batches minted for this player whose items were never confirmed delivered (a crash or a full inventory): hand them over again. */
     public synchronized List<Voucher> undeliveredVouchers(UUID playerId) {
         return read(() -> {
@@ -987,19 +2369,20 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
-    public synchronized Optional<Voucher> voucher(UUID batchId) {
-        return read(() -> {
-            try (var statement = db.prepareStatement(
-                    "SELECT batch_id, player_id, material_id, minted, outstanding, delivered, created_at FROM vouchers WHERE batch_id = ?")) {
-                statement.setString(1, batchId.toString());
-                try (var rows = statement.executeQuery()) { return rows.next() ? Optional.of(readVoucher(rows)) : Optional.<Voucher>empty(); }
-            }
-        });
+    public synchronized Optional<Voucher> voucher(UUID batchId) { return read(() -> loadVoucher(batchId)); }
+
+    /** For use inside an operation: {@link #voucher} commits, which would keep whatever the operation had written so far. */
+    private Optional<Voucher> loadVoucher(UUID batchId) throws SQLException {
+        try (var statement = db.prepareStatement(
+                "SELECT batch_id, player_id, material_id, minted, outstanding, delivered, created_at FROM vouchers WHERE batch_id = ?")) {
+            statement.setString(1, batchId.toString());
+            try (var rows = statement.executeQuery()) { return rows.next() ? Optional.of(readVoucher(rows)) : Optional.<Voucher>empty(); }
+        }
     }
 
     private Voucher readVoucher(java.sql.ResultSet rows) throws SQLException {
         return new Voucher(UUID.fromString(rows.getString(1)), UUID.fromString(rows.getString(2)), MaterialId.fromId(rows.getString(3)),
-                rows.getLong(4), rows.getLong(5), rows.getInt(6) == 1, rows.getLong(7));
+                rows.getLong(4), rows.getLong(5), rows.getInt(6) != 0, rows.getLong(7));
     }
 
     /**
@@ -1020,6 +2403,9 @@ public final class ProgressionStore implements AutoCloseable {
                     batch = readVoucher(rows);
                 }
             }
+            if (CharterRules.ITEMS_ONLY.contains(batch.material()))
+                throw new CraftException(CraftException.Reason.INVALID_AMOUNT,
+                        CurrencyItems.spec(batch.material()).name() + " stays an item and cannot be deposited");
             long credit = Math.min(amount, batch.outstanding());
             var before = loadWallet(redeemerId);
             if (credit < 1) return new Fresh(Kind.REDEEM_VOUCHER, redeemerId, null, null, before, Map.of(), 0);
@@ -2848,6 +4234,14 @@ public final class ProgressionStore implements AutoCloseable {
             }
         }
         for (var id : MaterialId.values()) {
+            if (leftOutOfWallet(id, after)) {
+                try (var statement = db.prepareStatement("DELETE FROM wallet_balances WHERE player_id = ? AND material_id = ?")) {
+                    statement.setString(1, playerId.toString());
+                    statement.setString(2, id.id());
+                    statement.executeUpdate();
+                }
+                continue;
+            }
             try (var statement = db.prepareStatement("""
                     INSERT INTO wallet_balances(player_id, material_id, amount) VALUES(?, ?, ?)
                     ON CONFLICT(player_id, material_id) DO UPDATE SET amount = excluded.amount""")) {
@@ -2857,6 +4251,14 @@ public final class ProgressionStore implements AutoCloseable {
                 statement.executeUpdate();
             }
         }
+    }
+
+    /**
+     * A jar from before Charters refuses a stored wallet naming a material it does not know. The Charter materials live as items and are almost
+     * never held as a balance, so they are written only while there is one.
+     */
+    private static boolean leftOutOfWallet(MaterialId id, MaterialWallet wallet) {
+        return wallet.balance(id) == 0 && CharterRules.ITEMS_ONLY.contains(id);
     }
 
     private Recorded lookupOperation(UUID operationId) throws SQLException {
@@ -2882,7 +4284,8 @@ public final class ProgressionStore implements AutoCloseable {
             var wallet = new JsonObject();
             wallet.addProperty("revision", fresh.wallet().revision());
             var balances = new JsonObject();
-            for (var id : MaterialId.values()) balances.addProperty(id.id(), fresh.wallet().balance(id));
+            for (var id : MaterialId.values())
+                if (!leftOutOfWallet(id, fresh.wallet())) balances.addProperty(id.id(), fresh.wallet().balance(id));
             wallet.add("balances", balances);
             root.add("wallet", wallet);
         }

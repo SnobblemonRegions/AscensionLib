@@ -1,0 +1,217 @@
+{
+ "width": 168,
+ "glyphs": {
+  "icon_wild": {
+   "char": "\ue000",
+   "advance": 8
+  },
+  "icon_catches": {
+   "char": "\ue001",
+   "advance": 8
+  },
+  "icon_rarity": {
+   "char": "\ue002",
+   "advance": 8
+  },
+  "icon_boss": {
+   "char": "\ue003",
+   "advance": 8
+  },
+  "icon_spark": {
+   "char": "\ue004",
+   "advance": 8
+  },
+  "pip_full": {
+   "char": "\ue005",
+   "advance": 8
+  },
+  "pip_empty": {
+   "char": "\ue006",
+   "advance": 8
+  },
+  "level_1": {
+   "char": "\ue007",
+   "advance": 12
+  },
+  "level_2": {
+   "char": "\ue008",
+   "advance": 12
+  },
+  "level_3": {
+   "char": "\ue009",
+   "advance": 12
+  },
+  "level_4": {
+   "char": "\ue00a",
+   "advance": 12
+  },
+  "chip_normal": {
+   "char": "\ue00b",
+   "advance": 44
+  },
+  "chip_fire": {
+   "char": "\ue00c",
+   "advance": 30
+  },
+  "chip_water": {
+   "char": "\ue00d",
+   "advance": 38
+  },
+  "chip_electric": {
+   "char": "\ue00e",
+   "advance": 54
+  },
+  "chip_grass": {
+   "char": "\ue00f",
+   "advance": 38
+  },
+  "chip_ice": {
+   "char": "\ue010",
+   "advance": 24
+  },
+  "chip_fighting": {
+   "char": "\ue011",
+   "advance": 52
+  },
+  "chip_poison": {
+   "char": "\ue012",
+   "advance": 42
+  },
+  "chip_ground": {
+   "char": "\ue013",
+   "advance": 44
+  },
+  "chip_flying": {
+   "char": "\ue014",
+   "advance": 42
+  },
+  "chip_psychic": {
+   "char": "\ue015",
+   "advance": 48
+  },
+  "chip_bug": {
+   "char": "\ue016",
+   "advance": 26
+  },
+  "chip_rock": {
+   "char": "\ue017",
+   "advance": 32
+  },
+  "chip_ghost": {
+   "char": "\ue018",
+   "advance": 38
+  },
+  "chip_dragon": {
+   "char": "\ue019",
+   "advance": 44
+  },
+  "chip_dark": {
+   "char": "\ue01a",
+   "advance": 32
+  },
+  "chip_steel": {
+   "char": "\ue01b",
+   "advance": 38
+  },
+  "chip_fairy": {
+   "char": "\ue01c",
+   "advance": 36
+  },
+  "chip_ascended": {
+   "char": "\ue01d",
+   "advance": 56
+  },
+  "chip_warped": {
+   "char": "\ue01e",
+   "advance": 44
+  },
+  "chip_evened": {
+   "char": "\ue01f",
+   "advance": 44
+  },
+  "chip_common": {
+   "char": "\ue020",
+   "advance": 44
+  },
+  "chip_uncommon": {
+   "char": "\ue021",
+   "advance": 56
+  },
+  "chip_rare": {
+   "char": "\ue022",
+   "advance": 32
+  },
+  "chip_epic": {
+   "char": "\ue023",
+   "advance": 30
+  },
+  "chip_legendary": {
+   "char": "\ue024",
+   "advance": 56
+  },
+  "chip_mythical": {
+   "char": "\ue025",
+   "advance": 48
+  },
+  "chip_raid_starter": {
+   "char": "\ue026",
+   "advance": 50
+  },
+  "chip_raid_powerhouse": {
+   "char": "\ue027",
+   "advance": 68
+  },
+  "chip_raid_legendary": {
+   "char": "\ue028",
+   "advance": 62
+  },
+  "chip_raid_mythical": {
+   "char": "\ue029",
+   "advance": 54
+  },
+  "chip_held": {
+   "char": "\ue02a",
+   "advance": 58
+  },
+  "chip_tool": {
+   "char": "\ue02b",
+   "advance": 32
+  },
+  "chip_choice": {
+   "char": "\ue02c",
+   "advance": 42
+  },
+  "chip_random": {
+   "char": "\ue02d",
+   "advance": 44
+  },
+  "chip_mystery": {
+   "char": "\ue02e",
+   "advance": 50
+  },
+  "chip_face": {
+   "char": "\ue02f",
+   "advance": 54
+  },
+  "chip_get": {
+   "char": "\ue030",
+   "advance": 48
+  },
+  "chip_spend": {
+   "char": "\ue031",
+   "advance": 38
+  },
+  "chip_use": {
+   "char": "\ue032",
+   "advance": 54
+  },
+  "stripe_row": {
+   "char": "\ue033",
+   "advance": 171
+  },
+  "stripe_gold": {
+   "char": "\ue034",
+   "advance": 171
+  }
+ }
+}

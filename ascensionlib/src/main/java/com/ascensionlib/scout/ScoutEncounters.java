@@ -282,6 +282,22 @@ public final class ScoutEncounters {
 
     // ---- using a Scouter ---------------------------------------------------------------------------------
 
+    /** A place that changes what scouting its wild Pokemon costs (a Blind expedition). Called on the server thread. */
+    public interface WildTerms {
+        /** The Scouters revealing this wild costs this player: 1 where nothing says otherwise, 0 when it may not be scouted. */
+        int cost(UUID player, UUID pokemon);
+
+        void revealed(UUID player, UUID pokemon);
+    }
+
+    private static volatile WildTerms wildTerms = new WildTerms() {
+        @Override public int cost(UUID player, UUID pokemon) { return 1; }
+
+        @Override public void revealed(UUID player, UUID pokemon) {}
+    };
+
+    public static void wildTerms(WildTerms terms) { wildTerms = java.util.Objects.requireNonNull(terms); }
+
     /**
      * Spends one Scouter on an enemy of the encounter. A boss is revealed to the whole party (the user's wallet pays);
      * any other enemy to the user only. Returns a line for the player: what happened, never an exception.
@@ -296,9 +312,15 @@ public final class ScoutEncounters {
         if (enemy == null) return "That enemy is not in this encounter.";
 
         var scope = enemy.boss() ? ScoutingService.Scope.SHARED : ScoutingService.Scope.PERSONAL;
+        boolean wild = encounterId.startsWith(WILD_PREFIX);
+        int cost = wild && !scouting.get().isRevealed(player, encounterId, subjectId) ? wildTerms.cost(player, UUID.fromString(subjectId)) : 1;
+        if (cost == 0) {
+            refreshWild(player);
+            return "This Charter allows no more scouting.";
+        }
         ScoutingService.Result result;
         try {
-            result = scouting.get().use(player, encounterId, enemy.snapshot(), scope);
+            result = scouting.get().use(player, encounterId, enemy.snapshot(), scope, cost);
         } catch (RuntimeException exception) {
             LOG.error("Scouter use failed for {} on {}", player, subjectId, exception);
             return "The Scouter could not be used right now. You were not charged.";
@@ -307,13 +329,17 @@ public final class ScoutEncounters {
                 scope == ScoutingService.Scope.SHARED, encounterId.startsWith(WILD_PREFIX));
         switch (result.status()) {
             case REVEALED -> {
+                if (wild) wildTerms.revealed(player, UUID.fromString(subjectId));
                 if (scope == ScoutingService.Scope.SHARED) encounter.participants.forEach(ScoutEncounters::push);
                 else if (encounterId.startsWith(WILD_PREFIX)) refreshWild(player);
                 else push(player);
                 return "Scouted " + enemy.name() + (scope == ScoutingService.Scope.SHARED ? " for your whole party." : ".");
             }
             case ALREADY_SCOUTED -> { if (encounterId.startsWith(WILD_PREFIX)) refreshWild(player); else push(player); return enemy.name() + " is already scouted."; }
-            default -> { if (encounterId.startsWith(WILD_PREFIX)) refreshWild(player); else push(player); return "You have no Scouters."; }
+            default -> {
+                if (wild) refreshWild(player); else push(player);
+                return cost > 1 ? "You need " + cost + " Scouters to scout here." : "You have no Scouters.";
+            }
         }
     }
 

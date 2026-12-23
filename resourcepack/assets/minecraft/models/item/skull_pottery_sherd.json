@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/skull_pottery_sherd"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 8131
+      },
+      "model": "ascensionlib:item/black_ink"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 9131
+      },
+      "model": "ascensionlib:item/black_ink_voucher"
+    }
+  ]
+}

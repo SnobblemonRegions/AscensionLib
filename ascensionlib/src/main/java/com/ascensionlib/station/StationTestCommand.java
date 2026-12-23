@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Test seam for the stations, only with {@code -Dascensionlib.testResearch=true} (a headless bot has no page):
  * <ul>
- *   <li>{@code /ascendteststation <player> give <reclaimer|altar|rare|epic|legendary> [count]} gives a station item or capture tickets;</li>
+ *   <li>{@code /ascendteststation <player> give <reclaimer|altar|atlas|rare|epic|legendary> [count]} gives a station item or capture tickets;</li>
  *   <li>{@code /ascendteststation <player> <reclaimer|altar> <action> [json]} runs that page's handler {@code ascension_<kind>_<action>} as if the page
  *   at the nearest station of that kind within reach had sent the JSON. {@code "slots":"1,3"} stands for those party slots' Pokemon in {@code ids}.
  *   The handlers log their answers.</li>
@@ -95,6 +95,7 @@ public final class StationTestCommand {
         switch (what.toLowerCase(Locale.ROOT)) {
             case "reclaimer" -> Stations.give(player, Station.RECLAIMER);
             case "altar" -> Stations.give(player, Station.ALTAR);
+            case "atlas" -> Stations.give(player, Station.ATLAS);
             case "rare", "epic", "legendary" -> CaptureTickets.give(player, Rarity.valueOf(what.toUpperCase(Locale.ROOT)), count);
             default -> {
                 source.sendFailure(Component.literal("Nothing called " + what));
@@ -110,6 +111,7 @@ public final class StationTestCommand {
         Station kind = switch (kindName) {
             case "reclaimer" -> Station.RECLAIMER;
             case "altar" -> Station.ALTAR;
+            case "atlas" -> Station.ATLAS;
             default -> null;
         };
         if (kind == null) {
@@ -144,13 +146,21 @@ public final class StationTestCommand {
             }
             payload.addProperty("ids", String.join(",", ids));
         }
-        var handlers = kind == Station.RECLAIMER ? ReclaimerWeb.HANDLERS : AltarWeb.HANDLERS;
-        var handler = handlers.get("ascension_" + (kind == Station.RECLAIMER ? "reclaimer" : "altar") + "_" + action);
+        var handlers = switch (kind) {
+            case RECLAIMER -> ReclaimerWeb.HANDLERS;
+            case ALTAR -> AltarWeb.HANDLERS;
+            case ATLAS -> com.ascensionlib.atlas.AtlasWeb.HANDLERS;
+        };
+        var handler = handlers.get("ascension_" + kindName + "_" + action);
         if (handler == null) {
             source.sendFailure(Component.literal("No action " + action));
             return 0;
         }
-        if (kind == Station.RECLAIMER) ReclaimerWeb.openForTest(player, site); else AltarWeb.openForTest(player, site);
+        switch (kind) {
+            case RECLAIMER -> ReclaimerWeb.openForTest(player, site);
+            case ALTAR -> AltarWeb.openForTest(player, site);
+            case ATLAS -> com.ascensionlib.atlas.AtlasWeb.openForTest(player, site);
+        }
         handler.handle(player, payload);
         return 1;
     }

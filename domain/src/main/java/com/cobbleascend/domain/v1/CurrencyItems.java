@@ -28,10 +28,16 @@ public final class CurrencyItems {
 
 
     /** @param tradable false keeps the material out of vouchers (Tower Marks) */
-    public record Spec(MaterialId material, String baseItem, int model, String name, int color, List<String> lore, boolean tradable, String rarity, String kind) {}
+    public record Spec(MaterialId material, String baseItem, int model, String name, int color, List<String> lore, boolean tradable, String rarity, String kind, Words words) {}
 
     /** The AscensionDex item: a base item, a custom model number the pack maps to art, a name, a colour and lore (not a currency, so not in {@link #all()}). */
-    public record DexSpec(String baseItem, int model, String name, int color, List<String> lore, String rarity, String kind) {}
+    public record DexSpec(String baseItem, int model, String name, int color, List<String> lore, String rarity, String kind, Words words) {}
+
+    /** One row of a tooltip's table: what the item is spent on, and what that gives. */
+    public record Use(String on, String gives) {}
+
+    /** The words of an item's tooltip: a table of uses, then plain lines. Both are empty for the Charter materials, whose table quotes their costs. */
+    public record Words(List<Use> uses, List<String> notes) {}
 
     /** A rarity tier: the word on the tooltip and its colour (the same colours as the rarity tags on the pages). */
     public record Rarity(String id, String label, int color) {}
@@ -39,9 +45,11 @@ public final class CurrencyItems {
     private static final Map<MaterialId, Spec> SPECS = load();
     private static final DexSpec DEX = loadTool("dex");
     private static final DexSpec JOURNAL = loadTool("journal");
+    private static final DexSpec CHARTER = loadTool("charter");
     private static final DexSpec BENCH = loadTool("bench");
     private static final DexSpec RECLAIMER = loadTool("reclaimer");
     private static final DexSpec ALTAR = loadTool("altar");
+    private static final DexSpec ATLAS = loadTool("atlas");
     private static final Map<com.cobbleascend.domain.Rarity, DexSpec> TICKETS = loadTickets();
     private static final Map<String, Rarity> RARITIES = loadRarities();
 
@@ -49,6 +57,19 @@ public final class CurrencyItems {
 
     public static Spec spec(MaterialId material) {
         return SPECS.get(material);
+    }
+
+    /** The Route Charter item (not a currency): its record lives in the store, and its lore is written from that record. */
+    public static DexSpec charter() { return CHARTER; }
+
+    /**
+     * The model number of a Charter of this type: its ribbon is in the type's colour. They follow the plain Charter's number, in the order of
+     * {@code Rules.TYPES} (tools/pixel_art.py charter_types keeps the same order).
+     */
+    public static int charterModel(String type) {
+        int index = com.cobbleascend.domain.Rules.TYPES.indexOf(type);
+        if (index < 0) throw new IllegalArgumentException("Unknown type: " + type);
+        return CHARTER.model() + 1 + index;
     }
 
     /** The fee for withdrawing {@code amount} units: a percent ({@link Tunables#withdrawalFeePercent}, 3 by default) taken in the same material, rounded up, so any withdrawal of one or more units costs at least one when the fee is above zero. */
@@ -84,6 +105,11 @@ public final class CurrencyItems {
     /** The Wager Altar: a tool item that places the altar station. */
     public static DexSpec altar() {
         return ALTAR;
+    }
+
+    /** The Charting Atlas: a tool item that places the atlas station, where Charters are set in stars. */
+    public static DexSpec atlas() {
+        return ATLAS;
     }
 
     /** The capture ticket of a floor (Rare, Epic or Legendary), or null for any other rarity: there is no ticket for it. */
@@ -132,7 +158,7 @@ public final class CurrencyItems {
         dex.getAsJsonArray("lore").forEach(line -> lore.add(line.getAsString()));
         return new DexSpec(dex.get("base").getAsString(), dex.get("model").getAsInt(), dex.get("name").getAsString(),
                 Integer.parseInt(dex.get("color").getAsString().substring(1), 16), List.copyOf(lore),
-                dex.get("rarity").getAsString(), dex.get("kind").getAsString());
+                dex.get("rarity").getAsString(), dex.get("kind").getAsString(), words(dex, ""));
     }
 
     /** The capture tickets from {@code capture_tickets}: one entry per floor, sharing one lore template where {floor} names the floor. */
@@ -149,9 +175,22 @@ public final class CurrencyItems {
             var lore = new java.util.ArrayList<String>();
             tickets.getAsJsonArray("lore").forEach(line -> lore.add(line.getAsString().replace("{floor}", word)));
             out.put(floor, new DexSpec(t.get("base").getAsString(), t.get("model").getAsInt(), t.get("name").getAsString(),
-                    Integer.parseInt(t.get("color").getAsString().substring(1), 16), List.copyOf(lore), t.get("rarity").getAsString(), t.get("kind").getAsString()));
+                    Integer.parseInt(t.get("color").getAsString().substring(1), 16), List.copyOf(lore), t.get("rarity").getAsString(), t.get("kind").getAsString(),
+                    words(tickets, word)));
         }
         return java.util.Collections.unmodifiableMap(out);
+    }
+
+    /** An item's {@code uses} and {@code notes}, with {floor} filled in. */
+    private static Words words(com.google.gson.JsonObject item, String floor) {
+        var uses = new java.util.ArrayList<Use>();
+        var notes = new java.util.ArrayList<String>();
+        if (item.has("uses")) for (var use : item.getAsJsonArray("uses")) {
+            var pair = use.getAsJsonArray();
+            uses.add(new Use(pair.get(0).getAsString().replace("{floor}", floor), pair.get(1).getAsString().replace("{floor}", floor)));
+        }
+        if (item.has("notes")) item.getAsJsonArray("notes").forEach(note -> notes.add(note.getAsString().replace("{floor}", floor)));
+        return new Words(List.copyOf(uses), List.copyOf(notes));
     }
 
     private static Map<MaterialId, Spec> load() {
@@ -166,7 +205,8 @@ public final class CurrencyItems {
             item.getAsJsonArray("lore").forEach(line -> lore.add(line.getAsString()));
             out.put(material, new Spec(material, item.get("base").getAsString(), item.get("model").getAsInt(), item.get("name").getAsString(),
                     Integer.parseInt(item.get("color").getAsString().substring(1), 16), List.copyOf(lore),
-                    !item.has("tradable") || item.get("tradable").getAsBoolean(), item.get("rarity").getAsString(), item.get("kind").getAsString()));
+                    !item.has("tradable") || item.get("tradable").getAsBoolean(), item.get("rarity").getAsString(), item.get("kind").getAsString(),
+                    words(item, "")));
         }
         return java.util.Collections.unmodifiableMap(out);
     }

@@ -1725,13 +1725,402 @@ test('C9. composed status on being struck (toxic_thorns): contact attackers may 
   assert.ok(poisoned >= 4, `poisoned in ${poisoned} of ${SEEDS.length}`);
 });
 
+
+// ================================ Imprints (docs/IMPRINTS-DESIGN.md) =================================================
+
+const IMPRINT_CATALOG = path.resolve(__dirname, '../../design/imprint-catalog.json');
+/** One Imprint on a Pokemon, in the wire form the planner sends: the id carries the imprint_ prefix. */
+const IMP = (id, pct, uuid = U1, extra = {}) => Object.assign({v: 1, mons: {[uuid]: [{id: 'imprint_' + id, pct}]}}, extra);
+/** The HP the holder (p1a) was left at after each hit, in order. Showdown logs each hit twice, exact and as a percentage (/100): only the exact line counts. */
+const hpAfterHits = b => b.lines.filter(l => /^\|-damage\|p1a/.test(l) && !l.endsWith('/100')).map(l => Number(l.split('|')[3].split('/')[0]));
+const closeTo = (actual, expected, tolerance, what) => assert.ok(Math.abs(actual - expected) <= tolerance, `${what}: expected about ${expected}, got ${actual}`);
+
+test('I1. every Imprint in the catalog has a handler (so a new Imprint cannot silently do nothing)', async () => {
+  const catalog = JSON.parse(fs.readFileSync(IMPRINT_CATALOG, 'utf8'));
+  const missing = catalog.imprints.map(i => 'imprint_' + i.id).filter(id => !fx.HANDLED.has(id));
+  assert.deepStrictEqual(missing, []);
+  assert.ok(fx.MAX_EFFECTS >= 15, 'room for a full set of four Imprints next to the six slots, a Unique, a Haunting and the aura');
+});
+
+test('I2. tidebound: Water moves hit harder in rain, and only in rain', async () => {
+  const teams = [pack('Blastoise', U1, 'torrent', ['raindance', 'hydropump', 'splash'], 50), pack('Charizard', U2, 'blaze', ['splash'], 100)];
+  const sequence = turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 2', 'move 1']);
+  const plain = await battle({teams, moves: sequence, turns: 2});
+  const boosted = await battle({teams, moves: sequence, turns: 2, fx: IMP('tidebound', 20)});
+  closeTo(lost(boosted, 1) / lost(plain, 1), 1.2, 0.05, 'rain');
+  const dryPlain = await battle({teams, moves: ['move 2', 'move 1'], turns: 1});
+  const dry = await battle({teams, moves: ['move 2', 'move 1'], turns: 1, fx: IMP('tidebound', 20)});
+  assert.strictEqual(lost(dry, 1), lost(dryPlain, 1), 'no weather, no boost');
+});
+
+test('I3. emberbound: Fire moves hit harder in harsh sunlight, and only in sun', async () => {
+  const teams = [pack('Charizard', U1, 'blaze', ['sunnyday', 'flamethrower', 'splash'], 50), pack('Blastoise', U2, 'torrent', ['splash'], 100)];
+  const sequence = turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 2', 'move 1']);
+  const plain = await battle({teams, moves: sequence, turns: 2});
+  const boosted = await battle({teams, moves: sequence, turns: 2, fx: IMP('emberbound', 20)});
+  closeTo(lost(boosted, 1) / lost(plain, 1), 1.2, 0.05, 'sun');
+  const dryPlain = await battle({teams, moves: ['move 2', 'move 1'], turns: 1});
+  const dry = await battle({teams, moves: ['move 2', 'move 1'], turns: 1, fx: IMP('emberbound', 20)});
+  assert.strictEqual(lost(dry, 1), lost(dryPlain, 1), 'no weather, no boost');
+});
+
+test('I4. duneveil: the holder takes less damage in a sandstorm, and not otherwise', async () => {
+  // Tyranitar is a Rock type, so the sandstorm never chips it and the only HP lost is the hit itself.
+  const holder = pack('Tyranitar', U1, 'unnerve', ['splash'], 50);
+  const storm = [holder, pack('Charizard', U2, 'blaze', ['sandstorm', 'dragonclaw'], 50)];
+  const sequence = turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 1', 'move 2']);
+  const plain = await battle({teams: storm, moves: sequence, turns: 2});
+  const veiled = await battle({teams: storm, moves: sequence, turns: 2, fx: IMP('duneveil', 20)});
+  closeTo(lost(veiled, 0) / lost(plain, 0), 0.8, 0.05, 'sandstorm');
+  const clear = [holder, pack('Charizard', U2, 'blaze', ['dragonclaw'], 50)];
+  const dryPlain = await battle({teams: clear, moves: ['move 1', 'move 1'], turns: 1});
+  const dry = await battle({teams: clear, moves: ['move 1', 'move 1'], turns: 1, fx: IMP('duneveil', 20)});
+  assert.strictEqual(lost(dry, 0), lost(dryPlain, 0), 'no sandstorm, no reduction');
+});
+
+test('I5. rimeveil: the holder takes less damage in snow, and not otherwise', async () => {
+  const snow = [pack('Blastoise', U1, 'torrent', ['splash'], 50), pack('Charizard', U2, 'blaze', ['snowscape', 'dragonclaw'], 50)];
+  const sequence = turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 1', 'move 2']);
+  const plain = await battle({teams: snow, moves: sequence, turns: 2});
+  const veiled = await battle({teams: snow, moves: sequence, turns: 2, fx: IMP('rimeveil', 20)});
+  closeTo(lost(veiled, 0) / lost(plain, 0), 0.8, 0.05, 'snow');
+  const clear = [pack('Blastoise', U1, 'torrent', ['splash'], 50), pack('Charizard', U2, 'blaze', ['dragonclaw'], 50)];
+  const dryPlain = await battle({teams: clear, moves: ['move 1', 'move 1'], turns: 1});
+  const dry = await battle({teams: clear, moves: ['move 1', 'move 1'], turns: 1, fx: IMP('rimeveil', 20)});
+  assert.strictEqual(lost(dry, 0), lost(dryPlain, 0), 'no snow, no reduction');
+});
+
+test('I6. opening_gambit: the first turn after entering hits harder, the second is native', async () => {
+  const dealt = b => b.lines.filter(l => /^\|-damage\|p2a/.test(l) && !l.endsWith('/100')).map(l => Number(l.split('|')[3].split('/')[0]));
+  const big = [BLASTOISE(), pack('Charizard', U2, 'blaze', ['splash'], 100)];
+  const withFx = await battle({teams: big, moves: ['move 3', 'move 1'], fx: IMP('opening_gambit', 20), turns: 2});
+  const plain = await battle({teams: big, moves: ['move 3', 'move 1'], turns: 2});
+  const a = dealt(withFx), p = dealt(plain);
+  assert.ok(a.length >= 2 && p.length >= 2, JSON.stringify({a, p}));
+  assert.ok(a[0] < p[0], 'first hit harder: ' + JSON.stringify({a, p}));
+  assert.strictEqual(a[0] - a[1], p[0] - p[1], 'second hit native: ' + JSON.stringify({a, p}));
+});
+
+test('I7. last_stand (the Imprint): +damage at or below one third HP only, and it does not read the affix of the same name', async () => {
+  const foe = pack('Charizard', U2, 'blaze', ['splash'], 100);
+  const lowTeams = [BLASTOISE('40'), foe];            // 40 of about 150 HP: under a third
+  const lowPlain = await battle({teams: lowTeams, moves: ['move 3', 'move 1']});
+  const low = await battle({teams: lowTeams, moves: ['move 3', 'move 1'], fx: IMP('last_stand', 20)});
+  closeTo(lost(low, 1) / lost(lowPlain, 1), 1.2, 0.05, 'under a third');
+  const fullTeams = [BLASTOISE(), foe];
+  const fullPlain = await battle({teams: fullTeams, moves: ['move 3', 'move 1']});
+  const full = await battle({teams: fullTeams, moves: ['move 3', 'move 1'], fx: IMP('last_stand', 20)});
+  assert.strictEqual(lost(full, 1), lost(fullPlain, 1), 'full HP: no boost');
+  // the affix and the Imprint stack in the one outgoing channel: 1.2 x 1.2
+  const both = await battle({teams: lowTeams, moves: ['move 3', 'move 1'], fx: {v: 1, mons: {[U1]: [{id: 'imprint_last_stand', pct: 20}, {id: 'last_stand', pct: 20}]}}});
+  closeTo(lost(both, 1) / lost(lowPlain, 1), 1.44, 0.07, 'both together');
+});
+
+test('I8. pivot_guard: the first turn on the field takes less damage, the second is native', async () => {
+  const teams = [pack('Blastoise', U1, 'torrent', ['splash'], 50), pack('Charizard', U2, 'blaze', ['dragonclaw'], 50)];
+  const withFx = await battle({teams, moves: ['move 1', 'move 1'], fx: IMP('pivot_guard', 20), turns: 2});
+  const plain = await battle({teams, moves: ['move 1', 'move 1'], turns: 2});
+  const a = hpAfterHits(withFx), p = hpAfterHits(plain), max = mon(plain, 0).maxhp;
+  assert.ok(a.length >= 2 && p.length >= 2, JSON.stringify({a, p}));
+  closeTo((max - a[0]) / (max - p[0]), 0.8, 0.07, 'first hit');
+  assert.strictEqual(a[0] - a[1], p[0] - p[1], 'second hit native: ' + JSON.stringify({a, p}));
+});
+
+test('I9. second_wind: once per battle, at or below half HP, heals the rolled percent at the end of a turn', async () => {
+  const foe = pack('Charizard', U2, 'blaze', ['splash'], 50);
+  const idle = hp => [pack('Blastoise', U1, 'torrent', ['splash'], 50, hp), foe];
+  const plain = await battle({teams: idle('60'), moves: ['move 1', 'move 1'], turns: 3});
+  const winded = await battle({teams: idle('60'), moves: ['move 1', 'move 1'], turns: 3, fx: IMP('second_wind', 30)});
+  const max = mon(winded, 0).maxhp;
+  assert.strictEqual(mon(plain, 0).hp, 60, 'the control stays hurt');
+  assert.strictEqual(mon(winded, 0).hp, 60 + Math.floor(max * 0.3), 'one heal of 30% of max HP, and only one in three turns');
+  assert.ok(winded.lines.some(l => /Second Wind/.test(l)), 'the log says so');
+  const healthy = await battle({teams: idle('120'), moves: ['move 1', 'move 1'], turns: 2, fx: IMP('second_wind', 30)});
+  assert.strictEqual(mon(healthy, 0).hp, 120, 'above half HP it does nothing');
+});
+
+test('I10. imprint damage shares the outgoing cap with everything else', async () => {
+  const teams = [pack('Blastoise', U1, 'torrent', ['raindance', 'hydropump', 'splash'], 50), pack('Charizard', U2, 'blaze', ['splash'], 100)];
+  const sequence = turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 2', 'move 1']);
+  const plain = await battle({teams, moves: sequence, turns: 2});
+  const capped = await battle({teams, moves: sequence, turns: 2, fx: IMP('tidebound', 20, U1, {caps: {out: 10}})});
+  closeTo(lost(capped, 1) / lost(plain, 1), 1.1, 0.04, 'a 10% cap holds a 20% Imprint to 10%');
+});
+
+test('I11. a hostile Imprint payload never stops a battle, and a Pokemon with four Imprints keeps all of them', async () => {
+  for (const bad of [{v: 1, mons: {[U1]: [{id: 'imprint_tidebound', pct: 'lots'}, {id: 'imprint_nonsense', pct: 5}, null]}},
+                     {v: 1, mons: {[U1]: [{id: 'imprint_tidebound', pct: -5}]}}]) {
+    const b = await battle({teams: TEAMS(), moves: ['move 3', 'move 1'], fx: bad});
+    assert.ok(b.lines.some(l => l.startsWith('|switch|')), 'the battle started for ' + JSON.stringify(bad));
+    assert.strictEqual(lost(b, 1), lost(baseline, 1));
+  }
+  const four = ['imprint_tidebound', 'imprint_last_stand', 'imprint_second_wind', 'imprint_pivot_guard'].map(i => ({i, p: 10}));   // the wire form parse() reads
+  const parsed = fx.parse({dex: {types: {get: name => ({exists: true, name})}}}, {v: 1, mons: {[U1]: [...four, ...Array.from({length: 10}, () => ({i: 'overwhelming_force', p: 5}))]}});
+  assert.strictEqual(parsed.byUuid.get(U1).filter(e => e.i.startsWith('imprint_')).length, 4, 'Imprints go first, so the limit never cuts them');
+});
+
+
+// ================================ Stars (Season Design Bible, "Stars") ===============================================
+
+const STAR_CATALOG = path.resolve(__dirname, '../../design/star-catalog.json');
+/** A rule on one Pokemon in the wire form the planner sends: one star_ effect per working star. */
+const STAR = (uuid, ...ids) => ({v: 1, mons: {[uuid]: ids.map(id => ({id: 'star_' + id, pct: 1}))}});
+const logHas = (b, re) => b.lines.some(l => re.test(l));
+const STAR_FOE = (moves = ['splash'], level = 100, hp = '') => pack('Snorlax', U2, 'immunity', moves, level, hp);
+
+test('S1. every star and variant in the catalog has a handler (so a new star cannot silently do nothing)', async () => {
+  const catalog = JSON.parse(fs.readFileSync(STAR_CATALOG, 'utf8'));
+  const ids = catalog.stars.flatMap(star => ['star_' + star.id, ...star.variants.map(v => 'star_' + v.id)]);
+  assert.deepStrictEqual(ids.filter(id => !fx.HANDLED.has(id)), []);
+  assert.ok(fx.MAX_EFFECTS >= 19, 'room for four stars next to everything else');
+});
+
+test('S2. a rule needs both a When and a Then: a When alone does nothing', async () => {
+  const teams = [pack('Blastoise', U1, 'torrent', ['splash'], 50), STAR_FOE()];
+  const b = await battle({teams, moves: ['move 1', 'move 1'], turns: 2, fx: STAR(U1, 'on_low_hp')});
+  assert.ok(!logHas(b, /constellation/), 'nothing lit up');
+});
+
+/** A holder just above half HP and a foe that hits it gently, so the first tackle crosses the line without a faint. */
+const LOW_TEAMS = (extra = []) => [[pack('Blastoise', U1, 'torrent', ['splash'], 50, '80'), ...extra].join(']'), pack('Snorlax', U2, 'immunity', ['tackle'], 40)];
+const lights = b => b.lines.filter(l => /constellation lights up/.test(l)).length;
+
+test('S3. on_low_hp + heal_small: dropping below half HP heals 8% once, and only once', async () => {
+  const plain = await battle({teams: LOW_TEAMS(), moves: ['move 1', 'move 1'], turns: 3});
+  const starred = await battle({teams: LOW_TEAMS(), moves: ['move 1', 'move 1'], turns: 3, fx: STAR(U1, 'on_low_hp', 'heal_small')});
+  assert.strictEqual(lights(starred), 1, 'once per battle without a Crown');
+  assert.strictEqual(mon(starred, 0).hp - mon(plain, 0).hp, Math.floor(mon(starred, 0).maxhp * 0.08), 'one 8% heal and nothing else');
+});
+
+test('S4. on_knockout + speed_up: scoring a knockout raises Speed one stage', async () => {
+  const teams = [pack('Machamp', U1, 'guts', ['brickbreak', 'splash'], 100), pack('Magikarp', U2, 'swiftswim', ['splash'], 5)];
+  const b = await battle({teams, moves: ['move 1', 'move 1'], turns: 1, fx: STAR(U1, 'on_knockout', 'speed_up')});
+  assert.ok(mon(b, 1).hp === 0 || mon(b, 1).fainted, 'the foe fainted');
+  assert.strictEqual(mon(b, 0).boosts.spe, 1);
+});
+
+test('S5. a corrupted trigger reads differently: warped on_knockout fires for any knockout, not only mine', async () => {
+  // the foe is a 1-HP Magikarp that knocks itself out with recoil: no killer, so the plain star stays dark
+  const teams = [pack('Blastoise', U1, 'torrent', ['splash'], 100), pack('Magikarp', U2, 'swiftswim', ['doubleedge'], 5, '1')];
+  const base = await battle({teams, moves: ['move 1', 'move 1'], turns: 1, fx: STAR(U1, 'on_knockout', 'speed_up')});
+  const warped = await battle({teams, moves: ['move 1', 'move 1'], turns: 1, fx: STAR(U1, 'on_knockout_warped', 'speed_up')});
+  assert.strictEqual(lights(base), 0, 'the holder scored nothing');
+  assert.strictEqual(lights(warped), 1, 'a warped star fires for any knockout');
+});
+
+test('S6. set_rain sets rain; its inverted version clears it', async () => {
+  const rainy = (starIds, foeMoves) => battle({
+    teams: [pack('Blastoise', U1, 'torrent', ['raindance', 'splash'], 50, '80'), pack('Snorlax', U2, 'immunity', ['splash', 'tackle'], 50)],
+    moves: turn => (turn === 0 ? ['move 1', 'move 1'] : ['move 2', 'move ' + foeMoves]), turns: 3, fx: STAR(U1, ...starIds)});
+  const set = await battle({teams: LOW_TEAMS(), moves: ['move 1', 'move 1'], turns: 2, fx: STAR(U1, 'on_low_hp', 'set_rain')});
+  assert.strictEqual(set.battle.field.weather, 'raindance');
+  const cleared = await rainy(['on_low_hp', 'set_rain_inverted'], 2);
+  assert.strictEqual(lights(cleared), 1, 'it fired');
+  assert.strictEqual(cleared.battle.field.weather, '', 'the rain is gone');
+});
+
+test('S7. a warped Then trades a drawback for strength: speed_up_warped is +2 Speed and -1 Defense', async () => {
+  const teams = [pack('Machamp', U1, 'guts', ['brickbreak', 'splash'], 100), pack('Magikarp', U2, 'swiftswim', ['splash'], 5)];
+  const b = await battle({teams, moves: ['move 1', 'move 1'], turns: 1, fx: STAR(U1, 'on_knockout', 'speed_up_warped')});
+  assert.strictEqual(mon(b, 0).boosts.spe, 2);
+  assert.strictEqual(mon(b, 0).boosts.def, -1);
+});
+
+test('S8. echo: the effect happens again at the end of the next turn', async () => {
+  const once = await battle({teams: LOW_TEAMS(), moves: ['move 1', 'move 1'], turns: 3, fx: STAR(U1, 'on_low_hp', 'speed_up')});
+  const echoed = await battle({teams: LOW_TEAMS(), moves: ['move 1', 'move 1'], turns: 3, fx: STAR(U1, 'on_low_hp', 'speed_up', 'echo')});
+  assert.strictEqual(mon(once, 0).boosts.spe, 1);
+  assert.strictEqual(mon(echoed, 0).boosts.spe, 2, 'once now, once at the end of the next turn');
+  assert.ok(logHas(echoed, /constellation echoes/), 'the log says so');
+});
+
+test('S8b. pass_on: the next teammate to switch in inherits the effect', async () => {
+  const teams = LOW_TEAMS([pack('Charizard', '33333333-3333-3333-3333-333333333333', 'blaze', ['splash'], 50)]);
+  const b = await battle({teams, moves: turn => (turn === 0 ? ['move 1', 'move 1'] : ['switch 2', 'move 1']), turns: 2,
+    fx: STAR(U1, 'on_low_hp', 'speed_up', 'pass_on')});
+  assert.strictEqual(b.battle.sides[0].active[0].name, 'Charizard', 'the teammate is in');
+  assert.strictEqual(b.battle.sides[0].active[0].boosts.spe, 1, 'and it inherited the Speed boost');
+  assert.ok(logHas(b, /inherits the star/), 'the log says so');
+});
+
+test('S8c. second_fire: a rule fires once per battle, and a Crown lets it fire again', async () => {
+  const teams = [[pack('Charizard', '33333333-3333-3333-3333-333333333333', 'blaze', ['splash'], 50), pack('Blastoise', U1, 'torrent', ['splash'], 50)].join(']'),
+    pack('Snorlax', U2, 'immunity', ['splash'], 50)];
+  const dance = () => ['switch 2', 'move 1'];   // every turn swaps the two teammates: the holder enters on turns 1 and 3
+  const plain = await battle({teams, moves: dance, turns: 3, fx: STAR(U1, 'on_switch_in', 'speed_up')});
+  const crowned = await battle({teams, moves: dance, turns: 3, fx: STAR(U1, 'on_switch_in', 'speed_up', 'second_fire')});
+  assert.strictEqual(lights(plain), 1, 'once per battle');
+  assert.strictEqual(lights(crowned), 2, 'the Crown allows a second');
+});
+
+test('S9. a hostile star payload never stops a battle', async () => {
+  for (const bad of [{v: 1, mons: {[U1]: [{id: 'star_on_knockout', pct: 'x'}, {id: 'star_nonsense', pct: 1}, null]}},
+                     {v: 1, mons: {[U1]: [{id: 'star_on_knockout_ascended', pct: 1}, {id: 'star_set_rain_warped', pct: 1}, {id: 'star_pass_on_inverted', pct: 1}, {id: 'star_second_fire_warped', pct: 1}]}}]) {
+    const b = await battle({teams: TEAMS(), moves: ['move 3', 'move 1'], turns: 3, fx: bad});
+    assert.ok(b.lines.some(l => l.startsWith('|switch|')), 'the battle started for ' + JSON.stringify(bad));
+  }
+  const parsed = fx.parse({dex: {types: {get: name => ({exists: true, name})}}}, {v: 1, mons: {[U1]: [
+    ...['star_on_knockout', 'star_set_rain', 'star_echo', 'star_second_fire'].map(i => ({i, p: 1})),
+    ...Array.from({length: 20}, () => ({i: 'overwhelming_force', p: 5}))]}});
+  assert.strictEqual(parsed.byUuid.get(U1).filter(e => e.i.startsWith('star_')).length, 4, 'stars go first, so the limit never cuts them');
+});
+
+// ================================ the boss of a Charter run ==========================================================
+
+const BOSS = (...effects) => ({v: 1, mons: {[U2]: effects}});
+const HIDE = {id: 'boss_hide', pct: 12}, STARS = n => ({id: 'crown', pct: n});
+const BOSS_MON = (hp = '', moves = ['splash'], ability = 'immunity') => pack('Snorlax', U2, ability, moves, 100, hp);
+const HITTER = (moves, level = 100, species = 'Machamp') => pack(species, U1, 'noguard', moves, level);
+const third = (b, n) => Math.floor(mon(b, 1).maxhp * n / 3);
+
+test('B1. crown: no blow, however hard, takes it past the star it is on', async () => {
+  for (const move of ['closecombat', 'fissure', 'superfang']) {
+    const b = await battle({teams: [HITTER([move]), BOSS_MON()], moves: ['move 1', 'move 1'], turns: 6, fx: BOSS(STARS(3))});
+    assert.strictEqual(mon(b, 1).hp, third(b, 2), move + ' stops at two thirds');
+    assert.ok(!b.battle.ended, 'and the battle is still on: the server ends it');
+  }
+});
+
+test('B2. crown: the line that names the type it learns, in the words the server reads', async () => {
+  const b = await battle({teams: [HITTER(['closecombat']), BOSS_MON()], moves: ['move 1', 'move 1'], turns: 3, fx: BOSS(STARS(3))});
+  const said = b.lines.filter(l => /crown loses a star/.test(l));
+  assert.deepStrictEqual([...new Set(said)], ["|-message|Snorlax's crown loses a star! It guards against Fighting moves from now on."]);
+  assert.strictEqual(b.battle.log.filter(l => /crown loses a star/.test(l)).length, 1, 'said once');
+});
+
+test('B3. crown: later stars have lower floors, and the last has none', async () => {
+  const max = mon(await battle({teams: [HITTER(['splash']), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(STARS(3))}), 1).maxhp;
+  const second = await battle({teams: [HITTER(['closecombat']), BOSS_MON(Math.floor(max * 2 / 3))], moves: ['move 1', 'move 1'], turns: 4, fx: BOSS(STARS(2))});
+  assert.strictEqual(mon(second, 1).hp, third(second, 1));
+  const last = await battle({teams: [HITTER(['closecombat']), BOSS_MON(Math.floor(max / 3))], moves: ['move 1', 'move 1'], turns: 4, fx: BOSS(STARS(1))});
+  assert.ok(last.battle.ended, 'the last star can be beaten');
+  assert.strictEqual(last.battle.winner, 'A');
+});
+
+test('B4. crown: poison, Perish Song and Destiny Bond cannot get round it', async () => {
+  const toxic = await battle({teams: [HITTER(['toxic', 'splash']), BOSS_MON('', ['splash'], 'thickfat')], moves: t => [t === 0 ? 'move 1' : 'move 2', 'move 1'], turns: 14, fx: BOSS(STARS(3))});
+  assert.strictEqual(mon(toxic, 1).hp, third(toxic, 2), 'poison stops there too');
+  assert.ok(toxic.lines.some(l => /Snorlax's crown loses a star!$/.test(l)), 'and puts the star out, teaching it nothing');
+  const song = await battle({teams: [HITTER(['perishsong', 'splash'], 100, 'Lapras') + ']' + pack('Pikachu', '33333333-3333-3333-3333-333333333333', 'static', ['splash'], 50), BOSS_MON()],
+    moves: t => [t === 0 ? 'move 1' : t === 3 ? 'switch 2' : 'move 2', 'move 1'], turns: 5, fx: BOSS(STARS(1))});
+  assert.ok(mon(song, 1).hp === mon(song, 1).maxhp || mon(song, 1).hp > 0, 'Perish Song does not knock it out');
+  assert.ok(!song.battle.ended && logHas(song, /stands its ground/));
+});
+
+test('B5. hide: one move takes at most its share, multi-hits together, and much less than it would', async () => {
+  const plain = await battle({teams: [HITTER(['doublekick'], 50), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(STARS(3))});
+  const tough = await battle({teams: [HITTER(['doublekick'], 50), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(HIDE, STARS(3))});
+  assert.ok(Math.abs(lost(tough, 1) / lost(plain, 1) - 0.35) < 0.04, 'ratio ' + lost(tough, 1) / lost(plain, 1));
+  for (const move of ['fissure', 'closecombat', 'bulletseed']) {
+    const b = await battle({teams: [HITTER([move]), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(HIDE, STARS(3))});
+    assert.ok(lost(b, 1) <= Math.floor(mon(b, 1).maxhp * 0.12), move + ' took ' + lost(b, 1) + ' of ' + mon(b, 1).maxhp);
+  }
+});
+
+test('B6. guard: half from the types it has learned, all of the rest', async () => {
+  const hit = async (move, ...more) => lost(await battle({teams: [HITTER([move], 50), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(STARS(3), ...more)}), 1);
+  const guard = {id: 'crown_guard', pct: 1, type: 'fighting'};
+  assert.ok(Math.abs(await hit('brickbreak', guard) / await hit('brickbreak') - 0.5) < 0.03);
+  assert.strictEqual(await hit('rockslide', guard), await hit('rockslide'));
+  assert.ok(logHas(await battle({teams: [HITTER(['splash']), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(STARS(2), guard)}), /guards against Fighting moves/), 'and says so as it starts');
+});
+
+test('B7. winded lowers its defences, the last star raises its power, and neither happens otherwise', async () => {
+  const start = async (...effects) => mon(await battle({teams: [HITTER(['splash']), BOSS_MON()], moves: ['move 1', 'move 1'], fx: BOSS(...effects)}), 1).boosts;
+  const winded = await start(STARS(2), {id: 'crown_winded', pct: 1}), last = await start(STARS(1)), plain = await start(STARS(2));
+  assert.deepStrictEqual([winded.def, winded.spd, winded.atk], [-1, -1, 0]);
+  assert.deepStrictEqual([last.atk, last.spa, last.spe, last.def], [1, 1, 1, 0]);
+  assert.ok(Object.values(plain).every(v => v === 0));
+});
+
+test('B8. crown: it cannot heal back over a star that is out', async () => {
+  const max = 100 * 5;
+  const b = await battle({teams: [HITTER(['splash']), BOSS_MON(200, ['slackoff'])], moves: ['move 1', 'move 1'], turns: 3, fx: BOSS(STARS(2))});
+  assert.strictEqual(mon(b, 1).hp, third(b, 2), 'healed to its star and no further (max ' + max + ')');
+});
+
+test('B9. a boss effect on nobody, or malformed, leaves a battle as it was', async () => {
+  const b = await battle({teams: TEAMS(), moves: ['move 3', 'move 1'], fx: {v: 1, mons: {'99999999-9999-9999-9999-999999999999': [STARS(3), HIDE]}}});
+  assert.strictEqual(lost(b, 1), lost(baseline, 1));
+  const bad = await battle({teams: TEAMS(), moves: ['move 3', 'move 1'], fx: {v: 1, mons: {[U2]: [{id: 'crown', pct: 'x'}, {id: 'crown_guard', pct: 1, type: 'nonsense'}]}}});
+  assert.strictEqual(lost(bad, 1), lost(baseline, 1));
+});
+
+// ================================ an Evened Charter's level cap =====================================================
+
+const CAP = (n, uuid = U1) => ({v: 1, mons: {[uuid]: [{id: 'level_cap', pct: n}]}});
+const share = (b, side) => lost(b, side) / mon(b, side).maxhp;
+/** A level 100 Pokemon capped at 50 against the same Pokemon at level 50, in one battle each with the same dice. */
+async function capped(name, moves, foe, foeMoves, {ability = 'sturdy', orders = ['move 1', 'move 1'], turns = 1, health = ['', ''], foeLevel = 50} = {}) {
+  const at = (level, hp, fx) => battle({teams: [pack(name, U1, ability, moves, level, hp), pack(foe, U2, 'pressure', foeMoves, foeLevel)], moves: orders, turns, fx});
+  return [await at(100, health[0], CAP(50)), await at(50, health[1], CAP(50))];
+}
+const same = (a, b, what, by = 0.02) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} against ${b}`);
+
+test('L1. cap: it has the stats and level it would have at the cap, and its own HP', async () => {
+  const [high, low] = await capped('Blastoise', ['splash'], 'Snorlax', ['splash']);
+  assert.deepStrictEqual(Object.assign({}, mon(high, 0).storedStats), Object.assign({}, mon(low, 0).storedStats));
+  assert.strictEqual(mon(high, 0).level, 50);
+  assert.ok(mon(high, 0).maxhp > mon(low, 0).maxhp * 1.8, 'the HP Cobblemon will write back is untouched');
+  assert.strictEqual(mon(high, 0).hp, mon(high, 0).maxhp);
+  assert.ok(logHas(high, /fight at level 50 at most/) && !logHas(low, /fight at level/));
+});
+
+test('L2. cap: what it deals and the share it takes are those of the cap', async () => {
+  for (const move of ['surf', 'seismictoss', 'superfang']) {
+    const [high, low] = await capped('Blastoise', [move], 'Snorlax', ['splash']);
+    assert.strictEqual(lost(high, 1), lost(low, 1), move + ' deals the same');
+    assert.ok(lost(high, 1) > 0);
+  }
+  for (const move of ['bodyslam', 'seismictoss', 'superfang', 'doublekick']) {
+    const [high, low] = await capped('Blastoise', ['splash'], 'Snorlax', [move]);
+    assert.ok(share(low, 0) > 0, move + ' lands');
+    same(share(high, 0), share(low, 0), move + ' takes the same share');
+  }
+});
+
+test('L3. cap: drain, recoil, Leech Seed and Counter are worked out on the right pool', async () => {
+  let [high, low] = await capped('Venusaur', ['gigadrain'], 'Snorlax', ['splash'], {health: [100, 50]});
+  same(mon(high, 0).hp / mon(high, 0).maxhp, mon(low, 0).hp / mon(low, 0).maxhp, 'its own drain');
+  [high, low] = await capped('Tauros', ['doubleedge'], 'Snorlax', ['splash'], {ability: 'pressure'});
+  assert.ok(share(low, 0) > 0);
+  same(share(high, 0), share(low, 0), 'its own recoil');
+  [high, low] = await capped('Blastoise', ['splash'], 'Tauros', ['doubleedge']);
+  assert.ok(share(low, 1) > 0);
+  same(share(high, 1), share(low, 1), 'recoil of who hits it');
+  [high, low] = await capped('Blastoise', ['counter'], 'Snorlax', ['bodyslam']);
+  assert.ok(share(low, 1) > 0);
+  same(share(high, 1), share(low, 1), 'its Counter');
+  [high, low] = await capped('Blastoise', ['bodyslam'], 'Snorlax', ['counter']);
+  assert.ok(share(low, 0) > 0);
+  same(share(high, 0), share(low, 0), 'a Counter against it');
+  [high, low] = await capped('Blastoise', ['seismictoss', 'splash'], 'Venusaur', ['leechseed'], {orders: t => [t < 2 ? 'move 1' : 'move 2', 'move 1'], turns: 4});
+  same(share(high, 1), share(low, 1), 'what Leech Seed gives back');
+});
+
+test('L4. cap: a bench Pokemon and a change of form are capped too, and nothing goes up', async () => {
+  const U3 = '33333333-3333-3333-3333-333333333333';
+  const b = await battle({teams: [BLASTOISE() + ']' + pack('Aegislash', U3, 'stancechange', ['ironhead'], 100), pack('Snorlax', U2, 'pressure', ['splash'], 50)],
+    moves: t => [t === 0 ? 'switch 2' : 'move 1', 'move 1'], turns: 2, fx: {v: 1, mons: {[U1]: [{id: 'level_cap', pct: 80}], [U3]: [{id: 'level_cap', pct: 50}]}}});
+  const plain = await battle({teams: [pack('Aegislash', U3, 'stancechange', ['ironhead'], 50), pack('Snorlax', U2, 'pressure', ['splash'], 50)], moves: ['move 1', 'move 1']});
+  assert.strictEqual(mon(b, 0).species.id, 'aegislashblade');
+  assert.deepStrictEqual(Object.assign({}, mon(b, 0).storedStats), Object.assign({}, mon(plain, 0).storedStats));
+  assert.strictEqual(b.battle.sides[0].pokemon.find(p => p.uuid === U1).level, 50, 'a level 50 one under a cap of 80 stays at 50');
+});
+
+test('L5. cap: malformed or for nobody, the battle is as it was', async () => {
+  for (const bad of [CAP(0), CAP('x'), CAP(-5), CAP(50, '99999999-9999-9999-9999-999999999999')])
+    assert.strictEqual(lost(await battle({teams: TEAMS(), moves: ['move 3', 'move 1'], fx: bad}), 1), lost(baseline, 1));
+});
+
 (async () => {
   baseline = await battle({teams: TEAMS(), moves: ['move 3', 'move 1']});          // before the module is installed
   fx.install({Battle});
   let failed = 0;
   const only = args.indexOf('--only') >= 0 ? args[args.indexOf('--only') + 1] : null;   // e.g. --only 25 runs tests whose name starts with '25'
-  for (const {name, fn} of tests) {
-    if (only && !name.startsWith(only)) continue;
+  const shard = args.indexOf('--shard') >= 0 ? args[args.indexOf('--shard') + 1].split('/').map(Number) : null;   // e.g. --shard 0/8, eight side by side
+  for (const [index, {name, fn}] of tests.entries()) {
+    if (only && !name.startsWith(only) || shard && index % shard[1] !== shard[0]) continue;
     try { await fn(); console.log('  ok   ' + name); } catch (err) { failed++; console.log('  FAIL ' + name + '\n       ' + (err && err.message)); }
   }
   console.log(failed ? `\n${failed} of ${tests.length} failed` : `\nall ${tests.length} passed`);
