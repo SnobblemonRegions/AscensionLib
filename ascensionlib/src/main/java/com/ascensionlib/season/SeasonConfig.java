@@ -29,7 +29,7 @@ import org.slf4j.LoggerFactory;
  * {@code config/ascensionlib-season.json}: whether a season runs, its first day, and the few things that depend on the server (docs/SEASON.md). Off until
  * somebody switches it on. A file that cannot be read means off, never a guess. {@code off} names single parts that should stay away.
  */
-public record SeasonConfig(boolean enabled, LocalDate firstDay, double share, List<Spot> marks, List<Spot> baskets, Map<String, Integer> welcome,
+public record SeasonConfig(boolean enabled, LocalDate firstDay, double share, List<Spot> marks, List<Spot> baskets, List<Spot> lanterns, Map<String, Integer> welcome,
                            Map<Integer, String> cosmetics, String title, Set<String> off) {
     /** A place the season uses, by a name of its own. */
     public record Spot(String id, String dimension, double x, double y, double z) {}
@@ -38,7 +38,7 @@ public record SeasonConfig(boolean enabled, LocalDate firstDay, double share, Li
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     /** {@code firstDay} is null until it is set. */
-    public static final SeasonConfig DEFAULT = new SeasonConfig(false, null, SeasonRules.SHARE, List.of(), List.of(),
+    public static final SeasonConfig DEFAULT = new SeasonConfig(false, null, SeasonRules.SHARE, List.of(), List.of(), List.of(),
             ordered("cobblemon:poke_ball", 20, "cobblemon:potion", 5, "cobblemon:revive", 2), Map.of(10, "little_lamp", 40, "comet_cloak"),
             "e2027:title_star_friend", Set.of());
 
@@ -118,7 +118,7 @@ public record SeasonConfig(boolean enabled, LocalDate firstDay, double share, Li
         if (root.has("off") && root.get("off").isJsonArray())
             for (var part : root.getAsJsonArray("off")) if (part.isJsonPrimitive()) off.add(part.getAsString());
         boolean enabled = root.has("enabled") && root.get("enabled").isJsonPrimitive() && root.get("enabled").getAsBoolean();
-        return new SeasonConfig(enabled, first, share, spots(root, "marks", problems), spots(root, "baskets", problems),
+        return new SeasonConfig(enabled, first, share, spots(root, "marks", problems), spots(root, "baskets", problems), spots(root, "lanterns", problems),
                 java.util.Collections.unmodifiableMap(welcome), Map.copyOf(cosmetics), text(root, "title", DEFAULT.title), Set.copyOf(off));
     }
 
@@ -163,6 +163,7 @@ public record SeasonConfig(boolean enabled, LocalDate firstDay, double share, Li
         root.addProperty("share", share);
         root.add("marks", spots(marks));
         root.add("baskets", spots(baskets));
+        root.add("lanterns", spots(lanterns));
         var items = new JsonObject();
         welcome.forEach(items::addProperty);
         root.add("welcome", items);

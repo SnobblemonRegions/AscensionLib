@@ -17,7 +17,7 @@ final class SeasonJson {
     private static final Gson GSON = new Gson();
 
     /** What other parts of the library add to a player's view. */
-    record Extras(int cap, List<?> torn, Object firstCharter, String keeperPick, List<String> keepersMet) {}
+    record Extras(int cap, Object torn, Object firstCharter, String keeperPick, List<String> keepersMet) {}
 
     private SeasonJson() {}
 

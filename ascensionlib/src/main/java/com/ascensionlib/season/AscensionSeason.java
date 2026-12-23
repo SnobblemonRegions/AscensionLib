@@ -51,7 +51,7 @@ public final class AscensionSeason {
             var kept = VIEWS.get(player);
             if (kept != null && kept.until > System.currentTimeMillis()) return kept.view;
             var store = SeasonCalendar.store();
-            var extras = new SeasonJson.Extras(LevelCaps.of(player), SeasonParts.torn(store, player), SeasonParts.firstCharter(player),
+            var extras = new SeasonJson.Extras(LevelCaps.of(player), SeasonParts.torn(player), SeasonParts.firstCharter(player),
                     store.seasonChoice(player, KEEPER), SeasonParts.keepersMet(player));
             var view = SeasonJson.view(SeasonCalendar.dates(), SeasonCalendar.moment(), Instant.now(), store.season(player), extras).toString();
             VIEWS.put(player, new Kept(view, System.currentTimeMillis() + KEEP_MILLIS));

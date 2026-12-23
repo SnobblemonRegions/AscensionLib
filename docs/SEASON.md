@@ -13,7 +13,7 @@ Numbers: `SeasonRules`, `SeasonDates` (module `domain`). Records: the `season_*`
 | `enabled` | `false`: no season |
 | `firstDay` | The opening day, a Monday such as `2027-01-04`. It opens at 7 pm New York time. Any other day of the week is refused and the season stays off |
 | `share` | How hard the lamps are, 0.5 to 3. Set it before the opening, never during the season |
-| `marks`, `baskets` | Places: `{"id":"roof","dimension":"minecraft:overworld","x":0,"y":80,"z":0}` |
+| `marks`, `baskets`, `lanterns` | Places: `{"id":"roof","dimension":"minecraft:overworld","x":0,"y":80,"z":0}` |
 | `welcome` | Items for somebody who joins the server for the first time when the season is under way |
 | `cosmetics` | The Snobble Cosmetics looks for 10 and 40 finished challenges |
 | `title` | The CobbleTowers title for 20 |
@@ -77,7 +77,7 @@ Permission level 2.
 | `/season chapter <1-6> open` | Opens a chapter for everybody |
 | `/season finale day`, `close`, `clear` | Makes today the finale day, writes the ending now, or forgets it |
 | `/season count <player> <amount> <challenge>` | Adds to a challenge. `light:catch` and the like give Starlight |
-| `/season reset <player>` | That player starts anew. Light already given stays, and items owed stay owed |
+| `/season reset <player>` | That player starts anew, the first Torn Charter included. Light already given stays, and items owed stay owed |
 
 Moving the date does not take back lamps, goals, chapters or an ending. Use a copy of the world.
 

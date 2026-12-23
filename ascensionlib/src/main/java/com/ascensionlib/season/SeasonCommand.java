@@ -203,6 +203,7 @@ final class SeasonCommand {
         var id = player.getUUID();
         SeasonCalendar.store().resetSeasonPlayer(id);
         SeasonCalendar.forget(id);
-        return player.getGameProfile().getName() + " starts the season anew. Light already given stays in the lamps, and items owed stay owed.";
+        com.ascensionlib.atlas.TornCharters.reset(id, 1);
+        return player.getGameProfile().getName() + " starts the season anew, with an unused first Torn Charter unless they are on it now. Light already given stays in the lamps, and items owed stay owed.";
     }
 }
