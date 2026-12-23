@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Test seam, only under {@code -Dascensionlib.testResearch=true}: {@code /ascendtestexpedition show|forget <player>} prints or clears a player's progress at
+ * Test seam, only under {@code -Dascensionlib.testResearch=true}: {@code /ascendtestplace show|forget <player>} prints or clears a player's progress at
  * the expedition they stand in; {@code things <player>} lists its working blocks; {@code idle <player> <ticks>} runs their hint clock ahead. A trainer's defeat is {@code /ascendtestgarrison win}.
  */
 public final class ExpeditionTestCommand {
@@ -19,7 +19,7 @@ public final class ExpeditionTestCommand {
 
     public static LiteralArgumentBuilder<CommandSourceStack> node() {
         if (!RaidResearchTestCommand.ENABLED) return null;
-        return Commands.literal("ascendtestexpedition").requires(source -> source.hasPermission(2))
+        return Commands.literal("ascendtestplace").requires(source -> source.hasPermission(2))
                 .then(on("show", ExpeditionRuntime::describe))
                 .then(on("things", ExpeditionRuntime::things))
                 .then(on("forget", player -> "forgot: " + ExpeditionRuntime.forget(player)))
