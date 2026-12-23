@@ -42,8 +42,8 @@ class ItemModelOverridesTest {
         required.values().forEach(list -> list.forEach(e -> assertTrue(numbers.add(e.getAsJsonObject().getAsJsonObject("predicate").get("custom_model_data").getAsInt()),
                 "a custom model number is used twice")));
         // the Dex, the Research Journal, the Research Bench, the Reclaimer, the Wager Altar, the Charting Atlas, the Route Charter (plain and one per type) and the
-        // capture tickets, the dome panels, and every material with its voucher, and the placed Bench's state models, the atlas's and its gate's parts, and a boss's two stars
-        int expected = 7 + com.cobbleascend.domain.Rules.TYPES.size() + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + ItemModelOverrides.BENCH_STATES.size() + ItemModelOverrides.ATLAS_PARTS.size() + ItemModelOverrides.CROWN_STARS.size() + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
+        // capture tickets, the dome panels, and every material with its voucher, and the placed Bench's state models, the atlas's and its gate's parts, a boss's two stars and the shape in the sky
+        int expected = 7 + com.cobbleascend.domain.Rules.TYPES.size() + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + ItemModelOverrides.BENCH_STATES.size() + ItemModelOverrides.ATLAS_PARTS.size() + ItemModelOverrides.CROWN_STARS.size() + ItemModelOverrides.SKY_SHAPE.size() + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
         assertEquals(expected, numbers.size());
         assertTrue(numbers.contains(CurrencyItems.dex().model()));
         assertTrue(numbers.contains(CurrencyItems.journal().model()));

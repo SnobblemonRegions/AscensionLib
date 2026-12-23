@@ -49,6 +49,10 @@ public final class ItemModelOverrides {
     public static final int CROWN_FIRST_MODEL = 8321;
     public static final java.util.List<String> CROWN_STARS = java.util.List.of("crown_star", "crown_star_out");
 
+    /** The dark shape that crosses the sky of the second torn Charter (atlas/TornShadow), one flat picture for each part that moves by itself. */
+    public static final int SKY_FIRST_MODEL = 8331;
+    public static final java.util.List<String> SKY_SHAPE = java.util.List.of("sky_shape_body", "sky_shape_left", "sky_shape_right");
+
     private ItemModelOverrides() {}
 
     /** The overrides AscensionLib needs, by base item name (without the namespace): every material, its voucher form when tradable, the Dex and the Research Journal. */
@@ -85,6 +89,7 @@ public final class ItemModelOverrides {
         var parts = byBase.computeIfAbsent(ATLAS_PART_BASE, k -> new JsonArray());
         for (int i = 0; i < ATLAS_PARTS.size(); i++) parts.add(entry(ATLAS_PART_FIRST_MODEL + i, ATLAS_PARTS.get(i)));
         for (int i = 0; i < CROWN_STARS.size(); i++) parts.add(entry(CROWN_FIRST_MODEL + i, CROWN_STARS.get(i)));
+        for (int i = 0; i < SKY_SHAPE.size(); i++) parts.add(entry(SKY_FIRST_MODEL + i, SKY_SHAPE.get(i)));
         return byBase;
     }
 

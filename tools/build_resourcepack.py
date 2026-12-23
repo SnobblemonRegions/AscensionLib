@@ -58,6 +58,8 @@ ATLAS_PART_FIRST_MODEL = 8301
 ATLAS_PARTS = ['atlas_isle', 'atlas_glow', 'atlas_water', 'atlas_lid', 'atlas_globe', 'atlas_orbit', 'atlas_stars', 'atlas_beam', 'atlas_gate',
                'atlas_gate_glow', 'atlas_gate_shards', 'atlas_gate_vortex', 'atlas_gate_window',
                'atlas_isle_side', 'atlas_lid_side', 'atlas_gate_side']
+SKY_FIRST_MODEL = 8331                       # keep in step with ItemModelOverrides.SKY_FIRST_MODEL and its parts
+SKY_SHAPE = ['sky_shape_body', 'sky_shape_left', 'sky_shape_right']
 CROWN_FIRST_MODEL = 8321                     # keep in step with ItemModelOverrides.CROWN_FIRST_MODEL: the star burning, then out
 DOME_BASE = 'ender_eye'      # keep in step with ItemModelOverrides.DOME_BASE
 DOME_FIRST_MODEL = 8201      # and ItemModelOverrides.DOME_FIRST_MODEL; variants 0 to 2 swirl, the last is the crossing flash
@@ -65,6 +67,12 @@ DOME_FIRST_MODEL = 8201      # and ItemModelOverrides.DOME_FIRST_MODEL; variants
 
 def icon_png(name):
     return pixel_art.png_bytes(pixel_art.render(name))
+
+
+def sky_model(name):
+    face = {'texture': '#0'}
+    return json.dumps({'textures': {'0': f'{NS}:item/{name}', 'particle': f'{NS}:item/{name}'}, 'elements': [
+        {'from': [0, 8, 0], 'to': [16, 8, 16], 'faces': {'up': {'uv': [0, 0, 16, 16], **face}, 'down': {'uv': [0, 16, 16, 0], **face}}}]}, indent=2) + '\n'
 
 
 def write(path, data):
@@ -234,6 +242,11 @@ def main():
         write(PACK / f'assets/{NS}/textures/item/{name}.png', pixel_art.png_bytes(pixel_art.crown_star(name == 'crown_star').rows()))
         write(PACK / f'assets/{NS}/models/item/{name}.json',
               json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{name}'}}, indent=2) + '\n')
+        overrides[ATLAS_PART_BASE].append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
+    # the dark shape over the second torn Charter (atlas/TornShadow): one lying picture for each part, the same seen from above and below
+    for number, name in enumerate(SKY_SHAPE, SKY_FIRST_MODEL):
+        write(PACK / f'assets/{NS}/textures/item/{name}.png', (ROOT / f'art/sky_shape/{name}.png').read_bytes())
+        write(PACK / f'assets/{NS}/models/item/{name}.json', sky_model(name))
         overrides[ATLAS_PART_BASE].append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
     for name, grid in bossbar_art.sprites().items():
         write(PACK / 'assets/minecraft/textures/gui/sprites/boss_bar' / name, pixel_art.png_bytes(grid))
