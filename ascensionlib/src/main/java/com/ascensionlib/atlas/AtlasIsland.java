@@ -239,6 +239,7 @@ public final class AtlasIsland {
 
     /** On an expedition, back to the isle last stood on when there is a way off it; else to where the island is entered, and else home. */
     private static void setBack(ServerPlayer player, String why) {
+        com.ascensionlib.web.SeasonLink.post(player, "island.fell");
         if (LegendIsland.in(player.level())) { LegendRuns.setBack(player, why); return; }
         var island = Island.at(player.getX(), player.getZ());
         boolean here = island.sky().dimension.equals(player.level().dimension());

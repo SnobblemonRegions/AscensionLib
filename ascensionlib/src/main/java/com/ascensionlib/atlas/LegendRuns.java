@@ -244,6 +244,9 @@ public final class LegendRuns {
         return "Too many trainers are on that trail right now. Try again in a few minutes.";
     }
 
+    /** Whether this player is on a legend's trip, or about to be. */
+    static boolean away(UUID player) { return RUNS.containsKey(player); }
+
     /** Whether the player carries anything this fight will not let them use. */
     private static boolean carriesHealing(ServerPlayer player) {
         for (var stack : player.getInventory().items) if (!stack.isEmpty() && restores(stack.getItem().getClass())) return true;

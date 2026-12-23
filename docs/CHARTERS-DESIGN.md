@@ -82,6 +82,16 @@ next one instead.
 **Later Charters:** every finished map pays one (below), and every celestial boss leaves each player it pays a tier 1 Route Charter one time in four
 (`payCelestialCharter`), the first boss included. That is the way back in for someone whose last run failed. The daily World Boss drops none.
 
+**While a season runs** (off by default):
+- A meteor boss drops a Charter 15, 30 or 60 times in 100 for a small, medium or large one, instead of 25.
+- The Atlas, crafting, the free Charter and the legends ask for level cap 85 on every request and at the portal, season or not.
+- The first Charter has the type its owner picked. A person hands it over at cap 85 (`AtlasPortals.claimFirstCharter`), or the first celestial boss
+  after the pick does. Both are the same payment, so there is one.
+- Below cap 85 a meteor pays one Star Core, eight times ever, and no Charter or material (`AscensionRewards.settleMeteor` with caps).
+- The Atlas page is told which parts to draw (`AtlasTabs`); no request is refused for a part that is not drawn.
+- The torn Charter (`TornCharters`) is a small trip from cap 32 on: five isles, six wilds, three landmarks and a prize. It is not an item. Its Pokemon are
+  rolled once for each player and saved whole, one of them may be kept, ever, and it closes when the prize is caught or beaten.
+
 - **Threat model: the shared Atlas and the first Charter**
   - Walking into someone else's portal → a portal only takes its owner.
   - A second first Charter, by more bosses or a repeated payout → the operation ID is made from the player alone.

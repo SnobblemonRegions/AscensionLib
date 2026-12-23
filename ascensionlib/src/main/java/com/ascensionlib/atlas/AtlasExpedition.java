@@ -127,6 +127,16 @@ final class AtlasExpedition {
         return job != null && job.plan.equals(plan) && job.done;
     }
 
+    /** How many expeditions are raised before this one, or -1 when it is not among those to be raised. */
+    static int ahead(int slot, AtlasDirector.Plan plan) {
+        int before = 0;
+        for (var entry : JOBS.entrySet()) {
+            if (entry.getKey() == slot) return entry.getValue().plan.equals(plan) ? before : -1;
+            if (!entry.getValue().done) before++;
+        }
+        return -1;
+    }
+
     /** The ground that stands on a slot, or null when none has been raised there since the server started. */
     static Ground ground(int slot) {
         var job = JOBS.get(slot);

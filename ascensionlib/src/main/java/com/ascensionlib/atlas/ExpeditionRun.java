@@ -9,6 +9,7 @@ import com.ascensionlib.atlas.ExpeditionLayout.Placed;
 import com.ascensionlib.atlas.ExpeditionPlaces.Place;
 import com.ascensionlib.atlas.Habitats.Candidate;
 import com.ascensionlib.battle.ProfileZones;
+import com.ascensionlib.web.SeasonLink;
 import com.ascensionlib.web.WebUi;
 import com.cobbleascend.domain.Rarity;
 import com.cobbleascend.domain.v1.CharterRun;
@@ -223,6 +224,8 @@ final class ExpeditionRun {
     /** The boss of an ordinary run, or null. A Hunted run's is its hunter. */
     final ExpeditionBoss boss;
     final List<Part> parts = new ArrayList<>();
+    /** The torn Charter this run is, or null on every other. */
+    final TornCharters.Trip trip;
     private final Map<Species, Integer> drawn = new HashMap<>();
 
     final List<Wild> waiting = new ArrayList<>();
@@ -270,17 +273,20 @@ final class ExpeditionRun {
     /** Whether the isle the owner is on is one they have been to before. */
     private boolean retracing;
     private int leaving, leavingAt, offline;
+    /** The guide has heard that the owner is about to leave an open contract. */
+    private boolean warned;
 
     ExpeditionRun(UUID owner, AtlasIsland.Island where, AtlasExpedition.Ground ground, Habitats habitats, CharterRun charter, int charterTier,
-                  Runnable onCharted, String starId, Runnable onSpoils, IntConsumer onBeaten, Runnable onSpent) {
+                  Runnable onCharted, String starId, Runnable onSpoils, IntConsumer onBeaten, Runnable onSpent, TornCharters.Trip trip) {
         this.owner = owner;
+        this.trip = trip;
         this.where = where;
         this.ground = ground;
         this.plan = ground.plan();
         this.camp = where.centre();
         this.habitats = habitats;
         this.charter = charter;
-        this.terms = AtlasDirector.terms(charter, plan);
+        this.terms = trip != null ? charter : AtlasDirector.terms(charter, plan);          // few wilds, and no fewest there
         this.charterTier = Math.max(1, charterTier);
         this.onCharted = onCharted;
         this.starId = starId;
@@ -288,7 +294,7 @@ final class ExpeditionRun {
         this.onBeaten = onBeaten;
         this.onSpent = onSpent;
         this.dimension = where.sky().dimension;
-        this.catches = new ExpeditionHunt.Catches(terms.catches());
+        this.catches = new ExpeditionHunt.Catches(trip != null ? trip.left : terms.catches());
         this.throwsAllowed = new ExpeditionHunt.Balls(terms.ballLimit());
         this.scouts = new ExpeditionHunt.Scouts(terms.scoutLimit(), terms.scoutCost());
         for (int i = 0; i < 3; i++) homes[i] = plan.map().regions().get(i).habitat();
@@ -300,10 +306,10 @@ final class ExpeditionRun {
         this.isle = places.isle(new ExpeditionLayout.Cell(0, 0));
         this.stood = isle;
         seen.add(isle);
-        this.quest = ExpeditionQuests.of(plan.contract());
+        this.quest = trip != null ? new TornQuest(trip) : ExpeditionQuests.of(plan.contract());
         parts.add(quest);
-        parts.add(ExpeditionMechanics.of(plan.map().mechanic()));
-        parts.add(ExpeditionTwists.of(plan.twist()));
+        if (plan.map().mechanic() != null) parts.add(ExpeditionMechanics.of(plan.map().mechanic()));
+        if (plan.twist() != null) parts.add(ExpeditionTwists.of(plan.twist()));
         for (var rumor : plan.rumors()) parts.add(ExpeditionRumors.of(rumor));
         this.unique = ExpeditionUniques.of(terms.unique());
         if (unique != null) parts.add(unique);
@@ -319,6 +325,7 @@ final class ExpeditionRun {
     void begin() {
         for (var part : parts) part.rules(this);
         for (var part : parts) part.begin(this);
+        if (trip != null) return;                                                     // its quest has set out everyone there is
         for (var secret : layout().secrets()) {
             var isle = places.isle(secret.bridge().to());
             int count = secret.rumor() == null ? 1 : 2;
@@ -343,6 +350,12 @@ final class ExpeditionRun {
     /** What the owner is told on arrival. */
     void greet(ServerPlayer player) {
         title(player, plan.map().name(), quest.contract.label + ": " + quest.contract.line, 60);
+        if (trip != null) {
+            player.sendSystemMessage(Component.literal(quest.told() + " " + (trip.left > 0 ? "You may keep one Pokemon from here, so choose well." : "You have kept your one Pokemon from here.")
+                    + " You can come back until it is finished.").withStyle(ChatFormatting.GREEN));
+            return;
+        }
+        tell("island.arrive", SeasonLink.with("twist", plan.twist() == Twist.FOG_OF_WAR ? "fog" : plan.twist() == Twist.MIRROR ? "mirror" : plan.twist() == Twist.SILENT_RUN ? "silent" : ""));
         // what holds on every map of this kind waits under the pointer; what this Charter alone does is said
         var rules = Component.literal(plan.map().name()).withStyle(ChatFormatting.GREEN);
         for (var part : parts) {
@@ -383,6 +396,19 @@ final class ExpeditionRun {
 
     Wild add(Place place, Species species, Role role, int level, Rarity floor) {
         var wild = make(species, level, role, ExpeditionHunt.tier(terms.rarityHalves(), random) + regionTier[place.isle().region()], floor);
+        wild.at = place.at(camp);
+        wild.isle = place.isle();
+        waiting.add(wild);
+        return wild;
+    }
+
+    /** What the season guide hears of a Charter's own run; an operator's visit and a torn Charter say nothing here. */
+    void tell(String fact, com.google.gson.JsonObject with) { if (onCharted != null) SeasonLink.post(owner, fact, with); }
+
+    /** A Pokemon rolled before the run, set out as it is. */
+    Wild saved(Place place, Pokemon pokemon, Role role, Rarity floor) {
+        var wild = new Wild(pokemon.getSpecies(), pokemon.getLevel(), role, 1, floor);
+        wild.pokemon = pokemon;
         wild.at = place.at(camp);
         wild.isle = place.isle();
         waiting.add(wild);
@@ -529,7 +555,8 @@ final class ExpeditionRun {
     /** Every wild that is Epic or better shows, however far off. */
     void reveal(int forTicks) { revealedUntil = Math.max(revealedUntil, ticks + forTicks); }
 
-    boolean prizeOpen() { return out.containsValue(quest.prize) && outcome == HuntPanel.Outcome.HUNTING && !prizeCatch.spent(); }
+    /** Whether the prize is out and has its catch of its own. On a torn Charter it shares the one there is. */
+    boolean prizeOpen() { return trip == null && out.containsValue(quest.prize) && outcome == HuntPanel.Outcome.HUNTING && !prizeCatch.spent(); }
 
     // ------------------------------------------------------------------------------------------------------------------ the contract
 
@@ -540,7 +567,19 @@ final class ExpeditionRun {
         LOG.info("Expedition hunt for slot {}: the {} {} {}", where.slot(), quest.contract.prize, quest.prize.name(), how);
         var player = player();
         if (player != null) won(player, how);                                         // the news first, and then what it pays
+        if (trip != null) close();
         chart();
+    }
+
+    /** A torn Charter is finished for good; a failure is told rather than breaking the run. */
+    private void close() {
+        try {
+            trip.finished();
+            say("The gold gate behind the camp leads home.", ChatFormatting.AQUA);
+        } catch (RuntimeException failure) {
+            LOG.error("Could not finish torn Charter {} of {}", trip.number, owner, failure);
+            say("This could not be saved just now. Tell an admin: this is logged.", ChatFormatting.RED);
+        }
     }
 
     private void won(ServerPlayer player, How how) {
@@ -548,6 +587,7 @@ final class ExpeditionRun {
         var line = "The " + quest.contract.prize + ", " + rating(quest.prize).displayName() + " " + quest.prize.name() + ", was " + (how == How.CAUGHT ? "caught" : "beaten") + ". ";
         title(player, onCharted != null ? "Star charted" : quest.contract.label + " complete", line.trim(), 70);
         sound(SoundEvents.PLAYER_LEVELUP, 1f);
+        tell("island.won", null);
         say(line + (onCharted != null ? "The star is charted." : quest.contract.label + " complete."), ChatFormatting.GOLD);
     }
 
@@ -605,6 +645,7 @@ final class ExpeditionRun {
         outcome = HuntPanel.Outcome.LOST;
         lost = why;
         spend();
+        tell("island.lost", null);
         say(why + (onCharted != null ? " The star stays dark." : ""), ChatFormatting.RED);
         var player = player();
         if (player != null) {
@@ -818,7 +859,11 @@ final class ExpeditionRun {
         if (outcome != HuntPanel.Outcome.HUNTING && (about().isEmpty() || catches.caught() >= catches.limit())) return true;
         leaving = ticks - leavingAt > 2 ? 1 : leaving + 1;
         leavingAt = ticks;
-        if (leaving % 4 == 1) hint("Going home ends this run  " + ExpeditionSites.bar(leaving, LEAVING));
+        if (leaving == 1 && !warned && outcome == HuntPanel.Outcome.HUNTING) {
+            warned = true;
+            tell("island.going_home", null);
+        }
+        if (leaving % 4 == 1) hint(trip != null ? "Going home. You can come back  " + ExpeditionSites.bar(leaving, LEAVING) : "Going home ends this run  " + ExpeditionSites.bar(leaving, LEAVING));
         return leaving >= LEAVING;
     }
 
@@ -986,6 +1031,8 @@ final class ExpeditionRun {
         if (leaver != null) ExpeditionMechanics.ground(leaver);
         for (var part : parts) part.end(this, leaver);
         if (leaver != null) {
+            tell("island.leave", null);
+            if (trip != null && outcome == HuntPanel.Outcome.HUNTING) SeasonLink.post(leaver, "torn.left", SeasonLink.with("n", trip.number));
             if (panelOpen) {
                 WebUi.emitTo(leaver, PANEL, "hunt", "{\"on\":false}");                // a bridge that cannot close the layer still empties it
                 WebUi.closeLayer(leaver, PANEL);
@@ -1033,7 +1080,7 @@ final class ExpeditionRun {
         var prize = quest.prize;
         boolean hunting = outcome == HuntPanel.Outcome.HUNTING;
         String at = hunting && known(prize) ? toward(player, position(player.serverLevel(), prize)) : null;
-        return new HuntPanel.Facts(starId, plan.map().name(), where.type(), quest.contract.prize, quest.letters(this), prize.floor, prize.level, at, rows(player, at), plan.twist().label,
+        return new HuntPanel.Facts(starId, plan.map().name(), where.type(), quest.contract.prize, quest.letters(this), prize.floor, prize.level, at, rows(player, at), plan.twist() == null ? "" : plan.twist().label,
                 catches.caught(), catches.limit(), (int) about().stream().filter(w -> w != prize).count(), lastOnes(player), !dark && terms.minuteLimit() > 0 ? Math.max(0, ticksLeft() / 20) : 0, outcome,
                 hunting ? quest.contract.line : lost, onCharted != null);
     }
@@ -1049,7 +1096,7 @@ final class ExpeditionRun {
     }
 
     /** Whether a map's gates still stand between the camp and an isle. */
-    boolean shutOff(Placed there) { return GATED.contains(plan.map().mechanic()) && !spans.home(there.cell()); }
+    boolean shutOff(Placed there) { return plan.map().mechanic() != null && GATED.contains(plan.map().mechanic()) && !spans.home(there.cell()); }
 
     private static final Set<Mechanic> GATED = Set.of(Mechanic.THORNS, Mechanic.SIEGE_GATES, Mechanic.MASTERS, Mechanic.BRACKET, Mechanic.CHARGE, Mechanic.RAINBOW_STAIRS,
             Mechanic.RIDDLES);

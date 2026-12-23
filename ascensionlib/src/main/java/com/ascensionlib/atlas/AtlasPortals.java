@@ -135,6 +135,7 @@ public final class AtlasPortals {
             if (standing != null) close(server, standing, null);
             TOLD.remove(handler.getPlayer().getUUID());
             SeasonRecords.forget(handler.getPlayer().getUUID());
+            TornCharters.forget(handler.getPlayer().getUUID());
         });
         // a part of a portal that no longer stands (a crash, a chunk saved with one up) goes as soon as it loads
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
@@ -145,6 +146,7 @@ public final class AtlasPortals {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             PORTALS.clear();
             AtlasExpedition.forget();
+            TornCharters.forget();
             ExpeditionWilds.forget();
             WAITING.clear();
             GIVEN_BACK.clear();
@@ -307,6 +309,7 @@ public final class AtlasPortals {
             }
         }
         AtlasExpedition.tick(server);
+        TornCharters.tick(server);
         ExpeditionWilds.tick(server);
         LegendRuns.tick(server);
         for (var standing : new ArrayList<>(PORTALS.values())) step(server, standing);
