@@ -51,14 +51,16 @@ import org.slf4j.LoggerFactory;
  */
 public final class TornCharters {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
-    /** The only one there is yet: grass islands by day. */
-    static final int ORCHARD = 1;
-    /** The level cap it opens at, that of the second badge. */
-    static final int OPENS_AT = 32;
-    static final int CATCHES = 1;
     private static final int BALLS = 5, NEAR = 24;
-    private static final String TYPE = "grass";
-    static final CharterRun TERMS = new CharterRun(TornRoll.WILDS, CATCHES, 2, 0, 1, -1, 0, 0, 0, 0, false, null);
+    private static final int CATCHES = TornKind.CATCHES;
+
+    private static CharterRun terms(TornKind kind) { return new CharterRun(kind.wilds(), CATCHES, 2, 0, 1, -1, 0, 0, 0, 0, false, null); }
+
+    /** The season's week as its calendar tells it, or 0. */
+    private static int week() {
+        var week = com.google.gson.JsonParser.parseString(AscensionSeason.calendar()).getAsJsonObject().get("week");
+        return week == null ? 0 : week.getAsInt();
+    }
 
     /** Someone whose ground is forming, and where they asked from. */
     private static final class Waiting {
@@ -91,7 +93,7 @@ public final class TornCharters {
     /**
      * Takes a player to a torn Charter's islands as soon as they have formed. Found by reflection, so it never throws.
      *
-     * @return {@code ok}; or why not: {@code off}, {@code cap}, {@code finished}, {@code battle}, {@code island}, {@code portal}, {@code waiting},
+     * @return {@code ok}; or why not: {@code off}, {@code week} (it opens later in the season), {@code cap}, {@code finished}, {@code battle}, {@code island}, {@code portal}, {@code waiting},
      *         {@code soon} (asked too often), {@code unknown} (no such number) or {@code failed}
      */
     public static String start(ServerPlayer player, int number) {
@@ -99,18 +101,20 @@ public final class TornCharters {
             var owner = player.getUUID();
             var store = AscensionApi.store().orElse(null);
             if (store == null || !AscensionSeason.enabled()) return "off";
-            if (number != ORCHARD) return "unknown";
-            if (AscensionSeason.levelCap(owner) < OPENS_AT) return "cap";
+            var kind = TornKind.of(number);
+            if (kind == null) return "unknown";
+            if (kind.week > 1 && week() < kind.week) return "week";
+            if (AscensionSeason.levelCap(owner) < kind.opensAt) return "cap";
             if (store.torn(owner, number).map(ProgressionStore.Torn::finished).orElse(false)) return "finished";
             if (WAITING.containsKey(owner)) return "waiting";
             if (!player.isAlive() || player.isSpectator() || BattleRegistry.getBattleByParticipatingPlayer(player) != null) return "battle";
             if (AtlasIsland.isAtlas(player.level()) || LegendRuns.away(owner)) return "island";
             if (AtlasPortals.standing(player) != null) return "portal";
             if (!RateLimit.allow(owner, "torn.start", 2, 1)) return "soon";
-            var trip = trip(store, player, number);
+            var trip = trip(store, player, kind);
             var mine = store.atlasIsland(owner, player.level().dimension().location().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot());
-            var where = AtlasIsland.Island.of(mine.slot(), TYPE);
-            var plan = TornIsles.plan(ThreadLocalRandom.current().nextLong());                  // a new seed, so the ground is always raised afresh
+            var where = AtlasIsland.Island.of(mine.slot(), kind.ground.type());
+            var plan = kind.ground.plan(ThreadLocalRandom.current().nextLong());                  // a new seed, so the ground is always raised afresh
             AtlasExpedition.prepare(where, plan, null);
             WAITING.put(owner, new Waiting(number, player, plan, where, trip));
             player.displayClientMessage(Component.literal("The islands are forming. Stay close by.").withStyle(ChatFormatting.AQUA), true);
@@ -123,18 +127,22 @@ public final class TornCharters {
     }
 
     /**
-     * Where a player stands with each torn Charter there is, as a JSON list: {@code n}, {@code owned} (their level cap has opened it), {@code used}
+     * Where a player stands with each torn Charter, as a JSON list: {@code n}, {@code owned} (their level cap and the week have opened it), {@code used}
      * (its one catch is gone) and {@code finished}.
      */
     public static String view(UUID player) {
-        var row = new com.google.gson.JsonObject();
-        var torn = AscensionApi.store().flatMap(store -> store.torn(player, ORCHARD));
-        row.addProperty("n", ORCHARD);
-        row.addProperty("owned", AscensionSeason.levelCap(player) >= OPENS_AT);
-        row.addProperty("used", torn.map(t -> t.caught() >= CATCHES).orElse(false));
-        row.addProperty("finished", torn.map(ProgressionStore.Torn::finished).orElse(false));
         var out = new com.google.gson.JsonArray();
-        out.add(row);
+        int cap = AscensionSeason.levelCap(player), week = week();
+        for (var kind : TornKind.values()) {
+            var row = new com.google.gson.JsonObject();
+            var torn = AscensionApi.store().flatMap(store -> store.torn(player, kind.number));
+            row.addProperty("n", kind.number);
+            row.addProperty("owned", cap >= kind.opensAt && (kind.week <= 1 || week >= kind.week));
+            row.addProperty("used", torn.map(t -> t.caught() >= CATCHES).orElse(false));
+            row.addProperty("finished", torn.map(ProgressionStore.Torn::finished).orElse(false));
+            row.addProperty("opensWeek", kind.week);
+            out.add(row);
+        }
         return out.toString();
     }
 
@@ -185,11 +193,11 @@ public final class TornCharters {
         if (!player.isAlive() || player.isPassenger() || BattleRegistry.getBattleByParticipatingPlayer(player) != null) return;     // as soon as they are free
         WAITING.remove(owner);
         AscensionApi.store().orElseThrow().atlasIsland(owner, player.level().dimension().location().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot());
-        if (!AtlasIsland.arrive(player, waiting.where.slot(), TYPE)) {
+        if (!AtlasIsland.arrive(player, waiting.where.slot(), waiting.where.type())) {
             tell(player, "The islands could not form. Ask again in a moment.", ChatFormatting.RED);
             return;
         }
-        ExpeditionWilds.start(player, waiting.where, AtlasExpedition.ground(waiting.where.slot()), TERMS, waiting.trip);
+        ExpeditionWilds.start(player, waiting.where, AtlasExpedition.ground(waiting.where.slot()), terms(waiting.trip.kind), waiting.trip);
         SeasonLink.post(player, "torn.arrive", SeasonLink.with("n", waiting.number));
     }
 
@@ -210,6 +218,7 @@ public final class TornCharters {
     static final class Trip {
         final UUID owner;
         final int number;
+        final TornKind kind;
         final List<Pokemon> wilds;
         final Pokemon prize;
         /** Catches still to be had. */
@@ -217,13 +226,16 @@ public final class TornCharters {
         /** The Pokemon in a ball that will hold, until it is caught. */
         Pokemon held;
 
-        private Trip(UUID owner, int number, List<Pokemon> wilds, Pokemon prize, int left) {
+        private Trip(UUID owner, TornKind kind, List<Pokemon> wilds, Pokemon prize, int left) {
             this.owner = owner;
-            this.number = number;
+            this.number = kind.number;
+            this.kind = kind;
             this.wilds = wilds;
             this.prize = prize;
             this.left = left;
         }
+
+        ExpeditionQuests.Quest quest() { return kind == TornKind.ORCHARD ? new TornQuest(this) : new TornHunt(this); }
 
         /** One was kept: saved here and now, so that no other ever is. */
         void caught(Pokemon pokemon) {
@@ -255,11 +267,12 @@ public final class TornCharters {
     private static String kept(Pokemon pokemon) { return "torn:" + pokemon.getUuid(); }
 
     /** What this player finds: as saved, or rolled now and saved first. */
-    private static Trip trip(ProgressionStore store, ServerPlayer player, int number) throws IOException {
+    private static Trip trip(ProgressionStore store, ServerPlayer player, TornKind kind) throws IOException {
+        int number = kind.number;
         var owner = player.getUUID();
         var access = player.registryAccess();
         var saved = store.torn(owner, number).orElse(null);
-        if (saved == null) saved = store.rollTorn(owner, number, roll(access, AscensionSeason.levelCap(owner)));
+        if (saved == null) saved = store.rollTorn(owner, number, roll(access, kind, AscensionSeason.levelCap(owner)));
         var texts = TornRoll.read(saved.contents());
         var all = new ArrayList<Pokemon>();
         for (var text : texts) all.add(new Pokemon().loadFromNBT(access, NbtIo.readCompressed(new ByteArrayInputStream(text), NbtAccounter.create(1 << 20))));
@@ -268,17 +281,17 @@ public final class TornCharters {
         boolean known = all.stream().anyMatch(one -> marks.contains(kept(one)));
         // one that was kept is with its owner under this ID, and must not stand here under it as well
         if (caught > 0 || known) for (var one : all) if (!known || marks.contains(kept(one))) one.setUuid(UUID.randomUUID());
-        return new Trip(owner, number, List.copyOf(all.subList(0, all.size() - 1)), all.get(all.size() - 1), known ? 0 : Math.max(0, CATCHES - caught));
+        return new Trip(owner, kind, List.copyOf(all.subList(0, all.size() - 1)), all.get(all.size() - 1), known ? 0 : Math.max(0, CATCHES - caught));
     }
 
-    private static String roll(RegistryAccess access, int cap) throws IOException {
+    private static String roll(RegistryAccess access, TornKind kind, int cap) throws IOException {
         var random = new Random();
         var out = new ArrayList<byte[]>();
-        var kinds = there(TornRoll.WILD);
+        var kinds = there(kind.wild);
         Collections.shuffle(kinds, random);
-        for (int i = 0; i < TornRoll.WILDS; i++) out.add(save(access, make(kinds.get(i % kinds.size()), TornRoll.level(cap, random), null)));
-        var prizes = there(TornRoll.PRIZE);
-        out.add(save(access, make(prizes.get(random.nextInt(prizes.size())), TornRoll.prizeLevel(cap), Rarity.UNCOMMON)));
+        for (int i = 0; i < kind.wilds(); i++) out.add(save(access, make(kinds.get(i % kinds.size()), kind.level(cap, random), null)));
+        var prizes = there(kind.prize);
+        out.add(save(access, make(prizes.get(random.nextInt(prizes.size())), kind.prizeLevel(cap), Rarity.UNCOMMON)));
         return TornRoll.write(out);
     }
 

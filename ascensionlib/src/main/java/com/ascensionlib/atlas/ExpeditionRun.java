@@ -194,7 +194,7 @@ final class ExpeditionRun {
     final String tag = TAG + UUID.randomUUID();
     final ResourceKey<Level> dimension;
     final Random random = new Random();
-    final ExpeditionHunt.Catches catches, prizeCatch = new ExpeditionHunt.Catches(1);
+    final ExpeditionHunt.Catches catches, prizeCatch;
     final ExpeditionHunt.Balls throwsAllowed;
     final ExpeditionHunt.Scouts scouts;
     /** Lights the star the Charter was set in, once the contract is done; null where there is no star (an operator's visit). */
@@ -294,7 +294,8 @@ final class ExpeditionRun {
         this.onBeaten = onBeaten;
         this.onSpent = onSpent;
         this.dimension = where.sky().dimension;
-        this.catches = new ExpeditionHunt.Catches(trip != null ? trip.left : terms.catches());
+        this.catches = new ExpeditionHunt.Catches(trip == null ? terms.catches() : trip.kind.prizeOnly ? 0 : trip.left);
+        this.prizeCatch = new ExpeditionHunt.Catches(trip != null ? trip.left : 1);
         this.throwsAllowed = new ExpeditionHunt.Balls(terms.ballLimit());
         this.scouts = new ExpeditionHunt.Scouts(terms.scoutLimit(), terms.scoutCost());
         for (int i = 0; i < 3; i++) homes[i] = plan.map().regions().get(i).habitat();
@@ -306,7 +307,7 @@ final class ExpeditionRun {
         this.isle = places.isle(new ExpeditionLayout.Cell(0, 0));
         this.stood = isle;
         seen.add(isle);
-        this.quest = trip != null ? new TornQuest(trip) : ExpeditionQuests.of(plan.contract());
+        this.quest = trip != null ? trip.quest() : ExpeditionQuests.of(plan.contract());
         parts.add(quest);
         if (plan.map().mechanic() != null) parts.add(ExpeditionMechanics.of(plan.map().mechanic()));
         if (plan.twist() != null) parts.add(ExpeditionTwists.of(plan.twist()));
@@ -351,7 +352,7 @@ final class ExpeditionRun {
     void greet(ServerPlayer player) {
         title(player, plan.map().name(), quest.contract.label + ": " + quest.contract.line, 60);
         if (trip != null) {
-            player.sendSystemMessage(Component.literal(quest.told() + " " + (trip.left > 0 ? "You may keep one Pokemon from here, so choose well." : "You have kept your one Pokemon from here.")
+            player.sendSystemMessage(Component.literal(quest.told() + " " + (trip.left > 0 ? trip.kind.prizeOnly ? "It is the only one you may keep from here." : "You may keep one Pokemon from here, so choose well." : "You have kept your one Pokemon from here.")
                     + " You can come back until it is finished.").withStyle(ChatFormatting.GREEN));
             return;
         }
@@ -555,8 +556,8 @@ final class ExpeditionRun {
     /** Every wild that is Epic or better shows, however far off. */
     void reveal(int forTicks) { revealedUntil = Math.max(revealedUntil, ticks + forTicks); }
 
-    /** Whether the prize is out and has its catch of its own. On a torn Charter it shares the one there is. */
-    boolean prizeOpen() { return trip == null && out.containsValue(quest.prize) && outcome == HuntPanel.Outcome.HUNTING && !prizeCatch.spent(); }
+    /** Whether the prize is out and has its catch of its own. On the first torn Charter it shares the one there is. */
+    boolean prizeOpen() { return (trip == null || trip.kind.prizeOnly) && out.containsValue(quest.prize) && outcome == HuntPanel.Outcome.HUNTING && !prizeCatch.spent(); }
 
     // ------------------------------------------------------------------------------------------------------------------ the contract
 
@@ -1083,7 +1084,7 @@ final class ExpeditionRun {
         boolean hunting = outcome == HuntPanel.Outcome.HUNTING;
         String at = hunting && known(prize) ? toward(player, position(player.serverLevel(), prize)) : null;
         return new HuntPanel.Facts(starId, plan.map().name(), where.type(), quest.contract.prize, quest.letters(this), prize.floor, prize.level, at, rows(player, at), plan.twist() == null ? "" : plan.twist().label,
-                catches.caught(), catches.limit(), (int) about().stream().filter(w -> w != prize).count(), lastOnes(player), !dark && terms.minuteLimit() > 0 ? Math.max(0, ticksLeft() / 20) : 0, outcome,
+                trip != null && trip.kind.prizeOnly ? prizeCatch.caught() : catches.caught(), trip != null && trip.kind.prizeOnly ? prizeCatch.limit() : catches.limit(), (int) about().stream().filter(w -> w != prize).count(), lastOnes(player), !dark && terms.minuteLimit() > 0 ? Math.max(0, ticksLeft() / 20) : 0, outcome,
                 hunting ? quest.contract.line : lost, onCharted != null);
     }
 

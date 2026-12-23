@@ -231,7 +231,7 @@ final class ExpeditionWilds {
     static Component refusal(ServerPlayer player) {
         var run = RUNS.get(player.getUUID());
         if (run == null || !run.dimension.equals(player.level().dimension())) return null;
-        if (run.catches.spent() && !run.prizeOpen()) return red(run.trip != null ? "You have kept your one Pokemon from here." : "You have no catches left on this Charter.");
+        if (run.catches.spent() && !run.prizeOpen()) return red(run.trip != null ? run.trip.kind.prizeOnly && run.trip.left > 0 ? "Only the " + run.quest.contract.prize + " can be kept here." : "You have kept your one Pokemon from here." : "You have no catches left on this Charter.");
         return run.throwsAllowed.spent() ? red("You have no throws left on this Charter.") : null;
     }
 
@@ -242,7 +242,7 @@ final class ExpeditionWilds {
         var run = RUNS.get(thrower.getUUID());
         if (run == null || !run.dimension.equals(ball.level().dimension()) || !run.throwsAllowed.launch(ball.getUUID())) return;
         if (run.throwsAllowed.limited()) run.hint("Throws left: " + run.throwsAllowed.left());
-        if (run.trip != null && !run.catches.spent()) SeasonLink.post(thrower, "torn.ball", SeasonLink.with("n", run.trip.number));
+        if (run.trip != null && (!run.catches.spent() || run.prizeOpen())) SeasonLink.post(thrower, "torn.ball", SeasonLink.with("n", run.trip.number));
         // asked a moment later, when the ball has left the bag
         thrower.getServer().execute(() -> {
             if (run.throwsAllowed.spent() || thrower.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof com.cobblemon.mod.common.item.PokeBallItem)
@@ -282,6 +282,7 @@ final class ExpeditionWilds {
         if (owns && boss) run.tell("island.starcrowned", null);
         else if (counted && wild != null && !wild.wary) run.tell("island.no_catches", null);
         if (thrower != null) thrower.displayClientMessage(red(!owns ? "This Pokemon is part of someone else's expedition." : boss ? "A Starcrowned Pokemon cannot be caught." : hunter ? "The hunter cannot be caught." : wild != null && wild.wary ? "One ball was all it had." : wild == null ? "It has already moved on."
+                : counted && run.trip != null ? run.trip.kind.prizeOnly ? "Only the " + run.quest.contract.prize + " can be kept here." : "You have kept your one Pokemon from here."
                 : counted ? "You have no catches left on this Charter." : "You have no throws left on this Charter."), true);
     }
 
