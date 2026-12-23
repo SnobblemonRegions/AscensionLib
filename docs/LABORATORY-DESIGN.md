@@ -51,7 +51,10 @@ nobody else sees or takes it (like Lootr). This replaces "searched, not opened" 
   a Golden Helix, the Genetics Encyclopedia or a Gene Harvest book. Vault: two of 2-3 DNA Helixes, 1-2 Chimerite Ingots, a Golden Helix, 4-8 Fusion Balls or
   the book. Left out: Genomite, Morph Crystal, the Chimerite upgrade template, Shining Fluid. Provisional.
 - **With Lootr** on the server: it swaps the block for its own but keeps the marker table, and this mod answers the click first, so Lootr's own window
-  never opens. The block is told who has opened it, for Lootr's "opened" look. Read from Lootr's 1.21.1 source, not yet run beside it.
+  never opens. The block is told who has opened it, for Lootr's "opened" look. Run beside Lootr
+  1.11.38.128 on 2026-12-23: all three laboratories, one generated before Lootr was added, a vault after a win, and a real client.
+- **After a hard crash** a chest opened since the last world save is forgotten. If its currency had been collected it counts as emptied, so what was
+  left in it is lost; nothing is ever paid twice.
 
 ## Decisions for the owner (recommendation first)
 

@@ -78,7 +78,7 @@ public final class LabContainers {
         });
     }
 
-    /** Opens this player's own chest. */
+    /** Opens this player's own chest. What is said while its window is up goes to the chat: the window covers the line above the hotbar. */
     static void open(ServerPlayer player, ServerLevel level, BlockPos clicked, LaboratoryLoot.Container container) {
         var service = AscensionApi.service();
         if (service.isEmpty()) {
@@ -102,7 +102,7 @@ public final class LabContainers {
             } else if (service.get().store().hasOperation(LaboratoryLoot.claimOperation(key, player.getUUID()))) {
                 chest = new SimpleContainer(LabChests.SLOTS);       // emptied, or searched before the chests were personal
                 player.displayClientMessage(Component.literal("You have already emptied this " + container.displayName() + ".")
-                        .withStyle(ChatFormatting.GRAY), true);
+                        .withStyle(ChatFormatting.GRAY), false);
             } else {
                 chest = chests.put(key, player.getUUID(), roll(player, level, pos, container, key));
             }
@@ -145,17 +145,17 @@ public final class LabContainers {
             var operation = LaboratoryLoot.claimOperation(key, player.getUUID());
             // Already paid means a crash brought back an older copy of this chest: the currency in it is gone, not owed.
             if (store.hasOperation(operation)) {
-                player.displayClientMessage(Component.literal("This was already added to your wallet.").withStyle(ChatFormatting.GRAY), true);
+                player.displayClientMessage(Component.literal("This was already added to your wallet.").withStyle(ChatFormatting.GRAY), false);
             } else {
                 store.grant(operation, player.getUUID(), materials, "laboratory_" + container.id());
-                player.displayClientMessage(Component.literal("Wallet: " + describe(materials)).withStyle(ChatFormatting.AQUA), true);
+                player.displayClientMessage(Component.literal("Wallet: " + describe(materials)).withStyle(ChatFormatting.AQUA), false);
                 player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.5f, 1.2f);
             }
             LabChests.clearCurrency(chest);
             return true;
         } catch (RuntimeException failure) {
             LOG.error("Could not pay {} the currency of the {} at {}", player.getGameProfile().getName(), container.id(), key, failure);
-            player.displayClientMessage(Component.literal("Your wallet could not be reached. Try again in a moment.").withStyle(ChatFormatting.RED), true);
+            player.displayClientMessage(Component.literal("Your wallet could not be reached. Try again in a moment.").withStyle(ChatFormatting.RED), false);
             return false;
         }
     }
