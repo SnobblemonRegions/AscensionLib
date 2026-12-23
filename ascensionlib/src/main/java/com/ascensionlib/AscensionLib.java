@@ -65,6 +65,7 @@ public final class AscensionLib implements ModInitializer {
                 com.ascensionlib.compat.bond.FuserBond.forget(id);
             com.ascensionlib.scout.ScoutEncounters.disarmBattle(java.util.List.of(id));
         });
+        com.ascensionlib.season.LevelCaps.register();
         new AscendWiring().register();
         LOG.info("AscensionLib: shared progression store ready to open with the world.");
     }
