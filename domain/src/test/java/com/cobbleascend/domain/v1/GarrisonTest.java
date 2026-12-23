@@ -108,4 +108,21 @@ class GarrisonTest {
         assertEquals(5, Garrison.patrolTarget(2, 5));
         assertEquals(0, Garrison.patrolTarget(3, 5));
     }
+
+    @Test
+    void aFightIsFollowedByABreather() {
+        assertFalse(Garrison.breathing(null, 500));
+        assertTrue(Garrison.breathing(500L, 500));
+        assertTrue(Garrison.breathing(500L, 500 + Garrison.BREATHER_TICKS - 1));
+        assertFalse(Garrison.breathing(500L, 500 + Garrison.BREATHER_TICKS));
+        assertFalse(Garrison.breathing(500L, 20), "a clock that went back must not make a player untouchable");
+    }
+
+    @Test
+    void trainersInOnePlaceHaveDifferentNamesWhileTheyLast() {
+        var names = java.util.List.of("Osei", "Petrov", "Nakai");
+        var taken = new java.util.HashSet<String>();
+        for (int i = 0; i < 3; i++) assertTrue(taken.add(Garrison.unusedName(names, taken, 7 * i - 3)));
+        assertTrue(names.contains(Garrison.unusedName(names, taken, -9)));
+    }
 }

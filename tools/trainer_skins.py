@@ -1,0 +1,277 @@
+"""Draws the 64x64 skins the trainers of the Meridian Gate and the laboratories wear.
+
+    py -3 tools/trainer_skins.py [--sheet out.png]
+
+They go into the mod itself (assets are read on the server, see TrainerLooks.java), not into the resource pack.
+Eyes sit on row 4 of the face, columns 1-2 and 5-6, and the mouth on row 6: Cobblemon's person model puts its blinking lids and its mouth there.
+"""
+import sys, pathlib, zlib
+import numpy as np
+from PIL import Image
+
+OUT = pathlib.Path(__file__).resolve().parents[1] / "ascensionlib/src/main/resources/ascensionlib/trainer_skins"
+# part: (u, v, width, height, depth) of the base layer, then of the layer worn over it
+PARTS = {"head": ((0, 0, 8, 8, 8), (32, 0, 8, 8, 8)), "body": ((16, 16, 8, 12, 4), (16, 32, 8, 12, 4)),
+         "arm_r": ((40, 16, 4, 12, 4), (40, 32, 4, 12, 4)), "arm_l": ((32, 48, 4, 12, 4), (48, 48, 4, 12, 4)),
+         "leg_r": ((0, 16, 4, 12, 4), (0, 32, 4, 12, 4)), "leg_l": ((16, 48, 4, 12, 4), (0, 48, 4, 12, 4))}
+SIDES = ("right", "front", "left", "back")
+
+
+def rgb(c):
+    return np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], float) if isinstance(c, str) else np.array(c, float)
+
+
+class Skin:
+    def __init__(self, name):
+        self.name, self.px = name, np.zeros((64, 64, 4))
+        self.rng = np.random.default_rng(zlib.crc32(name.encode()))
+
+    def face(self, part, side, over=False):
+        """The pixels of one face, as a view that can be painted (row 0 at the top)."""
+        u, v, w, h, d = PARTS[part][over]
+        x, y, fw, fh = {"right": (u, v + d, d, h), "front": (u + d, v + d, w, h), "left": (u + d + w, v + d, d, h), "back": (u + 2 * d + w, v + d, w, h),
+                        "top": (u + d, v, w, d), "bottom": (u + d + w, v, w, d)}[side]
+        return self.px[y:y + fh, x:x + fw]
+
+    def fill(self, part, color, sides=SIDES + ("top", "bottom"), rows=slice(None), cols=slice(None), over=False, noise=5):
+        for side in sides:
+            cells = self.face(part, side, over)[rows, cols]
+            if not cells.size: continue
+            shade = {"right": 0.94, "left": 0.94, "back": 0.9, "bottom": 0.72, "top": 1.06}.get(side, 1.0)
+            grain = self.rng.integers(-noise, noise + 1, cells.shape[:2])[..., None] if noise else 0
+            cells[..., :3] = np.clip(rgb(color) * shade + grain, 0, 255)
+            cells[..., 3] = 255
+
+    def dot(self, part, side, x, y, color, over=False):
+        self.face(part, side, over)[y, x] = [*rgb(color), 255]
+
+    def fold(self, part, side, x, y0, y1, amount, over=False):
+        """A crease or a highlight: darkens (or lightens) a run of pixels already painted."""
+        cells = self.face(part, side, over)[y0:y1, x]
+        cells[..., :3] = np.clip(cells[..., :3] * amount, 0, 255)
+
+
+def person(name, skin, hair, eyes, long_hair=False, beard=None):
+    s = Skin(name)
+    s.fill("head", skin, noise=3)
+    dark = rgb(skin) * 0.82
+    s.fill("head", hair, ("top",), noise=8)
+    s.fill("head", hair, ("back",), slice(0, 8 if long_hair else 6), noise=8)
+    for side in ("right", "left"):
+        s.fill("head", hair, (side,), slice(0, 3), noise=8)
+        s.fill("head", hair, (side,), slice(3, 7 if long_hair else 5), slice(0, 4) if side == "right" else slice(4, 8), noise=8)
+    s.fill("head", hair, ("front",), slice(0, 2), noise=8)
+    for x in (0, 7): s.dot("head", "front", x, 2, rgb(hair) * 0.9)
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 3, rgb(hair) * 0.75)                       # brows
+    for x, c in ((1, "#f4f4f0"), (2, eyes), (5, eyes), (6, "#f4f4f0")): s.dot("head", "front", x, 4, c)
+    for x in (3, 4): s.dot("head", "front", x, 5, dark)
+    for x in (3, 4): s.dot("head", "front", x, 6, rgb(skin) * (0.62, 0.5, 0.5))
+    if beard:
+        s.fill("head", beard, ("front",), slice(7, 8), slice(1, 7))
+        for x in (1, 6): s.dot("head", "front", x, 6, beard)
+        for x in (2, 3, 4, 5): s.dot("head", "front", x, 5, rgb(beard) * 1.1) if x in (2, 5) else None
+    # the lids and the mouth of the model take their colour from this corner
+    s.px[0:4, 0:6] = [*(rgb(skin) * 0.9), 255]
+    s.px[4:6, 0:6] = [*(rgb(skin) * (0.6, 0.45, 0.45)), 255]
+    return s
+
+
+def clothes(s, top, legs, boots, gloves=None, sleeves=None, skin=None):
+    s.fill("body", top)
+    for x, side in ((1, "front"), (6, "front"), (2, "back"), (5, "back")): s.fold("body", side, x, 6, 11, 0.88)
+    s.fold("body", "front", 3, 1, 5, 1.08)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, sleeves or top)
+        for side in SIDES:
+            s.fold(arm, side, 1, 3, 6, 0.88)
+            s.fold(arm, side, 2, 5, 7, 1.08)
+        s.fill(arm, gloves or skin, rows=slice(9, 12), sides=SIDES)
+        s.fill(arm, gloves or skin, ("bottom",))
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, legs)
+        for side in SIDES: s.fold(leg, side, 1, 3, 7, 0.86)
+        s.fill(leg, boots, SIDES, slice(8, 12))
+        s.fill(leg, rgb(boots) * 1.25, SIDES, slice(8, 9), noise=2)
+        s.fill(leg, rgb(boots) * 0.6, SIDES + ("bottom",), slice(11, 12), noise=2)
+    for side in SIDES: s.fill("body", "#23201f", (side,), slice(10, 11), noise=2)               # belt
+    for x in (3, 4): s.dot("body", "front", x, 10, "#c9a24a")
+
+
+def ball_badge(s, x, y, over=False, side="front", part="body"):
+    for dx, dy, c in ((0, 0, "#d8332c"), (1, 0, "#b42822"), (0, 1, "#f2f2ee"), (1, 1, "#cfcfca")): s.dot(part, side, x + dx, y + dy, c, over)
+
+
+def cap(s, color, badge=True, peak=None):
+    s.fill("head", color, ("top",), over=True)
+    s.fill("head", color, SIDES, slice(0, 3), over=True)
+    s.fill("head", peak or rgb(color) * 0.6, SIDES, slice(2, 3), over=True, noise=2)
+    if badge: ball_badge(s, 3, 0, True, part="head")
+
+
+def gate_guard(n, skin, hair, eyes, **kw):
+    """The Gate's own people: soot-black gear with the ring's verdigris on it and rift-violet goggles."""
+    s = person(f"gate_guard_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#34323d", "#2a2933", "#1b1a20", gloves="#4b463f")
+    s.fill("body", "#4a5b57", ("front", "back"), slice(1, 8), slice(1, 7), True)                  # plate
+    s.fill("body", "#5fa58c", ("front", "back"), slice(1, 2), slice(1, 7), True, 3)
+    s.fill("body", "#3a4744", ("front", "back"), slice(7, 8), slice(1, 7), True, 3)
+    for y in range(3, 6): s.dot("body", "front", 5, y, "#b06cf0", True)
+    s.dot("body", "front", 5, 4, "#e3c4ff", True)
+    ball_badge(s, 2, 3, True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#4a5b57", SIDES + ("top",), slice(0, 3), over=True)
+        s.fill(arm, "#5fa58c", SIDES, slice(2, 3), over=True, noise=3)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#4a5b57", ("front",), slice(4, 7), slice(0, 4), True)
+    s.fill("head", "#3b4a47", ("top",), over=True)                                                # helmet
+    s.fill("head", "#4a5b57", SIDES, slice(0, 2), over=True)
+    s.fill("head", "#5fa58c", SIDES, slice(2, 3), over=True, noise=3)
+    s.fill("head", "#4a5b57", ("right", "left", "back"), slice(3, 6), over=True)
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 1, "#8f4fd6", True)                          # goggles pushed up
+    for x in (2, 6): s.dot("head", "front", x, 1, "#dcb8ff", True)
+    return s
+
+
+def gate_technician(n, skin, hair, eyes, **kw):
+    """Whoever keeps the generators running: copper-orange overalls, a tool belt, sleeves rolled up."""
+    s = person(f"gate_technician_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#3f4654", "#b5652f", "#2c2420", gloves="#5a4632")
+    for side in ("front", "back"):
+        s.fill("body", "#b5652f", (side,), slice(4, 12), slice(1, 7))                             # bib
+        for x in (1, 6): s.fill("body", "#9a5225", (side,), slice(0, 4), slice(x, x + 1), noise=3)
+        s.fill("body", "#e7c65a", (side,), slice(8, 9), noise=3)                                   # reflective band
+    for side in ("right", "left"): s.fill("body", "#b5652f", (side,), slice(6, 12))
+    for x in (2, 3, 4, 5): s.dot("body", "front", x, 6, "#8d4a20")
+    ball_badge(s, 2, 4)
+    s.fill("body", "#4d3522", SIDES, slice(10, 12), over=True, noise=4)                            # tool belt
+    for x, c in ((1, "#9aa3a8"), (5, "#5fa58c"), (6, "#c94b3a")): s.dot("body", "front", x, 11, c, True)
+    for x in (3, 4): s.dot("body", "front", x, 10, "#d4a94e", True)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#e7c65a", SIDES, slice(5, 6), noise=3)
+        s.fill(leg, "#8d4a20", ("front",), slice(2, 5), slice(1, 3), noise=3)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, skin, SIDES, slice(6, 9), noise=3)
+    s.fill("head", "#6b4a2b", SIDES, slice(1, 2), over=True, noise=3)                              # goggles on the forehead
+    for x, c in ((1, "#7fe0d0"), (2, "#c9fff4"), (5, "#7fe0d0"), (6, "#c9fff4")): s.dot("head", "front", x, 1, c, True)
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 2, "#b87333", True)
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 0, "#b87333", True)
+    return s
+
+
+def gate_director():
+    """Director Voss: a long black coat lined with the rift's violet, silver hair, and one eye that has looked into it."""
+    skin = "#c99b7d"
+    s = person("gate_director", skin, "#c9ccd6", "#4b3a6e", long_hair=True, beard="#a9adb9")
+    clothes(s, "#e6e2da", "#23222b", "#121116", gloves="#17161c", sleeves="#1c1b24")
+    s.fill("body", "#6b2fa8", ("front",), slice(0, 6), slice(3, 5), noise=4)                       # tie
+    s.fill("body", "#1c1b24", ("right", "left", "back", "bottom", "top"), over=True)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#1c1b24", ("front",), cols=cols, over=True)
+    for x in (2, 5):
+        s.fill("body", "#7a3cc0", ("front",), slice(1, 12), slice(x, x + 1), True, 5)              # lining turned out
+    for y in (3, 6, 9): s.dot("body", "front", 1, y, "#c9a24a", True); s.dot("body", "front", 6, y, "#c9a24a", True)
+    s.fill("body", "#2b2938", ("back",), slice(0, 1), over=True)
+    for y in range(2, 10): s.dot("body", "back", 3 + (y % 2), y, "#7a3cc0", True)                  # a tear, in thread
+    for leg in ("leg_r", "leg_l"):                                                                 # the coat's skirts
+        s.fill(leg, "#1c1b24", ("right", "left", "back"), slice(0, 9), over=True)
+        s.fill(leg, "#7a3cc0", ("right", "left", "back"), slice(8, 9), over=True, noise=4)
+    s.fill("leg_r", "#1c1b24", ("front",), slice(0, 9), slice(0, 2), True)
+    s.fill("leg_l", "#1c1b24", ("front",), slice(0, 9), slice(2, 4), True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#c9a24a", SIDES + ("top",), slice(0, 1), over=True, noise=5)
+        s.fill(arm, "#7a3cc0", SIDES, slice(8, 9), over=True, noise=4)
+    s.fill("head", "#1c1b24", ("right", "left", "back"), slice(6, 8), over=True)                   # high collar
+    for x in (0, 7): s.fill("head", "#1c1b24", ("front",), slice(7, 8), slice(x, x + 1), True)
+    s.dot("head", "front", 5, 4, "#d48bff"); s.dot("head", "front", 6, 4, "#f3dcff")               # the violet eye, and the scar through it
+    for y in (2, 3, 5): s.dot("head", "front", 6, y, "#8a5a4a")
+    return s
+
+
+def lab_guard(n, skin, hair, eyes, **kw):
+    """The Institute's security: navy uniform, cap with the ball on it, white belts."""
+    s = person(f"lab_guard_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#2f4468", "#26324a", "#1a1b20", skin=skin)
+    for y in range(0, 10):
+        for side in ("front", "back"): s.dot("body", side, min(7, y * 8 // 10), y, "#d9d9d2")       # shoulder belt
+    s.fill("body", "#d9d9d2", SIDES, slice(10, 11), noise=3)
+    ball_badge(s, 5, 2)
+    for x in (3, 4): s.dot("body", "front", x, 0, "#d9d9d2")
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#c23a32", SIDES, slice(2, 3), noise=3)
+        s.fill(arm, "#223352", SIDES, slice(8, 9), noise=3)
+    cap(s, "#2f4468", peak="#14161c")
+    return s
+
+
+def lab_lieutenant(n, skin, hair, eyes, **kw):
+    """One step up: grey combat vest over navy, a red beret."""
+    s = person(f"lab_lieutenant_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#2f4468", "#3a3d45", "#1a1b20", gloves="#22242a")
+    s.fill("body", "#565b66", ("front", "back", "right", "left"), slice(1, 9), over=True)
+    for x in (1, 3, 5): s.fill("body", "#454953", ("front",), slice(5, 8), slice(x, x + 2 if x == 5 else x + 1), True, 3)
+    ball_badge(s, 5, 2, True)
+    for y in (2, 3): s.dot("body", "front", 1, y, "#d8b04c", True); s.dot("body", "front", 2, y, "#d8b04c", True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#c23a32", SIDES, slice(2, 4), noise=3)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#565b66", ("front",), slice(4, 7), over=True)
+    s.fill("head", "#a92e29", ("top",), over=True)
+    s.fill("head", "#a92e29", SIDES, slice(0, 2), over=True)
+    s.fill("head", "#7d211d", ("left",), slice(2, 3), over=True)
+    ball_badge(s, 5, 0, True, part="head")
+    return s
+
+
+def lab_head():
+    """Head of Security Hale: the Institute's white coat over armour, a grey crop and glasses."""
+    s = person("lab_head", "#8a5a3e", "#4a4a50", "#2c2018", beard="#55555c")
+    clothes(s, "#2b3a59", "#2a2c33", "#15161a", gloves="#22242a", sleeves="#e4e6e6")
+    s.fill("body", "#c23a32", ("front",), slice(0, 6), slice(3, 5), noise=4)
+    s.fill("body", "#e4e6e6", ("right", "left", "back"), over=True)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#e4e6e6", ("front",), cols=cols, over=True)
+    for x in (2, 5): s.fill("body", "#c3c8ca", ("front",), slice(0, 7), slice(x, x + 1), True, 3)
+    ball_badge(s, 6, 2, True)
+    s.fold("body", "back", 3, 4, 12, 0.86, True)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#d9dcdc", ("right", "left", "back"), slice(0, 6), over=True)
+    s.fill("leg_r", "#d9dcdc", ("front",), slice(0, 6), slice(0, 2), True)
+    s.fill("leg_l", "#d9dcdc", ("front",), slice(0, 6), slice(2, 4), True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#d8b04c", SIDES + ("top",), slice(0, 1), over=True)
+        s.fill(arm, "#c23a32", SIDES, slice(3, 4), over=True, noise=3)
+    for x in (0, 3, 4, 7): s.dot("head", "front", x, 4, "#20242c", True)
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 3, "#20242c", True)
+    return s
+
+
+def everyone():
+    tones = [("#e0ac86", "#5a3a22", "#4a6b8a"), ("#8d5a3b", "#1f1814", "#2e2018"), ("#c68e63", "#2a1d17", "#3d5a34"), ("#f0c8a8", "#b0562c", "#3f6f5a")]
+    for n, t in enumerate(tones, 1): yield gate_guard(n, *t, long_hair=n in (2, 4))
+    for n, t in enumerate((tones[2], tones[3], tones[1]), 1): yield gate_technician(n, *t, long_hair=n == 2, beard="#2a1d17" if n == 1 else None)
+    yield gate_director()
+    for n, t in enumerate(tones, 1): yield lab_guard(n, *t, long_hair=n in (1, 3))
+    for n, t in enumerate((tones[1], tones[3], tones[2]), 1): yield lab_lieutenant(n, *t, long_hair=n == 2)
+    yield lab_head()
+
+
+def figure(px, back=False):
+    """A flat picture of the figure from the front (or the back), both layers."""
+    s = Skin("x"); s.px = px
+    out = np.zeros((32, 16, 4))
+    def put(part, x, y):
+        for over in (False, True):
+            f = s.face(part, "back" if back else "front", over); m = f[..., 3] > 0
+            out[y:y + f.shape[0], x:x + f.shape[1]][m] = f[m]
+    r, l = (12, 0) if back else (0, 12)
+    put("head", 4, 0); put("body", 4, 8); put("arm_r", r, 8); put("arm_l", l, 8); put("leg_r", 8 if back else 4, 20); put("leg_l", 4 if back else 8, 20)
+    return out
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    made = list(everyone())
+    for old in OUT.glob("*.png"): old.unlink()
+    for s in made: Image.fromarray(s.px.round().astype(np.uint8), "RGBA").save(OUT / f"{s.name}.png", optimize=True)
+    print(len(made), "skins,", sum(p.stat().st_size for p in OUT.glob("*.png")), "bytes")
+    if "--sheet" in sys.argv:
+        half = (len(made) + 1) // 2
+        sheet = np.zeros((2 * 2 * 34, half * 18, 4)); sheet[...] = [58, 62, 72, 255]
+        for i, s in enumerate(made):
+            for b in (0, 1):
+                f, y, x = figure(s.px, b), (i // half) * 68 + b * 34 + 1, (i % half) * 18 + 1
+                m = f[..., 3] > 0; sheet[y:y + 32, x:x + 16][m] = f[m]
+        Image.fromarray(sheet.astype(np.uint8), "RGBA").resize((sheet.shape[1] * 9, sheet.shape[0] * 9), 0).save(sys.argv[sys.argv.index("--sheet") + 1])

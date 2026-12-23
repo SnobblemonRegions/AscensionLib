@@ -71,6 +71,7 @@ public final class GarrisonRuntime {
 
     private static final Map<UUID, Trainer> TRAINERS = new HashMap<>();
     private static final ArrayDeque<Pending> PENDING = new ArrayDeque<>();
+    private static final Map<UUID, Long> BATTLE_ENDED = new HashMap<>();      // game time each player's last trainer battle ended
     private static boolean missingClassLogged;
 
     private GarrisonRuntime() {}
@@ -147,6 +148,7 @@ public final class GarrisonRuntime {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             TRAINERS.clear();
             PENDING.clear();
+            BATTLE_ENDED.clear();
         });
         CobblemonEvents.BATTLE_VICTORY.subscribe((Consumer<BattleVictoryEvent>) GarrisonRuntime::onVictory);
     }
@@ -212,9 +214,16 @@ public final class GarrisonRuntime {
         var npc = new NPCEntity(level);
         npc.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0.0f);
         npc.setNpc(npcClass);
+        var names = npcClass.getNames().stream().map(Component::getString).toList();
+        if (!names.isEmpty()) {
+            var taken = new java.util.HashSet<String>();
+            for (var other : TRAINERS.values()) if (other.lab.equals(lab.get())) taken.add(other.npc.getName().getString());
+            npc.setCustomName(Component.literal(Garrison.unusedName(names, taken, level.getRandom().nextInt(1 << 16))));
+        }
         // Cobblemon adds an entry's levelVariation to this level, and only where the entry names no level of its own.
         npc.initialize(marker.rank().level());
         npc.setYHeadRot(yaw);
+        TrainerLooks.dress(npc, gate, marker.rank());
         npc.addTag(TAG);
         npc.addTag(RANK_PREFIX + marker.rank().id());
         npc.addTag(HOME_PREFIX + (pos.getX() + 0.5) + "," + pos.getY() + "," + (pos.getZ() + 0.5) + "," + yaw);
@@ -303,7 +312,9 @@ public final class GarrisonRuntime {
             }
         }
         if (rank == null || home == null) return;
-        TRAINERS.put(npc.getUUID(), new Trainer(npc, rank, home, patrol, lab, post));
+        var trainer = new Trainer(npc, rank, home, patrol, lab, post);
+        TRAINERS.put(npc.getUUID(), trainer);
+        TrainerLooks.dress(npc, trainer.atGate(), rank);         // every time, so trainers from before the skins get theirs too
     }
 
     /** The tier a laboratory trainer is rated at in battle, or 0 for any other entity. */
@@ -369,6 +380,7 @@ public final class GarrisonRuntime {
                 continue;
             }
             boolean beatHead = !t.atGate() && !t.lab.isEmpty() && records.hasBeaten(t.lab, player.getUUID());
+            if (Garrison.breathing(BATTLE_ENDED.get(player.getUUID()), now)) continue;
             if (!Garrison.mayChallenge(t.rank, beatHead, last == null ? 0 : now - last, last != null)) continue;
             if (BattleRegistry.getBattleByParticipatingPlayer(player) != null || !hasFightingPokemon(player)) continue;
             if (!npc.hasLineOfSight(player)) continue;
@@ -536,6 +548,7 @@ public final class GarrisonRuntime {
     // ------------------------------------------------------------------ after a battle
     private static void onVictory(BattleVictoryEvent event) {
         try {
+            startBreather(event);
             for (var loser : event.getLosers()) {
                 if (!(loser instanceof NPCBattleActor npcActor)) continue;
                 var trainer = TRAINERS.get(npcActor.getNpc().getUUID());
@@ -548,6 +561,17 @@ public final class GarrisonRuntime {
         } catch (RuntimeException failure) {
             LOG.error("Could not record a laboratory trainer's defeat", failure);
         }
+    }
+
+    /** Won or lost: whoever just fought one of ours is left alone for a moment. */
+    private static void startBreather(BattleVictoryEvent event) {
+        boolean ours = false;
+        var players = new java.util.ArrayList<ServerPlayer>();
+        for (var actor : event.getBattle().getActors()) {
+            if (actor instanceof NPCBattleActor npc) ours |= TRAINERS.containsKey(npc.getNpc().getUUID());
+            else if (actor instanceof com.cobblemon.mod.common.api.battles.model.actor.EntityBackedBattleActor<?> backed && backed.getEntity() instanceof ServerPlayer player) players.add(player);
+        }
+        if (ours) for (var player : players) BATTLE_ENDED.put(player.getUUID(), player.level().getGameTime());
     }
 
     private static void trainerBeaten(Trainer trainer, ServerPlayer player) {

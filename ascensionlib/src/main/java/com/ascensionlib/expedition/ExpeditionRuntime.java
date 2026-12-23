@@ -38,6 +38,7 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -83,10 +84,12 @@ public final class ExpeditionRuntime {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> GUESTS.clear());
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (!(player instanceof ServerPlayer user) || !(world instanceof ServerLevel level)) return InteractionResult.PASS;
-            var thing = Expeditions.thingOf(level.getBlockEntity(hit.getBlockPos()));
+            // the sign on top of a post says "Right-click", so a click on the sign has to count as well
+            var at = level.getBlockEntity(hit.getBlockPos()) instanceof SignBlockEntity ? hit.getBlockPos().below() : hit.getBlockPos().immutable();
+            var thing = Expeditions.thingOf(level.getBlockEntity(at));
             if (thing.isEmpty() || thing.get().chest().isPresent()) return InteractionResult.PASS;     // its chests answer in LabContainers
             if (player.isSpectator()) return InteractionResult.FAIL;
-            if (hand == InteractionHand.MAIN_HAND && RateLimit.allow(user.getUUID(), "expedition.use", 6, 4)) use(user, level, hit.getBlockPos().immutable(), thing.get());
+            if (hand == InteractionHand.MAIN_HAND && RateLimit.allow(user.getUUID(), "expedition.use", 6, 4)) use(user, level, at, thing.get());
             return InteractionResult.SUCCESS;
         });
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, block) -> {

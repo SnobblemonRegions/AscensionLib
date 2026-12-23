@@ -123,6 +123,7 @@ def build():
         v.paint(m, DS, 5, 0.45, 3 + i)
         v.paint(v.top(m), ["polished_deepslate", "deepslate_tiles", "polished_tuff"], 4, 0.5, 8)
         v.paint(v.top(m) & ((abs(v.X - CX) > hw - 1) | (v.Z == z0)), CU, 4, 0.5, 9)
+        v.put(v.top(m) & (abs(v.X - CX) == hw) & ((v.Z - z0) % 5 == 2), BULB)                    # its edges are lit, or it is a black slab at night
     v.put(v.box(CX - 18, 20, 40, CX + 18, 28, CZ + 8), "air")
     # ---- the pier, with a Poke Ball in its floor
     pier = v.box(CX - 8, 0, 2, CX + 8, 9, 27)
@@ -218,6 +219,8 @@ def ways(v):
         for x in (CX - 8, CX + 8):
             if not 30 <= z <= 33:
                 v.paint(v.box(x, 0, z, x, h + 1, z), CU, 4, 0.5, 11)
+                if z in (26, 28, 35, 37, 39):
+                    v.one(x, h + 1, z, BULB)                                  # lights up both rails, leading the eye to the console
             else:
                 v.put(v.box(x, 14, z, x, 18, z), "air")
     west = ramp([(CX - 9, 13), (36, 13), (34, 15), (29, 15)])           # the terrace, up to the bunker's door
@@ -269,6 +272,9 @@ def things(v):
         v.put(v.box(x, 16, 30, x, 17, 30), "bookshelf" if x != 15 else "chiseled_copper")
     v.one(18, 16, 30, "lectern[facing=south,has_book=false,powered=false]")
     v.one(20, 16, 30, "cauldron")
+    for z in (41, 44):                                                   # and lights in the floor on the way to it
+        for x in (CX - 5, CX + 5):
+            v.one(x, 19, z, BULB)
     # the gate console between two pylons
     for x in (CX - 2, CX + 2):
         v.paint(v.box(x, 20, CZ - 4, x, 21, CZ - 4), CU, 3, 0.5, 47)
@@ -357,7 +363,7 @@ def data():
     write_json(RES / "worldgen/structure_set/nether_expeditions.json", {"structures": [{"structure": f"ascensionlib:{NAME}", "weight": 1}],
                "placement": {"type": "minecraft:random_spread", "spacing": 40, "separation": 16, "salt": 1207715}})
     write_json(RES / f"tags/worldgen/biome/has_structure/{NAME}.json", {"values": ["minecraft:nether_wastes", "minecraft:crimson_forest", "minecraft:warped_forest"]})
-    npc = lambda names, skill, party: {"hitbox": "player", "presets": [], "canDespawn": False, "invulnerable": True, "movable": True, "ai": [],
+    npc = lambda names, skill, party: {"resourceIdentifier": "cobblemon:standard", "hitbox": "player", "presets": [], "canDespawn": False, "invulnerable": True, "movable": True, "ai": [],
                                        "battleConfiguration": {"canChallenge": True, "simultaneousBattles": False, "healAfterwards": True}, "names": names, "skill": skill, "party": party}
     pool = lambda lo, hi, mons: {"type": "pool", "minPokemon": lo, "maxPokemon": hi, "isStatic": True,
                                  "pool": [{"pokemon": m, "weight": w, "selectableTimes": 1, "npcLevels": "1-100", "levelVariation": "8"} for m, w in mons]}
