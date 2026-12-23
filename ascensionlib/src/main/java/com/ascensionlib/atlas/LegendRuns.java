@@ -19,12 +19,20 @@ import com.cobblemon.mod.common.api.events.battles.BattleFaintedEvent;
 import com.cobblemon.mod.common.api.events.battles.BattleStartedEvent;
 import com.cobblemon.mod.common.api.events.pokeball.PokeBallCaptureCalculatedEvent;
 import com.cobblemon.mod.common.api.events.pokemon.PokemonCapturedEvent;
+import com.cobblemon.mod.common.api.item.HealingSource;
+import com.cobblemon.mod.common.api.item.PokemonAndMoveSelectingItem;
+import com.cobblemon.mod.common.api.item.PokemonSelectingItem;
 import com.cobblemon.mod.common.api.moves.Moves;
 import com.cobblemon.mod.common.api.pokeball.catching.CaptureContext;
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
 import com.cobblemon.mod.common.battles.BattleRegistry;
 import com.cobblemon.mod.common.entity.pokeball.EmptyPokeBallEntity;
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
+import com.cobblemon.mod.common.item.RevivalHerbItem;
+import com.cobblemon.mod.common.item.battle.BagItemLike;
+import com.cobblemon.mod.common.item.battle.DireHitItem;
+import com.cobblemon.mod.common.item.battle.GuardSpecItem;
+import com.cobblemon.mod.common.item.battle.XStatItem;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -37,6 +45,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -51,6 +61,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,6 +78,7 @@ import org.slf4j.LoggerFactory;
  * <li>Leaving a fight that goes badly: the try is used in the store as the battle starts, so running, logging out and walking off all lose it. Only the
  * server stopping gives it back.</li>
  * <li>A win paid twice: the knockout ends one store battle, once.</li>
+ * <li>Healing out of the bag: refused before Cobblemon takes the item, so a fight is won by the team and not by five Full Restores.</li>
  * <li>Someone else in the fight: any other player in the battle has it refused, and only the owner's ball can catch.</li>
  * <li>A second one from a Calling: the Pokemon's id comes from the battle, the star is spent in the same change that records it, and it is handed over
  * by that id. It counts as handed over only after Cobblemon has saved it, so a crash gives it again rather than losing it, and until then nothing but a
@@ -95,7 +110,7 @@ public final class LegendRuns {
         final String leftWorld;
         final List<BlockPos> gates = new ArrayList<>();
         Stage stage = Stage.FORMING;
-        int ticks, startedAt, homeAt, missing;
+        int ticks, startedAt, homeAt, missing, toldAt = -100;
         /** The store's battle under way, and Cobblemon's. */
         UUID trying;
         PokemonBattle fight;
@@ -148,6 +163,12 @@ public final class LegendRuns {
         CobblemonEvents.POKEMON_CAPTURED.subscribe((Consumer<PokemonCapturedEvent>) event -> {
             var run = RUNS.get(event.getPlayer().getUUID());
             if (run != null && run.stage == Stage.CAUGHT) event.getPlayer().getServer().execute(() -> yours(run));
+        });
+        // a click on a Pokemon that is out asks the first, and may be sent again as the second
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> barred(player, player.getItemInHand(hand)) ? InteractionResult.FAIL : InteractionResult.PASS);
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            var stack = player.getItemInHand(hand);
+            return barred(player, stack) ? InteractionResultHolder.fail(stack) : InteractionResultHolder.pass(stack);
         });
         BossFights.onYield(battle -> { var run = facing(battle); if (run != null) run.worn = true; });
         // a body left by a crash, or saved with its chunk, belongs to no trip
@@ -238,6 +259,7 @@ public final class LegendRuns {
         player.teleportTo(level, run.safe.x, run.safe.y, run.safe.z, Set.of(), 180f, 0f);
         player.fallDistance = 0;
         title(player, plan.name(), run.kind == Kind.SUPER ? name(run.legend) + " waits at the far end" : name(run.legend) + " hears your call", 70);
+        say(player, "Healing items do not work in this fight. Held items and healing moves do.", ChatFormatting.GRAY);
         sound(player, SoundEvents.PORTAL_TRAVEL, 1.6f, 0.25f);
         LOG.info("{} set out to {} ({}) on {}", player.getGameProfile().getName(), run.legend.id(), run.kind, run.copy.id());
     }
@@ -437,6 +459,26 @@ public final class LegendRuns {
         if (refusal == null) return;
         event.setReason(Component.literal(refusal).withStyle(ChatFormatting.RED));
         event.cancel();
+    }
+
+    /** Whether an item gives a Pokemon back what the fight took: health, status, PP or its feet. The X items only sharpen it, and are welcome. */
+    static boolean restores(Class<?> item) {
+        if (DireHitItem.class.isAssignableFrom(item) || GuardSpecItem.class.isAssignableFrom(item) || XStatItem.class.isAssignableFrom(item)) return false;
+        for (var kind : List.of(HealingSource.class, PokemonSelectingItem.class, PokemonAndMoveSelectingItem.class, BagItemLike.class, RevivalHerbItem.class))
+            if (kind.isAssignableFrom(item)) return true;
+        return false;
+    }
+
+    /** No healing out of the bag in a legendary's fight. It is answered before Cobblemon looks at the item, so nothing is used up and the turn is still theirs. */
+    private static boolean barred(Player user, ItemStack stack) {
+        if (RUNS.isEmpty() || !(user instanceof ServerPlayer player) || !restores(stack.getItem().getClass())) return false;
+        var battle = BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player);
+        var run = battle == null ? null : facing(battle);
+        if (run == null) return false;
+        player.containerMenu.sendAllDataToRemote();
+        if (run.ticks - run.toldAt >= 10 || run.toldAt > run.ticks) say(player, "Healing items do not work in this fight. Yours was not used.", ChatFormatting.RED);
+        run.toldAt = run.ticks;
+        return true;
     }
 
     private static void won(Run run) {
