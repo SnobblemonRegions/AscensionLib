@@ -72,7 +72,7 @@ public final class BossMind {
             try {
                 return clever.choose(active, battle, side, moveset, forceSwitch);
             } catch (RuntimeException failure) {
-                LOG.debug("The trainer AI could not choose for a boss; the wild one does", failure);
+                LOG.warn("The trainer AI could not choose for a boss; the wild one does", failure);
                 return wild.choose(active, battle, side, moveset, forceSwitch);
             }
         }

@@ -9,7 +9,7 @@ How a player earns one of the six legendaries. Numbers: `LegendRules`. Records: 
 | Make a Calling Star | 12 fragments. 24 make a golden one, for a shiny | 2% of ordinary Callings are shiny |
 | Call it | Wear it down (no last stand, it cannot be knocked out), then throw any ball | Certain catch, level 70, legendary, never tradeable. A lost Calling costs nothing |
 
-A free tier III Charter waits every 3 days, up to 2 at once, bound to its owner. It starts with the first celestial boss beaten.
+A free Charter, of the tier its owner needs next, waits every 3 days, up to 2 at once, bound to its owner. It starts with the first celestial boss beaten.
 
 ## What keeps it honest
 
@@ -22,7 +22,9 @@ A free tier III Charter waits every 3 days, up to 2 at once, bound to its owner.
 
 `gradle build` runs the record tests; `validation/showdown/boss_fights_test.js` plays the fights and a Calling. By hand: `/ascendtestlegend <player> <light|track|mark|win|star|golden|go|call|callgolden|free|near|fight|state> [legend]` (needs `-Dascensionlib.testResearch=true`).
 
-Played in game: Orrowl from the page to the catch (level lowered by hand), three losses, a restart in mid-fight, arriving on all six islands, stopping the server in a battle.
-Not played: a full-strength win, a golden star, a lucky star, a crash between the catch and the save, several players at once, frame rate.
+Played in game: full-strength fights with all six (a trained level 100 team without held items won 6 of 13), an ordinary and a golden Calling fought at full strength and caught with one Poké Ball, a lucky star, three losses, a restart in mid-fight, a server killed between the catch and the save (the Pokémon came back once), two players on the same island at once, stopping the server in a battle. 359 to 566 frames a second beside the bosses at 1280x720 on an RTX 4070 Ti.
+Not played: more than two players at once, a weaker computer.
+
+`validation/showdown/boss_balance.js` measures how hard each boss is: it plays whole fights with several teams. It leaves ascension affixes out, so its win rates run slightly low.
 
 Needs Snobblemon Client 2.28 or newer for the page.

@@ -101,6 +101,7 @@ const PLAYED = [['Gholdengo', 'goodasgold', SPEC, 'shadowball,makeitrain,recover
   ['Volcarona', 'flamebody', SPEC, 'fierydance,bugbuzz,gigadrain,quiverdance'], ['Rotom', 'levitate', SPEC, 'thunderbolt,hydropump,willowisp,voltswitch']];
 const TEAMS = {
   'played-bare': () => PLAYED.map(([who, ability, , moves]) => [who, ability, 'none', 'Hardy', '0,0,0,0,0,0', moves]),
+  'played-itemless': () => PLAYED.map(([who, ability, evs, moves]) => [who, ability, 'none', 'Hardy', evs, moves]),
   'played-trained': () => PLAYED.map(([who, ability, evs, moves]) => [who, ability, 'leftovers', 'Hardy', evs, moves]),
   casual: () => CASUAL, underlevelled: () => CASUAL,
   good: () => [

@@ -334,6 +334,7 @@ public final class ExpeditionTestCommand {
         if (actor == null || actor.getRequest() == null) return say(source, "No move to make");
         if (!actor.getMustChoose()) return say(source, "Not asked yet");
         boolean forced = actor.getRequest().getForceSwitch().contains(true);
+        battle.saveBattleLog();                                                                // battle_logs/, as far as it has got
         var mine = actor.getActivePokemon().get(0);
         var set = actor.getRequest().getActive() == null ? null : actor.getRequest().getActive().get(0);
         var chosen = PLAYERS.computeIfAbsent(battle.getBattleId(), id -> new com.cobblemon.mod.common.battles.ai.StrongBattleAI(5)).choose(mine, battle, actor.getSide(), set, forced);
