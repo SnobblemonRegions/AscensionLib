@@ -58,6 +58,14 @@ public final class AscensionBattles {
         return out;
     }
 
+    /** Stars another mod lent a wild Pokemon for one battle: the ids it left on the Pokemon, one When and one Then star for a whole rule. */
+    static List<BattleFx.Effect> lentStars(net.minecraft.nbt.CompoundTag data) {
+        var out = new ArrayList<BattleFx.Effect>();
+        for (var id : data.getList("ascensionlib_lent_stars", net.minecraft.nbt.Tag.TAG_STRING))
+            out.add(new BattleFx.Effect(com.cobbleascend.domain.v1.StarRules.BATTLE_PREFIX + id.getAsString(), 1, null));
+        return out;
+    }
+
     /** The rules a Charter's boss or a constellation boss fights by, first in its list so the module's limit never cuts them. */
     private static Map<String, List<BattleFx.Effect>> withBosses(com.cobblemon.mod.common.api.battles.model.PokemonBattle battle, Map<String, List<BattleFx.Effect>> plan) {
         var out = plan;
@@ -66,6 +74,7 @@ public final class AscensionBattles {
             for (var member : actor.getPokemonList()) {
                 var crown = BossCrown.of(member.getOriginalPokemon());
                 var rules = crown == null ? BossFights.effects(member.getOriginalPokemon()) : crown.effects();
+                if (rules.isEmpty()) rules = lentStars(member.getOriginalPokemon().getPersistentData());
                 if (rules.isEmpty()) continue;
                 if (out == plan) out = new HashMap<>(plan);
                 var effects = new ArrayList<>(rules);
