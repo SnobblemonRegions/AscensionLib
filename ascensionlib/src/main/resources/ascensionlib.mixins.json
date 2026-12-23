@@ -8,7 +8,8 @@
     "ProjectFusionBondMixin",
     "ProjectFusionRefundMixin",
     "ProjectFusionCollectMixin",
-    "TrainerBattleShelterMixin"
+    "TrainerBattleShelterMixin",
+    "CobblemonHabitatMixin"
   ],
   "injectors": {
     "defaultRequire": 1

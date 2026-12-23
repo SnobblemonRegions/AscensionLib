@@ -1,7 +1,6 @@
 package com.ascensionlib.expedition;
 
 import com.cobbleascend.domain.v1.Expedition.Progress;
-import com.cobbleascend.domain.v1.MeridianGate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -25,12 +24,16 @@ import net.minecraft.world.level.saveddata.SavedData;
 public final class ExpeditionRecords extends SavedData {
     static final String NAME = "ascensionlib_expeditions";
 
-    /** One player at one site. {@code beaten}: the trainers they have beaten there, by post. {@code dials}: how they left the gate console. */
+    /**
+     * One player at one site. {@code beaten}: the trainers they have beaten there, by post. {@code dials}: how they left the puzzle, by name; a venue reads
+     * a missing or unknown one as its first. {@code notes}: whatever else a venue has to remember, such as a wish that was heard.
+     */
     static final class Visit {
         Progress progress = Progress.NONE;
         final Set<String> beaten = new HashSet<>();
         final Set<Long> opened = new HashSet<>();        // the chests already filled for them, by place: an emptied one stays empty
-        List<MeridianGate.Symbol> dials = new ArrayList<>(java.util.Collections.nCopies(MeridianGate.DIALS, MeridianGate.Symbol.POKE));
+        List<String> dials = new ArrayList<>();
+        final Set<String> notes = new HashSet<>();
         boolean welcomed;
     }
 
@@ -87,7 +90,8 @@ public final class ExpeditionRecords extends SavedData {
                 entry.put("secrets", strings(visit.progress.secrets()));
                 entry.put("beaten", strings(visit.beaten));
                 entry.putLongArray("opened", visit.opened.stream().toList());
-                entry.put("dials", strings(visit.dials.stream().map(Enum::name).toList()));
+                entry.put("dials", strings(visit.dials));
+                entry.put("notes", strings(visit.notes));
                 players.add(entry);
             });
             site.put("players", players);
@@ -126,12 +130,8 @@ public final class ExpeditionRecords extends SavedData {
                 visit.progress = new Progress(marks, new HashSet<>(strings(entry, "secrets")));
                 visit.beaten.addAll(strings(entry, "beaten"));
                 for (long chest : entry.getLongArray("opened")) visit.opened.add(chest);
-                try {
-                    var dials = strings(entry, "dials").stream().map(MeridianGate.Symbol::valueOf).toList();
-                    if (dials.size() == MeridianGate.DIALS) visit.dials = new ArrayList<>(dials);
-                } catch (IllegalArgumentException unknown) {
-                    // the dials go back to their first symbols
-                }
+                visit.dials = new ArrayList<>(strings(entry, "dials"));
+                visit.notes.addAll(strings(entry, "notes"));
             }
             var homes = site.getCompound("posts");
             for (var post : homes.getAllKeys()) records.posts.computeIfAbsent(key, k -> new HashMap<>()).put(post, BlockPos.of(homes.getLong(post)));

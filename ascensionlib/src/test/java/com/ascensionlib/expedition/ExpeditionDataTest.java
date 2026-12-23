@@ -2,7 +2,8 @@ package com.ascensionlib.expedition;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.cobbleascend.domain.v1.Garrison;
+import com.cobbleascend.domain.v1.Expedition;
+import com.cobbleascend.domain.v1.HollowMoon;
 import com.cobbleascend.domain.v1.MeridianGate;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -20,18 +21,22 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
-/** The Meridian Gate as it ships (tools/expeditions/meridian_gate.py writes it): everything a player needs to finish it is in the templates, once. */
+/** The expeditions as they ship (tools/expeditions/<name>.py writes them): everything a player needs to finish one is in its templates. */
 class ExpeditionDataTest {
-    private static final String GATE = "meridian_gate";
+    /** Its tiles along x and z, the set it generates in, and the blocks that share a mark because any of them can finish the step. */
+    private record Built(int tilesX, int tilesZ, String set, Set<String> shared) {}
+
+    private static final Map<String, Built> BUILT = Map.of("meridian_gate", new Built(7, 6, "nether_expeditions", Set.of()),
+            "hollow_moon", new Built(7, 7, "end_expeditions", Set.of("light_rose", "light_mint", "light_gold", "light_sky")));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
-        assertNotNull(stream, "Missing " + path + "; run tools/expeditions/meridian_gate.py");
+        assertNotNull(stream, "Missing " + path + "; run its script in tools/expeditions");
         return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
     }
 
-    private CompoundTag tile(int x, int z) {
-        try (var stream = getClass().getResourceAsStream("/data/ascensionlib/structure/" + GATE + "/t" + x + "_" + z + ".nbt")) {
+    private CompoundTag tile(String name, int x, int z) {
+        try (var stream = getClass().getResourceAsStream("/data/ascensionlib/structure/" + name + "/t" + x + "_" + z + ".nbt")) {
             assertNotNull(stream, "Missing tile " + x + "," + z);
             return NbtIo.readCompressed(stream, NbtAccounter.unlimitedHeap());
         } catch (java.io.IOException failure) {
@@ -39,11 +44,11 @@ class ExpeditionDataTest {
         }
     }
 
-    /** The markers in all 42 tiles, and how many of each trainer marker. */
-    private void read(Map<String, Integer> markers, Map<Integer, Integer> trainers, Set<String> joints) {
-        for (int x = 0; x < 7; x++) {
-            for (int z = 0; z < 6; z++) {
-                var tile = tile(x, z);
+    /** The markers in all its tiles, and how many of each person's marker. */
+    private void read(String name, Map<String, Integer> markers, Map<Integer, Integer> trainers, Set<String> joints) {
+        for (int x = 0; x < BUILT.get(name).tilesX(); x++) {
+            for (int z = 0; z < BUILT.get(name).tilesZ(); z++) {
+                var tile = tile(name, x, z);
                 var palette = tile.getList("palette", Tag.TAG_COMPOUND);
                 for (Tag raw : tile.getList("blocks", Tag.TAG_COMPOUND)) {
                     var block = (CompoundTag) raw;
@@ -59,52 +64,94 @@ class ExpeditionDataTest {
 
     @Test
     void everythingTheStepsAskForStandsInTheTemplates() {
-        var markers = new HashMap<String, Integer>();
-        var trainers = new HashMap<Integer, Integer>();
-        read(markers, trainers, new HashSet<>());
-        var done = new HashSet<String>();
-        var secrets = new HashSet<String>();
-        for (var entry : markers.entrySet()) {
-            var id = ResourceLocation.parse(entry.getKey());
-            var thing = Expeditions.thing(id);
-            assertTrue(thing.isPresent(), "nothing answers to " + id);
-            assertEquals(0, json("loot_table/" + id.getPath() + ".json").getAsJsonArray("pools").size(), "a marker must stay empty, so unpacking one yields nothing");
-            thing.get().secret().ifPresent(secrets::add);
-            thing.get().mark().ifPresent(mark -> {
-                assertTrue(MeridianGate.EXPEDITION.step(mark[0]).marks().contains(mark[1]), id.toString());
-                assertEquals(1, entry.getValue(), id + " must stand there once");
-                done.add(mark[0] + "/" + mark[1]);
-            });
+        assertEquals(BUILT.keySet(), new HashSet<>(Expeditions.all().stream().map(Expedition::id).toList()));
+        for (var expedition : Expeditions.all()) {
+            var markers = new HashMap<String, Integer>();
+            var people = new HashMap<Integer, Integer>();
+            read(expedition.id(), markers, people, new HashSet<>());
+            var venue = Expeditions.venue(expedition);
+            var done = new HashSet<String>();
+            var secrets = new HashSet<String>();
+            for (var entry : markers.entrySet()) {
+                var id = ResourceLocation.parse(entry.getKey());
+                var thing = Expeditions.thing(id);
+                assertTrue(thing.isPresent(), "nothing answers to " + id);
+                assertSame(expedition, thing.get().expedition());
+                assertEquals(0, json("loot_table/" + id.getPath() + ".json").getAsJsonArray("pools").size(), "a marker must stay empty, so unpacking one yields nothing");
+                thing.get().secret().ifPresent(secrets::add);
+                thing.get().mark().ifPresent(mark -> {
+                    assertTrue(expedition.step(mark[0]).marks().contains(mark[1]), id.toString());
+                    assertEquals(1, entry.getValue(), id + " must stand there once");
+                    assertTrue(done.add(mark[0] + "/" + mark[1]) || BUILT.get(expedition.id()).shared().contains(thing.get().id()), id + " gives what another block gives");
+                });
+            }
+            done.add(Expedition.LEAD + "/" + Expedition.DONE);              // a battle, below
+            for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
+            assertEquals(expedition.secrets(), secrets);
+            for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
+            for (int level : people.keySet()) assertTrue(venue.person(level).isPresent(), "nobody for marker " + level);
         }
-        done.add(MeridianGate.LEAD + "/" + MeridianGate.DONE);          // a battle, below
-        for (var step : MeridianGate.EXPEDITION.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
-        assertEquals(MeridianGate.EXPEDITION.secrets(), secrets);
-        for (int level : List.of(2, 3, 4)) assertEquals(1, trainers.get(level), "each named trainer stands there once: " + MeridianGate.postFor(level));
-        for (int level : trainers.keySet()) assertTrue(Garrison.markerFor(level).isPresent());
     }
 
     @Test
     void theTilesHangTogether() {
-        var joints = new HashSet<String>();
-        read(new HashMap<>(), new HashMap<>(), joints);
-        assertEquals(41, joints.size(), "every tile but the first is reached from another");
-        for (var pool : joints) json("worldgen/template_pool/" + ResourceLocation.parse(pool).getPath() + ".json");
-        var structure = json("worldgen/structure/" + GATE + ".json");
-        assertEquals("ascensionlib:" + GATE + "/t3_3", structure.get("start_pool").getAsString());
-        assertEquals("top_layer_modification", structure.get("step").getAsString());
-        assertEquals("ignore_waterlogging", structure.get("liquid_settings").getAsString());
-        assertEquals("ascensionlib:" + GATE, json("worldgen/structure_set/nether_expeditions.json").getAsJsonArray("structures").get(0).getAsJsonObject().get("structure").getAsString());
-        assertTrue(json("tags/worldgen/biome/has_structure/" + GATE + ".json").getAsJsonArray("values").size() > 0);
+        for (var entry : BUILT.entrySet()) {
+            var name = entry.getKey();
+            var joints = new HashSet<String>();
+            read(name, new HashMap<>(), new HashMap<>(), joints);
+            assertEquals(entry.getValue().tilesX() * entry.getValue().tilesZ() - 1, joints.size(), "every tile but the first is reached from another");
+            for (var pool : joints) json("worldgen/template_pool/" + ResourceLocation.parse(pool).getPath() + ".json");
+            var structure = json("worldgen/structure/" + name + ".json");
+            assertEquals("ascensionlib:" + name + "/t3_3", structure.get("start_pool").getAsString());
+            assertEquals("top_layer_modification", structure.get("step").getAsString());
+            assertEquals("ignore_waterlogging", structure.get("liquid_settings").getAsString());
+            assertTrue(json("worldgen/structure_set/" + entry.getValue().set() + ".json").getAsJsonArray("structures").toString().contains("ascensionlib:" + name + "\""));
+            assertTrue(json("tags/worldgen/biome/has_structure/" + name + ".json").getAsJsonArray("values").size() > 0);
+        }
     }
 
     @Test
-    void everyRankHasItsTrainer() {
-        for (var rank : Garrison.Rank.values()) {
-            var npc = json("npcs/gate_" + rank.id() + ".json");
-            assertTrue(npc.get("invulnerable").getAsBoolean());
-            assertTrue(npc.getAsJsonArray("names").size() > 0);
+    void everyoneHasTheirClassAndTheirWords() {
+        for (var expedition : Expeditions.all()) {
+            var venue = Expeditions.venue(expedition);
+            for (var person : venue.people()) {
+                var npc = json("npcs/" + person.npcClass() + ".json");
+                assertTrue(npc.get("invulnerable").getAsBoolean());
+                assertTrue(npc.getAsJsonArray("names").size() > 0);
+                assertEquals(!person.friendly(), npc.getAsJsonObject("battleConfiguration").get("canChallenge").getAsBoolean(), person.npcClass());
+                if (!person.friendly()) for (int pick : new int[] {0, 1}) assertFalse(venue.shout(person, pick).isBlank());
+            }
+            var lead = venue.person(Expedition.LEAD).orElseThrow();
+            assertEquals(lead.title(), json("npcs/" + lead.npcClass() + ".json").getAsJsonArray("names").get(0).getAsString());
         }
-        assertEquals("Director Voss", json("npcs/gate_head.json").getAsJsonArray("names").get(0).getAsString());
+    }
+
+    /** What a player on the moon can do next always sparkles, whichever wish they grant first. */
+    @Test
+    void theMoonAlwaysShowsSomethingToDo() {
+        var moon = Expeditions.venue(HollowMoon.EXPEDITION);
+        var things = List.of("folk_baker", "folk_lamplighter", "folk_child", "cleffa_1", "cleffa_2", "cleffa_3").stream().map(id -> new Expeditions.Thing(HollowMoon.EXPEDITION, id)).toList();
+        java.util.function.Function<ExpeditionRecords.Visit, List<String>> shown = visit -> things.stream().filter(thing -> moon.wants(visit, thing)).map(Expeditions.Thing::id).toList();
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals(6, shown.apply(visit).size());
+        visit.notes.addAll(List.of("asked_baker", "asked_child", "asked_lamplighter"));
+        assertEquals(List.of("cleffa_1", "cleffa_2", "cleffa_3"), shown.apply(visit));
+        assertEquals("Help the townsfolk 0/3", moon.tracker(visit));
+        visit.beaten.add(HollowMoon.CAMP);
+        assertTrue(shown.apply(visit).contains("folk_baker"));
+        assertEquals("Go back to Odile 0/3", moon.tracker(visit));
+        assertFalse(moon.standsDown(visit));
+        visit.progress = HollowMoon.EXPEDITION.mark(visit.progress, HollowMoon.TOWN, "baker").progress();
+        assertEquals("Help the townsfolk 1/3", moon.tracker(visit));
+        visit.notes.addAll(List.of("cleffa_1", "cleffa_2", "cleffa_3"));
+        assertEquals(List.of("folk_child"), shown.apply(visit));
+        assertEquals("Go back to Wren 1/3", moon.tracker(visit));
+        var light = new Expeditions.Thing(HollowMoon.EXPEDITION, "light_sky");
+        assertFalse(moon.wants(visit, light));
+        for (var who : List.of("child", "lamplighter")) visit.progress = HollowMoon.EXPEDITION.mark(visit.progress, HollowMoon.TOWN, who).progress();
+        assertTrue(moon.wants(visit, light));
+        visit.beaten.add(HollowMoon.MINE);
+        assertTrue(moon.standsDown(visit));
     }
 
     /** Every place has its own loot, and none of the laboratories': no currency, and an emptied chest is remembered rather than filled again. */
@@ -138,7 +185,8 @@ class ExpeditionDataTest {
         visit.beaten.add("west");
         visit.opened.add(-77L);
         visit.progress = MeridianGate.EXPEDITION.secret(MeridianGate.EXPEDITION.mark(visit.progress, "generators", "west").progress(), "ring");
-        visit.dials.set(2, MeridianGate.Symbol.DUSK);
+        visit.dials = new java.util.ArrayList<>(List.of("GREAT", "POKE", "DUSK", "NONSENSE"));
+        visit.notes.add("asked_baker");
         records.rememberPost("meridian_gate|x/1,2", "lead", new net.minecraft.core.BlockPos(1, -2, 3));
         var again = ExpeditionRecords.load(records.save(new CompoundTag(), null), null);
         var back = again.visit("meridian_gate|x/1,2", player);
@@ -147,6 +195,9 @@ class ExpeditionDataTest {
         assertEquals(visit.beaten, back.beaten);
         assertEquals(visit.opened, back.opened);
         assertEquals(visit.dials, back.dials);
+        assertEquals(visit.notes, back.notes);
+        assertEquals(List.of(MeridianGate.Symbol.GREAT, MeridianGate.Symbol.POKE, MeridianGate.Symbol.DUSK, MeridianGate.Symbol.POKE), GateConsoleMenu.dials(back));
+        assertEquals(java.util.Collections.nCopies(4, HollowMoon.Phase.NEW), MoonVenue.lights(back));
         assertEquals(new net.minecraft.core.BlockPos(1, -2, 3), again.post("meridian_gate|x/1,2", "lead").orElseThrow());
     }
 }

@@ -1,0 +1,101 @@
+package com.ascensionlib.expedition;
+
+import com.ascensionlib.expedition.ExpeditionRecords.Visit;
+import com.ascensionlib.expedition.Expeditions.Site;
+import com.ascensionlib.expedition.Expeditions.Thing;
+import com.cobbleascend.domain.v1.Expedition;
+import com.cobbleascend.domain.v1.Garrison;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * What only one expedition has: its people and their words, and what its working blocks do. Everything the expeditions share (the tracker, the hints, the
+ * chests, the battles) is in {@link ExpeditionRuntime} and {@link com.ascensionlib.laboratory.GarrisonRuntime} and asks here.
+ */
+public abstract class Venue {
+    /**
+     * Someone who stands at an expedition.
+     *
+     * @param level    the light level of their marker in the templates
+     * @param post     who they are, for someone a player deals with once ("" for a guard); written into saves: never rename
+     * @param name     their name, or "" to take one from their NPC class
+     * @param title    how they sign what they say
+     * @param npcClass their NPC class under {@code ascensionlib:}
+     * @param skin     their kind of skin (TrainerLooks)
+     * @param friendly never battles; a click on them is a click on their {@code folk_<post>} console
+     * @param backToWay stands with their back to the longest way out: they guard it
+     */
+    public record Person(int level, String post, Garrison.Marker marker, String name, String title, String npcClass, String skin, boolean friendly, boolean backToWay) {}
+
+    /** Light blocks brighter than this are never a person's marker. */
+    public static final int HIGHEST_MARKER = 8;
+
+    private final Expedition expedition;
+    private final List<Person> people;
+
+    protected Venue(Expedition expedition, List<Person> people) {
+        this.expedition = expedition;
+        this.people = List.copyOf(people);
+    }
+
+    public final Expedition expedition() { return expedition; }
+
+    public final List<Person> people() { return people; }
+
+    public final Optional<Person> person(int lightLevel) {
+        return people.stream().filter(person -> person.level() == lightLevel).findFirst();
+    }
+
+    public final Optional<Person> person(String post) {
+        return people.stream().filter(person -> !post.isEmpty() && person.post().equals(post)).findFirst();
+    }
+
+    /** Whoever has this post, or a guard of this rank: someone is always found for a trainer that stands here. */
+    public final Person personFor(String post, Garrison.Rank rank) {
+        return person(post).or(() -> people.stream().filter(person -> person.post().isEmpty() && person.marker().rank() == rank).findFirst()).orElse(people.getFirst());
+    }
+
+    // ---- what the people say
+    /** Shouted when a trainer has spotted a player; {@code pick} is 0 or 1. */
+    public abstract String shout(Person person, int pick);
+    /** What the lead says to a player whose turn has not come. */
+    public abstract String waits();
+    /** What the lead says to someone who beat them too early. */
+    public abstract String tooEarly();
+    /** What someone with a post says when beaten. */
+    public abstract String yields(Person person);
+
+    // ---- what the blocks do
+    /** The step a working block belongs to and its mark there, if it has one. */
+    abstract Optional<String[]> mark(String thing);
+
+    /** A player used a working block (or spoke to its owner). Not called for the briefing, for chests, or during a battle. */
+    abstract void use(ServerPlayer player, ServerLevel level, BlockPos pos, Site site, Visit visit, Thing thing);
+
+    /** Somebody with a post, other than the lead, was beaten when it counted. */
+    abstract void beaten(ServerPlayer player, Site site, String post);
+
+    /** Whether the guards leave this player alone from now on. */
+    boolean standsDown(Visit visit) { return visit.beaten.contains(Expedition.LEAD); }
+
+    /** What the tracker reads. */
+    String tracker(Visit visit) { return expedition.tracker(visit.progress); }
+
+    /** Whether using this block would bring the player further now: it sparkles. */
+    boolean wants(Visit visit, Thing thing) {
+        var mark = mark(thing.id());
+        if (mark.isEmpty()) return false;
+        var step = expedition.step(mark.get()[0]);
+        return !expedition.finished(step, visit.progress) && !visit.progress.of(step.id()).contains(mark.get()[1]) && expedition.missing(step, visit.progress).isEmpty();
+    }
+
+    /** Draws what only this player sees, on arrival, after every step and now and then in between: a chunk that comes back shows the real blocks again. */
+    void draw(ServerPlayer player, ServerLevel level, Site site, Visit visit) {}
+
+    /** This player's answer to the puzzle, for tests. */
+    abstract List<String> answer(String site, UUID player);
+}

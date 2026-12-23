@@ -1,0 +1,61 @@
+package com.ascensionlib.worldgen;
+
+import java.util.Map;
+import java.util.function.Function;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Keeps Cobblemon's habitats (chorus briars, fungal dwellings, rocky outcrops and the rest) out of our structures.
+ *
+ * <p>A habitat is a feature some 24 blocks across, air included. Our structures are placed last in their own chunk, but a chunk decorated later writes into its
+ * neighbours, and a habitat there cut a hole through a finished Hollow Moon, a guard with it. Every chunk knows the structures that touch it before any
+ * chunk is decorated, so a habitat that could reach one of ours is not placed at all.
+ */
+public final class HabitatGuard {
+    private HabitatGuard() {}
+
+    private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Worldgen");
+    private static final String NAMESPACE = "ascensionlib";
+    /** Cobblemon's class for all its habitats; the mixin names it too. Checked against 1.8.2. */
+    private static final String FEATURE = "com.cobblemon.mod.common.world.feature.structure.CobblemonFeature";
+
+    /** Whether a habitat at {@code origin} could write into one of our structures. A feature may only write to its own chunk and the eight around it. */
+    public static boolean reachesOurs(WorldGenLevel level, BlockPos origin) {
+        var registry = level.registryAccess().registry(Registries.STRUCTURE).orElse(null);
+        if (registry == null) return false;
+        int cx = SectionPos.blockToSectionCoord(origin.getX()), cz = SectionPos.blockToSectionCoord(origin.getZ());
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                var chunk = level.getChunk(cx + dx, cz + dz, ChunkStatus.STRUCTURE_REFERENCES, false);
+                if (chunk != null && holdsOurs(chunk.getAllReferences(), registry::getKey)) return true;
+            }
+        }
+        return false;
+    }
+
+    static <S> boolean holdsOurs(Map<S, ? extends java.util.Collection<Long>> references, Function<S, ResourceLocation> names) {
+        for (var entry : references.entrySet()) {
+            if (entry.getValue().isEmpty()) continue;
+            var name = names.apply(entry.getKey());
+            if (name != null && name.getNamespace().equals(NAMESPACE)) return true;
+        }
+        return false;
+    }
+
+    /** Says so at start-up if an update of Cobblemon has moved what the mixin hooks: the structures still generate, only unprotected. */
+    public static void check() {
+        try {
+            for (var method : Class.forName(FEATURE).getDeclaredMethods()) if (method.getName().contains("ascensionlib$keepOut")) return;
+            LOG.warn("Cobblemon's habitats could not be hooked, so one may now and then be placed over an AscensionLib structure.");
+        } catch (ClassNotFoundException | LinkageError gone) {
+            LOG.warn("Cobblemon's habitat feature is not where it was, so a habitat may now and then be placed over an AscensionLib structure.");
+        }
+    }
+}

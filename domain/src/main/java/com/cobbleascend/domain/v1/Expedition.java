@@ -15,6 +15,8 @@ import java.util.TreeSet;
  * {@code knownFor} names loot no other expedition has, said on arrival: the reason to seek out this one.
  */
 public record Expedition(String id, String name, String goal, String knownFor, List<Step> steps, Set<String> secrets) {
+    /** Steps every expedition ends with, and the mark of a step that has only one. Written into saves: never rename. */
+    public static final String LEAD = "lead", VAULT = "vault", DONE = "done";
 
     /**
      * @param id        written into saves: never rename
