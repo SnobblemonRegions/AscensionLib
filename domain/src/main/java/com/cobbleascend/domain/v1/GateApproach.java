@@ -10,7 +10,7 @@ public final class GateApproach {
     /** The longest flight, and so the greatest difference in height, it will plan. */
     public static final int LENGTH = 32;
     /** The deepest cutting it will plan through a bank. */
-    public static final int DEEPEST_CUT = 10;
+    public static final int DEEPEST_CUT = 18;
     /** How much of the way must already be walkable for no steps to be needed. */
     private static final int LOOK = 6;
 

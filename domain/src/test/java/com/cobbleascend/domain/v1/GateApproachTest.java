@@ -33,6 +33,8 @@ class GateApproachTest {
     @Test
     void stepsClimbThroughABank() {
         assertArrayEquals(new int[] {0, 1, 2, 3}, GateApproach.plan(land(3)));
+        int[] steep = GateApproach.plan(land(13, 15, 16, 18, 19, 19, 20));
+        assertEquals(20, steep[steep.length - 1]);
     }
 
     @Test
