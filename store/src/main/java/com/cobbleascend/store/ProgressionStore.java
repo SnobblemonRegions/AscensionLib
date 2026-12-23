@@ -83,6 +83,7 @@ public final class ProgressionStore implements AutoCloseable {
     private final Connection db;
     private byte[] wildSecret;
     private final LegendTable legends;
+    private final AtlasSeasonTable atlasSeason;
     private final ImprintRules imprintRules = ImprintRules.defaults();
     private final StarRules starRules = StarRules.defaults();
     private final CharterRules charterRules = CharterRules.defaults();
@@ -96,6 +97,7 @@ public final class ProgressionStore implements AutoCloseable {
         this.codec = new ProfileV1Codec(rules);
         this.db = db;
         this.legends = new LegendTable(db);
+        this.atlasSeason = new AtlasSeasonTable(db);
     }
 
     public static ProgressionStore open(Path file, RankedRules rules, UUID authorityId) {
@@ -272,6 +274,7 @@ public final class ProgressionStore implements AutoCloseable {
             // Charting Atlas: likewise extra tables with no version bump.
             createAtlasTables();
             legends.create();
+            atlasSeason.create();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -1572,14 +1575,17 @@ public final class ProgressionStore implements AutoCloseable {
 
     /**
      * The Route Charter a player's first celestial boss leaves them: tier 1, of any type, waiting to be handed over. The operation ID is made from
-     * the player alone, so it happens once however many bosses they beat.
+     * the player alone, so it happens once however many bosses they beat, and whether a boss or a person hands it over. A type the player has
+     * chosen for it counts when it is paid.
      */
     public synchronized Outcome payFirstCharter(UUID playerId) {
         Objects.requireNonNull(playerId);
         var operationId = UUID.nameUUIDFromBytes(("first-charter|" + playerId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         var id = charterId(operationId);
         var random = charterRandom(operationId, id);
-        var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var any = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var chosen = savedCharterType(playerId);
+        var type = chosen != null && com.cobbleascend.domain.Rules.TYPES.contains(chosen) ? chosen : any;
         var charter = charterRules.roll(type, 1, random);
         return run(operationId, "FIRST_CHARTER|" + playerId, () -> {
             options.faults().at(Faults.Point.AFTER_VALIDATION);
@@ -1589,16 +1595,114 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    // --- al-atlas: the Atlas's part of a season (rows: AtlasSeasonTable) -----------------------------------
+
+    /** The type the player chose for their first Charter, or null. */
+    private String savedCharterType(UUID playerId) { return null; }
+
+    /** Whether the player's first Charter was paid, by whichever way. */
+    public synchronized boolean firstCharterPaid(UUID playerId) {
+        return read(() -> lookupOperation(UUID.nameUUIDFromBytes(("first-charter|" + playerId).getBytes(StandardCharsets.UTF_8)))) != null;
+    }
+
+    /** Small things noted once per player, such as having stood on an island. They pay nothing. */
+    public synchronized Set<String> marks(UUID playerId) { return read(() -> atlasSeason.marks(playerId)); }
+
+    /** Notes one; true when it is new. */
+    public synchronized boolean mark(UUID playerId, String mark) {
+        if (mark == null || !mark.matches("[a-z0-9_:-]{1,64}")) throw new IllegalArgumentException("Not a mark: " + mark);
+        return transaction(() -> atlasSeason.mark(Objects.requireNonNull(playerId), mark));
+    }
+
+    /** The most Star Cores meteors ever pay one player below the last level cap. */
+    public static final int EARLY_CORES = 8;
+
     /**
-     * What a celestial boss drops for one player: {@link CharterRules#CELESTIAL_CHARTER_PERCENT} times in a hundred a tier 1 Route Charter of any
+     * What a meteor pays someone who has not reached the last level cap: one Star Core, {@link #EARLY_CORES} times ever, when they took a real part or
+     * when it is the first meteor they helped with. {@code encounter} and {@code rewardKind} are those its full payment would have, so that nobody is
+     * paid both for one meteor.
+     *
+     * @return {@code EARLY}, {@code EARLY_FULL} (a real part, but all of them are used up), {@code TOO_SMALL}, or {@code ALREADY_GRANTED} when it was
+     *         paid in full before; a repeat gives the first answer
+     */
+    public synchronized String payEarlyCore(UUID encounter, String rewardKind, UUID playerId, boolean part) {
+        var operationId = earlyOperation(encounter, playerId);
+        if (read(() -> lookupOperation(EncounterRewards.operationId(encounter.toString(), playerId, rewardKind))) != null) return "ALREADY_GRANTED";
+        run(operationId, "EARLY_CORE|" + encounter + "|" + playerId, () -> {
+            boolean counts = part || atlasSeason.early(playerId, (String) null) == 0;
+            var answer = !counts ? "TOO_SMALL" : atlasSeason.early(playerId, "EARLY") < EARLY_CORES ? "EARLY" : "EARLY_FULL";
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            atlasSeason.early(operationId, playerId, answer);
+            var gained = answer.equals("EARLY") ? Map.of(MaterialId.STAR_CORE, 1L) : Map.<MaterialId, Long>of();
+            if (!gained.isEmpty()) insertVoucher(rewardBatchId(operationId, MaterialId.STAR_CORE), playerId, MaterialId.STAR_CORE, 1);
+            return new Fresh(Kind.EARLY_CORE, playerId, null, null, null, gained, 0).moved(Map.of(), gained, answer);
+        });
+        return read(() -> atlasSeason.early(operationId));
+    }
+
+    private static UUID earlyOperation(UUID encounter, UUID playerId) {
+        return UUID.nameUUIDFromBytes(("early-core|" + encounter + "|" + playerId).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** What this meteor paid the player early ({@link #payEarlyCore}), or null when it did not. */
+    public synchronized String earlyAnswer(UUID encounter, UUID playerId) { return read(() -> atlasSeason.early(earlyOperation(encounter, playerId))); }
+
+    /** How many early Star Cores a player has had. */
+    public synchronized int earlyCores(UUID playerId) { return read(() -> atlasSeason.early(playerId, "EARLY")); }
+
+    /** A player's torn Charter: what is on it, settled the first time it is opened, how much was caught there, and whether it is finished for good. */
+    public record Torn(int number, String contents, int caught, boolean finished) {}
+
+    public synchronized Optional<Torn> torn(UUID playerId, int number) { return read(() -> Optional.ofNullable(atlasSeason.torn(playerId, number))); }
+
+    /** Saves what a torn Charter holds, unless something is saved already; that is what comes back, so nobody can roll twice. */
+    public synchronized Torn rollTorn(UUID playerId, int number, String contents) {
+        Objects.requireNonNull(contents);
+        return transaction(() -> {
+            var there = atlasSeason.torn(playerId, number);
+            if (there != null) return there;
+            var fresh = new Torn(number, contents, 0, false);
+            atlasSeason.torn(playerId, fresh);
+            return fresh;
+        });
+    }
+
+    /** Notes a catch on a torn Charter; false when its {@code limit} was used already. */
+    public synchronized boolean tornCaught(UUID playerId, int number, int limit) {
+        return transaction(() -> {
+            var there = atlasSeason.torn(playerId, number);
+            if (there == null || there.finished() || there.caught() >= limit) return false;
+            atlasSeason.torn(playerId, new Torn(number, there.contents(), there.caught() + 1, false));
+            return true;
+        });
+    }
+
+    /** Ends a torn Charter for good. It is one operation for the player and the number, so what hangs on it is paid once, whatever is reset later. */
+    public synchronized Outcome finishTorn(UUID playerId, int number) {
+        return run(UUID.nameUUIDFromBytes(("torn-charter|" + playerId + "|" + number).getBytes(StandardCharsets.UTF_8)), "TORN_CHARTER|" + playerId + "|" + number, () -> {
+            var there = atlasSeason.torn(playerId, number);
+            if (there == null) throw new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "That torn Charter was never opened");
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            atlasSeason.torn(playerId, new Torn(number, there.contents(), there.caught(), true));
+            return new Fresh(Kind.TORN_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), String.valueOf(number));
+        });
+    }
+
+    /** For an operator: the torn Charter is as if never opened. What finishing it paid is not paid again. */
+    public synchronized boolean resetTorn(UUID playerId, int number) { return transaction(() -> atlasSeason.forgetTorn(playerId, number)); }
+
+    // --- end of al-atlas -----------------------------------------------------------------------------------
+
+    /**
+     * What a celestial boss drops for one player: {@code percent} times in a hundred a tier 1 Route Charter of any
      * type, waiting to be handed over; otherwise nothing, and empty. The caller passes one operation ID for each boss and player. The ID and the
      * store's secret settle the roll, so a second call finds the same answer.
      */
-    public synchronized Optional<Outcome> payCelestialCharter(UUID operationId, UUID playerId) {
+    public synchronized Optional<Outcome> payCelestialCharter(UUID operationId, UUID playerId, int percent) {
         Objects.requireNonNull(playerId);
         var id = charterId(operationId);
         var random = charterRandom(operationId, id);
-        if (random.nextInt(100) >= CharterRules.CELESTIAL_CHARTER_PERCENT) return Optional.empty();
+        if (random.nextInt(100) >= percent) return Optional.empty();
         var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
         var charter = charterRules.roll(type, 1, random);
         return Optional.of(run(operationId, "CELESTIAL_CHARTER|" + playerId, () -> {
