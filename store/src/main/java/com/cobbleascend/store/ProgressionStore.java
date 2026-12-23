@@ -83,6 +83,8 @@ public final class ProgressionStore implements AutoCloseable {
     private final Connection db;
     private byte[] wildSecret;
     private final LegendTable legends;
+    private final SeasonTable season;
+    private final SeasonLedger ledger;
     private final AtlasSeasonTable atlasSeason;
     private final ImprintRules imprintRules = ImprintRules.defaults();
     private final StarRules starRules = StarRules.defaults();
@@ -97,6 +99,8 @@ public final class ProgressionStore implements AutoCloseable {
         this.codec = new ProfileV1Codec(rules);
         this.db = db;
         this.legends = new LegendTable(db);
+        this.season = new SeasonTable(db);
+        this.ledger = new SeasonLedger(season, this::unknownSeasonTarget);
         this.atlasSeason = new AtlasSeasonTable(db);
     }
 
@@ -274,6 +278,7 @@ public final class ProgressionStore implements AutoCloseable {
             // Charting Atlas: likewise extra tables with no version bump.
             createAtlasTables();
             legends.create();
+            season.create();
             atlasSeason.create();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
@@ -1598,7 +1603,10 @@ public final class ProgressionStore implements AutoCloseable {
     // --- al-atlas: the Atlas's part of a season (rows: AtlasSeasonTable) -----------------------------------
 
     /** The type the player chose for their first Charter, or null. */
-    private String savedCharterType(UUID playerId) { return null; }
+    private String savedCharterType(UUID playerId) {
+        String type = seasonChoice(playerId, FIRST_CHARTER_CHOICE);
+        return type.isEmpty() ? null : type;
+    }
 
     /** Whether the player's first Charter was paid, by whichever way. */
     public synchronized boolean firstCharterPaid(UUID playerId) {
@@ -4129,6 +4137,280 @@ public final class ProgressionStore implements AutoCloseable {
         return out;
     }
 
+    // --- a season (rows: SeasonTable, counting: SeasonLedger, rules: SeasonRules) -----------------------------------------------------------
+
+    /** The {@link #seasonChoice} that holds the type of a player's first Charter. */
+    public static final String FIRST_CHARTER_CHOICE = "first_charter";
+    private static final int MOST_CHOICES = 64;
+
+    private volatile Supplier<SeasonDates.Moment> seasonClock;
+    private volatile java.util.function.Function<SeasonFact, List<SeasonTick>> seasonMapper;
+    private volatile java.util.function.BiConsumer<String, String> seasonListener;
+    private volatile Consumer<String> seasonProblems = problem -> {};
+    private final Set<String> seasonProblemsSaid = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Tells the store what time it is in the season; null, the start value, means there is no season and nothing is counted. */
+    public void seasonClock(Supplier<SeasonDates.Moment> clock) { this.seasonClock = clock; }
+
+    /** Turns an operation being committed into counts for the season, saved with it in the same commit; null for none. */
+    public void seasonMapper(java.util.function.Function<SeasonFact, List<SeasonTick>> mapper) { this.seasonMapper = mapper; }
+
+    /** Hears what happened in the season (a name and a small JSON object) once it is saved. It announces only: nothing may be paid from it. */
+    public void onSeason(java.util.function.BiConsumer<String, String> listener) { this.seasonListener = listener; }
+
+    /** Hears each kind of problem with the season's counting once. */
+    public void onSeasonProblem(Consumer<String> listener) { this.seasonProblems = listener; }
+
+    private SeasonDates.Moment seasonNow() {
+        var clock = seasonClock;
+        return clock == null ? null : clock.get();
+    }
+
+    private void unknownSeasonTarget(String target) { seasonProblem("Nothing in the season counts '" + target + "'"); }
+
+    private void seasonProblem(String problem) {
+        if (seasonProblemsSaid.size() < 100 && seasonProblemsSaid.add(problem)) seasonProblems.accept(problem);
+    }
+
+    /** The season's part of any other operation. It sits in a savepoint: if it fails, the operation itself is still paid. */
+    private void countForSeason(Fresh fresh, UUID operationId) throws SQLException {
+        var mapper = seasonMapper;
+        if (mapper == null || fresh.playerId() == null || fresh.kind().name().startsWith("SEASON")) return;
+        int before = ledger.eventCount();
+        try (var statement = db.createStatement()) {
+            statement.execute("SAVEPOINT season");
+            try {
+                var moment = seasonNow();
+                var ticks = moment == null ? null : mapper.apply(new SeasonFact(fresh.kind(), fresh.playerId(), operationId, fresh.pokemonId(), fresh.detail()));
+                if (ticks != null && !ticks.isEmpty()) ledger.record(ticks, moment, options.clock().millis());
+            } catch (RuntimeException | SQLException failure) {
+                statement.execute("ROLLBACK TO season");
+                ledger.dropEvents(before);
+                seasonProblem("The season's part of " + fresh.kind() + " failed and was left out: " + failure);
+            }
+            statement.execute("RELEASE season");
+        }
+    }
+
+    private void tellSeason() {
+        var happened = ledger.takeEvents();
+        var listener = seasonListener;
+        if (listener == null) return;
+        for (var event : happened) try {
+            listener.accept(event.name(), event.json());
+        } catch (RuntimeException failure) {
+            seasonProblem("A season listener failed: " + failure);
+        }
+    }
+
+    private <T> T seasonTransaction(Work<T> work) {
+        T result = transaction(work);
+        tellSeason();
+        return result;
+    }
+
+    private static Fresh seasonChange(Kind kind, UUID playerId, String detail) {
+        return new Fresh(kind, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), detail);
+    }
+
+    /**
+     * The fixed operation ID of something in this season. It holds how often the player was reset by staff, so that a reset player can earn
+     * everything again. {@code playerId} may be null.
+     */
+    public synchronized UUID seasonOperation(UUID playerId, String what) {
+        long resets = playerId == null ? 0 : read(() -> season.stateNumber("resets:" + playerId));
+        return SeasonLedger.operation((playerId == null ? "" : playerId + "|") + (resets == 0 ? "" : resets + "|") + what);
+    }
+
+    /**
+     * Counts any number of things for any number of players in one commit, with everything they lead to. A repeat changes nothing, whatever it
+     * holds. An empty list only uses the ID up. Outside a season nothing is counted.
+     */
+    public synchronized Outcome seasonRecord(UUID operationId, List<SeasonTick> ticks) {
+        var copy = List.copyOf(ticks);
+        return run(operationId, "SEASON", () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            var moment = seasonNow();
+            if (moment != null) ledger.record(copy, moment, options.clock().millis());
+            return seasonChange(Kind.SEASON, null, Integer.toString(copy.size()));
+        });
+    }
+
+    /** The marks counted for a challenge or another target of {@link SeasonTick}. */
+    public synchronized Set<String> seasonMarks(UUID playerId, String target) { return read(() -> season.marks(playerId, target)); }
+
+    /** What the calendar alone brings about: goals made, a lamp lit whose week has come, chapters opened, a new week. Cheap when nothing is due. */
+    public synchronized void seasonTick() {
+        var moment = seasonNow();
+        if (moment == null) return;
+        seasonTransaction(() -> { ledger.world(moment, options.clock().millis()); return null; });
+    }
+
+    /** Ends the count of the lamps and writes the ending. The first call decides; every later one gives the same answer. */
+    public synchronized SeasonRules.Ending closeSeason() {
+        var moment = seasonNow();
+        String written = read(() -> season.state("ending"));
+        if (!written.isEmpty()) return SeasonRules.Ending.valueOf(written.toUpperCase(java.util.Locale.ROOT));
+        if (moment == null) throw new IllegalStateException("There is no season");
+        return seasonTransaction(() -> {
+            long now = options.clock().millis();
+            var ending = ledger.close(moment, now);
+            season.note(seasonEndingOperation(), Kind.SEASON_ENDING, now);
+            return ending;
+        });
+    }
+
+    private static UUID seasonEndingOperation() { return SeasonLedger.operation("ending"); }
+
+    public synchronized SeasonView.World seasonWorld() { return read(this::loadSeasonWorld); }
+
+    private SeasonView.World loadSeasonWorld() throws SQLException {
+        var open = new java.util.LinkedHashSet<String>();
+        for (var chapter : SeasonRules.CHAPTERS) if (ledger.isOpen(chapter)) open.add(chapter.id());
+        return new SeasonView.World(season.lamps(), season.stateNumber("pool"), open, season.state("ending"));
+    }
+
+    /** Everything the season holds of one player. */
+    public synchronized SeasonView season(UUID playerId) {
+        var moment = seasonNow();
+        return read(() -> new SeasonView(season.counts(playerId), season.finished(playerId), moment == null ? 0 : season.light(playerId, moment.lightDay()),
+                season.light(playerId), season.gifts(playerId), season.chapters(playerId), season.active(playerId), season.joined(playerId), loadSeasonWorld()));
+    }
+
+    // chapters
+
+    /**
+     * Notes a player's first moment in the season, in the given week. True only the first time. {@code welcome} (items and amounts) is theirs then.
+     */
+    public synchronized boolean joinSeason(UUID playerId, int week, Map<String, Integer> welcome) {
+        if (read(() -> season.joined(playerId)) >= 0) return false;
+        return seasonTransaction(() -> {
+            long now = options.clock().millis();
+            if (!season.join(playerId, week)) return false;
+            int n = 0;
+            for (var item : welcome.entrySet()) season.gift(playerId, "welcome:" + n++, item.getKey(), item.getValue(), now, true);
+            return true;
+        });
+    }
+
+    /** Whether this chapter is open; if so it becomes the one the player is in, and its small task counts from now on. */
+    public synchronized boolean openSeasonChapter(UUID playerId, SeasonRules.Chapter chapter) {
+        if (seasonNow() == null || !read(() -> ledger.isOpen(chapter))) return false;
+        var row = read(() -> season.chapters(playerId).get(chapter.id()));
+        if (row != null && (row.paid() || read(() -> season.active(playerId)).equals(chapter.id()))) return true;
+        return seasonTransaction(() -> {
+            season.join(playerId, Math.max(0, seasonNow().week()));
+            ledger.enter(playerId, chapter, options.clock().millis());
+            return true;
+        });
+    }
+
+    /**
+     * Counts for the small task of the chapter the player is in. False, using nothing up, when they are not in it, its task is done, or this
+     * operation was counted before.
+     */
+    public synchronized boolean seasonTask(UUID operationId, UUID playerId, SeasonRules.Chapter chapter, int amount) {
+        if (amount < 1 || seasonNow() == null) return false;
+        var row = read(() -> season.chapters(playerId).get(chapter.id()));
+        if (row == null || row.done() || !read(() -> season.active(playerId)).equals(chapter.id())) return false;
+        return !run(operationId, "SEASON_TASK|" + playerId + "|" + chapter.id(), () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            ledger.task(playerId, chapter, amount, options.clock().millis());
+            return seasonChange(Kind.SEASON_CHAPTER, playerId, chapter.id());
+        }).replayed();
+    }
+
+    /** Remembers that a chapter's task is done already, for something that can be done only once and may come before the chapter opens. */
+    public synchronized void seasonTaskEarly(UUID playerId, SeasonRules.Chapter chapter) {
+        seasonTransaction(() -> season.mark(playerId, "early:" + chapter.id(), "done"));
+    }
+
+    /** Ends a chapter whose task is done (or that has none) and pays it. True only the first time; false when it cannot end yet. */
+    public synchronized boolean finishSeasonChapter(UUID playerId, SeasonRules.Chapter chapter) {
+        if (seasonNow() == null) return false;
+        var row = read(() -> season.chapters(playerId).get(chapter.id()));
+        if (row == null || row.paid() || !row.done() && !chapter.taskless()) return false;
+        return !run(seasonOperation(playerId, "chapter|" + chapter.id()), "SEASON_CHAPTER|" + playerId + "|" + chapter.id(), () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            ledger.finish(playerId, chapter, seasonNow(), options.clock().millis());
+            return seasonChange(Kind.SEASON_CHAPTER, playerId, chapter.id() + " end");
+        }).replayed();
+    }
+
+    // gifts and choices
+
+    /** Owes a player some of an item. It is handed over when they are online and have room. Works without a season. A repeat changes nothing. */
+    public synchronized Outcome giveSeasonItem(UUID operationId, UUID playerId, String item, int amount) {
+        Objects.requireNonNull(playerId);
+        if (item == null || item.isBlank() || amount < 1) throw new IllegalArgumentException("Nothing to give: " + item + " x" + amount);
+        return run(operationId, "SEASON_GIFT|" + playerId + "|" + item + "|" + amount, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            season.gift(playerId, "item:" + operationId, item, amount, options.clock().millis(), true);
+            return seasonChange(Kind.SEASON_GIFT, playerId, item);
+        });
+    }
+
+    public synchronized List<SeasonView.Gift> seasonGifts(UUID playerId) { return read(() -> season.gifts(playerId)); }
+
+    /** The player asks for the reward of a step. False when it is not earned; asking again is fine. */
+    public synchronized boolean claimSeasonStep(UUID playerId, int step) {
+        return transaction(() -> season.claim(playerId, "step:" + step, options.clock().millis()));
+    }
+
+    /** The gift has reached the player. */
+    public synchronized void seasonGiftHanded(UUID playerId, String gift) {
+        transaction(() -> { season.handed(playerId, gift, options.clock().millis()); return null; });
+    }
+
+    /** A small saved choice, "" when there is none. */
+    public synchronized String seasonChoice(UUID playerId, String name) { return read(() -> season.choice(playerId, name)); }
+
+    /** Saves a choice over the old one. False when this player has too many different ones. */
+    public synchronized boolean chooseForSeason(UUID playerId, String name, String value) {
+        return transaction(() -> {
+            if (season.choice(playerId, name).isEmpty() && season.choices(playerId) >= MOST_CHOICES) return false;
+            season.choose(playerId, name, value);
+            return true;
+        });
+    }
+
+    // staff
+
+    public synchronized String seasonState(String name) { return read(() -> season.state(name)); }
+    /** An empty value removes it. */
+    public synchronized void seasonState(String name, String value) { transaction(() -> { season.state(name, value); return null; }); }
+
+    /** Staff: lights a lamp without using any light up, or makes it dark again (its goal stays). */
+    public synchronized void setSeasonLamp(int lamp, boolean lit) {
+        seasonTransaction(() -> {
+            if (lit) ledger.light(lamp, options.clock().millis());
+            else season.saveLit(lamp, null);
+            return null;
+        });
+    }
+
+    /** Staff: sets a lamp's goal by hand. */
+    public synchronized void setSeasonGoal(int lamp, long goal) {
+        transaction(() -> { season.saveGoal(lamp, goal, -1, options.clock().millis()); return null; });
+    }
+
+    /** Staff: opens a chapter for everyone now. */
+    public synchronized void openSeasonChapterForAll(SeasonRules.Chapter chapter) {
+        seasonTransaction(() -> {
+            if (!ledger.isOpen(chapter)) ledger.openForAll(chapter, options.clock().millis());
+            return null;
+        });
+    }
+
+    /** Staff: forgets a player's season, except items owed to them. Light they gave stays in the lamps. */
+    public synchronized void resetSeasonPlayer(UUID playerId) {
+        transaction(() -> {
+            season.forget(playerId);
+            season.state("resets:" + playerId, Long.toString(season.stateNumber("resets:" + playerId) + 1));
+            return null;
+        });
+    }
+
     // --- transaction machinery ------------------------------------------------------------------------
 
     private Outcome run(UUID operationId, String canonicalRequest, Work<Fresh> work) {
@@ -4145,6 +4427,7 @@ public final class ProgressionStore implements AutoCloseable {
             }
             var fresh = work.run();
             committed[0] = fresh;
+            countForSeason(fresh, operationId);
             String result = encodeOutcome(fresh);
             try (var statement = db.prepareStatement("""
                     INSERT INTO operations(operation_id, request_hash, kind, pokemon_id, committed_at, result)
@@ -4161,6 +4444,7 @@ public final class ProgressionStore implements AutoCloseable {
                     fresh.creditsSpent(), false);
         });
         notifyCommitted(committed[0], operationId, System.nanoTime() - started);
+        tellSeason();
         return outcome;
     }
 
@@ -4175,7 +4459,7 @@ public final class ProgressionStore implements AutoCloseable {
 
     private void notifyCommitted(Fresh fresh, UUID operationId, long nanos) {
         var listener = commitListener;
-        if (listener == null || fresh == null) return;
+        if (listener == null || fresh == null || fresh.kind().name().startsWith("SEASON")) return;
         try {
             listener.accept(new Committed(fresh.kind(), operationId, fresh.playerId(), fresh.pokemonId(), fresh.detail(), fresh.spent(), fresh.gained(),
                     fresh.creditsSpent(), fresh.profile(), fresh.wallet(), nanos));
@@ -4232,6 +4516,7 @@ public final class ProgressionStore implements AutoCloseable {
     }
 
     private void rollbackQuietly() {
+        ledger.dropEvents(0);
         try { db.rollback(); } catch (SQLException ignored) { }
     }
 

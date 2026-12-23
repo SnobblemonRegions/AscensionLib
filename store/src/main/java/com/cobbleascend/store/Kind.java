@@ -42,5 +42,10 @@ public enum Kind {
      */
     LEGEND_TRACK, LEGEND_MARKS, LEGEND_TRY, LEGEND_END, LEGEND_STAR, LEGEND_CATCH, FREE_CHARTER,
     /** A meteor paid a player below the last level cap (one Star Core, or nothing any more), and a torn Charter was finished. */
-    EARLY_CORE, TORN_CHARTER
+    EARLY_CORE, TORN_CHARTER,
+    /**
+     * A season (docs/SEASON.md): counts saved together, a lamp's goal made or a lamp lit, the ending written, a chapter's task and its end, and a gift
+     * earned. They are not reported to the commit listener.
+     */
+    SEASON, SEASON_LAMP, SEASON_ENDING, SEASON_CHAPTER, SEASON_GIFT
 }
