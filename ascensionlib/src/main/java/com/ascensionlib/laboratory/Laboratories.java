@@ -24,8 +24,10 @@ public final class Laboratories {
             ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(NAMESPACE, "laboratory"));
     /** The marker tables' folder: {@code ascensionlib:laboratory/supply} and so on. Never rename: it is written into generated chunks. */
     public static final String MARKER_PREFIX = "laboratory/";
-    /** The vanilla filler each container also gives on its first search: {@code ascensionlib:chests/laboratory/<kind>}. */
+    /** The vanilla and Cobblemon items each container also holds: {@code ascensionlib:chests/laboratory/<kind>}. */
     public static final String FILLER_PREFIX = "chests/laboratory/";
+    /** Project Fusion's items, in tables of their own that load only with that mod: one unknown item would void a whole table. */
+    public static final String FUSION_PREFIX = "chests/laboratory/fusion/";
     /** The profile tier an Annex guard is rated at (the tier-3 row of the zone rarity table, {@code ZoneRarity}). Provisional, 2026-11-20. */
     public static final int GUARD_TIER = 3;
 

@@ -33,10 +33,25 @@ Depth 3 to 6 pieces, roughly 40 x 40 blocks, 12 to 25 blocks below the surface. 
 |---|---|---|
 | Supply crate (barrel) | 2-4 | 6-16 Resonance Dust; 20% a Scouter; vanilla filler (iron, redstone, paper, glass bottles) |
 | Specimen locker (chest, containment room) | 0-1 | 10-24 dust; 1 Facet 40%; 6% a Unique Fragment |
-| Research terminal (chest, core lab) | 1 | 25-50 dust; 1-2 Facets; 12% a Unique Fragment; 3% an Ascension Sigil |
+| Research terminal (chest, core lab) | 1 | 25-50 dust; 1-2 Facets; 12% a Unique Fragment |
 
-Rough expectation per lab: about 70-110 dust, 1.5-2 Facets, 0.15 Unique Fragments, 0.03 Sigils.
-**Never Ascension Cores or Apex Shards** (the Tower stays the only Core source, as for Trials and dungeons).
+Rough expectation per lab: about 70-110 dust, 1.5-2 Facets, 0.15 Unique Fragments.
+**Never Ascension Cores, Apex Shards or (since 2026-12-22) Ascension Sigils**: nothing of epic rarity or above. The Tower stays the only Core source.
+
+### Personal chests (owner, 2026-12-22)
+
+A container opens an ordinary chest window with that player's own loot, rolled on their first look; what they leave is still there next time, and
+nobody else sees or takes it (like Lootr). This replaces "searched, not opened" in the notes further down.
+
+- **Currency** lies in the chest as items. A click on any of it moves all of it to the wallet in one store transaction, keyed by (container, player)
+  with the same id the old direct payment used: a container searched before the change counts as emptied, and a chest brought back by a crash pays nothing twice.
+- **Contents** are kept in the world's saved data (`ascensionlib_lab_chests`, `LabChests`) until the player has emptied the chest. Take only: nothing can be put in.
+- **Project Fusion** (`loot_table/chests/laboratory/fusion/<kind>.json`, loaded only with that mod). Supply: half the crates hold 1-2 Nucleotides,
+  1-2 Chimerite Nuggets or 1-3 Fusion Balls. Specimen: 2-4 Nucleotides, 2-4 Fusion Balls or a DNA Helix. Terminal: 1-2 DNA Helixes, a Chimerite Ingot,
+  a Golden Helix, the Genetics Encyclopedia or a Gene Harvest book. Vault: two of 2-3 DNA Helixes, 1-2 Chimerite Ingots, a Golden Helix, 4-8 Fusion Balls or
+  the book. Left out: Genomite, Morph Crystal, the Chimerite upgrade template, Shining Fluid. Provisional.
+- **With Lootr** on the server: it swaps the block for its own but keeps the marker table, and this mod answers the click first, so Lootr's own window
+  never opens. The block is told who has opened it, for Lootr's "opened" look. Read from Lootr's 1.21.1 source, not yet run beside it.
 
 ## Decisions for the owner (recommendation first)
 
@@ -167,7 +182,7 @@ A third laboratory, `ascensionlib:laboratory_guarded` (never rename), about 83x6
 
 **Parties.** Grunts: two or three from growlithe, houndour, mightyena, luxio, magneton, weezing, pawniard, manectric at level 36-44 (a static pool, so one guard keeps one team). Lieutenants: three or four of arcanine, houndoom, manectric, magnezone, bisharp, scizor, luxray, steelix at 48-56. Head of Security Hale: porygon-z, magnezone, arcanine, luxray, steelix, bisharp at 58-62. Provisional; the owner may retune.
 
-**The vault.** Three `vault` containers (`LaboratoryLoot.Container.VAULT`, loot tables `laboratory/vault` and `chests/laboratory/vault`) in a room behind the command centre. Each pays once per player 40-80 Resonance Dust, 2 Facets (3 at 50%), a Unique Fragment at 30% and an Ascension Sigil at 8%; never a Core or an Apex. A player who has not beaten that lab's head is told it is sealed and nothing is spent. Who has beaten which head lives in `GarrisonRecords` (world saved data `ascensionlib_garrison`, keyed by dimension and start chunk), so it survives death and relogging. A full head-beaten visit is about 261 dust, 9 Facets, 1 Fragment and a quarter of a Sigil (`FaucetModelTest`), and is still inside the laboratories' no-Core, dust-cap rule.
+**The vault.** Three `vault` containers (`LaboratoryLoot.Container.VAULT`, loot tables `laboratory/vault` and `chests/laboratory/vault`) in a room behind the command centre. Each pays once per player 40-80 Resonance Dust, 2 Facets (3 at 50%) and a Unique Fragment at 30%; never a Sigil, a Core or an Apex. A player who has not beaten that lab's head is told it is sealed and nothing is spent. Who has beaten which head lives in `GarrisonRecords` (world saved data `ascensionlib_garrison`, keyed by dimension and start chunk), so it survives death and relogging. A full head-beaten visit is about 261 dust, 9 Facets and 1 Fragment (`FaucetModelTest`), and is still inside the laboratories' no-Core, dust-cap rule.
 
 **Test seam** (only with `-Dascensionlib.testResearch=true`): `/ascendtestgarrison list | scan | beat | forget | beaten | win <player> <rank>`.
 
