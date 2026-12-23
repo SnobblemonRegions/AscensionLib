@@ -25,10 +25,12 @@ final class SeasonLedger {
     static final String LIGHT = "light:";
     /** Counts kept from the first day on that belong to no challenge. */
     static final String ROAD = "road_";
+    private static final int LAST = SeasonRules.STEPS.get(SeasonRules.STEPS.size() - 1);
 
     private final SeasonTable table;
     private final Consumer<String> warn;
     private final List<Event> events = new ArrayList<>();
+    private SeasonRules.Places places = SeasonRules.Places.ALL;
 
     SeasonLedger(SeasonTable table, Consumer<String> warn) {
         this.table = table;
@@ -46,6 +48,8 @@ final class SeasonLedger {
     void dropEvents(int from) { events.subList(Math.min(from, events.size()), events.size()).clear(); }
 
     static UUID operation(String text) { return UUID.nameUUIDFromBytes(("season|" + text).getBytes(StandardCharsets.UTF_8)); }
+
+    void places(SeasonRules.Places there) { this.places = there; }
 
     // --- counting -------------------------------------------------------------------------------------
 
@@ -75,29 +79,58 @@ final class SeasonLedger {
     }
 
     private void count(UUID player, SeasonRules.Challenge challenge, int amount, Moment moment, long now) throws SQLException {
-        if (table.done(player, challenge.id())) return;
-        int count = Math.min(challenge.target(), plus(table.count(player, challenge.id()), amount));
+        int target = places.target(challenge);
+        if (target == 0 || table.done(player, challenge.id())) return;
+        int count = Math.min(target, plus(table.count(player, challenge.id()), amount));
         table.saveCount(player, challenge.id(), count);
-        if (count < challenge.target()) return;
+        if (count >= target) done(player, challenge, moment, now);
+    }
+
+    private void done(UUID player, SeasonRules.Challenge challenge, Moment moment, long now) throws SQLException {
         int done = table.finish(player, challenge.id(), now);
         events.add(new Event("challenge.done", "{\"player\":\"" + player + "\",\"id\":\"" + challenge.id() + "\",\"done\":" + done + "}"));
-        if (SeasonRules.STEPS.contains(done)) table.gift(player, "step:" + done, "", 0, now, false);
+        if (SeasonRules.STEPS.contains(done) && done != LAST) table.gift(player, "step:" + done, "", 0, now, false);
+        lastStep(player, now);
         light(player, Light.CHALLENGE, 1, moment, now);
+    }
+
+    /** The last reward is earned with everything that can be done on this server. */
+    private void lastStep(UUID player, long now) throws SQLException {
+        var done = table.finished(player);
+        for (var challenge : SeasonRules.CHALLENGES) if (places.target(challenge) > 0 && !done.contains(challenge.id())) return;
+        table.gift(player, "step:" + LAST, "", 0, now, false);
+    }
+
+    /** What a player has done may be enough since places were taken away. */
+    void settle(UUID player, Moment moment, long now) throws SQLException {
+        if (!moment.counting()) return;
+        for (var challenge : SeasonRules.CHALLENGES) {
+            int target = places.target(challenge);
+            if (target > 0 && target < challenge.target() && table.count(player, challenge.id()) >= target && !table.done(player, challenge.id()))
+                done(player, challenge, moment, now);
+        }
+        lastStep(player, now);
+        var rows = table.chapters(player);
+        for (var chapter : SeasonRules.CHAPTERS) {
+            var row = rows.get(chapter.id());
+            if (row != null && !row.done() && row.count() >= places.goal(chapter)) taskDone(player, chapter, row.count(), now);
+        }
     }
 
     private static int plus(int a, int b) { return (int) Math.min(Integer.MAX_VALUE, (long) a + b); }
 
-    /** Gives Starlight within the day's limits; it goes to the lamps at once. Nothing is given any more once the ending is written. */
-    private void light(UUID player, Light source, int times, Moment moment, long now) throws SQLException {
-        if (!moment.counting() || !table.state("ending").isEmpty()) return;
+    /** Gives Starlight within the day's limits and tells how much; it goes to the lamps at once. Nothing is given any more once the ending is written. */
+    private int light(UUID player, Light source, int times, Moment moment, long now) throws SQLException {
+        if (!moment.counting() || !table.state("ending").isEmpty()) return 0;
         int day = moment.lightDay();
         int today = table.light(player, day);
         int given = 0;
         if (today == 0) given += give(player, Light.FIRST, 1, today, day);
         given += give(player, source, times, today + given, day);
-        if (given == 0) return;
+        if (given == 0) return 0;
         table.state("pool", Long.toString(table.stateNumber("pool") + given));
         count(player, SeasonRules.challenge(SeasonRules.LIGHT_CHALLENGE).orElseThrow(), given, moment, now);
+        return given;
     }
 
     private int give(UUID player, Light source, int times, int today, int day) throws SQLException {
@@ -112,15 +145,19 @@ final class SeasonLedger {
     void world(Moment moment, long now) throws SQLException {
         if (!moment.counting()) return;
         if (table.state("ending").isEmpty()) lamps(moment, now);
+        chapters(moment, now);
+        if (table.stateNumber("week") != moment.week()) {
+            table.state("week", Integer.toString(moment.week()));
+            events.add(new Event("week", "{\"week\":" + moment.week() + "}"));
+        }
+    }
+
+    private void chapters(Moment moment, long now) throws SQLException {
         var rows = table.lamps();
         for (var chapter : SeasonRules.CHAPTERS) {
             if (chapter.lamp() == 0 || !table.state(chapter.id()).isEmpty()) continue;
             var lamp = rows.get(chapter.lamp());
             if (SeasonRules.opens(chapter, lamp != null && lamp.litAt() > 0, moment.day())) openForAll(chapter, now);
-        }
-        if (table.stateNumber("week") != moment.week()) {
-            table.state("week", Integer.toString(moment.week()));
-            events.add(new Event("week", "{\"week\":" + moment.week() + "}"));
         }
     }
 
@@ -166,7 +203,7 @@ final class SeasonLedger {
         table.note(operation("lamp|" + lamp.number() + "|goal"), Kind.SEASON_LAMP, now);
     }
 
-    /** Writes the ending from the lamps lit by now. Only the first call decides. */
+    /** Writes the ending from the lamps lit by now, however late: no light came in since the finale. Only the first call decides. */
     Ending close(Moment moment, long now) throws SQLException {
         String written = table.state("ending");
         if (!written.isEmpty()) return Ending.valueOf(written.toUpperCase(java.util.Locale.ROOT));
@@ -174,6 +211,7 @@ final class SeasonLedger {
         var ending = Ending.of((int) table.lamps().values().stream().filter(lamp -> lamp.litAt() > 0).count());
         table.state("ending", ending.id());
         events.add(new Event("finale", "{\"state\":\"closed\",\"ending\":\"" + ending.id() + "\"}"));
+        chapters(moment, now);                                  // a server that was away until now has not opened the last ones
         return ending;
     }
 
@@ -187,30 +225,30 @@ final class SeasonLedger {
         var row = table.chapters(player).get(chapter.id());
         if (row.paid()) return;
         table.active(player, chapter.id());
-        if (!row.done() && !table.marks(player, "early:" + chapter.id()).isEmpty()) taskDone(player, chapter, chapter.goal(), now);
+        if (!row.done() && !table.marks(player, "early:" + chapter.id()).isEmpty()) taskDone(player, chapter, places.goal(chapter), now);
     }
 
     /** Counts for the small task of the chapter the player is in; false when it is not that chapter or the task is done. */
     boolean task(UUID player, Chapter chapter, int amount, long now) throws SQLException {
         var row = table.chapters(player).get(chapter.id());
         if (row == null || row.done() || !table.active(player).equals(chapter.id())) return false;
-        taskDone(player, chapter, Math.min(chapter.goal(), plus(row.count(), amount)), now);
+        taskDone(player, chapter, Math.min(places.goal(chapter), plus(row.count(), amount)), now);
         return true;
     }
 
     private void taskDone(UUID player, Chapter chapter, int count, long now) throws SQLException {
-        boolean done = count >= chapter.goal();
+        boolean done = count >= places.goal(chapter);
         table.saveChapter(player, chapter.id(), count, done, now);
         if (done) events.add(new Event("chapter.ready", "{\"player\":\"" + player + "\",\"id\":\"" + chapter.id() + "\"}"));
     }
 
-    /** The chapter is over: its Starlight, once. */
-    void finish(UUID player, Chapter chapter, Moment moment, long now) throws SQLException {
-        table.saveChapter(player, chapter.id(), chapter.goal(), true, now);
+    /** The chapter is over: its Starlight, once. Returns how much there was still room for. */
+    int finish(UUID player, Chapter chapter, Moment moment, long now) throws SQLException {
+        table.saveChapter(player, chapter.id(), places.goal(chapter), true, now);
         table.payChapter(player, chapter.id(), now);
         if (table.active(player).equals(chapter.id())) table.active(player, "");
-        if (moment == null) return;
-        light(player, Light.CHALLENGE, 1, moment, now);
+        int given = light(player, Light.CHALLENGE, 1, moment, now);
         world(moment, now);
+        return given;
     }
 }

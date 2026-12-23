@@ -290,6 +290,10 @@ final class SeasonTable {
         update("INSERT OR IGNORE INTO operations(operation_id, request_hash, kind, pokemon_id, committed_at, result) VALUES(?, '', ?, NULL, ?, '{}')", operation, kind.name(), now);
     }
 
+    int forgetOperations(Kind kind, long before) throws SQLException {
+        return update("DELETE FROM operations WHERE kind = ? AND committed_at < ?", kind.name(), before);
+    }
+
     // --- statements -----------------------------------------------------------------------------------
 
     private long number(String sql, Object... values) throws SQLException {

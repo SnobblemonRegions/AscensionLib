@@ -342,6 +342,128 @@ class SeasonStoreTest {
         assertTrue(store.season(ANN).chapters().get("chapter2").done());
     }
 
+    private static final SeasonRules.Challenge MARKS = SeasonRules.challenge("winter_marks").orElseThrow();
+
+    private static void finishAllBut(ProgressionStore store, UUID player, String... left) {
+        var ticks = new ArrayList<SeasonTick>();
+        for (var challenge : SeasonRules.CHALLENGES)
+            if (!List.of(left).contains(challenge.id()) && !challenge.id().equals(SeasonRules.LIGHT_CHALLENGE)) ticks.add(tick(player, challenge.id(), "", challenge.target()));
+        store.seasonRecord(UUID.randomUUID(), ticks);
+    }
+
+    /** Starlight's own challenge is only finished by giving light, twenty a day. */
+    private void giveLight(ProgressionStore store, UUID player, int from) {
+        for (int d = from; d < from + 7; d++) { day(d); count(store, player, "light:floor", 10); count(store, player, "light:catch", 5); }
+    }
+
+    @Test void theLanternsAskedForAreTheOnesThereAre() {
+        var store = open();
+        store.openSeasonChapterForAll(chapter(4));
+        store.seasonPlaces(new SeasonRules.Places(6, 2));
+        store.openSeasonChapter(ANN, chapter(4));
+        store.seasonTask(UUID.randomUUID(), ANN, chapter(4), 1);
+        assertFalse(store.finishSeasonChapter(ANN, chapter(4)));
+        store.seasonTask(UUID.randomUUID(), ANN, chapter(4), 1);
+        assertEquals(new SeasonView.ChapterRow(2, true, false), store.season(ANN).chapters().get("chapter4"));
+        assertTrue(store.finishSeasonChapter(ANN, chapter(4)));
+        store.seasonPlaces(new SeasonRules.Places(6, 0));
+        store.openSeasonChapter(BEN, chapter(4));
+        for (int i = 0; i < 3; i++) store.seasonTask(UUID.randomUUID(), BEN, chapter(4), 1);
+        assertTrue(store.finishSeasonChapter(BEN, chapter(4)), "three nights instead");
+    }
+
+    @Test void aLanternTakenAwayDoesNotLeaveAPlayerStuck() {
+        var store = open();
+        store.openSeasonChapterForAll(chapter(4));
+        store.joinSeason(ANN, 1, Map.of());
+        store.openSeasonChapter(ANN, chapter(4));
+        store.seasonTask(UUID.randomUUID(), ANN, chapter(4), 3);
+        store.seasonPlaces(new SeasonRules.Places(6, 3));
+        store.settleSeasonPlayer(ANN);
+        assertTrue(store.season(ANN).chapters().get("chapter4").done());
+    }
+
+    @Test void theMarksAskedForAreTheOnesThereAre() {
+        var store = open();
+        store.seasonPlaces(new SeasonRules.Places(4, 4));
+        for (int i = 0; i < 4; i++) store.seasonRecord(UUID.randomUUID(), List.of(tick(ANN, MARKS.id(), "m" + i, 1)));
+        assertTrue(store.season(ANN).done().contains(MARKS.id()));
+        store.seasonPlaces(SeasonRules.Places.ALL);
+        for (int i = 0; i < 5; i++) store.seasonRecord(UUID.randomUUID(), List.of(tick(BEN, MARKS.id(), "m" + i, 1)));
+        assertFalse(store.season(BEN).done().contains(MARKS.id()));
+        store.seasonPlaces(new SeasonRules.Places(5, 4));
+        store.settleSeasonPlayer(BEN);
+        assertTrue(store.season(BEN).done().contains(MARKS.id()), "one was taken away");
+    }
+
+    @Test void theLastRewardCountsWhatCanBeDone() {
+        var store = open();
+        store.seasonPlaces(new SeasonRules.Places(0, 4));
+        giveLight(store, ANN, 28);
+        finishAllBut(store, ANN, MARKS.id());
+        assertEquals(39, store.season(ANN).done().size());
+        assertTrue(store.claimSeasonStep(ANN, 40));
+        // with marks there are forty again, and thirty-nine are not enough
+        store.seasonPlaces(SeasonRules.Places.ALL);
+        giveLight(store, BEN, 28);
+        finishAllBut(store, BEN, MARKS.id());
+        assertFalse(store.claimSeasonStep(BEN, 40));
+        store.seasonPlaces(new SeasonRules.Places(0, 4));
+        store.settleSeasonPlayer(BEN);
+        assertTrue(store.claimSeasonStep(BEN, 40));
+        // thirty-nine that hold the marks, but not one that can still be done
+        var eve = new UUID(7, 7);
+        store.seasonPlaces(SeasonRules.Places.ALL);
+        giveLight(store, eve, 28);
+        finishAllBut(store, eve, "fire_wins");
+        store.seasonPlaces(new SeasonRules.Places(0, 4));
+        store.settleSeasonPlayer(eve);
+        assertFalse(store.claimSeasonStep(eve, 40));
+    }
+
+    @Test void theEndingCanStillBeWrittenAfterTheSeason() {
+        var store = open();
+        for (int d = 0; d < 7; d++) { day(d); count(store, ANN, "light:floor", 10); }
+        day(90);
+        store.seasonTick();
+        for (int lamp = 1; lamp <= 6; lamp++) store.setSeasonGoal(lamp, 10);
+        assertEquals(Ending.CAUGHT, store.closeSeason(), "the light that was there fills them, as it would have at the finale");
+        assertTrue(store.seasonWorld().openChapters().contains("chapter6"), "the last chapter is open for whoever comes back");
+    }
+
+    @Test void thePrologueWaitsForTheOpening() {
+        var store = open();
+        now = DATES.opening().minusSeconds(3600);
+        assertFalse(store.openSeasonChapter(ANN, chapter(0)));
+        assertFalse(store.finishSeasonChapter(ANN, chapter(0)));
+        now = DATES.opening().plusSeconds(60);
+        assertTrue(store.openSeasonChapter(ANN, chapter(0)));
+        assertEquals(OptionalInt.of(10), store.endSeasonChapter(ANN, chapter(0)));
+    }
+
+    @Test void aChapterTellsTheStarlightItReallyGave() {
+        var store = open();
+        store.openSeasonChapter(ANN, chapter(0));
+        for (int i = 0; i < 3; i++) store.seasonRecord(UUID.randomUUID(), List.of(tick(ANN, "light:floor", "", 10), tick(ANN, "light:catch", "", 5)));
+        assertEquals(20, store.season(ANN).lightToday());
+        assertEquals(OptionalInt.of(0), store.endSeasonChapter(ANN, chapter(0)));
+        assertEquals(OptionalInt.empty(), store.endSeasonChapter(ANN, chapter(0)));
+    }
+
+    @Test void recordsOfSmallCountsGoAfterADay() {
+        var store = open();
+        var small = UUID.randomUUID();
+        var fixed = UUID.randomUUID();
+        store.seasonRecordSmall(small, List.of(tick(ANN, "fire_wins", "", 1)));
+        store.seasonRecord(fixed, List.of(tick(ANN, "fire_wins", "", 1)));
+        assertEquals(0, store.forgetSmallSeasonCounts());
+        day(2);
+        assertEquals(1, store.forgetSmallSeasonCounts());
+        assertFalse(store.hasOperation(small));
+        assertTrue(store.hasOperation(fixed));
+        assertEquals(2, store.season(ANN).counts().get("fire_wins"));
+    }
+
     @Test void aLatePlayerIsWelcomedOnceAndItemsWaitUntilHanded() {
         var store = open();
         assertTrue(store.joinSeason(ANN, 4, Map.of("cobblemon:poke_ball", 20)));

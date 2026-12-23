@@ -4161,6 +4161,36 @@ public final class ProgressionStore implements AutoCloseable {
     /** Hears each kind of problem with the season's counting once. */
     public void onSeasonProblem(Consumer<String> listener) { this.seasonProblems = listener; }
 
+    /** The marks and lanterns this server really has; until told otherwise, all of them. */
+    public synchronized void seasonPlaces(SeasonRules.Places places) { ledger.places(places); }
+
+    /** Brings a player's record in line with the places there are now: what they have done already may be enough since the last time. */
+    public synchronized void settleSeasonPlayer(UUID playerId) {
+        var moment = seasonNow();
+        if (moment == null) return;
+        seasonTransaction(() -> { ledger.settle(playerId, moment, options.clock().millis()); return null; });
+    }
+
+    /** Removes the records of small counts older than a day: only a retry within moments ever asks for one. Returns how many. */
+    public synchronized int forgetSmallSeasonCounts() {
+        return transaction(() -> season.forgetOperations(Kind.SEASON_SMALL, options.clock().millis() - 86_400_000L));
+    }
+
+    /** As {@link #finishSeasonChapter}, with the Starlight it really gave; empty when it did not end now. */
+    public synchronized java.util.OptionalInt endSeasonChapter(UUID playerId, SeasonRules.Chapter chapter) {
+        var moment = seasonNow();
+        if (moment == null || moment.phase() == SeasonDates.Phase.BEFORE) return java.util.OptionalInt.empty();
+        var row = read(() -> season.chapters(playerId).get(chapter.id()));
+        if (row == null || row.paid() || !row.done() && !chapter.taskless()) return java.util.OptionalInt.empty();
+        int[] given = {0};
+        boolean again = run(seasonOperation(playerId, "chapter|" + chapter.id()), "SEASON_CHAPTER|" + playerId + "|" + chapter.id(), () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            given[0] = ledger.finish(playerId, chapter, moment, options.clock().millis());
+            return seasonChange(Kind.SEASON_CHAPTER, playerId, chapter.id() + " end");
+        }).replayed();
+        return again ? java.util.OptionalInt.empty() : java.util.OptionalInt.of(given[0]);
+    }
+
     private SeasonDates.Moment seasonNow() {
         var clock = seasonClock;
         return clock == null ? null : clock.get();
@@ -4241,7 +4271,7 @@ public final class ProgressionStore implements AutoCloseable {
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             var moment = seasonNow();
             if (moment != null) ledger.record(copy, moment, options.clock().millis());
-            return seasonChange(Kind.SEASON, null, Integer.toString(copy.size()));
+            return seasonChange(quick ? Kind.SEASON_SMALL : Kind.SEASON, null, Integer.toString(copy.size()));
         }, quick);
     }
 
@@ -4304,11 +4334,12 @@ public final class ProgressionStore implements AutoCloseable {
 
     /** Whether this chapter is open; if so it becomes the one the player is in, and its small task counts from now on. */
     public synchronized boolean openSeasonChapter(UUID playerId, SeasonRules.Chapter chapter) {
-        if (seasonNow() == null || !read(() -> ledger.isOpen(chapter))) return false;
+        var moment = seasonNow();
+        if (moment == null || moment.phase() == SeasonDates.Phase.BEFORE || !read(() -> ledger.isOpen(chapter))) return false;
         var row = read(() -> season.chapters(playerId).get(chapter.id()));
         if (row != null && (row.paid() || read(() -> season.active(playerId)).equals(chapter.id()))) return true;
         return seasonTransaction(() -> {
-            season.join(playerId, Math.max(0, seasonNow().week()));
+            season.join(playerId, Math.max(0, moment.week()));
             ledger.enter(playerId, chapter, options.clock().millis());
             return true;
         });
@@ -4336,14 +4367,7 @@ public final class ProgressionStore implements AutoCloseable {
 
     /** Ends a chapter whose task is done (or that has none) and pays it. True only the first time; false when it cannot end yet. */
     public synchronized boolean finishSeasonChapter(UUID playerId, SeasonRules.Chapter chapter) {
-        if (seasonNow() == null) return false;
-        var row = read(() -> season.chapters(playerId).get(chapter.id()));
-        if (row == null || row.paid() || !row.done() && !chapter.taskless()) return false;
-        return !run(seasonOperation(playerId, "chapter|" + chapter.id()), "SEASON_CHAPTER|" + playerId + "|" + chapter.id(), () -> {
-            options.faults().at(Faults.Point.AFTER_VALIDATION);
-            ledger.finish(playerId, chapter, seasonNow(), options.clock().millis());
-            return seasonChange(Kind.SEASON_CHAPTER, playerId, chapter.id() + " end");
-        }).replayed();
+        return endSeasonChapter(playerId, chapter).isPresent();
     }
 
     // gifts and choices

@@ -56,7 +56,29 @@ public final class SeasonRules {
     /** Whether this challenge counts in that week. */
     public static boolean counts(Challenge challenge, int week) { return challenge.wave() == 1 || week >= SECOND_WAVE_WEEK; }
 
-    /** How many finished challenges earn a reward. */
+    /** The old marks and the lanterns a server really has. What cannot be done there is never asked for. */
+    public record Places(int marks, int lanterns) {
+        public static final String MARKS = "winter_marks", LANTERNS = "chapter4";
+        public static final int MOST_MARKS = 6, MOST_LANTERNS = 4;
+        /** The size of the lanterns' task when there are none: catches or wins at night or in a cave. */
+        public static final int INSTEAD = 3;
+        public static final Places ALL = new Places(MOST_MARKS, MOST_LANTERNS);
+
+        public Places {
+            marks = Math.max(0, Math.min(MOST_MARKS, marks));
+            lanterns = Math.max(0, Math.min(MOST_LANTERNS, lanterns));
+        }
+
+        /** 0: this challenge cannot be done here, so it is not one of the season's. */
+        public int target(Challenge challenge) { return challenge.id().equals(MARKS) ? marks : challenge.target(); }
+
+        public int goal(Chapter chapter) { return !chapter.id().equals(LANTERNS) ? chapter.goal() : lanterns == 0 ? INSTEAD : lanterns; }
+
+        /** How many challenges there are, and so how many the last reward asks for. */
+        public int challenges() { return (int) CHALLENGES.stream().filter(challenge -> target(challenge) > 0).count(); }
+    }
+
+    /** How many finished challenges earn a reward. The last one means all that can be done ({@link Places#challenges}). */
     public static final List<Integer> STEPS = List.of(10, 20, 30, 40);
 
     // --- Starlight ------------------------------------------------------------------------------------
