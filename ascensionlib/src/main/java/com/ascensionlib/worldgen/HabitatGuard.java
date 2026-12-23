@@ -16,7 +16,8 @@ import org.slf4j.LoggerFactory;
  *
  * <p>A habitat is a feature some 24 blocks across, air included. Our structures are placed last in their own chunk, but a chunk decorated later writes into its
  * neighbours, and a habitat there cut a hole through a finished Hollow Moon, a guard with it. Every chunk knows the structures that touch it before any
- * chunk is decorated, so a habitat that could reach one of ours is not placed at all.
+ * chunk is decorated, so a habitat that could reach one of ours is not placed at all. Vanilla's nether fossils do the same and stood in the Cinder Colosseum's
+ * arena; they ask here too.
  */
 public final class HabitatGuard {
     private HabitatGuard() {}

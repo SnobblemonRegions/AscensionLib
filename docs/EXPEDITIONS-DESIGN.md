@@ -1,9 +1,9 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate is built, played through in a client and merged; the Hollow Moon is built and bot-tested; the other eight are mocks.** The owner approved the
+Status: **2026-12-23: the Meridian Gate and the Hollow Moon are built, played through in a client and merged; the Cinder Colosseum is built and tested; the other seven are mocks.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
-below: each place has its own pool, and none of the laboratories'. **The amounts, trainer levels and how often the End's places generate are provisional until the owner
-approves them.**
+below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Colosseum's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -65,7 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
-The Gate's and the Moon's pools are in the mod; the others are written when their structures are built.
+The Gate's, the Moon's and the Colosseum's pools are in the mod; the others are written when their structures are built.
 
 ## The Meridian Gate
 
@@ -130,6 +130,32 @@ help, and the Moon Ball's guardian lets friends of the moon in.
 | Biome | End highlands | new |
 | Wild Pokemon | cleffa, clefairy, lunatone (common), munna, minior (uncommon), clefable (rare) | new |
 
+## The Cinder Colosseum
+
+A ruined League arena on the lava sea of the soul sand valley, its Poke Ball floor split by lava. The Ember Cup is still fought here, and its four braziers
+have burned cold and blue since the arena broke.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Win the Ember Cup (0/3) | Beats Duelist Kell, then Duelist Amara, then Duelist Rusk | Pip at the sign-up desk names the next round and where they stand; the tracker says "Round 2 of 3: beat Duelist Amara"; a duelist whose round has not come says so |
+| 2. Read the old carvings (0/3) | Reads two tablets in the stands and one at the front of the arena | Each says which flame passes its fire to which, and shows the two colours with an arrow between them |
+| 3. Rekindle the four braziers (0/4) | Lights Ember, Tide, Leaf and Spark in that order | A colour band on every pillar, lit so that it shows through the valley's fog; lit braziers burn orange. All four in a wrong order go cold together and say why; there is no other penalty |
+| 4. Face Champion Vesna | Battles her in her box over the far gate | She does not battle before the cup is won and the flames burn, and says so |
+| 5. Open the vault | Enters the trophy hall behind the box | |
+
+- **The order is personal.** Three hand-offs between four flames give exactly one order. The panes and the lit flames are sent to that player alone; the world keeps
+  grey panes and soul fire.
+- **Lighting them in the right order without the carvings counts**, and settles the carvings too.
+- **Hidden chests (3):** behind a stall under the stands, in an upper arch, and on the roof of the Champion's box (needs blocks or a flying Pokemon).
+- **Lava:** nothing a player has to use may have lava within four blocks. The generator refuses to write the place otherwise.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 crates, 3 hidden, 1 vault | its own pool, see Loot |
+| Fighters (4) / duelists (3) / Champion Vesna | the Gate's levels; one more middle trainer than the Gate, always fought one at a time | the Gate |
+| Spacing | shared by all Nether places (`structure_set/nether_expeditions`), which the owner approved | the Gate |
+| Biomes | soul sand valley and basalt deltas, where the Gate does not stand | new |
+
 ## Adding the next one
 
 1. `tools/expeditions/<name>.py` builds it with `place.py` (consoles, signs, trainers, road, reachability walk, data files). Run it with Python 3.12.
@@ -138,4 +164,4 @@ help, and the Moon Ball's guardian lets friends of the moon in.
 3. Skins for new kinds of people in `tools/trainer_skins.py` and `TrainerLooks.SKINS`; `ExpeditionDataTest` gets a line in `BUILT`.
 
 Things that go wrong without a sign: Cobblemon's habitat features (24 blocks across, air included) used to cut through finished structures from the next chunk;
-`worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. After building a place, compare a few generated ones with the plan block by block, not only by eye.
+`worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. Vanilla's nether fossils did the same (`NetherFossilMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.

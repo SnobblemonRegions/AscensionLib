@@ -352,6 +352,73 @@ def moon_child():
     return s
 
 
+def cup_fighter(n, skin, hair, eyes, **kw):
+    """Whoever still trains at the old arena: a sleeveless charcoal gi with an ember belt, wrapped hands and shins, a headband."""
+    s = person(f"cup_fighter_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#3b3536", "#3b3536", "#e6dcc8", gloves="#e6dcc8", sleeves=skin, skin=skin)
+    for y in range(0, 5): s.fill("body", skin, ("front",), slice(y, y + 1), slice(3 if y > 2 else 2, 5 if y > 2 else 6), noise=4)      # open collar
+    s.fill("body", "#e0662a", SIDES, slice(8, 10), over=True, noise=6)                                # belt
+    for y in (10, 11): s.dot("body", "front", 5, y, "#e0662a", True)
+    s.fill("head", "#c93a2c", SIDES, slice(2, 3), over=True, noise=5)
+    for y in (3, 4): s.dot("head", "back", 3, y, "#c93a2c", True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#e6dcc8", SIDES, slice(7, 12), over=True, noise=7)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#e6dcc8", SIDES, slice(7, 11), over=True, noise=7)
+    ball_badge(s, 1, 4)
+    return s
+
+
+def cup_duelist(name, skin, hair, eyes, main, trim, dark, **kw):
+    """The cup's three duelists: a League jacket in their own colours, with the round's stripes on the arm."""
+    s = person(name, skin, hair, eyes, **kw)
+    clothes(s, dark, dark, trim, gloves=trim, sleeves=main)
+    s.fill("body", main, ("right", "left", "back"), slice(0, 10), over=True)
+    for cols in (slice(0, 3), slice(5, 8)): s.fill("body", main, ("front",), slice(0, 10), cols, True)
+    for x in (2, 5): s.fill("body", trim, ("front",), slice(0, 10), slice(x, x + 1), True, 4)
+    s.fill("body", trim, SIDES, slice(9, 10), over=True, noise=4)
+    s.fill("body", trim, ("back",), slice(2, 7), slice(2, 6), True, 4)                               # a big ball on the back
+    s.fill("body", "#c93a2c", ("back",), slice(2, 4), slice(2, 6), True, 4)
+    s.fill("body", "#231f20", ("back",), slice(4, 5), slice(2, 6), True, 3)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, main, ("right", "left"), slice(0, 8), slice(1, 3), True, 4)
+    stripes = {"cup_kell": 1, "cup_amara": 2, "cup_rusk": 3}[name]
+    for arm in ("arm_r", "arm_l"):
+        for k in range(stripes): s.fill(arm, trim, SIDES, slice(2 + 2 * k, 3 + 2 * k), over=True, noise=3)
+    return s
+
+
+def cup_champion():
+    """Champion Vesna: a white coat scorched to orange at the hem, gold on the shoulders, flame-red hair and a champion's belt."""
+    s = person("cup_champion", "#b9825c", "#d2452a", "#e8a33a", long_hair=True)
+    clothes(s, "#2b2426", "#2b2426", "#d9a93f", gloves="#2b2426", sleeves="#f1ebe0")
+    s.fill("body", "#f1ebe0", ("right", "left", "back"), over=True)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#f1ebe0", ("front",), cols=cols, over=True)
+    for x in (2, 5): s.fill("body", "#d9a93f", ("front",), slice(0, 12), slice(x, x + 1), True, 5)
+    s.fill("body", "#d9a93f", SIDES, slice(8, 10), over=True, noise=9)                                # the belt, a ball on its plate
+    s.fill("body", "#c93a2c", ("front",), slice(8, 9), slice(3, 5), True, 3); s.fill("body", "#f4f0e8", ("front",), slice(9, 10), slice(3, 5), True, 3)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#f1ebe0", ("right", "left", "back"), slice(0, 6), over=True)
+        for y, c in ((6, "#f0b45a"), (7, "#e0662a"), (8, "#a83a1e")): s.fill(leg, c, ("right", "left", "back"), slice(y, y + 1), over=True, noise=12)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#d9a93f", SIDES + ("top",), slice(0, 2), over=True, noise=9)
+        s.fill(arm, "#e0662a", SIDES, slice(7, 8), over=True, noise=10)
+    s.fill("body", "#d2452a", ("back",), slice(0, 5), slice(1, 7), True, 14)                           # hair down the back
+    s.fill("body", "#f0803a", ("back",), slice(5, 6), slice(2, 6), True, 14)
+    s.dot("head", "front", 3, 1, "#f0b45a", True); s.dot("head", "front", 4, 1, "#f0b45a", True)
+    return s
+
+
+def cup_herald():
+    """Pip, who announces the rounds: a red and white striped waistcoat, a straw boater and a bow tie."""
+    s = person("cup_herald", "#e8b48c", "#8a5a30", "#3f6b3a")
+    clothes(s, "#f4f0e8", "#33405e", "#5a3a2a", skin="#e8b48c")
+    for x in range(8): s.fill("body", "#c93a2c" if x % 2 else "#f4f0e8", ("front", "back"), slice(1, 10), slice(x, x + 1), True, 4)
+    s.fill("body", "#c93a2c", ("right", "left"), slice(1, 10), over=True)
+    for x in (3, 4): s.dot("body", "front", x, 0, "#d9a93f", True)
+    s.fill("head", "#e3c878", ("top",), over=True, noise=9)
+    s.fill("head", "#e3c878", SIDES, slice(0, 2), over=True, noise=9)
+    s.fill("head", "#c93a2c", SIDES, slice(1, 2), over=True, noise=3)
+    return s
+
+
 def everyone():
     tones = [("#e0ac86", "#5a3a22", "#4a6b8a"), ("#8d5a3b", "#1f1814", "#2e2018"), ("#c68e63", "#2a1d17", "#3d5a34"), ("#f0c8a8", "#b0562c", "#3f6f5a")]
     for n, t in enumerate(tones, 1): yield gate_guard(n, *t, long_hair=n in (2, 4))
@@ -366,6 +433,14 @@ def everyone():
     yield moon_baker()
     yield moon_lamplighter()
     yield moon_child()
+    yield cup_fighter(1, "#d9a57c", "#2b2220", "#5a3a22")
+    yield cup_fighter(2, "#8a5a3c", "#1c1716", "#3a2618", long_hair=True)
+    yield cup_fighter(3, "#efc6a4", "#b8702e", "#4a7a3a", beard="#a8642a")
+    yield cup_duelist("cup_kell", "#e6b48e", "#e8c04a", "#3f7fb0", "#d8572a", "#f4f0e8", "#2b2a30")
+    yield cup_duelist("cup_amara", "#7a4a30", "#1d1a22", "#6a4a2a", "#2f8f9a", "#e8d9a0", "#26313a", long_hair=True)
+    yield cup_duelist("cup_rusk", "#c99570", "#8b8f98", "#59606c", "#5a2730", "#c9a24a", "#1f1c20", beard="#7c8088")
+    yield cup_champion()
+    yield cup_herald()
 
 
 def figure(px, back=False):

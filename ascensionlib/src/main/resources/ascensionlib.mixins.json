@@ -9,7 +9,8 @@
     "ProjectFusionRefundMixin",
     "ProjectFusionCollectMixin",
     "TrainerBattleShelterMixin",
-    "CobblemonHabitatMixin"
+    "CobblemonHabitatMixin",
+    "NetherFossilMixin"
   ],
   "injectors": {
     "defaultRequire": 1

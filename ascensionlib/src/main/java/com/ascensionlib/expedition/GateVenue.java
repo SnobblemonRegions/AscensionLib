@@ -36,8 +36,8 @@ final class GateVenue extends Venue {
         };
     }
 
-    @Override public String waits() { return "Look all you like. Without power and the right symbols, this ring is scrap."; }
-    @Override public String tooEarly() { return "That settles nothing while the gate is dead. Set it, and face me then."; }
+    @Override public String waits(Person person) { return "Look all you like. Without power and the right symbols, this ring is scrap."; }
+    @Override public String tooEarly(Person person) { return "That settles nothing while the gate is dead. Set it, and face me then."; }
     @Override public String yields(Person person) { return person.marker().rank() == Rank.HEAD ? "Enough. Take the vault, and shut that thing down." : "Fine! Start it. You will regret it."; }
 
     @Override

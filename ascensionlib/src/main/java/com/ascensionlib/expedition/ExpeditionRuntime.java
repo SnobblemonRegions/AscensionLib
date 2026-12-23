@@ -354,11 +354,11 @@ public final class ExpeditionRuntime {
         });
     }
 
-    /** Whether the trainer at {@code post} still wants to battle this player. The lead waits until the steps before are done, and a friend never does. */
+    /** Whether the trainer at {@code post} still wants to battle this player. Some wait until their turn comes, and a friend never does. */
     public static boolean wouldBattle(MinecraftServer server, String siteKey, UUID player, String post) {
         var venue = Expeditions.venueOf(siteKey);
         if (venue.isEmpty() || venue.get().person(post).map(Venue.Person::friendly).orElse(true)) return false;
-        return !ExpeditionRecords.get(server).visit(siteKey, player).beaten.contains(post) && !leadWaits(server, siteKey, player, post);
+        return !ExpeditionRecords.get(server).visit(siteKey, player).beaten.contains(post) && !notYet(server, siteKey, player, post);
     }
 
     /** Whether the guards here leave this player alone from now on. */
@@ -366,11 +366,9 @@ public final class ExpeditionRuntime {
         return Expeditions.venueOf(siteKey).map(venue -> venue.standsDown(ExpeditionRecords.get(server).visit(siteKey, player))).orElse(false);
     }
 
-    /** Whether {@code post} is the lead, and this player has yet to do what comes before them. */
-    public static boolean leadWaits(MinecraftServer server, String siteKey, UUID player, String post) {
-        if (!post.equals(Expedition.LEAD)) return false;
-        return Expeditions.venueOf(siteKey).map(Venue::expedition)
-                .map(expedition -> expedition.missing(expedition.step(Expedition.LEAD), ExpeditionRecords.get(server).visit(siteKey, player).progress).isPresent()).orElse(false);
+    /** Whether whoever has this post will battle this player later, but not yet: see {@link Venue#notYet}. */
+    public static boolean notYet(MinecraftServer server, String siteKey, UUID player, String post) {
+        return Expeditions.venueOf(siteKey).flatMap(venue -> venue.person(post).map(person -> venue.notYet(ExpeditionRecords.get(server).visit(siteKey, player), person))).orElse(false);
     }
 
     /** A named trainer lost to this player, and it was a battle {@link #wouldBattle} asks for. */

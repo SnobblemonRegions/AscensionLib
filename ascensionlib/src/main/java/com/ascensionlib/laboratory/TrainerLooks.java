@@ -20,7 +20,8 @@ public final class TrainerLooks {
     /** How many skins there are of each kind; a kind with one has no number in its file name. */
     static final Map<String, Integer> SKINS = Map.ofEntries(Map.entry("gate_guard", 4), Map.entry("gate_technician", 3), Map.entry("gate_director", 1),
             Map.entry("lab_guard", 4), Map.entry("lab_lieutenant", 3), Map.entry("lab_head", 1), Map.entry("moon_raider", 3), Map.entry("moon_captain", 2), Map.entry("moon_guardian", 1),
-            Map.entry("moon_baker", 1), Map.entry("moon_lamplighter", 1), Map.entry("moon_child", 1));
+            Map.entry("moon_baker", 1), Map.entry("moon_lamplighter", 1), Map.entry("moon_child", 1),
+            Map.entry("cup_fighter", 3), Map.entry("cup_kell", 1), Map.entry("cup_amara", 1), Map.entry("cup_rusk", 1), Map.entry("cup_champion", 1), Map.entry("cup_herald", 1));
 
     private TrainerLooks() {}
 

@@ -138,7 +138,7 @@ public final class GarrisonRuntime {
         UUID target;
         long alertStart, battleStart, returnStart, waitUntil;
         int blindTicks, legs;
-        final java.util.Set<UUID> told = new java.util.HashSet<>();     // who has heard the Director explain why there is no battle yet
+        final java.util.Set<UUID> told = new java.util.HashSet<>();     // who has heard why there is no battle yet
         final Map<UUID, Long> lastWith = new HashMap<>();   // game time of the last challenge or give-up with each player
 
         Trainer(NPCEntity npc, Garrison.Rank rank, double[] home, int[] patrol, String lab, String post) {
@@ -466,10 +466,10 @@ public final class GarrisonRuntime {
             if (!Garrison.notices(dx, dy, dz, npc.getYRot(), player.isCrouching())) continue;
             Long last = t.lastWith.get(player.getUUID());
             if (!t.post.isEmpty() && !ExpeditionRuntime.wouldBattle(level.getServer(), t.lab, player.getUUID(), t.post)) {
-                if (ExpeditionRuntime.leadWaits(level.getServer(), t.lab, player.getUUID(), t.post) && npc.hasLineOfSight(player) && t.told.add(player.getUUID())) {
+                if (ExpeditionRuntime.notYet(level.getServer(), t.lab, player.getUUID(), t.post) && npc.hasLineOfSight(player) && t.told.add(player.getUUID())) {
                     face(npc, player);
                     player.sendSystemMessage(Component.literal("[" + t.title() + "] ").withStyle(ChatFormatting.RED).append(Component.literal(
-                            t.venue.waits()).withStyle(ChatFormatting.WHITE)));
+                            t.venue.waits(t.person)).withStyle(ChatFormatting.WHITE)));
                 }
                 continue;
             }
@@ -668,9 +668,9 @@ public final class GarrisonRuntime {
         if (!trainer.post.isEmpty()) {
             // A player can also start the battle themself, before its time or again: such a win must not count, or the real one never could.
             if (!ExpeditionRuntime.wouldBattle(level.getServer(), trainer.lab, player.getUUID(), trainer.post)) {
-                trainer.lastWith.remove(player.getUUID());          // no rest after a battle that did not count: the lead is ready the moment it would
+                trainer.lastWith.remove(player.getUUID());          // no rest after a battle that did not count: they are ready the moment it would
                 player.sendSystemMessage(Component.literal("[" + trainer.title() + "] ").withStyle(ChatFormatting.RED).append(Component.literal(
-                        ExpeditionRuntime.leadWaits(level.getServer(), trainer.lab, player.getUUID(), trainer.post) ? trainer.venue.tooEarly()
+                        ExpeditionRuntime.notYet(level.getServer(), trainer.lab, player.getUUID(), trainer.post) ? trainer.venue.tooEarly(trainer.person)
                                 : "You have beaten me already. Leave me be.").withStyle(ChatFormatting.WHITE)));
                 return;
             }

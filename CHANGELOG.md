@@ -11,7 +11,11 @@
   lamp oil from the two raider captains, and find three shy Cleffa. Each of them then tells you which moon one of the lake's four lights wears. Set the lights, face Guardian Selene and open the vault inside the
   Moon Ball. You see the lights as you set them, and your answer is your own. Three chests are hidden. The Moon has loot of its own: Moon Stones, Dream Balls, Whipped Dreams, Sachets, fairy card packs, and the TMs
   Play Rough, Dazzling Gleam, Calm Mind and Misty Explosion. New terrain only.
-- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (25 skins), where they used to be drawn as Cobblemon's green
+- **The Cinder Colosseum, the second Nether expedition.** A ruined League arena stands in the soul sand valleys and basalt deltas, its Poke Ball floor split by lava. Sign up with Pip and win the
+  Ember Cup's three rounds, against Duelists Kell, Amara and Rusk. Then read the old carvings to learn in which order the arena's four braziers pass on their fire, light them, and face Champion Vesna for the vault.
+  You see your own flames, and the order is your own. Three chests are hidden. The Colosseum has loot of its own: Choice items, Life Orbs, Focus Sashes, Assault Vests, fighting card packs, and the TMs Close Combat, Swords
+  Dance, Bulk Up and Drain Punch. New terrain only.
+- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (33 skins), where they used to be drawn as Cobblemon's green
   stand-in doll. Players need no resource pack for it, and trainers already standing in a world change too. Two trainers in one place no longer share a name while there are names left.
 - **A breather between trainers.** After a battle with a trainer in a laboratory or an expedition, won or lost, the others leave you alone for ten seconds.
 - **Joining beside a trainer is safe.** A trainer who saw you the moment you joined could start a battle before your game had loaded, which threw you off the server. Trainers now wait until you have been back for ten
@@ -20,7 +24,7 @@
 - **The Gate's guards stand down** once you have beaten Director Voss, and nothing at the Gate answers while a battle is still open, so nobody walks past a guard by closing the battle menu.
 - **"Expedition complete" waits** until you close the vault, instead of hiding behind it.
 - **No more holes in our structures.** Cobblemon's natural habitats (chorus briars, fungal dwellings, rocky outcrops) could be placed on top of a finished structure and cut a hole through it. They now keep clear of
-  the laboratories and expeditions.
+  the laboratories and expeditions, and so do the Nether's fossils.
 - **Never two trainers on one post.** A server that stopped between saving its blocks and its trainers could bring back a trainer's marker beside the trainer. Doubles are now noticed and one is taken away.
 - **The Deep Campus.** A new, rare underground laboratory: a ruined surface pavilion, then a 60-rung ladder down into the Meridian Resonance Institute's Deep Campus, about 175 blocks across. A grand concourse with a Poke Ball floor, a mezzanine and a gallery opens onto four wings, each in its own colour. Down the corridors are greenhouses, server halls, dormitories, a canteen, a medical bay, workshops, archives, a containment block, hangars, an auditorium and the Reactor hall below. It holds about fifteen Supply Crates, five Specimen Lockers and two Research Terminals, each of which you can search once. Its wild guards are tier 4. Only newly generated terrain gets one.
 - **The Security Lab.** A new, uncommon underground laboratory held by trainers: a fenced yard with a guard booth, a shaft down to an atrium, then a barracks, an armory and a command centre, with a vault behind it. Fourteen security trainers (guards, lieutenants and the Head of Security, Hale) stand watch or walk short patrols. A trainer who sees you shouts, walks up and challenges you to a battle, tier 4. They pay nothing. Beat the Head of Security once and the lab's three vault lockers open to you for good: each pays once with Resonance Dust, Facets, sometimes a Unique Fragment, never a Core.
