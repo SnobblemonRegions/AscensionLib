@@ -65,7 +65,7 @@ public final class AscensionLib implements ModInitializer {
                 com.ascensionlib.compat.bond.FuserBond.forget(id);
             com.ascensionlib.scout.ScoutEncounters.disarmBattle(java.util.List.of(id));
         });
-        com.ascensionlib.season.LevelCaps.register();
+        com.ascensionlib.season.SeasonStart.register();
         new AscendWiring().register();
         LOG.info("AscensionLib: shared progression store ready to open with the world.");
     }
@@ -83,12 +83,14 @@ public final class AscensionLib implements ModInitializer {
         com.ascensionlib.stats.AscStats.open(server);   // developer stats (real players), beside the hashed balance telemetry
         if (runtime.enabled()) BalanceLog.attach(runtime.store());
         BalanceLog.serverStarted(server, changed);
+        com.ascensionlib.season.SeasonStart.start(server);
     }
 
     private void stop(MinecraftServer server) {
         BalanceLog.serverStopping(server);
         com.ascensionlib.net.RateLimit.clear();
         com.ascensionlib.scout.ScoutEncounters.detach();
+        com.ascensionlib.season.SeasonStart.stop();   // saves its last counts, so before the store closes
         AscensionApi.detach();
         if (runtime != null) runtime.close();
         runtime = null;

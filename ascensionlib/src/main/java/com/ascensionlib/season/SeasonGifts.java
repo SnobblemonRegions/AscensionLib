@@ -1,0 +1,146 @@
+package com.ascensionlib.season;
+
+import com.ascensionlib.AscensionApi;
+import com.ascensionlib.AscensionLib;
+import com.cobbleascend.store.SeasonView.Gift;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Hands over what the store says a player is owed: items (when there is room) and the board's rewards, once asked for. Each is marked after it arrived,
+ * so one that cannot arrive yet (a full inventory, a missing mod) waits. Items work without a season.
+ */
+final class SeasonGifts {
+    private static final Logger LOG = LoggerFactory.getLogger(AscensionLib.MOD_ID);
+    /** Players who may still be owed something; the others cost no read. */
+    private static final Set<UUID> WAITING = ConcurrentHashMap.newKeySet();
+    /** Players told that their inventory is too full, so they hear it once a visit. */
+    private static final Set<UUID> TOLD = ConcurrentHashMap.newKeySet();
+    private static final Set<String> SAID = ConcurrentHashMap.newKeySet();
+
+    private SeasonGifts() {}
+
+    /** Something may wait for this player. */
+    static void look(UUID player) { WAITING.add(player); }
+
+    static void clear() { WAITING.clear(); TOLD.clear(); SAID.clear(); }
+
+    static void tick(MinecraftServer server) {
+        if (WAITING.isEmpty()) return;
+        for (var id : Set.copyOf(WAITING)) {
+            var player = server.getPlayerList().getPlayer(id);
+            if (player == null) { WAITING.remove(id); TOLD.remove(id); }
+            else if (!player.isDeadOrDying() && handOver(player)) WAITING.remove(id);
+        }
+    }
+
+    /** Hands over all that can arrive now. True when nothing is left that could arrive later in this visit. */
+    static boolean handOver(ServerPlayer player) {
+        var store = AscensionApi.store().orElse(null);
+        if (store == null) return true;
+        boolean all = true;
+        for (var gift : store.seasonGifts(player.getUUID())) {
+            if (gift.handed() || !gift.claimed()) continue;
+            boolean step = gift.item().isEmpty();
+            if (step && !AscensionSeason.enabled()) continue;
+            if (step ? step(player, gift) : item(player, gift)) store.seasonGiftHanded(player.getUUID(), gift.gift());   // after it arrived, as with every other prize
+            else if (!step && !unknown(gift.item())) all = false;
+        }
+        return all;
+    }
+
+    // --- items ----------------------------------------------------------------------------------------
+
+    private static boolean unknown(String id) { return itemOf(id) == null; }
+
+    private static Item itemOf(String id) {
+        var name = ResourceLocation.tryParse(id);
+        return name == null ? null : BuiltInRegistries.ITEM.getOptional(name).orElse(null);
+    }
+
+    private static boolean item(ServerPlayer player, Gift gift) {
+        var item = itemOf(gift.item());
+        if (item == null) { say("no item " + gift.item() + "; the gift is kept", null); return false; }
+        int most = item.getDefaultMaxStackSize();
+        long free = player.getInventory().items.stream().filter(ItemStack::isEmpty).count();
+        if (free < (gift.amount() + most - 1) / most) {
+            if (TOLD.add(player.getUUID())) player.sendSystemMessage(Component.literal("A gift is waiting for you. Make some room in your bag."));
+            return false;
+        }
+        for (int left = gift.amount(); left > 0; ) {
+            var stack = new ItemStack(item, Math.min(left, most));
+            left -= stack.getCount();
+            if (!player.getInventory().add(stack) && !stack.isEmpty()) player.drop(stack, false);
+        }
+        return true;
+    }
+
+    // --- the board's rewards --------------------------------------------------------------------------
+
+    private static boolean step(ServerPlayer player, Gift gift) {
+        int step = Integer.parseInt(gift.gift().substring("step:".length()));
+        var config = SeasonConfig.current();
+        if (step == 20) return title(player, config.title());
+        if (step == 30) return true;                            // a look for the player's Pip: whoever draws Pip reads it from the view
+        return cosmetic(player, config.cosmetics().get(step));
+    }
+
+    /** CobbleTowers keeps the titles. Owning one twice changes nothing there, so giving it again is safe. */
+    private static boolean title(ServerPlayer player, String title) {
+        try {
+            var award = method("com.cobbletowers.season.CosmeticsService", "award", 3);
+            if (award == null) return false;
+            award.invoke(null, player.server, player.getUUID(), Set.of(title));
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            say("the title " + title + " could not be given; it is kept", cause(failure));
+            return false;
+        }
+    }
+
+    /** Snobble Cosmetics keeps the looks. It must know the ID; until its art is installed the reward waits. */
+    private static boolean cosmetic(ServerPlayer player, String id) {
+        if (id == null) return false;
+        try {
+            var get = method("net.snobblemon.cosmetics.core.CosmeticRegistry", "get", 1);
+            var grant = method("net.snobblemon.cosmetics.core.CosmeticManager", "grant", 2);
+            if (get == null || grant == null) return false;
+            var look = get.invoke(null, id);
+            if (look == null) { say("Snobble Cosmetics has no '" + id + "' yet; the reward is kept", null); return false; }
+            grant.invoke(null, player.getUUID(), look);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            say("the look " + id + " could not be given; it is kept", cause(failure));
+            return false;
+        }
+    }
+
+    /** A public method of another mod by its name and number of parameters; null when that mod is not installed. */
+    private static Method method(String owner, String name, int parameters) throws NoSuchMethodException {
+        try {
+            return Arrays.stream(Class.forName(owner).getMethods()).filter(m -> m.getName().equals(name) && m.getParameterCount() == parameters).findFirst()
+                    .orElseThrow(() -> new NoSuchMethodException(owner + "." + name));
+        } catch (ClassNotFoundException absent) {
+            return null;
+        }
+    }
+
+    private static Throwable cause(Throwable failure) { return failure instanceof InvocationTargetException wrapped ? wrapped.getCause() : failure; }
+
+    private static void say(String problem, Throwable failure) {
+        if (SAID.size() < 100 && SAID.add(problem)) LOG.warn("Season: {}", problem, failure);
+    }
+}
