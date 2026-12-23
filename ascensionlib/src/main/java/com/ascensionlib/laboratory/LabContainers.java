@@ -60,7 +60,7 @@ public final class LabContainers {
             var pos = hit.getBlockPos();
             var held = player.getItemInHand(hand);
             if (isExtractor(held) && (nearMarked(level, pos) || nearMarked(level, pos.relative(hit.getDirection())))) {
-                serverPlayer.displayClientMessage(Component.literal("The laboratory's wiring sparks: nothing can be attached to its containers.")
+                serverPlayer.displayClientMessage(Component.literal("The wiring sparks: nothing can be attached to these containers.")
                         .withStyle(ChatFormatting.RED), true);
                 return InteractionResult.FAIL;
             }
@@ -73,7 +73,7 @@ public final class LabContainers {
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
             if (world.isClientSide() || player.isCreative()) return true;
             if (Laboratories.containerOf(blockEntity).isEmpty()) return true;
-            player.displayClientMessage(Component.literal("This container is bolted to the laboratory floor.").withStyle(ChatFormatting.RED), true);
+            player.displayClientMessage(Component.literal("This container is bolted down.").withStyle(ChatFormatting.RED), true);
             return false;
         });
     }
@@ -87,7 +87,10 @@ public final class LabContainers {
             return;
         }
         var pos = clicked.immutable();
-        if (container == LaboratoryLoot.Container.VAULT && !vaultOpenTo(player, level, pos)) {
+        var expedition = com.ascensionlib.expedition.Expeditions.thingOf(level.getBlockEntity(pos));
+        if (expedition.isPresent()) {
+            if (!com.ascensionlib.expedition.ExpeditionRuntime.chestOpens(player, level, pos, expedition.get())) return;
+        } else if (container == LaboratoryLoot.Container.VAULT && !vaultOpenTo(player, level, pos)) {
             player.displayClientMessage(Component.literal("The vault locker is sealed. The Head of Security holds the key.").withStyle(ChatFormatting.RED), true);
             level.playSound(null, pos, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.7f, 0.8f);
             return;

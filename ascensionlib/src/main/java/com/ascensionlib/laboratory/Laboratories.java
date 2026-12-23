@@ -61,6 +61,8 @@ public final class Laboratories {
         var table = container.getLootTable();
         if (table == null) return Optional.empty();
         var id = table.location();
+        var expedition = com.ascensionlib.expedition.Expeditions.thingOf(blockEntity);
+        if (expedition.isPresent()) return expedition.get().chest();
         if (!NAMESPACE.equals(id.getNamespace()) || !id.getPath().startsWith(MARKER_PREFIX)) return Optional.empty();
         try {
             return Optional.of(LaboratoryLoot.Container.fromId(id.getPath().substring(MARKER_PREFIX.length())));
