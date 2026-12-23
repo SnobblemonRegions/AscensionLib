@@ -13,20 +13,28 @@ public final class Garrison {
 
     /** The three ranks. The id is part of a spawned trainer's entity tag and its NPC class ({@code ascensionlib:lab_<id>}): never rename. */
     public enum Rank {
-        GRUNT("grunt", "Security Guard"),
-        LIEUTENANT("lieutenant", "Security Lieutenant"),
-        HEAD("head", "Head of Security");
+        GRUNT("grunt", "Security Guard", 36, 8),
+        LIEUTENANT("lieutenant", "Security Lieutenant", 48, 8),
+        HEAD("head", "Head of Security", 60, 0);
 
         private final String id;
         private final String title;
+        private final int level;
+        private final int levelSpread;
 
-        Rank(String id, String title) {
+        Rank(String id, String title, int level, int levelSpread) {
             this.id = id;
             this.title = title;
+            this.level = level;
+            this.levelSpread = levelSpread;
         }
 
         public String id() { return id; }
         public String title() { return title; }
+        /** The level the trainer is created at, and the lowest its pool Pokemon come at. The Head's party is fixed and names its own levels. */
+        public int level() { return level; }
+        /** How far above {@link #level()} a pool Pokemon can be: the party entries' {@code levelVariation} in {@code npcs/lab_<id>.json}. */
+        public int levelSpread() { return levelSpread; }
 
         public static Rank fromId(String id) {
             for (var rank : values()) if (rank.id.equals(id.toLowerCase(Locale.ROOT))) return rank;

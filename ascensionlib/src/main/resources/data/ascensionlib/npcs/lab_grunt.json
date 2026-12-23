@@ -31,64 +31,56 @@
         "weight": 10,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "36",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "houndour",
         "weight": 10,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "36",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "mightyena",
         "weight": 8,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "36",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "luxio",
         "weight": 8,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "36",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "magneton",
         "weight": 8,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "36",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "weezing",
         "weight": 6,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "36",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "pawniard",
         "weight": 6,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "36",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "manectric",
         "weight": 5,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "36",
-        "levelVariation": "4"
+        "levelVariation": "8"
       }
     ]
   }

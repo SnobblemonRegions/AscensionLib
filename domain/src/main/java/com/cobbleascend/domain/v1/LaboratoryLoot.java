@@ -57,7 +57,7 @@ public final class LaboratoryLoot {
     public static final int SPECIMEN_FRAGMENT_PERCENT = 6;
     public static final int TERMINAL_SECOND_FACET_PERCENT = 50;
     public static final int TERMINAL_FRAGMENT_PERCENT = 12;
-    public static final int VAULT_THIRD_FACET_PERCENT = 50;
+    public static final int VAULT_SECOND_FACET_PERCENT = 50;
     public static final int VAULT_FRAGMENT_PERCENT = 30;
 
     /**
@@ -83,7 +83,7 @@ public final class LaboratoryLoot {
                 if (random.nextInt(100) < TERMINAL_FRAGMENT_PERCENT) result.put(MaterialId.UNIQUE_FRAGMENT, 1L);
             }
             case VAULT -> {
-                result.put(MaterialId.FACET, random.nextInt(100) < VAULT_THIRD_FACET_PERCENT ? 3L : 2L);
+                result.put(MaterialId.FACET, random.nextInt(100) < VAULT_SECOND_FACET_PERCENT ? 2L : 1L);
                 if (random.nextInt(100) < VAULT_FRAGMENT_PERCENT) result.put(MaterialId.UNIQUE_FRAGMENT, 1L);
             }
         }

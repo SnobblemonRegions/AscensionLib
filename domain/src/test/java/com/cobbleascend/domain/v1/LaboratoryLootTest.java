@@ -72,10 +72,10 @@ class LaboratoryLootTest {
             assertFalse(pile.containsKey(MaterialId.ASCENSION_CORE));
             assertFalse(pile.containsKey(MaterialId.APEX_SHARD));
         }
-        assertEquals(2, minFacets, "a vault locker always holds at least two Facets");
-        assertEquals(2.5, facets / (double) samples, 0.03);
+        assertEquals(1, minFacets, "a vault locker always holds a Facet");
+        assertEquals(1.5, facets / (double) samples, 0.03);
         assertEquals(0.30, fragments / (double) samples, 0.012);
-        // better than any other container, on dust and on Facets
+        // better than any other container on dust
         for (var other : new LaboratoryLoot.Container[] {LaboratoryLoot.Container.SUPPLY, LaboratoryLoot.Container.SPECIMEN, LaboratoryLoot.Container.TERMINAL}) {
             assertTrue(LaboratoryLoot.Container.VAULT.dustMin() > other.dustMin(), other + " dust floor");
             assertTrue(LaboratoryLoot.Container.VAULT.dustMax() > other.dustMax(), other + " dust ceiling");
