@@ -62,6 +62,12 @@ class TornChartersTest {
         assertEquals(8, TornKind.AURORA.wilds());
     }
 
+    /** The guide draws a light only for a place with a world. */
+    @Test void aPlaceIsToldWithItsWorld() {
+        assertEquals("{\"n\":2,\"world\":\"minecraft:overworld\",\"x\":-13,\"y\":200,\"z\":40}",
+                TornIsles.place(2, "minecraft:overworld", new net.minecraft.world.phys.Vec3(-12.5, 200, 40.9)).toString());
+    }
+
     @Test void theWayBehindTheTreeCanBeStoodOn() {
         assertTrue(ExpeditionHunt.placedSpots(TornIsles.isle(TornIsles.ORCHARD.layout(), "elder"), ExpeditionHunt.spots("grass")).stream()
                 .anyMatch(s -> Math.hypot(s.x() - TornIsles.BEHIND_X, s.z() - TornIsles.BEHIND_Z) < TornIsles.FINDS - 2));

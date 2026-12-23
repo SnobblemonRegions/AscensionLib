@@ -504,7 +504,7 @@ public final class ResearchBeacon {
                         requestType.getConstructor(ResourceLocation.class, UUID.class, List.class, ResourceLocation.class, ServerLevel.class, Vec3.class,
                                 int.class, OptionalLong.class, policyType),
                         policy, listenerType, refused, refused.getMethod("reason"));
-            } catch (ClassNotFoundException | NoSuchMethodException | NoSuchFieldException absent) {
+            } catch (ClassNotFoundException absent) {
                 LOG.debug("CobbleRaids has no encounter API here ({}); Research Beacons cannot be lit.", absent.toString());
                 return null;
             } catch (ReflectiveOperationException | LinkageError unexpected) {

@@ -12,7 +12,9 @@ import com.ascensionlib.atlas.ExpeditionLayout.Secret;
 import com.ascensionlib.atlas.ExpeditionRun.Role;
 import com.ascensionlib.web.SeasonLink;
 import com.cobbleascend.domain.Rarity;
+import com.google.gson.JsonObject;
 import java.util.List;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 
@@ -78,9 +80,16 @@ final class TornIsles {
             run.saved(run.places.any(isle(run, ground.homes().get(i % ground.homes().size()))), trip.wilds.get(i), Role.WILD, null);
     }
 
-    /** Tells the season guide of a step done, and where. */
-    static void told(ExpeditionRun run, TornCharters.Trip trip, Vec3 at) {
-        var where = SeasonLink.and(SeasonLink.with("n", trip.number), "x", (int) Math.floor(at.x));
-        SeasonLink.post(run.owner, "torn.landmark", SeasonLink.and(SeasonLink.and(where, "y", (int) Math.floor(at.y)), "z", (int) Math.floor(at.z)));
+    /** Tells the season guide of the arrival or of a step done, with the place to go to next, seen from {@code from}: that is where its light stands. */
+    static void told(ExpeditionRun run, TornCharters.Trip trip, String fact, Vec3 from) {
+        if (run.player() instanceof ServerPlayer player)
+            SeasonLink.post(player, fact, place(trip.number, player.serverLevel().dimension().location().toString(), run.quest.goal(run, from)));
+    }
+
+    static JsonObject place(int number, String world, Vec3 at) {
+        var out = SeasonLink.and(SeasonLink.with("n", number), "world", world);
+        SeasonLink.and(out, "x", (int) Math.floor(at.x));
+        SeasonLink.and(out, "y", (int) Math.floor(at.y));
+        return SeasonLink.and(out, "z", (int) Math.floor(at.z));
     }
 }

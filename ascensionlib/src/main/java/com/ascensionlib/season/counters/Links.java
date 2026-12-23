@@ -43,8 +43,10 @@ final class Links {
                 looked = true;
                 try {
                     method = Class.forName(owner).getMethod(name, parameters);
-                } catch (ReflectiveOperationException | LinkageError absent) {
-                    method = null;
+                } catch (ClassNotFoundException absent) {
+                    // a server without that mod
+                } catch (ReflectiveOperationException | LinkageError older) {
+                    LOG.warn("{}.{} is not as expected, so that mod may be older than this one; the season goes on without it", owner, name, older);
                 }
             }
             return method != null;

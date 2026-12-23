@@ -198,7 +198,8 @@ public final class TornCharters {
             return;
         }
         ExpeditionWilds.start(player, waiting.where, AtlasExpedition.ground(waiting.where.slot()), terms(waiting.trip.kind), waiting.trip);
-        SeasonLink.post(player, "torn.arrive", SeasonLink.with("n", waiting.number));
+        var run = ExpeditionWilds.of(owner);
+        if (run != null) TornIsles.told(run, waiting.trip, "torn.arrive", player.position());
     }
 
     static void forget(UUID player) { WAITING.remove(player); }

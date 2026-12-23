@@ -53,7 +53,7 @@ final class TornHunt extends ExpeditionQuests.Quest {
         };
         var at = place.at(run.camp);
         run.found(at, "Track " + (done + 1) + " of " + total() + ": " + clue);
-        TornIsles.told(run, trip, at);
+        TornIsles.told(run, trip, "torn.landmark", at);
         step(run);
     }
 

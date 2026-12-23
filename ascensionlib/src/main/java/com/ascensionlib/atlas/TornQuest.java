@@ -39,7 +39,7 @@ final class TornQuest extends ExpeditionQuests.Quest {
     private void chart(ExpeditionRun run, Place place) {
         var at = place.at(run.camp);
         run.found(at, ExpeditionRun.capital(place.name()) + " is charted, " + (done + 1) + " of " + total() + ".");
-        TornIsles.told(run, trip, at);
+        TornIsles.told(run, trip, "torn.landmark", at);
         step(run);
         if (done >= total()) run.say("The map is whole. The " + contract.prize + " is on " + prize.isle.name() + ".", ChatFormatting.AQUA);
     }
