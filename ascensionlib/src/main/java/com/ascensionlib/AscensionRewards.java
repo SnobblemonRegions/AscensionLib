@@ -184,6 +184,7 @@ public final class AscensionRewards {
         var tier = com.cobbleascend.domain.v1.RaidRewardBands.Tier.fromId(raidTier);
         var settings = com.cobbleascend.domain.v1.Tunables.current().threat();
         var players = new java.util.ArrayList<>(shares.keySet());
+        if ("VICTORY".equals(outcome)) com.ascensionlib.season.counters.SeasonCounters.raidWon(encounterId, raidTier, shares);
         if (!settings.enabled()) {
             settleRaidAttunement(encounterId, outcome, players);
             var off = new LinkedHashMap<UUID, String>();
@@ -237,8 +238,77 @@ public final class AscensionRewards {
      */
     public static Map<UUID, String> settleMeteor(String encounterId, String size, Map<UUID, Double> shares) {
         if (encounterId == null || encounterId.isBlank() || encounterId.contains("|")) throw new IllegalArgumentException("Invalid encounter ID");
+        return settleMeteor(encounterId, com.cobbleascend.domain.v1.MeteorRewards.Size.fromId(size), shares, shares.size());
+    }
+
+    /** The level cap from which a meteor pays in full while a season runs. */
+    private static final int METEOR_CAP = 85;
+
+    /**
+     * The same while a season runs, for players of any level cap. Whoever has cap 85 is paid as {@link #settleMeteor(String, String, Map)} pays them.
+     * Below it a meteor pays one Star Core, eight times ever ({@link com.cobbleascend.store.ProgressionStore#payEarlyCore}), to who took a real part,
+     * and always for the first meteor they helped with; no Charter and no Charter materials.
+     *
+     * @param caps   each player's level cap; a missing one counts as the lowest
+     * @param fought who took a real part whatever their share says (a minute in the fight, or five hits)
+     * @return as the other form, and for those below the cap {@code EARLY} (one Star Core), {@code EARLY_FULL} (a real part, but all eight are used up)
+     *         or {@code TOO_SMALL}; a repeat gives the same answer
+     */
+    public static Map<UUID, String> settleMeteor(String encounterId, String size, Map<UUID, Double> shares, Map<UUID, Integer> caps, java.util.Collection<UUID> fought) {
+        if (encounterId == null || encounterId.isBlank() || encounterId.contains("|")) throw new IllegalArgumentException("Invalid encounter ID");
         var meteor = com.cobbleascend.domain.v1.MeteorRewards.Size.fromId(size);
-        int n = shares.size();
+        var encounter = meteorEncounterUuid(encounterId);
+        var kind = "meteor_" + meteor.id();
+        var full = new LinkedHashMap<UUID, Double>();
+        var result = new LinkedHashMap<UUID, String>();
+        var everyone = new java.util.LinkedHashSet<>(shares.keySet());
+        if (fought != null) everyone.addAll(fought);
+        for (var player : everyone) {
+            Integer cap = caps == null ? null : caps.get(player);
+            var store = AscensionApi.store().orElse(null);
+            if (store == null) { result.put(player, "DISABLED"); continue; }
+            try {
+                // the cap may have risen since the first try: what was answered then stands
+                String before = store.earlyAnswer(encounter, player);
+                if (before != null) { result.put(player, before); continue; }
+                if (cap != null && cap >= METEOR_CAP) {
+                    if (shares.containsKey(player)) full.put(player, shares.get(player));
+                    continue;
+                }
+                Double share = shares.get(player);
+                boolean part = fought != null && fought.contains(player)
+                        || !com.cobbleascend.domain.v1.RaidRewardBands.tooSmall(share == null ? -1 : share, shares.size());
+                String answer = store.payEarlyCore(encounter, kind, player, part);
+                result.put(player, answer);
+                if (answer.equals("EARLY")) earlyCore(player, store.earlyCores(player));
+            } catch (RuntimeException failure) {
+                LOG.error("Meteor {} could not pay {} their early Star Core", encounterId, player, failure);
+                result.put(player, "REFUSED");
+            }
+        }
+        if (!full.isEmpty()) result.putAll(settleMeteor(encounterId, meteor, full, shares.size()));
+        return result;
+    }
+
+    /** Hands an early Star Core over; it waits among the vouchers when that is not possible now. */
+    private static void earlyCore(UUID owner, int count) {
+        var server = AscensionApi.server();
+        if (server == null) return;
+        server.execute(() -> {
+            var player = server.getPlayerList().getPlayer(owner);
+            if (player == null) return;
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("The meteor left you a Star Core. That is " + count + " of "
+                    + com.cobbleascend.store.ProgressionStore.EARLY_CORES + " before the Elite Four.").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
+            com.ascensionlib.wallet.WalletItems.deliverPending(player);
+            com.ascensionlib.web.SeasonLink.post(player, "core.early", com.ascensionlib.web.SeasonLink.with("count", count));
+        });
+    }
+
+    private static UUID meteorEncounterUuid(String encounterId) {
+        return UUID.nameUUIDFromBytes(("ascensionlib:meteor|" + encounterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static Map<UUID, String> settleMeteor(String encounterId, com.cobbleascend.domain.v1.MeteorRewards.Size meteor, Map<UUID, Double> shares, int n) {
         var payouts = new LinkedHashMap<UUID, Map<String, Long>>();
         var result = new LinkedHashMap<UUID, String>();
         for (var entry : shares.entrySet()) {
@@ -250,7 +320,7 @@ public final class AscensionRewards {
             payouts.put(entry.getKey(), amounts);
         }
         if (!payouts.isEmpty()) {
-            result.putAll(settle(UUID.nameUUIDFromBytes(("ascensionlib:meteor|" + encounterId).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+            result.putAll(settle(meteorEncounterUuid(encounterId),
                     "VICTORY", "meteor_" + meteor.id(), payouts));
             var server = AscensionApi.server();
             if (server != null) for (var player : paidPlayers(result)) {

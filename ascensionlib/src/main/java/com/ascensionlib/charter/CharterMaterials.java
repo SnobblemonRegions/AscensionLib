@@ -43,6 +43,7 @@ public final class CharterMaterials {
 
     /** The reward box of a prestige that has just happened. Never throws: the prestige stands whatever becomes of the box. */
     public static void payPrestigeBox(ServerPlayer player, UUID pokemonId, int rank) {
+        com.ascensionlib.season.counters.SeasonCounters.prestiged(player, pokemonId, rank);
         try {
             var store = AscensionApi.store().orElse(null);
             if (store == null) return;

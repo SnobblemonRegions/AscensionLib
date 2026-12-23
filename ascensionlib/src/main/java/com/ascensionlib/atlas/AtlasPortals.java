@@ -2,6 +2,8 @@ package com.ascensionlib.atlas;
 
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.charter.CharterItems;
+import com.ascensionlib.web.SeasonLink;
+import com.cobbleascend.domain.Rules;
 import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.MaterialId;
 import com.cobbleascend.domain.v1.MeteorRewards;
@@ -424,11 +426,59 @@ public final class AtlasPortals {
         if (candy) com.ascensionlib.wallet.WalletItems.deliverPending(player);
     }
 
-    /** The first celestial boss a player beats leaves them a Route Charter: once ever, whoever asks and however often. */
+    /** The key of the choice what type the first Charter shall be ({@link AscensionSeason#choice}). */
+    static final String FIRST_TYPE = "first_charter";
+
+    private static String chosenType(UUID owner) {
+        var type = AscensionSeason.choice(owner, FIRST_TYPE, null);
+        return type != null && Rules.TYPES.contains(type) ? type : "";
+    }
+
+    /** Where a player's first Charter stands, for the season's view: {@code owed} means it can be handed over now. */
+    public static String firstCharterView(UUID player) {
+        var out = new com.google.gson.JsonObject();
+        boolean paid = AscensionApi.store().map(store -> store.firstCharterPaid(player)).orElse(false);
+        out.addProperty("owed", !paid && AscensionApi.store().isPresent() && AtlasCap.locked(AscensionSeason.levelCap(player)).isEmpty());
+        out.addProperty("paid", paid);
+        out.addProperty("type", chosenType(player));
+        return out.toString();
+    }
+
+    /**
+     * The first Charter as a person hands it over once the Elite Four are beaten. It is the same payment as a celestial boss's, so there is only ever
+     * one. Found by reflection, so it never throws.
+     *
+     * @return {@code paid}, {@code already}, {@code choose} (no type was picked yet), {@code cap}, {@code off} or {@code failed}
+     */
+    public static String claimFirstCharter(ServerPlayer player) {
+        try {
+            var store = AscensionApi.store().orElse(null);
+            if (store == null || !AscensionSeason.enabled()) return "off";
+            var owner = player.getUUID();
+            if (store.firstCharterPaid(owner)) return "already";
+            if (!AtlasCap.locked(AscensionSeason.levelCap(owner)).isEmpty()) return "cap";
+            if (chosenType(owner).isEmpty()) return "choose";
+            if (store.payFirstCharter(owner).replayed()) return "already";
+            LOG.info("{} was handed their first Route Charter", owner);
+            handOver(player, store);
+            SeasonLink.post(player, "charter.first");
+            return "paid";
+        } catch (Throwable failure) {
+            LOG.error("The first Charter of {} could not be handed over", player.getUUID(), failure);
+            return "failed";
+        }
+    }
+
+    /**
+     * The first celestial boss a player beats leaves them a Route Charter: once ever, whoever asks and however often. While a season runs it waits
+     * until they have picked its type, so that the pick is never lost to a meteor.
+     */
     public static void payFirstCharter(MinecraftServer server, ProgressionStore store, UUID owner) {
+        if (AscensionSeason.enabled() && !store.firstCharterPaid(owner) && chosenType(owner).isEmpty()) return;
         var paid = store.payFirstCharter(owner);
         if (paid.replayed()) return;
         LOG.info("{} beat their first celestial boss: a Route Charter", owner);
+        SeasonLink.post(owner, "charter.first", null);
         celestial(server, store, owner, "Your first celestial boss left you a Route Charter. Take it to the Charting Atlas at spawn.");
     }
 
@@ -439,6 +489,7 @@ public final class AtlasPortals {
                 AscensionSeason.enabled() ? CharterRules.celestialCharterPercent(size) : CharterRules.CELESTIAL_CHARTER_PERCENT).orElse(null);
         if (paid == null || paid.replayed()) return;
         LOG.info("{} found a Route Charter on celestial boss {}", owner, encounterId);
+        SeasonLink.post(owner, "charter.celestial", null);
         celestial(server, store, owner, "The celestial boss dropped a Route Charter!");
     }
 
