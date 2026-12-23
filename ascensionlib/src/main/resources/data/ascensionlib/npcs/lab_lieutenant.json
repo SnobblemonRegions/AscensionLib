@@ -28,64 +28,56 @@
         "weight": 8,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "48",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "houndoom",
         "weight": 8,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "48",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "manectric",
         "weight": 8,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "48",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "magnezone",
         "weight": 6,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "48",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "bisharp",
         "weight": 6,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "48",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "scizor",
         "weight": 6,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "48",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "luxray",
         "weight": 6,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "48",
-        "levelVariation": "4"
+        "levelVariation": "8"
       },
       {
         "pokemon": "steelix",
         "weight": 5,
         "selectableTimes": 1,
         "npcLevels": "1-100",
-        "level": "48",
-        "levelVariation": "4"
+        "levelVariation": "8"
       }
     ]
   }

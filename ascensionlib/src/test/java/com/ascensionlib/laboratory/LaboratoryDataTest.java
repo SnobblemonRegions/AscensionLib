@@ -202,7 +202,13 @@ class LaboratoryDataTest {
             assertFalse(npc.get("canDespawn").getAsBoolean(), "a guard must not despawn");
             assertTrue(npc.get("invulnerable").getAsBoolean());
             assertEquals(0, npc.getAsJsonArray("ai").size(), "the runtime drives the guards, not Cobblemon's wander AI");
-            assertTrue(npc.has("party"));
+            var party = npc.getAsJsonObject("party");
+            if (!party.has("pool")) continue;       // the Head's six name their own levels
+            for (var entry : party.getAsJsonArray("pool")) {
+                // Cobblemon ignores levelVariation when the entry has a level: every guard was exactly level 36 until 2026-12-23
+                assertFalse(entry.getAsJsonObject().has("level"), rank + " entries take the trainer's level");
+                assertEquals(rank.levelSpread(), entry.getAsJsonObject().get("levelVariation").getAsInt(), rank + " spread");
+            }
         }
     }
 

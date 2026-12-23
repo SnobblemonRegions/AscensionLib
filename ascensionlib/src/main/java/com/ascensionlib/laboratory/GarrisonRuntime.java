@@ -190,7 +190,8 @@ public final class GarrisonRuntime {
         var npc = new NPCEntity(level);
         npc.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0.0f);
         npc.setNpc(npcClass);
-        npc.initialize(npcLevel(marker.rank()));
+        // Cobblemon adds an entry's levelVariation to this level, and only where the entry names no level of its own.
+        npc.initialize(marker.rank().level());
         npc.setYHeadRot(yaw);
         npc.addTag(TAG);
         npc.addTag(RANK_PREFIX + marker.rank().id());
@@ -203,15 +204,6 @@ public final class GarrisonRuntime {
             return;
         }
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-    }
-
-    /** The NPC level a rank is created at: pool parties pick their Pokemon by it (the entries accept any), and it is what the rank shows as its level. */
-    private static int npcLevel(Garrison.Rank rank) {
-        return switch (rank) {
-            case GRUNT -> 40;
-            case LIEUTENANT -> 50;
-            case HEAD -> 60;
-        };
     }
 
     /** The direction (as a 2D data value) with the longest run of walkable cells from {@code pos}, and how long that run is (up to 14). */
