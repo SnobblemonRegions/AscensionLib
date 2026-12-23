@@ -167,12 +167,12 @@ public final class LegendRuns {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             var id = handler.getPlayer().getUUID();
             end(id);
-            saved(given -> given.player.equals(id));                                           // Cobblemon saves a party as its player leaves
+            leaving(server, id);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             // before anybody is disconnected: a stop is nobody's loss
             AscensionApi.store().ifPresent(store -> RUNS.values().forEach(run -> { if (run.trying != null) store.voidLegendBattle(run.trying); run.trying = null; }));
-            saved(given -> true);
+            for (var player : server.getPlayerList().getPlayers()) leaving(server, player.getUUID());
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             RUNS.clear();
@@ -526,6 +526,7 @@ public final class LegendRuns {
                     run.stage = Stage.CAUGHT;
                     run.ball = event.getPokeBallEntity();
                     run.startedAt = run.ticks;
+                    run.boss = event.getPokemonEntity().getPokemon();                             // another object when its chunk was loaded again since
                     run.boss.setScaleModifier(1f);
                     holds = true;
                 } catch (RuntimeException failure) {
@@ -540,8 +541,10 @@ public final class LegendRuns {
     private static void yours(Run run) {
         if (run.stage != Stage.CAUGHT) return;
         run.stage = Stage.OVER;
-        run.body = null;
         var player = player(run);
+        var server = AscensionApi.server();
+        var level = server == null ? null : server.getLevel(run.copy.plan().sky().dimension);
+        if (level != null) hide(run, level);                                                   // theirs is on its way: nothing may be left standing to be caught again
         var store = AscensionApi.store().orElse(null);
         if (player == null || store == null) return;
         deliver(player, store);
@@ -570,6 +573,20 @@ public final class LegendRuns {
                 say(player, name(due.legend()) + " joined you.", ChatFormatting.GREEN);
             }
             GIVEN.put(due.pokemonId(), new Given(player.getUUID(), ticks));
+        }
+    }
+
+    /**
+     * Their party is only written after this, so one that is still with them stays on record as due: the next login finds it there and settles it. One they
+     * let go of in the meantime was theirs, and must not be given again.
+     */
+    private static void leaving(MinecraftServer server, UUID owner) {
+        var storage = Cobblemon.INSTANCE.getStorage();
+        for (var id : List.copyOf(GIVEN.keySet())) {
+            if (!GIVEN.get(id).player.equals(owner)) continue;
+            boolean with = storage.getParty(owner, server.registryAccess()).get(id) != null || storage.getPC(owner, server.registryAccess()).get(id) != null;
+            GIVEN.remove(id);
+            if (!with) AscensionApi.store().ifPresent(store -> store.legendDelivered(id));
         }
     }
 

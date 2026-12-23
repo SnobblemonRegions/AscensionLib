@@ -66,6 +66,7 @@ public final class ExpeditionTestCommand {
                         .then(Commands.literal("terms").then(terms))
                         .then(Commands.literal("fight").executes(ctx -> fight(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))
                         .then(Commands.literal("move").executes(ctx -> move(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))
+                        .then(Commands.literal("smart").executes(ctx -> smart(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))
                         .then(Commands.literal("scout").executes(ctx -> scout(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))
                         .then(Commands.literal("use").executes(ctx -> use(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))
                         .then(Commands.literal("chart").then(Commands.argument("star", StringArgumentType.word())
@@ -325,6 +326,26 @@ public final class ExpeditionTestCommand {
         actor.setActionResponses(List.of(new MoveActionResponse(move.getId(), target, null)));
         return say(source, "Turn " + turn + ": used " + move.getId());
     }
+
+    /** Lets Cobblemon's best trainer AI choose for the player, to see how a fight goes for someone who knows how to battle. */
+    private static int smart(CommandSourceStack source, ServerPlayer player) {
+        var battle = BattleRegistry.getBattleByParticipatingPlayer(player);
+        var actor = battle == null ? null : battle.getActor(player);
+        if (actor == null || actor.getRequest() == null) return say(source, "No move to make");
+        if (!actor.getMustChoose()) return say(source, "Not asked yet");
+        boolean forced = actor.getRequest().getForceSwitch().contains(true);
+        var mine = actor.getActivePokemon().get(0);
+        var set = actor.getRequest().getActive() == null ? null : actor.getRequest().getActive().get(0);
+        var chosen = PLAYERS.computeIfAbsent(battle.getBattleId(), id -> new com.cobblemon.mod.common.battles.ai.StrongBattleAI(5)).choose(mine, battle, actor.getSide(), set, forced);
+        int turn = battle.getTurn();
+        String who = mine.getBattlePokemon() == null ? "?" : mine.getBattlePokemon().getOriginalPokemon().getSpecies().getName();
+        actor.setActionResponses(List.of(chosen));
+        return say(source, "Turn " + turn + ": " + who + (forced ? " fell, " : " ") + (chosen instanceof MoveActionResponse move ? "used " + move.getMoveName()
+                : chosen instanceof SwitchActionResponse in ? "made way for " + actor.getPokemonList().stream().filter(p -> p.getUuid().equals(in.getNewPokemonId())).findFirst()
+                        .map(p -> p.getOriginalPokemon().getSpecies().getName()).orElse("?") : chosen.getClass().getSimpleName()));
+    }
+
+    private static final java.util.Map<java.util.UUID, com.cobblemon.mod.common.battles.ai.StrongBattleAI> PLAYERS = new java.util.HashMap<>();
 
     private static int scout(CommandSourceStack source, ServerPlayer player) {
         var wilds = nearest(player, 16);

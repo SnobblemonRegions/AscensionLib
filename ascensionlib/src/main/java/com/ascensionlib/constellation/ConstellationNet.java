@@ -183,7 +183,7 @@ public final class ConstellationNet {
         if (!RateLimit.allow(player.getUUID(), "constellation.change", 4, 2)) { fail(player, kind, operationId, "Too many requests. Wait a moment."); return; }
         var service = AscensionApi.service().orElse(null);
         UUID operation;
-        try { operation = UUID.fromString(operationId); } catch (IllegalArgumentException e) { return; }
+        try { operation = WebUi.operation(player, operationId); } catch (IllegalArgumentException e) { return; }
         if (service == null) { fail(player, kind, operationId, "Progression is unavailable."); return; }
         var found = CraftNet.findOwned(player, pokemonId);
         if (found.isEmpty()) { fail(player, kind, operationId, "That Pokémon is no longer yours to change."); return; }

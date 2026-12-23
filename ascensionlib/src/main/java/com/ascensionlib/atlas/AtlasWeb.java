@@ -201,7 +201,7 @@ public final class AtlasWeb {
         if (store == null) return "Progression is unavailable.";
         UUID operation, id;
         try {
-            operation = UUID.fromString(operationText);
+            operation = WebUi.operation(player, operationText);
             id = UUID.fromString(charterText);
         } catch (IllegalArgumentException malformed) {
             return "That is not a Charter.";
@@ -238,7 +238,7 @@ public final class AtlasWeb {
         if (store == null) return refused.apply("Progression is unavailable.");
         UUID operation, id;
         try {
-            operation = UUID.fromString(operationText);
+            operation = WebUi.operation(player, operationText);
             id = UUID.fromString(charterText);
         } catch (IllegalArgumentException malformed) {
             return refused.apply("That is not a Charter.");
@@ -294,7 +294,7 @@ public final class AtlasWeb {
         if (leaves && AtlasIsland.isAtlas(player.level())) return "You cannot set out from the sky world.";
         if (leaves && AtlasPortals.standing(player) != null) return "Close your open portal first.";
         try {
-            var operation = UUID.fromString(operationText);
+            var operation = WebUi.operation(player, operationText);
             switch (action) {
                 case "track" -> store.trackLegend(operation, player.getUUID(), legend);
                 case "star" -> store.makeCallingStar(operation, player.getUUID(), legend, false);
@@ -318,9 +318,9 @@ public final class AtlasWeb {
     private static String freeCharter(ServerPlayer player, String operationText) {
         var store = AscensionApi.store().orElse(null);
         if (store == null) return "Progression is unavailable.";
-        if (near(player) == null) return "Stand by the Charting Atlas.";
+        if (!player.isAlive() || near(player) == null) return "Stand by the Charting Atlas.";
         try {
-            if (!store.takeFreeCharter(UUID.fromString(operationText), player.getUUID()).replayed()) AtlasPortals.handOver(player, store);
+            if (!store.takeFreeCharter(WebUi.operation(player, operationText), player.getUUID()).replayed()) AtlasPortals.handOver(player, store);
             return null;
         } catch (CraftException | StoreException refused) {
             return refused.getMessage();
@@ -356,7 +356,7 @@ public final class AtlasWeb {
         if (store == null) return "Progression is unavailable.";
         UUID operation, charterId;
         try {
-            operation = UUID.fromString(operationText);
+            operation = WebUi.operation(player, operationText);
             charterId = UUID.fromString(charterText);
         } catch (IllegalArgumentException malformed) {
             return "That is not a Charter.";

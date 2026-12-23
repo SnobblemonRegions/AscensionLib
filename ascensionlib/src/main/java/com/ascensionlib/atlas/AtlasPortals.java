@@ -463,14 +463,15 @@ public final class AtlasPortals {
     /** Whether this player's Charter came back after a stop; true once. */
     static boolean givenBack(UUID player) { return GIVEN_BACK.remove(player); }
 
-    /** Hands back the Charters waiting for this player, as far as their inventory has room. */
     /** A Charter of this player's was just put in the store: it is handed over now, or as soon as there is room for it. */
     static void handOver(ServerPlayer player, ProgressionStore store) {
         WAITING.add(player.getUUID());
         deliver(player, store);
     }
 
+    /** Hands back the Charters waiting for this player, as far as their inventory has room. Not to the dead: what they carry has been dropped already. */
     private static void deliver(ServerPlayer player, ProgressionStore store) {
+        if (!player.isAlive()) return;
         for (var waiting : store.atlasReturning(player.getUUID())) {
             var record = store.charter(waiting.charterId()).orElse(null);
             if (record == null || !record.held()) { store.atlasReturned(player.getUUID(), waiting.charterId()); continue; }
@@ -483,6 +484,8 @@ public final class AtlasPortals {
                             .withStyle(ChatFormatting.YELLOW));
                 return;
             }
+            // the player is saved with it before the record of it waiting is gone, so a crash can lose neither
+            ((com.ascensionlib.mixin.PlayerListAccessor) player.getServer().getPlayerList()).ascensionlib$save(player);
             store.atlasReturned(player.getUUID(), waiting.charterId());
         }
         WAITING.remove(player.getUUID());

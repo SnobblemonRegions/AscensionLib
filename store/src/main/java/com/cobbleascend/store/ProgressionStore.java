@@ -1929,7 +1929,7 @@ public final class ProgressionStore implements AutoCloseable {
     private void lightStar(UUID playerId, String starId, String type) throws SQLException {
         try (var upsert = db.prepareStatement("""
                 INSERT INTO atlas_stars(player_id, star_id, type, charted_at) VALUES(?, ?, ?, ?)
-                ON CONFLICT(player_id, star_id) DO UPDATE SET type = excluded.type, charted_at = excluded.charted_at""")) {
+                ON CONFLICT(player_id, star_id) DO UPDATE SET type = excluded.type""")) {
             upsert.setString(1, playerId.toString());
             upsert.setString(2, starId);
             upsert.setString(3, type);

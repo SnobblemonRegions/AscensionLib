@@ -171,7 +171,7 @@ final class LegendTable {
     /** When this player's free Charters began to count: their first celestial Charter, or their first star if they had one before. */
     Long began(UUID firstCharter, UUID player) throws SQLException {
         try (var statement = with("""
-                SELECT MIN(at) FROM (SELECT committed_at AS at FROM operations WHERE operation_id = ?
+                SELECT MIN(at) FROM (SELECT committed_at AS at FROM operations WHERE operation_id = ? AND kind = 'FIRST_CHARTER'
                     UNION ALL SELECT charted_at FROM atlas_stars WHERE player_id = ?)""", firstCharter, player); var rows = statement.executeQuery()) {
             if (!rows.next()) return null;
             long at = rows.getLong(1);
