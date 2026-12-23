@@ -77,7 +77,7 @@ Permission level 2.
 | `/season chapter <1-6> open` | Opens a chapter for everybody |
 | `/season finale day`, `close`, `clear` | Makes today the finale day, writes the ending now, or forgets it |
 | `/season count <player> <amount> <challenge>` | Adds to a challenge. `light:catch` and the like give Starlight |
-| `/season reset <player>` | That player starts anew, the first Torn Charter included. Light already given stays, and items owed stay owed |
+| `/season reset <player>` | That player starts anew, the Torn Charters included. Light already given stays, and items owed stay owed |
 
 Moving the date does not take back lamps, goals, chapters or an ending. Use a copy of the world.
 
