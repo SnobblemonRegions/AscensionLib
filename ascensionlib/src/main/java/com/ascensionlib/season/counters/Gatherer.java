@@ -1,0 +1,92 @@
+package com.ascensionlib.season.counters;
+
+import com.cobbleascend.store.SeasonTick;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Keeps small counts in memory until they are saved together as one operation. A batch keeps its operation id until it is saved, so trying again
+ * after a fault can never count twice. Used on the server thread only. No Minecraft in here.
+ */
+final class Gatherer {
+    /** Saves one batch, or throws. */
+    interface Sink { void save(UUID operationId, List<SeasonTick> ticks); }
+
+    /** More than this waiting means the store has been failing for long: new things are dropped rather than filling the memory. */
+    static final int MOST_WAITING = 20_000;
+
+    private record Key(UUID player, String target, String mark) {}
+
+    private final Sink sink;
+    private Map<Key, Integer> waiting = new LinkedHashMap<>();
+    private List<SeasonTick> batch = List.of();
+    private UUID batchId;
+    /** For each online player, the marks already counted since they joined, so the same biome or square costs nothing the second time. */
+    private final Map<UUID, Set<String>> seen = new HashMap<>();
+    /** For each online player, the challenges they have finished. */
+    private final Map<UUID, Set<String>> done = new HashMap<>();
+    private boolean secondWave;
+
+    Gatherer(Sink sink) { this.sink = sink; }
+
+    void secondWave(boolean open) { secondWave = open; }
+
+    void done(UUID player, String challenge) { done.computeIfAbsent(player, p -> new HashSet<>()).add(challenge); }
+
+    void forget(UUID player) { seen.remove(player); done.remove(player); }
+
+    /** The counts that can still change something. */
+    List<SeasonTick> useful(List<SeasonTick> ticks) {
+        var out = new ArrayList<SeasonTick>(ticks.size());
+        for (var tick : ticks) {
+            if (!secondWave && CounterMap.SECOND_WAVE.contains(tick.target())) continue;
+            var finished = done.get(tick.player());
+            if (finished != null && finished.contains(tick.target())) continue;
+            out.add(tick);
+        }
+        return out;
+    }
+
+    void add(List<SeasonTick> ticks) {
+        for (var tick : useful(ticks)) {
+            if (waiting.size() >= MOST_WAITING) return;
+            if (tick.mark().isEmpty()) waiting.merge(new Key(tick.player(), tick.target(), ""), tick.amount(), Integer::sum);
+            else if (seen.computeIfAbsent(tick.player(), p -> new HashSet<>()).add(tick.target() + "|" + tick.mark()))
+                waiting.put(new Key(tick.player(), tick.target(), tick.mark()), tick.amount());
+        }
+    }
+
+    boolean empty() { return waiting.isEmpty() && batch.isEmpty(); }
+
+    int size() { return waiting.size() + batch.size(); }
+
+    boolean waitingFor(UUID player) {
+        for (var tick : batch) if (tick.player().equals(player)) return true;
+        for (var key : waiting.keySet()) if (key.player().equals(player)) return true;
+        return false;
+    }
+
+    /** Saves everything. What cannot be saved now stays for the next time, under the same operation id. */
+    void flush() {
+        if (!batch.isEmpty()) save();                          // an older batch that failed goes first, unchanged
+        if (waiting.isEmpty()) return;
+        var next = new ArrayList<SeasonTick>(waiting.size());
+        waiting.forEach((key, amount) -> next.add(new SeasonTick(key.player(), key.target(), key.mark(), amount)));
+        waiting = new LinkedHashMap<>();
+        batch = next;
+        batchId = UUID.randomUUID();
+        save();
+    }
+
+    private void save() {
+        sink.save(batchId, batch);
+        batch = List.of();
+        batchId = null;
+    }
+}
