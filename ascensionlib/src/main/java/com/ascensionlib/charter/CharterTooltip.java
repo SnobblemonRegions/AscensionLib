@@ -21,6 +21,9 @@ public final class CharterTooltip {
     /** Where a row's words start: after the level bars. */
     static final int ROW_TEXT = 16;
 
+    /** The level cap from which the Charting Atlas is open to a player. */
+    public static final int OPENS_AT = 85;
+
     private CharterTooltip() {}
 
     public static List<Component> charter(Charter charter, CharterRun run, CharterRules rules) {
@@ -64,6 +67,15 @@ public final class CharterTooltip {
 
     /** The last row of a free Charter. */
     static Component bound() { return new TooltipLine().text(0, "Free: works only for its owner", GOLD).build(); }
+
+    /** A Charter's last rows for whoever has not beaten the Elite Four, or has beaten it ({@code cap}) and never opened a gate; nothing for everybody else. */
+    static List<Component> hint(int cap, boolean opened) {
+        return cap < OPENS_AT ? words("Opens after the Elite Four.", GOLD) : opened ? List.of() : words("Goes on the Charting Atlas in the Observatory.", GOLD);
+    }
+
+    private static List<Component> words(String text, int color) {
+        return ItemTooltip.wrap(text, TooltipLine.WIDTH).stream().map(line -> new TooltipLine().text(0, line, color).build()).toList();
+    }
 
     /** A material's tooltip: what each use spends and what it does. Only for {@link CharterRules#MATERIALS}. */
     public static List<Component> material(MaterialId material) {

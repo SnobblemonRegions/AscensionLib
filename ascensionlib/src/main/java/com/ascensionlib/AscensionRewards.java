@@ -260,7 +260,7 @@ public final class AscensionRewards {
                     LOG.error("The first Charter of {} could not be paid", player, failure);
                 }
                 try {
-                    AscensionApi.store().ifPresent(store -> com.ascensionlib.atlas.AtlasPortals.payCelestialCharter(server, store, encounterId, player));
+                    AscensionApi.store().ifPresent(store -> com.ascensionlib.atlas.AtlasPortals.payCelestialCharter(server, store, encounterId, meteor, player));
                 } catch (RuntimeException failure) {
                     LOG.error("The Charter meteor {} dropped for {} could not be paid", encounterId, player, failure);
                 }

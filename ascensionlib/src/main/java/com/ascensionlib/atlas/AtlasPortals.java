@@ -2,7 +2,10 @@ package com.ascensionlib.atlas;
 
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.charter.CharterItems;
+import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.MaterialId;
+import com.cobbleascend.domain.v1.MeteorRewards;
+import com.ascensionlib.season.AscensionSeason;
 import com.ascensionlib.station.Station;
 import com.ascensionlib.station.StationSites;
 import com.cobblemon.mod.common.battles.BattleRegistry;
@@ -118,7 +121,10 @@ public final class AtlasPortals {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
             UUID id = handler.getPlayer().getUUID();
-            AscensionApi.store().ifPresent(store -> { if (!store.atlasReturning(id).isEmpty()) WAITING.add(id); });
+            AscensionApi.store().ifPresent(store -> {
+                if (!store.atlasReturning(id).isEmpty()) WAITING.add(id);
+                CharterItems.refresh(handler.getPlayer(), store);
+            });
             AtlasIsland.cutOff(handler.getPlayer());
         }));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -198,9 +204,19 @@ public final class AtlasPortals {
             return;
         }
         prepare(player, standing);
+        note(standing.owner, CharterItems.GATE);
         player.playNotifySound(SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.2f, 0.7f);
         player.displayClientMessage(Component.literal("Your portal is open. Step through within 2 minutes.").withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} opened an atlas portal at {} ({} on star {}, charter {})", standing.ownerName, spot.pos().toShortString(), type, starId, charterId);
+    }
+
+    /** A note only the page and the tooltips look at: one that cannot be made is logged, and stops nothing. */
+    static void note(UUID player, String mark) {
+        try {
+            AscensionApi.store().ifPresent(store -> store.mark(player, mark));
+        } catch (RuntimeException failure) {
+            LOG.error("The note {} of {} could not be made", mark, player, failure);
+        }
     }
 
     private static void draw(ServerLevel level, Standing standing, int seconds) {
@@ -326,6 +342,11 @@ public final class AtlasPortals {
         var store = AscensionApi.store().orElseThrow();
         var server = player.getServer();
         var level = (ServerLevel) player.level();
+        int cap = AscensionSeason.levelCap(standing.owner);
+        if (!AtlasCap.locked(cap).isEmpty()) {
+            close(server, standing, AtlasCap.turnedBack(cap));
+            return;
+        }
         var dimension = AtlasIsland.Island.of(0, standing.type).sky().dimension;
         if (server.getLevel(dimension) == null) {
             close(server, standing, "The sky world is missing. Your Charter is back.");
@@ -398,7 +419,7 @@ public final class AtlasPortals {
         WAITING.add(owner);
         var player = server.getPlayerList().getPlayer(owner);
         if (player == null) return;
-        player.sendSystemMessage(Component.literal("It drops a tier " + "I".repeat(com.cobbleascend.domain.v1.CharterRules.bossDropTier(tier)) + " Route Charter" + (candy ? " and a Cosmic Candy!" : ".")).withStyle(ChatFormatting.LIGHT_PURPLE));
+        player.sendSystemMessage(Component.literal("It drops a tier " + "I".repeat(CharterRules.bossDropTier(tier)) + " Route Charter" + (candy ? " and a Cosmic Candy!" : ".")).withStyle(ChatFormatting.LIGHT_PURPLE));
         deliver(player, store);
         if (candy) com.ascensionlib.wallet.WalletItems.deliverPending(player);
     }
@@ -412,9 +433,10 @@ public final class AtlasPortals {
     }
 
     /** What any celestial boss may leave each player it pays: a Route Charter, now and then, settled once for each boss and player. */
-    public static void payCelestialCharter(MinecraftServer server, ProgressionStore store, String encounterId, UUID owner) {
+    public static void payCelestialCharter(MinecraftServer server, ProgressionStore store, String encounterId, MeteorRewards.Size size, UUID owner) {
         var operation = UUID.nameUUIDFromBytes(("celestial-charter|" + encounterId + "|" + owner).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        var paid = store.payCelestialCharter(operation, owner).orElse(null);
+        var paid = store.payCelestialCharter(operation, owner,
+                AscensionSeason.enabled() ? CharterRules.celestialCharterPercent(size) : CharterRules.CELESTIAL_CHARTER_PERCENT).orElse(null);
         if (paid == null || paid.replayed()) return;
         LOG.info("{} found a Route Charter on celestial boss {}", owner, encounterId);
         celestial(server, store, owner, "The celestial boss dropped a Route Charter!");
@@ -477,7 +499,7 @@ public final class AtlasPortals {
             if (record == null || !record.held()) { store.atlasReturned(player.getUUID(), waiting.charterId()); continue; }
             // after a crash the item itself may have come back with the rolled-back inventory: one Charter is one item
             if (AtlasWeb.slotOf(player, waiting.charterId()) >= 0) { store.atlasReturned(player.getUUID(), waiting.charterId()); continue; }
-            var stack = CharterItems.create(record, store.charterRules(), store.charterOwner(record.id()).isPresent());
+            var stack = CharterItems.create(record, store.charterRules(), store.charterOwner(record.id()).isPresent(), player);
             if (player.getInventory().getFreeSlot() < 0 || !player.getInventory().add(stack)) {
                 if (TOLD.add(player.getUUID()))
                     player.sendSystemMessage(Component.literal("Make room in your inventory: a Route Charter is waiting for you.")

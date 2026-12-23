@@ -4,6 +4,7 @@ import com.ascensionlib.AscensionApi;
 import com.ascensionlib.charter.CharterItems;
 import com.ascensionlib.charter.CharterPayment;
 import com.ascensionlib.net.RateLimit;
+import com.ascensionlib.season.AscensionSeason;
 import com.ascensionlib.station.Station;
 import com.ascensionlib.station.StationSites;
 import com.ascensionlib.station.Stations;
@@ -15,7 +16,6 @@ import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.CraftException;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.LegendRules;
-import com.cobbleascend.domain.v1.LegendRules.Legend;
 import com.cobbleascend.domain.v1.MaterialId;
 import com.cobbleascend.store.ProgressionStore;
 import com.cobbleascend.store.StoreException;
@@ -43,7 +43,8 @@ import org.slf4j.LoggerFactory;
  * and works everything else out. Asking for a chart changes nothing and is rate-limited, since each one lays out a map. A chart holds only what
  * {@link SurveyCard} lets out. Ink is burned by the store in the change that reads the rumor, on the revision the page showed, so a double click
  * pays once; a changed Charter is paid for the same way, its new modifiers come from the store's own secret, and the page is told the result only
- * after it is saved, so leaving or crashing cannot take a bad roll back. Dials are clamped to three places and go only as far as the portal, so closing it and opening again sets them anew and gains nothing.
+ * after it is saved, so leaving or crashing cannot take a bad roll back. Whoever has not beaten the Elite Four may look and nothing else: the
+ * level cap is asked for on every request ({@link AtlasCap}) and again at the portal. Dials are clamped to three places and go only as far as the portal, so closing it and opening again sets them anew and gains nothing.
  */
 public final class AtlasWeb {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
@@ -76,14 +77,19 @@ public final class AtlasWeb {
 
     /**
      * {@code stars}: each star's state ("lit", "open" or "locked"; home is always lit) and {@code types} the type a lit one took.
-     * {@code routes}, keyed {@code a1_a4}: "charted" between two lit stars, "open" from a lit one, else "locked".
+     * {@code routes}, keyed {@code a1_a4}: "charted" between two lit stars, "open" from a lit one, else "locked". {@code locked} is why the player may
+     * not use the Atlas yet, or empty; every request but looking is refused with the same words then.
      */
     public record View(int charted, Map<String, String> stars, Map<String, String> types, Map<String, String> routes,
-                       List<CharterView> charters, PortalView portal, List<PartyPlan.Seat> plan, int ink, CraftView craft, LegendsView legends) {}
+                       List<CharterView> charters, PortalView portal, List<PartyPlan.Seat> plan, int ink, CraftView craft, LegendsView legends, String locked) {}
 
-    /** One legendary: {@code island} is where it lives, {@code triesLeft} those left of the Super Charter in use, {@code here} false when this server has not got it. */
-    public record LegendView(String id, String name, String island, List<String> types, boolean here, int marks, int charters, int triesLeft, int fragments,
-                             int stars, int golden, int wins, int owned) {}
+    /**
+     * One legendary: {@code island} is where it lives, {@code triesLeft} those left of the Super Charter in use, {@code here} false when this server has
+     * not got it. {@code id} is the neutral one of {@link Keepers}. Until {@code met}, {@code species} is null and name, island and types are empty,
+     * because a page's data can be read by whoever it is sent to.
+     */
+    public record LegendView(String id, boolean met, String species, String name, String island, List<String> types, boolean here, int marks, int charters, int triesLeft,
+                             int fragments, int stars, int golden, int wins, int owned) {}
 
     /** The legends track. {@code freeIn} is seconds until the next free Charter, 0 when one is ready and -1 before the first celestial boss. */
     public record LegendsView(boolean open, boolean gift, String tracked, List<LegendView> all, int marksNeeded, int fragmentsNeeded, int goldenNeeded, int tries,
@@ -128,7 +134,7 @@ public final class AtlasWeb {
             if (!result.result().equals(CharterCorruption.DESTROYED.id())) chart(player, charter, dials(o));
         });
         on("ascension_atlas_plan", (player, o) -> {
-            if (!RateLimit.allow(player.getUUID(), "atlas.plan", 8, 4) || near(player) == null) return;
+            if (!RateLimit.allow(player.getUUID(), "atlas.plan", 8, 4) || near(player) == null || locked(player) != null) return;
             long seat = WebUi.num(o, "seat");
             String type = WebUi.str(o, "type", 12), habitat = WebUi.str(o, "habitat", 12);
             if (seat < 0 || seat > 5 || !PartyPlan.valid((int) seat, type, habitat)) return;
@@ -159,6 +165,12 @@ public final class AtlasWeb {
         WebUi.listen(channel, handler);
     }
 
+    /** Why this player's level cap keeps the Atlas shut to them, or null. */
+    private static String locked(ServerPlayer player) {
+        String why = AtlasCap.locked(AscensionSeason.levelCap(player.getUUID()));
+        return why.isEmpty() ? null : why;
+    }
+
     private static void refuse(ServerPlayer player, String why) {
         player.sendSystemMessage(Component.literal("[Charting Atlas] ").withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(why).withStyle(ChatFormatting.RED)));
@@ -179,7 +191,7 @@ public final class AtlasWeb {
     /** Sends the chart of a Charter the player carries, as these dials would have it. */
     private static void chart(ServerPlayer player, String charterText, AtlasDirector.Dials dials) {
         var store = AscensionApi.store().orElse(null);
-        if (store == null || near(player) == null) return;
+        if (store == null || near(player) == null || locked(player) != null) return;
         try {
             var id = UUID.fromString(charterText);
             if (slotOf(player, id) < 0) return;
@@ -207,6 +219,7 @@ public final class AtlasWeb {
             return "That is not a Charter.";
         }
         if (near(player) == null) return "Stand by the Charting Atlas.";
+        if (locked(player) != null) return locked(player);
         if (!player.isAlive() || player.isSpectator()) return "You cannot do that now.";
         if (slotOf(player, id) < 0) return "You are not carrying that Charter.";
         var cost = store.charterRules().surveyCost();
@@ -244,6 +257,7 @@ public final class AtlasWeb {
             return refused.apply("That is not a Charter.");
         }
         if (near(player) == null) return refused.apply("Stand by the Charting Atlas.");
+        if (locked(player) != null) return refused.apply(locked(player));
         if (!player.isAlive() || player.isSpectator()) return refused.apply("You cannot do that now.");
         int slot = slotOf(player, id);
         if (slot < 0) return refused.apply("You are not carrying that Charter.");
@@ -268,7 +282,7 @@ public final class AtlasWeb {
             var corruption = after.charter().corruption();
             if (!outcome.replayed()) {
                 payment.take(player);
-                player.getInventory().setItem(slot, corruption == CharterCorruption.DESTROYED ? net.minecraft.world.item.ItemStack.EMPTY : CharterItems.create(after, rules, store.charterOwner(after.id()).isPresent()));
+                player.getInventory().setItem(slot, corruption == CharterCorruption.DESTROYED ? net.minecraft.world.item.ItemStack.EMPTY : CharterItems.create(after, rules, store.charterOwner(after.id()).isPresent(), player));
                 player.inventoryMenu.broadcastChanges();
                 LOG.info("Player {} changed charter {} ({}): {}", player.getUUID(), id, action, after.charter());
             }
@@ -284,10 +298,12 @@ public final class AtlasWeb {
     /** One step of the legends track: follow a trail, make a Calling Star, or set out. The answer is why it was refused, or null. */
     private static String legend(ServerPlayer player, String operationText, String legendText, String action) {
         var store = AscensionApi.store().orElse(null);
-        var legend = Legend.of(legendText);
+        var keeper = Keepers.of(legendText);
+        var legend = keeper == null ? null : keeper.legend;
         if (store == null) return "Progression is unavailable.";
         if (legend == null) return "There is no such legend.";
         if (near(player) == null) return "Stand by the Charting Atlas.";
+        if (locked(player) != null) return locked(player);
         if (!player.isAlive() || player.isSpectator()) return "You cannot do that now.";
         boolean leaves = action.equals("go") || action.equals("call") || action.equals("callgolden");
         if (leaves && BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) return "Finish your battle first.";
@@ -319,6 +335,7 @@ public final class AtlasWeb {
         var store = AscensionApi.store().orElse(null);
         if (store == null) return "Progression is unavailable.";
         if (!player.isAlive() || near(player) == null) return "Stand by the Charting Atlas.";
+        if (locked(player) != null) return locked(player);
         try {
             if (!store.takeFreeCharter(WebUi.operation(player, operationText), player.getUUID()).replayed()) AtlasPortals.handOver(player, store);
             return null;
@@ -363,6 +380,7 @@ public final class AtlasWeb {
         }
         var site = near(player);
         if (site == null) return "Stand by the Charting Atlas.";
+        if (locked(player) != null) return locked(player);
         if (!player.isAlive() || player.isSpectator()) return "You cannot open a portal now.";
         if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) return "Finish your battle first.";
         if (AtlasIsland.isAtlas(player.level())) return "An atlas cannot open a portal from the sky world.";
@@ -400,6 +418,7 @@ public final class AtlasWeb {
         var store = AscensionApi.store().orElse(null);
         if (store == null || near(player) == null) return;
         try {
+            CharterItems.refresh(player, store);
             WebUi.emit(player, "atlasView", view(player, store));
         } catch (RuntimeException failure) {
             LOG.error("The atlas view for {} failed", player.getGameProfile().getName(), failure);
@@ -421,22 +440,31 @@ public final class AtlasWeb {
         }
         return new View(lit.size(), stars, new LinkedHashMap<>(lit), routeStates(rules, lit.keySet()), charters, AtlasPortals.standing(player),
                 PartyPlan.seats(store.partyPlan(player.getUUID()), charters.stream().map(CharterView::map).toList()),
-                CharterPayment.carried(player, MaterialId.fromId(store.charterRules().surveyCost().item())), craftView(player, store.charterRules()), legendsView(player, store));
+                CharterPayment.carried(player, MaterialId.fromId(store.charterRules().surveyCost().item())), craftView(player, store.charterRules()), legendsView(player, store),
+                AtlasCap.locked(AscensionSeason.levelCap(player.getUUID())));
     }
 
     private static LegendsView legendsView(ServerPlayer player, ProgressionStore store) {
         var state = store.legends(player.getUUID());
         var all = new ArrayList<LegendView>();
-        for (var legend : Legend.values()) {
+        var marks = store.marks(player.getUUID());
+        for (var keeper : Keepers.values()) {
+            var legend = keeper.legend;
             var p = state.progress().get(legend);
             var plan = LegendIsland.plan(player.getServer(), legend);
             boolean here = plan != null && com.cobblemon.mod.common.api.pokemon.PokemonSpecies.getByName(legend.id()) != null;
-            all.add(new LegendView(legend.id(), LegendRuns.name(legend), plan == null ? "" : plan.name(), legend.types().stream().sorted().toList(), here, p.marks(), p.charters(),
-                    LegendRules.TRIES - p.tries(), p.fragments(), p.stars(), p.golden(), p.wins(), p.owned()));
+            all.add(legendView(keeper, marks.contains(keeper.mark()) || LegendRuns.met(p), plan == null ? "" : plan.name(), here, p));
         }
         long wait = state.freeAt() == 0 ? -1 : state.freeCharters() > 0 ? 0 : Math.max(1, (state.freeAt() - System.currentTimeMillis()) / 1000);
-        return new LegendsView(state.open(), state.gift(), state.tracked() == null ? "" : state.tracked().id(), all, LegendRules.MARKS_PER_CHARTER,
+        return new LegendsView(state.open(), state.gift(), state.tracked() == null ? "" : Keepers.of(state.tracked()).id(), all, LegendRules.MARKS_PER_CHARTER,
                 LegendRules.FRAGMENTS_PER_STAR, LegendRules.FRAGMENTS_PER_GOLDEN_STAR, LegendRules.TRIES, state.freeCharters(), wait, state.freeTier());
+    }
+
+    /** What is told of a legendary the player has not met is how far along its trail they are, and nothing of what it is. */
+    static LegendView legendView(Keepers keeper, boolean met, String island, boolean here, ProgressionStore.LegendProgress p) {
+        var legend = keeper.legend;
+        return new LegendView(keeper.id(), met, met ? legend.id() : null, met ? LegendRuns.name(legend) : "", met ? island : "", met ? legend.types().stream().sorted().toList() : List.of(), here,
+                p.marks(), p.charters(), LegendRules.TRIES - p.tries(), p.fragments(), p.stars(), p.golden(), p.wins(), p.owned());
     }
 
     private static CraftView craftView(ServerPlayer player, CharterRules rules) {
