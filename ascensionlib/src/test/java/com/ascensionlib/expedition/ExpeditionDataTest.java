@@ -129,6 +129,17 @@ class ExpeditionDataTest {
         }
     }
 
+    /** A place's Charters are of its card packs' types; one that is missing here would never hold a Charter. */
+    @Test
+    void everyExpeditionHasItsCharterTypes() {
+        for (var expedition : Expeditions.all()) {
+            var types = com.cobbleascend.domain.v1.CharterDrops.PLACE_TYPES.get(expedition.id());
+            assertNotNull(types, expedition.id());
+            var packs = json("loot_table/" + Expeditions.Chest.VAULT.tables(expedition).get(1) + ".json").toString();
+            for (var type : types) assertTrue(packs.contains("booster_pack_" + type), type);
+        }
+    }
+
     @Test
     void recordsSurviveASave() {
         var player = new java.util.UUID(3, 4);

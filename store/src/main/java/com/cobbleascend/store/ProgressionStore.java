@@ -1632,6 +1632,33 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    /**
+     * What one chest of a Nether or End place holds for one player's Charters ({@link com.cobbleascend.domain.v1.CharterDrops#place}): materials, and
+     * from a vault now and then a tier 1 Route Charter of one of {@code types}. Empty when it holds nothing. One commit, and everything waits to be
+     * handed over. The caller passes one operation ID for each chest and player, which settles the roll with the store's secret: asking again
+     * finds the same answer and pays nothing more. The outcome's detail is the Charter's type, or empty.
+     */
+    public synchronized Optional<Outcome> payPlaceChest(UUID operationId, UUID playerId, com.cobbleascend.domain.v1.CharterDrops.PlaceChest chest, java.util.List<String> types) {
+        Objects.requireNonNull(playerId);
+        var random = charterRandom(operationId, operationId);
+        var drops = com.cobbleascend.domain.v1.CharterDrops.place(chest, random);
+        boolean found = chest == com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT && !types.isEmpty()
+                && random.nextInt(100) < com.cobbleascend.domain.v1.CharterDrops.VAULT_CHARTER_PERCENT;
+        if (drops.isEmpty() && !found) return Optional.empty();
+        var id = charterId(operationId);
+        var type = found ? types.get(random.nextInt(types.size())) : "";
+        var charter = found ? charterRules.roll(type, 1, random) : null;
+        return Optional.of(run(operationId, "PLACE_CHEST|" + playerId + "|" + chest, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            for (var drop : drops.entrySet()) insertVoucher(rewardBatchId(operationId, drop.getKey()), playerId, drop.getKey(), drop.getValue());
+            if (found) {
+                insertCharter(id, charter, operationId);
+                insertWaiting(id, playerId, "place");
+            }
+            return new Fresh(Kind.PLACE_CHEST, playerId, null, null, null, drops, 0).moved(Map.of(), drops, type);
+        }));
+    }
+
     /** How many prestige reward boxes this player has been paid this UTC week. */
     public synchronized int prestigeBoxesThisWeek(UUID playerId) {
         return read(() -> {

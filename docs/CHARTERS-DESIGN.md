@@ -11,7 +11,7 @@ value are protected.
 - Materials: Surveyor's Ink, Cartographer's Seal and Black Ink. They are voucher items only: spent on a Charter, never deposited.
 - Operator commands: `/ascend admin charter give <type> <tier>`, then `reroll [lock <n>]`, `upgrade` or `corrupt` on the Charter in hand.
   Materials come from `/ascend admin grant <player> <material> <amount>`, then `/ascend admin wallet withdraw <material> <amount>`.
-- The materials have no loot table and no row on the wallet page. Two things drop them (`domain/v1/CharterDrops`, paid by `charter/CharterMaterials`),
+- The materials have no loot table and no row on the wallet page. Three things drop them (`domain/v1/CharterDrops`, paid by `charter/CharterMaterials`),
   always as voucher items. A new drop joins the player's first batch of that material, so inks from different drops stack together:
 
   | From | Surveyor's Ink | Cartographer's Seal | Black Ink |
@@ -20,10 +20,18 @@ value are protected.
   | Celestial boss, medium | 2 | 25% | 15% |
   | Celestial boss, large | 4 | 1 | 50% |
   | Prestige reward box | 3 | 1 | 25% |
+  | Vault of a Nether or End place | 1 | 10% | 5% |
+  | Hidden chest of such a place | 20%: 1 | | |
+
+  Such a vault also holds a tier 1 Route Charter 5% of the time, of one of the place's own types (`docs/EXPEDITIONS-DESIGN.md`). **These numbers await the owner.**
 
   Every player a celestial boss pays rolls their own. A prestige from the Constellation page opens its box on the spot; a player is paid at most three
   a week (UTC, from Monday). An admin's `/snobbleprestige prestige` pays none.
 
+  - **Threat model: the chests of the places** (`payPlaceChest`)
+    - Opening a chest again, or a crash between its loot and this payment -> one operation for each chest and player; the next opening finds the same answer.
+    - Taking the ink without the fight -> a vault opens only once its boss is beaten; a hidden chest needs no fight, so it holds one ink in five and no Charter.
+    - **Accepted:** every new place pays again, so exploring pays; each vault costs a boss of level 58 to 62.
   - **Threat model: the materials**
     - A payout repeated, or repeated until it drops more → one store operation for each boss and player, and the roll is settled by the store's secret.
     - One rank of a Pokemon prestiged twice (a rollback, a trade back) → the box is keyed on the Pokemon and the rank, whoever holds it.

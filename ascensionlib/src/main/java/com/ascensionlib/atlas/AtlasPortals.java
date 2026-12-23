@@ -414,6 +414,12 @@ public final class AtlasPortals {
         celestial(server, store, owner, "The celestial boss dropped a Route Charter!");
     }
 
+    /** Hands over a Charter the store has already recorded for a player who is here, now or as soon as there is room for it. */
+    public static void handOver(ServerPlayer player, ProgressionStore store) {
+        WAITING.add(player.getUUID());
+        deliver(player, store);
+    }
+
     private static void celestial(MinecraftServer server, ProgressionStore store, UUID owner, String message) {
         server.execute(() -> {
             WAITING.add(owner);

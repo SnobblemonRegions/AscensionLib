@@ -35,5 +35,5 @@ public enum Kind {
     /** The Route Charter a celestial boss drops now and then. One that drops none is not recorded. */
     CELESTIAL_CHARTER,
     /** Charter materials: what a celestial boss drops, and a prestige's reward box. */
-    CELESTIAL_MATERIALS, PRESTIGE_BOX
+    CELESTIAL_MATERIALS, PRESTIGE_BOX, PLACE_CHEST
 }
