@@ -94,6 +94,40 @@ class SeasonStoreTest {
         assertTrue(store.seasonRecord(basket, List.of()).replayed());
     }
 
+    private static int waits(ProgressionStore store) throws Exception {
+        var field = ProgressionStore.class.getDeclaredField("db");
+        field.setAccessible(true);
+        try (var statement = ((java.sql.Connection) field.get(store)).createStatement(); var rows = statement.executeQuery("PRAGMA synchronous")) {
+            return rows.getInt(1);
+        }
+    }
+
+    @Test void smallCountsDoNotWaitForTheDiskAndEverythingElseStillDoes() throws Exception {
+        int full = 2, normal = 1;
+        var store = open();
+        var during = new ArrayList<Integer>();
+        var after = new ArrayList<Integer>();
+        faults = point -> {
+            if (point == Faults.Point.BEFORE_COMMIT) try { during.add(waits(store)); } catch (Exception failure) { throw new AssertionError(failure); }
+        };
+        store.onSeason((name, json) -> { try { after.add(waits(store)); } catch (Exception failure) { throw new AssertionError(failure); } });
+        assertEquals(full, waits(store));
+        var id = UUID.randomUUID();
+        store.seasonRecordSmall(id, List.of(new SeasonTick(ANN, "moon_night_catch", "", 10)));
+        assertEquals(List.of(normal), during);
+        assertFalse(after.isEmpty(), "the challenge is done");
+        assertEquals(Set.of(full), new java.util.HashSet<>(after), "a listener's own writes wait again");
+        assertTrue(store.seasonRecordSmall(id, List.of(new SeasonTick(ANN, "moon_night_catch", "", 10))).replayed());
+        faults = point -> { if (point == Faults.Point.BEFORE_COMMIT) throw new IllegalStateException("crash"); };
+        assertThrows(IllegalStateException.class, () -> store.seasonRecordSmall(UUID.randomUUID(), List.of(new SeasonTick(ANN, "fire_wins", "", 1))));
+        faults = Faults.NONE;
+        assertEquals(full, waits(store), "also after a failure");
+        assertNull(store.season(ANN).counts().get("fire_wins"));
+        during.clear();
+        store.seasonRecord(UUID.randomUUID(), List.of(new SeasonTick(ANN, "fire_wins", "", 1)));
+        assertEquals(1, store.season(ANN).counts().get("fire_wins"));
+    }
+
     @Test void aDayHoldsTwentyAndTurnsWithTheUtcDay() {
         var store = open();
         count(store, ANN, "light:catch", 50);

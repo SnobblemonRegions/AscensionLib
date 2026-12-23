@@ -4226,14 +4226,23 @@ public final class ProgressionStore implements AutoCloseable {
      * Counts any number of things for any number of players in one commit, with everything they lead to. A repeat changes nothing, whatever it
      * holds. An empty list only uses the ID up. Outside a season nothing is counted.
      */
-    public synchronized Outcome seasonRecord(UUID operationId, List<SeasonTick> ticks) {
+    public synchronized Outcome seasonRecord(UUID operationId, List<SeasonTick> ticks) { return seasonRecord(operationId, ticks, false); }
+
+    /**
+     * The same for small counts that are saved often, without waiting for the disk (a tenth of a second on a slow one). A crash of the game loses
+     * nothing; a power cut can lose the last of them, whole operations only. The next ordinary commit makes them durable, so nothing is ever handed
+     * over on the strength of a count that could still be lost.
+     */
+    public synchronized Outcome seasonRecordSmall(UUID operationId, List<SeasonTick> ticks) { return seasonRecord(operationId, ticks, true); }
+
+    private Outcome seasonRecord(UUID operationId, List<SeasonTick> ticks, boolean quick) {
         var copy = List.copyOf(ticks);
         return run(operationId, "SEASON", () -> {
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             var moment = seasonNow();
             if (moment != null) ledger.record(copy, moment, options.clock().millis());
             return seasonChange(Kind.SEASON, null, Integer.toString(copy.size()));
-        });
+        }, quick);
     }
 
     /** The marks counted for a challenge or another target of {@link SeasonTick}. */
@@ -4413,12 +4422,14 @@ public final class ProgressionStore implements AutoCloseable {
 
     // --- transaction machinery ------------------------------------------------------------------------
 
-    private Outcome run(UUID operationId, String canonicalRequest, Work<Fresh> work) {
+    private Outcome run(UUID operationId, String canonicalRequest, Work<Fresh> work) { return run(operationId, canonicalRequest, work, false); }
+
+    private Outcome run(UUID operationId, String canonicalRequest, Work<Fresh> work, boolean quick) {
         Objects.requireNonNull(operationId);
         String hash = sha256(canonicalRequest);
         long started = System.nanoTime();
         var committed = new Fresh[1];
-        var outcome = transaction(() -> {
+        Work<Outcome> body = () -> {
             var prior = lookupOperation(operationId);
             if (prior != null) {
                 if (!prior.hash().equals(hash))
@@ -4442,7 +4453,8 @@ public final class ProgressionStore implements AutoCloseable {
             }
             return new Outcome(operationId, fresh.kind(), fresh.profile(), fresh.wallet(), fresh.cost(),
                     fresh.creditsSpent(), false);
-        });
+        };
+        var outcome = quick ? withoutWaiting(body) : transaction(body);   // listeners below may write too, and those wait for the disk again
         notifyCommitted(committed[0], operationId, System.nanoTime() - started);
         tellSeason();
         return outcome;
@@ -4513,6 +4525,29 @@ public final class ProgressionStore implements AutoCloseable {
         }
         options.faults().at(Faults.Point.AFTER_COMMIT);
         return result;
+    }
+
+    /** One transaction whose commit does not wait for the disk. The setting cannot change inside a transaction, so both changes stand around it. */
+    private <T> T withoutWaiting(Work<T> work) {
+        waitForDisk(false);
+        try {
+            return transaction(work);
+        } finally {
+            waitForDisk(true);
+        }
+    }
+
+    private void waitForDisk(boolean wait) {
+        try {
+            db.setAutoCommit(true);
+            try (var statement = db.createStatement()) {
+                statement.execute("PRAGMA synchronous=" + (wait ? "FULL" : "NORMAL"));
+            } finally {
+                db.setAutoCommit(false);
+            }
+        } catch (SQLException exception) {
+            throw new StoreException(Code.STORE_UNAVAILABLE, "Could not set how the progression store waits for the disk", exception);
+        }
     }
 
     private void rollbackQuietly() {
