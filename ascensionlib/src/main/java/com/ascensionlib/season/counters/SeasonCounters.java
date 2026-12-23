@@ -67,6 +67,8 @@ import org.slf4j.LoggerFactory;
 public final class SeasonCounters {
     private static final Logger LOG = LoggerFactory.getLogger("ascensionlib");
     static final int SAVE_TICKS = 300, LOOK_TICKS = 100, SECOND = 20, LADDER_SECONDS = 10;
+    /** After the season comes on, the guide needs up to five seconds to see it; a badge told before that would be lost for good. */
+    static final int SETTLE_TICKS = 200;
     /** Saving stops for this tick once it took so long; the rest goes in the next ticks. One operation is always saved. */
     static final long SAVE_NANOS = 3_000_000L;
     /** The most counts in one operation: about 3 ms of work, without waiting for the disk. */
@@ -97,6 +99,8 @@ public final class SeasonCounters {
     private static final Set<String> SAID = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static Map<Place, String> marks = Map.of(), baskets = Map.of(), lanterns = Map.of();
     private static boolean saving, saveFailed;
+    /** No look at badges before this tick. */
+    private static int ladderFrom;
 
     private static boolean on() { return counting; }
 
@@ -247,6 +251,7 @@ public final class SeasonCounters {
         }
         if (counting && !count) flushNow();
         if (!count && counting) WATCHES.clear();
+        if (count && !counting) ladderFrom = server.getTickCount() + SETTLE_TICKS;
         counting = count;
     }
 
@@ -264,7 +269,7 @@ public final class SeasonCounters {
             var watch = WATCHES.computeIfAbsent(player.getUUID(), id -> new Watch());
             if (gatherer.secondWave() && player.getVehicle() instanceof PokemonEntity) guard("ride", player, () -> rode(player, watch));
             boolean turn = Math.floorMod(player.getUUID().hashCode() + now / SECOND, LADDER_SECONDS) == 0;
-            if (turn || watch.lookAt != 0 && now >= watch.lookAt) {
+            if (now >= ladderFrom && (turn || watch.lookAt != 0 && now >= watch.lookAt)) {
                 watch.lookAt = 0;
                 guard("ladder", player, () -> ladder(player, watch));
             }
