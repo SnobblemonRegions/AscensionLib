@@ -256,7 +256,7 @@ public final class TornCharters {
             var store = AscensionApi.store().orElseThrow();
             boolean again = store.finishTorn(owner, number).replayed();
             AscensionSeason.count("season-torn/" + number + "/" + owner, owner, "torn_finish", Integer.toString(number), 1);
-            store.giveSeasonItem(UUID.nameUUIDFromBytes(("torn-balls|" + owner + "|" + number).getBytes(java.nio.charset.StandardCharsets.UTF_8)), owner, "cobblemon:poke_ball", BALLS);
+            AscensionSeason.gift(UUID.nameUUIDFromBytes(("torn-balls|" + owner + "|" + number).getBytes(java.nio.charset.StandardCharsets.UTF_8)), owner, "cobblemon:poke_ball", BALLS);
             if (again) return;
             LOG.info("{} finished torn Charter {}", owner, number);
             SeasonLink.post(owner, "torn.finished", SeasonLink.with("n", number));
