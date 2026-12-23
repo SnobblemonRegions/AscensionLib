@@ -3,6 +3,10 @@
     {
       "structure": "ascensionlib:meridian_gate",
       "weight": 1
+    },
+    {
+      "structure": "ascensionlib:cinder_colosseum",
+      "weight": 1
     }
   ],
   "placement": {

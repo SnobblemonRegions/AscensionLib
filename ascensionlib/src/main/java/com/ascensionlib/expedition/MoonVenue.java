@@ -57,8 +57,8 @@ final class MoonVenue extends Venue {
         };
     }
 
-    @Override public String waits() { return "The moon sleeps, and I guard its sleep. Wake the four lights of the lake, and come back to me."; }
-    @Override public String tooEarly() { return "A fine battle. But the lake is still dark. Wake its lights, and face me again."; }
+    @Override public String waits(Person person) { return "The moon sleeps, and I guard its sleep. Wake the four lights of the lake, and come back to me."; }
+    @Override public String tooEarly(Person person) { return "A fine battle. But the lake is still dark. Wake its lights, and face me again."; }
 
     @Override
     public String yields(Person person) {

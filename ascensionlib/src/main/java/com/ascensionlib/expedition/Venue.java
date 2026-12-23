@@ -62,10 +62,10 @@ public abstract class Venue {
     // ---- what the people say
     /** Shouted when a trainer has spotted a player; {@code pick} is 0 or 1. */
     public abstract String shout(Person person, int pick);
-    /** What the lead says to a player whose turn has not come. */
-    public abstract String waits();
-    /** What the lead says to someone who beat them too early. */
-    public abstract String tooEarly();
+    /** What someone with a post says to a player whose turn with them has not come ({@link #notYet}). */
+    public abstract String waits(Person person);
+    /** What they say to a player who beat them too early. */
+    public abstract String tooEarly(Person person);
     /** What someone with a post says when beaten. */
     public abstract String yields(Person person);
 
@@ -78,6 +78,11 @@ public abstract class Venue {
 
     /** Somebody with a post, other than the lead, was beaten when it counted. */
     abstract void beaten(ServerPlayer player, Site site, String post);
+
+    /** Whether this person will battle the player later, but not yet: the lead, until the steps before are done. */
+    boolean notYet(Visit visit, Person person) {
+        return person.post().equals(Expedition.LEAD) && expedition.missing(expedition.step(Expedition.LEAD), visit.progress).isPresent();
+    }
 
     /** Whether the guards leave this player alone from now on. */
     boolean standsDown(Visit visit) { return visit.beaten.contains(Expedition.LEAD); }

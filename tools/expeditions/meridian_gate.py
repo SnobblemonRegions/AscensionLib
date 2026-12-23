@@ -1,5 +1,6 @@
 """The Meridian Gate (docs/EXPEDITIONS-DESIGN.md): templates, pools, structure, marker tables and trainers. Run: python tools/expeditions/meridian_gate.py
 Front (the way in) is z = 0. Local y 7 is the Nether's lava sea. [--grid FILE] also saves the build for the picture tool."""
+import json
 import pathlib
 import sys
 
@@ -266,8 +267,10 @@ def data():
     tables(NAME, at.used)
     structure(NAME, ["minecraft:nether_wastes", "minecraft:crimson_forest", "minecraft:warped_forest"], 32 - LAVA)
     # one set for every Nether expedition (owner, 2026-12-23): they share this spacing, so five of them are not five times as common, nor on top of each other.
-    # The next one joins this list.
-    write_json(RES / "worldgen/structure_set/nether_expeditions.json", {"structures": [{"structure": f"ascensionlib:{NAME}", "weight": 1}],
+    # Each of the others adds itself to this list, so they are kept here.
+    path, mine = RES / "worldgen/structure_set/nether_expeditions.json", {"structure": f"ascensionlib:{NAME}", "weight": 1}
+    others = [s for s in json.loads(path.read_text(encoding="utf-8"))["structures"] if s["structure"] != mine["structure"]] if path.exists() else []
+    write_json(path, {"structures": [mine] + others,
                "placement": {"type": "minecraft:random_spread", "spacing": 40, "separation": 16, "salt": 1207715}})
     write_json(RES / "npcs/gate_grunt.json", npc(["Guard Osei", "Guard Halloran", "Guard Petrov", "Guard Nakai", "Guard Dunmore"], 3, pool(2, 3, [
         ("houndour", 10), ("magmar", 8), ("magneton", 8), ("lampent", 8), ("numel", 6), ("heatmor", 6), ("sableye", 5)])))

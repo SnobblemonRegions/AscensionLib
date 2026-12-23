@@ -2,6 +2,7 @@ package com.ascensionlib.expedition;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.cobbleascend.domain.v1.CinderColosseum;
 import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.HollowMoon;
 import com.cobbleascend.domain.v1.MeridianGate;
@@ -27,7 +28,8 @@ class ExpeditionDataTest {
     private record Built(int tilesX, int tilesZ, String set, Set<String> shared) {}
 
     private static final Map<String, Built> BUILT = Map.of("meridian_gate", new Built(7, 6, "nether_expeditions", Set.of()),
-            "hollow_moon", new Built(7, 7, "end_expeditions", Set.of("light_rose", "light_mint", "light_gold", "light_sky")));
+            "hollow_moon", new Built(7, 7, "end_expeditions", Set.of("light_rose", "light_mint", "light_gold", "light_sky")),
+            "cinder_colosseum", new Built(7, 8, "nether_expeditions", Set.of("brazier_ember", "brazier_tide", "brazier_leaf", "brazier_spark")));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -86,6 +88,7 @@ class ExpeditionDataTest {
                 });
             }
             done.add(Expedition.LEAD + "/" + Expedition.DONE);              // a battle, below
+            if (expedition == CinderColosseum.EXPEDITION) for (var round : CinderColosseum.Round.values()) if (venue.person(round.post()).isPresent()) done.add(CinderColosseum.ROUNDS + "/" + round.mark());
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
@@ -152,6 +155,37 @@ class ExpeditionDataTest {
         assertTrue(moon.wants(visit, light));
         visit.beaten.add(HollowMoon.MINE);
         assertTrue(moon.standsDown(visit));
+    }
+
+    /** The bracket is fought in order, a duelist whose round has not come waits, and the tracker always names who or what is next. */
+    @Test
+    void theCupIsFoughtInOrder() {
+        var cup = Expeditions.venue(CinderColosseum.EXPEDITION);
+        java.util.function.BiFunction<ExpeditionRecords.Visit, String, Boolean> waits = (visit, post) -> cup.notYet(visit, cup.person(post).orElseThrow());
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Round 1 of 3: beat Duelist Kell", cup.tracker(visit));
+        assertFalse(waits.apply(visit, "round_1"));
+        for (var post : List.of("round_2", "round_3", Expedition.LEAD)) assertTrue(waits.apply(visit, post), post);
+        visit.beaten.add("round_1");
+        visit.progress = CinderColosseum.EXPEDITION.mark(visit.progress, CinderColosseum.ROUNDS, "1").progress();
+        assertEquals("Round 2 of 3: beat Duelist Amara", cup.tracker(visit));
+        assertFalse(waits.apply(visit, "round_1"), "beaten is not waiting");
+        assertFalse(waits.apply(visit, "round_2"));
+        visit.beaten.addAll(List.of("round_2", "round_3"));
+        for (var mark : List.of("2", "3")) visit.progress = CinderColosseum.EXPEDITION.mark(visit.progress, CinderColosseum.ROUNDS, mark).progress();
+        assertEquals("Read the old carvings 0/3", cup.tracker(visit));
+        assertTrue(waits.apply(visit, Expedition.LEAD));
+        var tide = new Expeditions.Thing(CinderColosseum.EXPEDITION, "brazier_tide");
+        assertFalse(cup.wants(visit, tide), "the carvings first");
+        for (var mark : List.of("1", "2", "3")) visit.progress = CinderColosseum.EXPEDITION.mark(visit.progress, CinderColosseum.CARVINGS, mark).progress();
+        assertTrue(cup.wants(visit, tide));
+        visit.dials = new java.util.ArrayList<>(List.of("TIDE", "TIDE", "SMOKE"));
+        assertEquals(List.of(CinderColosseum.Flame.TIDE), ColosseumVenue.lit(visit), "nonsense in a save is left out");
+        assertFalse(cup.wants(visit, tide));
+        assertEquals("Rekindle the four braziers 1/4", cup.tracker(visit));
+        visit.progress = CinderColosseum.EXPEDITION.mark(visit.progress, CinderColosseum.FLAMES, Expedition.DONE).progress();
+        assertEquals("Face Champion Vesna", cup.tracker(visit));
+        assertFalse(waits.apply(visit, Expedition.LEAD));
     }
 
     /** Every place has its own loot, and none of the laboratories': no currency, and an emptied chest is remembered rather than filled again. */
