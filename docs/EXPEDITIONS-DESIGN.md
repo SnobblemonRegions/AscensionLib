@@ -41,27 +41,29 @@ Hidden chests are never pointed at. The tracker's end card and the briefing post
 Owner, 2026-12-23: every place has different loot, so players seek each one out and get excited when they see it, and none of it is the laboratories'.
 
 - **No item, TM or card pack is in two pools.** `tools/expeditions/loot.py` holds all ten pools and refuses to write them if one is shared.
-- **No wallet currency, Project Fusion items or Field Research** from these chests.
+- **Vanilla items to match** (owner, 2026-12-23): ingots, gems and the like, different in each place (`vanilla` in `loot.py`).
+- **No wallet currency, Project Fusion items or Field Research** from these chests. The owner wants Route Charter materials in some of them, and rarely a
+  Charter: that needs the Charter system, so it is built on `feature/expedition-charters` and goes live with it.
 - The chat says what a place is known for on arrival, and again at the briefing post.
 
 | Chest | Holds |
 |---|---|
-| Crate (on the way) | 2-3 rolls of the place's common things |
-| Hidden | 2 rare things, 1-2 common, and a card pack half the time |
-| Vault | always one prize, one of the place's four TMs and a card pack; 2-3 rare things; a 10% chance of the jackpot |
+| Crate (on the way) | 1-2 of the place's common things, 1-2 of its vanilla items |
+| Hidden | 2 rare things, 1 common, 1-2 vanilla, and a card pack half the time |
+| Vault | always one prize, one of the place's four TMs and a card pack; 2-3 rare things, 2-3 vanilla; a 10% chance of the jackpot |
 
-| Place | Vault prizes | TMs | Card packs | Jackpot |
-|---|---|---|---|---|
-| Hanging Foundry | Metal Alloy, Magmarizer, Auspicious or Malicious Armor, Cherish Balls | Flash Cannon, Iron Head, Heavy Slam, Steel Beam | steel | Netherite Ingot |
-| Cinder Colosseum | Choice Band/Specs/Scarf, Life Orb, Focus Sash, Assault Vest, Weakness Policy | Close Combat, Swords Dance, Bulk Up, Drain Punch | fighting | Ability Patch |
-| Dragon's Rest | Dragon Scale, Old Amber, Jaw and Sail Fossils, fossilized Drake and Dino | Draco Meteor, Outrage, Dragon Dance, Earth Power | dragon, rock, ground | 2 Ancient Debris |
-| Emberwing Roost | Fire Stones, Flame Orb, Heavy-Duty Boots, Oval Stone, Razor Claw | Brave Bird, Flare Blitz, Heat Wave, Roost | fire, flying | Lucky Egg |
-| Meridian Gate | Beast Balls, Reaper Cloth, Dusk Stones, Terrain Extender, Ability Shield | Trick Room, Shadow Ball, Poltergeist, Phantom Force | ghost, electric | Covert Cloak |
-| Starfall Observatory | Sun Stones, Wide Lens, Scope Lens, Star Sweet, Starf Berries | Meteor Beam, Psychic, Future Sight, Gravity | psychic | 3 Exp. Candy XL |
-| Lost Ark | King's Rock, Deep Sea Tooth and Scale, Prism Scale, Masterpiece Teacup, 30-50 Relic Coins | Surf, Hydro Pump, Hurricane, Pay Day | water, ice | Elytra |
-| Hollow Moon | Moon Stones, Dream Balls, Whipped Dream, Sachet, Love Balls | Play Rough, Dazzling Gleam, Calm Mind, Misty Explosion | fairy | Ability Capsule |
-| Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug | Leftovers |
-| Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb |
+| Place | Vault prizes | TMs | Card packs | Jackpot | Vanilla items |
+|---|---|---|---|---|---|
+| Hanging Foundry | Metal Alloy, Magmarizer, Auspicious or Malicious Armor, Cherish Balls | Flash Cannon, Iron Head, Heavy Slam, Steel Beam | steel | Netherite Ingot | iron and copper ingots, coal, iron blocks, anvils, netherite scrap |
+| Cinder Colosseum | Choice Band/Specs/Scarf, Life Orb, Focus Sash, Assault Vest, Weakness Policy | Close Combat, Swords Dance, Bulk Up, Drain Punch | fighting | Ability Patch | golden carrots, arrows, spectral arrows, gilded blackstone, shields, gold blocks |
+| Dragon's Rest | Dragon Scale, Old Amber, Jaw and Sail Fossils, fossilized Drake and Dino | Draco Meteor, Outrage, Dragon Dance, Earth Power | dragon, rock, ground | 2 Ancient Debris | bones, bone blocks, raw gold, diamonds, dragon's breath, brushes |
+| Emberwing Roost | Fire Stones, Flame Orb, Heavy-Duty Boots, Oval Stone, Razor Claw | Brave Bird, Flare Blitz, Heat Wave, Roost | fire, flying | Lucky Egg | blaze rods, feathers, magma cream, fire charges, eggs, glowstone |
+| Meridian Gate | Beast Balls, Reaper Cloth, Dusk Stones, Terrain Extender, Ability Shield | Trick Room, Shadow Ball, Poltergeist, Phantom Force | ghost, electric | Covert Cloak | ender pearls, obsidian, crying obsidian, quartz, redstone, ender chests |
+| Starfall Observatory | Sun Stones, Wide Lens, Scope Lens, Star Sweet, Starf Berries | Meteor Beam, Psychic, Future Sight, Gravity | psychic | 3 Exp. Candy XL | lapis, bottles o' enchanting, end rods, tinted glass, spyglasses |
+| Lost Ark | King's Rock, Deep Sea Tooth and Scale, Prism Scale, Masterpiece Teacup, 30-50 Relic Coins | Surf, Hydro Pump, Hurricane, Pay Day | water, ice | Elytra | gold ingots and nuggets, emeralds, leads, name tags, saddles |
+| Hollow Moon | Moon Stones, Dream Balls, Whipped Dream, Sachet, Love Balls | Play Rough, Dazzling Gleam, Calm Mind, Misty Explosion | fairy | Ability Capsule | cookies, cake, slimeballs, calcite, sea lanterns, froglights |
+| Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
+| Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
 Only the Gate's pool is in the mod; the others are written when their structures are built.
 
@@ -87,7 +89,7 @@ A ring gate between worlds stands in the Nether. Something came through, the rin
 |---|---|---|
 | Chests | 6 crates, 3 hidden, 1 vault | its own pool, see Loot |
 | Guards (4) / technicians (2) / Director Voss | level 36-44 / 48-56 / 58-62, six Pokemon | the Security Lab's |
-| Spacing | one per 40 x 40 chunks, never closer than 16 | new |
+| Spacing | one per 40 x 40 chunks, never closer than 16; measured from 225 random places: half are within 420 blocks of a Gate, nine in ten within 1,060 | new |
 | Biomes | nether wastes, crimson forest, warped forest | new |
 
 ### How it is made
@@ -97,5 +99,5 @@ A ring gate between worlds stands in the Nether. Something came through, the rin
 - `domain/.../Expedition.java` holds the rules (steps, tracker, hints), `MeridianGate.java` this structure's steps and code. `ascensionlib/.../expedition/` does the rest;
   the trainers are the laboratories' `GarrisonRuntime`, the chests its `LabContainers`.
 - A working block that is destroyed comes back within two seconds while a player is there, and a lost named trainer when somebody uses its console.
-- Testing: `-Dascensionlib.testResearch=true` adds `/ascendtestexpedition show|things|forget|idle`. `/place structure` does not make a working Gate (the game records no
+- Testing: `-Dascensionlib.testResearch=true` adds `/ascendtestplace show|things|forget|idle`. `/place structure` does not make a working Gate (the game records no
   structure for it): use `/locate structure ascensionlib:meridian_gate` in the Nether.
