@@ -6,6 +6,7 @@ import com.ascensionlib.PrestigeRank;
 import com.ascensionlib.ProfileService;
 import com.ascensionlib.craft.CraftNet;
 import com.ascensionlib.net.RateLimit;
+import com.ascensionlib.web.SeasonLink;
 import com.ascensionlib.web.WebSprites;
 import com.ascensionlib.web.WebUi;
 import com.cobbleascend.domain.v1.CharterDrops;
@@ -80,6 +81,7 @@ public final class ConstellationNet {
         }
         String id = pokemon.getUuid().toString();
         PENDING.put(player.getUUID(), id);
+        SeasonLink.post(player, "constellation.open");
         // Back reopens it by id, so a Pokemon released or traded since is refused by the same checks
         return WebUi.open(player, "constellation.html", "constellation:" + id,
                 p -> CraftNet.findOwned(p, id).map(again -> openFor(p, again)).orElse(false));
@@ -201,6 +203,8 @@ public final class ConstellationNet {
                     service.placeStarItem(player, pokemon, item, operation);
                     // Only after the ledger row is used does the item leave the inventory: a refusal above changed nothing and the player keeps it.
                     StarItems.take(player, item);
+                    SeasonLink.post(player, "star.set", SeasonLink.with("full", service.starRules().activeRule(PrestigeRank.of(pokemon), service.starsOf(pokemon.getUuid())).isPresent()));
+                    com.ascensionlib.atlas.SeasonRecords.starSet(player.getUUID());
                     LOG.info("Player {} set star item {} ({}) on Pokemon {} from the Constellation page", player.getUUID(), item, carried.get().starId(), pokemon.getUuid());
                     done = new ConstellationPayloads.Done(operationId, true, "", kind, socket.id(), name, "");
                 }
@@ -210,6 +214,8 @@ public final class ConstellationNet {
                     String name = before == null ? "" : service.starRules().star(before.definitionId()).name();
                     var after = service.corruptStar(player, pokemon, socket, operation).get(socket);
                     String outcome = after == null || after.corruption() == null ? "" : after.corruption().id();
+                    if (after == null) SeasonLink.post(player, "star.broken");
+                    com.ascensionlib.atlas.SeasonRecords.changed(player.getUUID());
                     LOG.info("Player {} corrupted the {} star of Pokemon {}: {} (operation {})", player.getUUID(), socket.id(), pokemon.getUuid(), outcome, operation);
                     done = new ConstellationPayloads.Done(operationId, true, "", kind, socket.id(), name, outcome);
                 }
@@ -227,6 +233,8 @@ public final class ConstellationNet {
                     done = new ConstellationPayloads.Done(operationId, true, "", kind, "", pokemon.getDisplayName(false).getString(),
                             String.valueOf(answer.get("rank")));
                     com.ascensionlib.charter.CharterMaterials.payPrestigeBox(player, pokemon.getUuid(), PrestigeRank.of(pokemon));
+                    SeasonLink.post(player, "prestige", SeasonLink.with("rank", PrestigeRank.of(pokemon)));
+                    com.ascensionlib.atlas.SeasonRecords.changed(player.getUUID());
                 }
                 default -> {
                     StarSocket socket = StarSocket.parse(socketId);

@@ -128,11 +128,13 @@ public final class AtlasPortals {
                 CharterItems.refresh(handler.getPlayer(), store);
             });
             AtlasIsland.cutOff(handler.getPlayer());
+            SeasonRecords.changed(id);
         }));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             var standing = PORTALS.get(handler.getPlayer().getUUID());
             if (standing != null) close(server, standing, null);
             TOLD.remove(handler.getPlayer().getUUID());
+            SeasonRecords.forget(handler.getPlayer().getUUID());
         });
         // a part of a portal that no longer stands (a crash, a chunk saved with one up) goes as soon as it loads
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
@@ -207,6 +209,10 @@ public final class AtlasPortals {
         }
         prepare(player, standing);
         note(standing.owner, CharterItems.GATE);
+        var told = SeasonLink.with("endsAt", System.currentTimeMillis() + OPEN_TICKS * 50L);
+        SeasonLink.and(told, "world", level.dimension().location());
+        SeasonLink.and(SeasonLink.and(SeasonLink.and(told, "x", spot.pos().getX()), "y", spot.pos().getY()), "z", spot.pos().getZ());
+        SeasonLink.post(player, "gate.open", told);
         player.playNotifySound(SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.2f, 0.7f);
         player.displayClientMessage(Component.literal("Your portal is open. Step through within 2 minutes.").withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} opened an atlas portal at {} ({} on star {}, charter {})", standing.ownerName, spot.pos().toShortString(), type, starId, charterId);
@@ -264,6 +270,8 @@ public final class AtlasPortals {
                 LOG.error("Closing the atlas portal of {} failed", standing.ownerName, failure);
             }
         });
+        SeasonLink.post(standing.owner, "gate.closed", null);
+        SeasonRecords.changed(standing.owner);
         var player = server.getPlayerList().getPlayer(standing.owner);
         if (player != null && !player.hasDisconnected() && message != null)
             player.displayClientMessage(Component.literal(message).withStyle(ChatFormatting.YELLOW), true);
@@ -308,6 +316,7 @@ public final class AtlasPortals {
             for (var player : List.copyOf(atlas.players()))
                 if (!player.isSpectator()) AtlasIsland.tick(player);
         }
+        if (ticks % 20 == 0) SeasonRecords.tick(server);
         if (ticks % 20 == 0)
             for (var id : List.copyOf(WAITING)) {
                 var player = server.getPlayerList().getPlayer(id);
@@ -370,6 +379,7 @@ public final class AtlasPortals {
         PORTALS.remove(standing.owner);
         AtlasDisplays.remove(level, standing.spot, standing.id());
         level.playSound(null, standing.spot, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.2f);
+        SeasonLink.post(player, "gate.used");
         if (!AtlasIsland.arrive(player, island.slot(), standing.type)) {
             player.displayClientMessage(Component.literal("The island could not be raised.").withStyle(ChatFormatting.RED), true);
             return;
@@ -405,6 +415,7 @@ public final class AtlasPortals {
         var paid = store.payMapCharter(operation, owner, tier);
         if (paid.replayed()) return;
         LOG.info("{} finished a Charter's map: charter {}, tier {}", owner, ProgressionStore.charterId(operation), tier);
+        finished(store, owner);
         WAITING.add(owner);
         var player = server.getPlayerList().getPlayer(owner);
         if (player == null) return;
@@ -412,11 +423,26 @@ public final class AtlasPortals {
         deliver(player, store);
     }
 
+    /** One more finished map: noted for the Atlas page, and told to the guide. */
+    private static void finished(ProgressionStore store, UUID owner) {
+        try {
+            var next = AtlasTabs.next(store.marks(owner));
+            if (next != null) store.mark(owner, next);
+            SeasonLink.post(owner, "map.finished", SeasonLink.with("count", AtlasTabs.maps(store.marks(owner), store.atlasStars(owner).size())));
+            SeasonLink.post(owner, "charter.map", null);
+            SeasonRecords.changed(owner);
+        } catch (RuntimeException failure) {
+            LOG.error("The finished map of {} could not be noted", owner, failure);
+        }
+    }
+
     /** What a run's boss drops: recorded first, then handed over, now or as soon as there is room for it. */
     static void payBoss(MinecraftServer server, ProgressionStore store, UUID operation, UUID owner, int tier) {
         var paid = store.payBossSpoils(operation, owner, tier);
         if (paid.replayed()) return;
         boolean candy = paid.cost().containsKey(MaterialId.COSMIC_CANDY);
+        SeasonLink.post(owner, "charter.boss", null);
+        SeasonRecords.changed(owner);
         LOG.info("{} beat a Charter's boss: charter {}{}", owner, ProgressionStore.charterId(operation), candy ? " and a Cosmic Candy" : "");
         WAITING.add(owner);
         var player = server.getPlayerList().getPlayer(owner);
@@ -494,6 +520,7 @@ public final class AtlasPortals {
     }
 
     private static void celestial(MinecraftServer server, ProgressionStore store, UUID owner, String message) {
+        SeasonRecords.changed(owner);
         server.execute(() -> {
             WAITING.add(owner);
             var player = server.getPlayerList().getPlayer(owner);
@@ -539,6 +566,7 @@ public final class AtlasPortals {
     /** A Charter of this player's was just put in the store: it is handed over now, or as soon as there is room for it. */
     static void handOver(ServerPlayer player, ProgressionStore store) {
         WAITING.add(player.getUUID());
+        SeasonRecords.changed(player.getUUID());
         deliver(player, store);
     }
 
@@ -552,6 +580,7 @@ public final class AtlasPortals {
             if (AtlasWeb.slotOf(player, waiting.charterId()) >= 0) { store.atlasReturned(player.getUUID(), waiting.charterId()); continue; }
             var stack = CharterItems.create(record, store.charterRules(), store.charterOwner(record.id()).isPresent(), player);
             if (player.getInventory().getFreeSlot() < 0 || !player.getInventory().add(stack)) {
+                if (!TOLD.contains(player.getUUID())) SeasonLink.post(player, "charter.waiting", SeasonLink.with("waiting", true));
                 if (TOLD.add(player.getUUID()))
                     player.sendSystemMessage(Component.literal("Make room in your inventory: a Route Charter is waiting for you.")
                             .withStyle(ChatFormatting.YELLOW));

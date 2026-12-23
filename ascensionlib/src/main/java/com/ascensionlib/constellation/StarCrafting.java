@@ -114,6 +114,8 @@ public final class StarCrafting {
         else if (toKey) inventory.setItem(button, star);
         else if (!inventory.add(star)) player.drop(star, false);
         LOG.info("Player {} crafted star item {} ({}) at a crafting table", player.getUUID(), itemId, definition.id());
+        com.ascensionlib.web.SeasonLink.post(player, "star.made");
+        com.ascensionlib.atlas.SeasonRecords.changed(player.getUUID());
         if (firstEver) player.sendSystemMessage(Component.literal("[Star] You are the first to make the " + definition.name() + " Star."));
         else if (newToBook) player.sendSystemMessage(Component.literal("[Star] The " + definition.name() + " Star is now in your star book."));
     }

@@ -83,23 +83,28 @@ public final class CharterTooltip {
         var lore = new ArrayList<Component>();
         lore.add(new TooltipLine().picture(0, "chip_" + CurrencyItems.spec(material).rarity()).build());
         lore.add(new TooltipLine().picture(0, "chip_spend").pictureRight("chip_get").build());
+        String gist;
         var notes = switch (material) {
             case SURVEYORS_INK -> {
                 lore.add(use(0, rules.rerollCost(null), "ink", "all new modifiers"));
                 lore.add(use(1, rules.rerollCost(0), "ink", "keep one of them"));
+                gist = "Rolls a Charter's rules again. The map stays the same.";
                 yield List.<String>of();
             }
             case CARTOGRAPHERS_SEAL -> {
                 lore.add(use(0, rules.upgradeCost(), "seal", "one tier higher"));
+                gist = "Lifts a Charter one tier. Higher tiers reach further islands.";
                 yield List.of("Adds one more modifier.");
             }
             case BLACK_INK -> {
                 lore.add(use(0, rules.corruptCost(), "ink", "one last gamble"));
+                gist = "A gamble. It can destroy the Charter.";
                 yield List.of("It may warp, even out,", "ascend or be destroyed.");
             }
             default -> throw new IllegalArgumentException("Not a Charter material: " + material.id());
         };
         for (var note : notes) lore.add(new TooltipLine().text(0, note, MUTED).build());
+        lore.addAll(words(gist, GOLD));
         lore.add(new TooltipLine().text(0, "Tradable · spent from the stack", FAINT).build());
         return lore;
     }

@@ -8,6 +8,7 @@ import com.ascensionlib.season.AscensionSeason;
 import com.ascensionlib.station.Station;
 import com.ascensionlib.station.StationSites;
 import com.ascensionlib.station.Stations;
+import com.ascensionlib.web.SeasonLink;
 import com.ascensionlib.web.WebUi;
 import com.cobblemon.mod.common.battles.BattleRegistry;
 import com.cobbleascend.domain.v1.AtlasRules;
@@ -78,10 +79,10 @@ public final class AtlasWeb {
     /**
      * {@code stars}: each star's state ("lit", "open" or "locked"; home is always lit) and {@code types} the type a lit one took.
      * {@code routes}, keyed {@code a1_a4}: "charted" between two lit stars, "open" from a lit one, else "locked". {@code locked} is why the player may
-     * not use the Atlas yet, or empty; every request but looking is refused with the same words then.
+     * not use the Atlas yet, or empty; every request but looking is refused with the same words then. {@code tabs} are the parts to draw.
      */
     public record View(int charted, Map<String, String> stars, Map<String, String> types, Map<String, String> routes,
-                       List<CharterView> charters, PortalView portal, List<PartyPlan.Seat> plan, int ink, CraftView craft, LegendsView legends, String locked) {}
+                       List<CharterView> charters, PortalView portal, List<PartyPlan.Seat> plan, int ink, CraftView craft, LegendsView legends, String locked, AtlasTabs tabs) {}
 
     /**
      * One legendary: {@code island} is where it lives, {@code triesLeft} those left of the Super Charter in use, {@code here} false when this server has
@@ -139,6 +140,7 @@ public final class AtlasWeb {
             String type = WebUi.str(o, "type", 12), habitat = WebUi.str(o, "habitat", 12);
             if (seat < 0 || seat > 5 || !PartyPlan.valid((int) seat, type, habitat)) return;
             AscensionApi.store().ifPresent(store -> store.planSeat(player.getUUID(), (int) seat, new ProgressionStore.PlanSeat(type, habitat)));
+            SeasonLink.post(player, "plan.open");
             send(player);
         });
         on("ascension_atlas_legend", (player, o) -> {
@@ -285,6 +287,8 @@ public final class AtlasWeb {
                 player.getInventory().setItem(slot, corruption == CharterCorruption.DESTROYED ? net.minecraft.world.item.ItemStack.EMPTY : CharterItems.create(after, rules, store.charterOwner(after.id()).isPresent(), player));
                 player.inventoryMenu.broadcastChanges();
                 LOG.info("Player {} changed charter {} ({}): {}", player.getUUID(), id, action, after.charter());
+                SeasonLink.post(player, "craft.open");
+                SeasonRecords.changed(player.getUUID());
             }
             return new CraftResult(charterText, action, corruption == null ? "changed" : corruption.id(), "");
         } catch (CraftException | StoreException refusal) {
@@ -320,6 +324,8 @@ public final class AtlasWeb {
                 case "callgolden" -> { return LegendRuns.go(player, legend, LegendRuns.Kind.GOLDEN); }
                 default -> { return "That is not a step of the trail."; }
             }
+            SeasonLink.post(player, action.equals("track") ? "legend.open" : "legend.made");
+            SeasonRecords.changed(player.getUUID());
             return null;
         } catch (CraftException | StoreException refused) {
             return refused.getMessage();
@@ -338,6 +344,7 @@ public final class AtlasWeb {
         if (locked(player) != null) return locked(player);
         try {
             if (!store.takeFreeCharter(WebUi.operation(player, operationText), player.getUUID()).replayed()) AtlasPortals.handOver(player, store);
+            SeasonRecords.changed(player.getUUID());
             return null;
         } catch (CraftException | StoreException refused) {
             return refused.getMessage();
@@ -355,8 +362,8 @@ public final class AtlasWeb {
             return;
         }
         OPEN.put(player.getUUID(), site.key());
-        if (!WebUi.open(player, "atlas.html"))
-            player.displayClientMessage(Component.literal("The Charting Atlas page needs the Snobblemon client.").withStyle(ChatFormatting.RED), true);
+        if (WebUi.open(player, "atlas.html")) SeasonLink.post(player, "atlas.open", SeasonLink.with("tab", ""));
+        else player.displayClientMessage(Component.literal("The Charting Atlas page needs the Snobblemon client.").withStyle(ChatFormatting.RED), true);
     }
 
     /** Test seam: as if the player had opened this atlas's page. */
@@ -380,7 +387,10 @@ public final class AtlasWeb {
         }
         var site = near(player);
         if (site == null) return "Stand by the Charting Atlas.";
-        if (locked(player) != null) return locked(player);
+        if (locked(player) != null) {
+            SeasonLink.post(player, "atlas.refused");
+            return locked(player);
+        }
         if (!player.isAlive() || player.isSpectator()) return "You cannot open a portal now.";
         if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) return "Finish your battle first.";
         if (AtlasIsland.isAtlas(player.level())) return "An atlas cannot open a portal from the sky world.";
@@ -398,6 +408,8 @@ public final class AtlasWeb {
             player.getInventory().getItem(slot).shrink(1);
             player.inventoryMenu.broadcastChanges();
             AtlasPortals.raise(player, level, site, spot, charterId, record.charter().type(), star, dials);
+            SeasonRecords.changed(player.getUUID());
+            if (!dials.equals(AtlasDirector.Dials.NONE)) SeasonLink.post(player, "dials.used");
             return null;
         } catch (CraftException | StoreException refused) {
             return refused.getMessage();
@@ -430,6 +442,9 @@ public final class AtlasWeb {
         var lit = store.atlasStars(player.getUUID());
         var stars = starStates(rules, lit.keySet());
         var charters = new ArrayList<CharterView>();
+        var legends = legendsView(player, store);
+        boolean season = AscensionSeason.enabled();
+        var marks = season ? store.marks(player.getUUID()) : java.util.Set.<String>of();
         var seen = new HashSet<UUID>();
         var inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize() && charters.size() < LISTED; i++) {
@@ -440,8 +455,9 @@ public final class AtlasWeb {
         }
         return new View(lit.size(), stars, new LinkedHashMap<>(lit), routeStates(rules, lit.keySet()), charters, AtlasPortals.standing(player),
                 PartyPlan.seats(store.partyPlan(player.getUUID()), charters.stream().map(CharterView::map).toList()),
-                CharterPayment.carried(player, MaterialId.fromId(store.charterRules().surveyCost().item())), craftView(player, store.charterRules()), legendsView(player, store),
-                AtlasCap.locked(AscensionSeason.levelCap(player.getUUID())));
+                CharterPayment.carried(player, MaterialId.fromId(store.charterRules().surveyCost().item())), craftView(player, store.charterRules()), legends,
+                AtlasCap.locked(AscensionSeason.levelCap(player.getUUID())),
+                AtlasTabs.of(season, AtlasTabs.maps(marks, lit.size()), season && SeasonRecords.hasSetStar(player, marks), legends.open()));
     }
 
     private static LegendsView legendsView(ServerPlayer player, ProgressionStore store) {

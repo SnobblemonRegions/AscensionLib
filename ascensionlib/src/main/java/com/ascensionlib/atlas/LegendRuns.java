@@ -4,6 +4,7 @@ import com.ascensionlib.AscensionApi;
 import com.ascensionlib.battle.BossFights;
 import com.ascensionlib.battle.ProfileZones;
 import com.ascensionlib.season.AscensionSeason;
+import com.ascensionlib.web.SeasonLink;
 import com.cobbleascend.domain.Rarity;
 import com.cobbleascend.domain.v1.CraftException;
 import com.cobbleascend.domain.v1.LegendRules;
@@ -193,8 +194,10 @@ public final class LegendRuns {
             if (player.hasDisconnected()) return;
             AscensionApi.store().ifPresent(store -> {
                 deliver(player, store);
-                if (store.legends(player.getUUID()).freeCharters() > 0)
+                if (store.legends(player.getUUID()).freeCharters() > 0) {
                     say(player, "A free Route Charter is waiting for you at the Charting Atlas.", ChatFormatting.AQUA);
+                    SeasonLink.post(player, "L16");
+                }
             });
             if (TRY_BACK.remove(player.getUUID())) say(player, "The server restarted during your fight, so that try was not used.", ChatFormatting.YELLOW);
         }));
@@ -235,9 +238,16 @@ public final class LegendRuns {
             var copy = new LegendIsland.Copy(plan, number);
             if (RUNS.values().stream().anyMatch(run -> run.copy.id().equals(copy.id()))) continue;
             RUNS.put(player.getUUID(), new Run(player, legend, kind, copy));
+            SeasonLink.post(player, "legend.leaving", SeasonLink.and(SeasonLink.with("call", kind != Kind.SUPER), "healing", carriesHealing(player)));
             return null;
         }
         return "Too many trainers are on that trail right now. Try again in a few minutes.";
+    }
+
+    /** Whether the player carries anything this fight will not let them use. */
+    private static boolean carriesHealing(ServerPlayer player) {
+        for (var stack : player.getInventory().items) if (!stack.isEmpty() && restores(stack.getItem().getClass())) return true;
+        return false;
     }
 
     /** A tier III star was lit for the first time. */
@@ -246,6 +256,7 @@ public final class LegendRuns {
         if (player == null) return;
         say(player, "A trail leads off the map. The Legends tab is open at the Charting Atlas, and a Super Charter is waiting.", ChatFormatting.LIGHT_PURPLE);
         sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f);
+        SeasonLink.post(player, "legend.near");
     }
 
     /** A finished map leaves marks of the tracked legendary's trail: once for each Charter. */
@@ -260,6 +271,7 @@ public final class LegendRuns {
         String whose = called(store, owner, tracked);
         LOG.info("{} found the trail of {}: {}", owner, tracked.id(), now);
         if (player == null) return;
+        SeasonLink.post(player, "legend.trail", SeasonLink.with("marks", now.charters() > before.progress().get(tracked).charters() ? LegendRules.MARKS_PER_CHARTER : now.marks()));
         say(player, now.charters() > before.progress().get(tracked).charters() ? "You found the trail of " + whose + ", and it leads all the way. A Super Charter is waiting at the Atlas."
                 : "You found the trail of " + whose + ". " + now.marks() + " of " + LegendRules.MARKS_PER_CHARTER + " marks.", ChatFormatting.LIGHT_PURPLE);
     }
@@ -280,6 +292,7 @@ public final class LegendRuns {
         player.teleportTo(level, run.safe.x, run.safe.y, run.safe.z, Set.of(), 180f, 0f);
         player.fallDistance = 0;
         note(store, run);
+        SeasonLink.post(player, "legend.arrive", SeasonLink.with("keeper", Keepers.of(run.legend).id()));
         title(player, plan.name(), run.kind == Kind.SUPER ? name(run.legend) + " waits at the far end" : name(run.legend) + " hears your call", 70);
         say(player, "Healing items do not work in this fight. Held items and healing moves do.", ChatFormatting.GRAY);
         sound(player, SoundEvents.PORTAL_TRAVEL, 1.6f, 0.25f);
@@ -336,6 +349,7 @@ public final class LegendRuns {
         if (run.ball != null && !run.ball.isRemoved()) run.ball.discard();
         for (int i = 0; i < run.gates.size(); i++) AtlasDisplays.remove(level, run.gates.get(i), home(run, i));
         var player = server.getPlayerList().getPlayer(owner);
+        SeasonLink.post(player, "legend.leave");
         if (run.stage == Stage.CAUGHT && player != null && store != null) deliver(player, store);
     }
 
@@ -507,7 +521,10 @@ public final class LegendRuns {
         var run = battle == null ? null : facing(battle);
         if (run == null) return false;
         player.containerMenu.sendAllDataToRemote();
-        if (run.ticks - run.toldAt >= 10 || run.toldAt > run.ticks) say(player, "Healing items do not work in this fight. Yours was not used.", ChatFormatting.RED);
+        if (run.ticks - run.toldAt >= 10 || run.toldAt > run.ticks) {
+            say(player, "Healing items do not work in this fight. Yours was not used.", ChatFormatting.RED);
+            SeasonLink.post(player, "legend.barred");
+        }
         run.toldAt = run.ticks;
         return true;
     }
@@ -522,6 +539,8 @@ public final class LegendRuns {
         LOG.info("{} beat {}: {} fragments{}", run.owner, run.legend.id(), result.fragments(), result.lucky() ? " and a Calling Star" : "");
         var player = player(run);
         if (player == null) return;
+        SeasonLink.post(player, "legend.won", SeasonLink.and(SeasonLink.with("keeper", Keepers.of(run.legend).id()), "shards", now.fragments()));
+        SeasonRecords.changed(run.owner);
         title(player, name(run.legend) + " is beaten", "+" + result.fragments() + " fragments", 80);
         say(player, name(run.legend) + " is beaten. " + result.fragments() + " fragments, " + now.fragments() + " of " + LegendRules.FRAGMENTS_PER_STAR + ".", ChatFormatting.GOLD);
         if (result.lucky()) say(player, "A whole Calling Star falls from the sky!", ChatFormatting.LIGHT_PURPLE);
@@ -540,6 +559,8 @@ public final class LegendRuns {
             run.boss.setForcedAspects(Set.of());
         }
         Cobblemon.INSTANCE.getStorage().getParty(player).heal();
+        SeasonRecords.changed(run.owner);
+        if (run.kind == Kind.SUPER) SeasonLink.post(player, "legend.lost", SeasonLink.with("left", result.fragments() == 0 ? LegendRules.TRIES - now.tries() : 0));
         if (run.kind != Kind.SUPER) {
             say(player, "The Calling Star still shines. Your team is healed: try again when you are ready.", ChatFormatting.YELLOW);
             return;
@@ -568,6 +589,7 @@ public final class LegendRuns {
         run.boss.setScaleModifier(BossFights.size(run.legend.id()));
         set(run, level, run.boss, at, 0f);
         title(player, name(run.legend) + " bows its head", "Throw a Poké Ball", 80);
+        SeasonLink.post(player, "legend.offer");
         sound(player, SoundEvents.BELL_RESONATE, 0.8f);
     }
 
@@ -621,6 +643,8 @@ public final class LegendRuns {
         var store = AscensionApi.store().orElse(null);
         if (player == null || store == null) return;
         deliver(player, store);
+        SeasonLink.post(player, "legend.caught");
+        SeasonRecords.changed(run.owner);
         title(player, name(run.legend) + " is yours", run.boss.getShiny() ? "And it shines" : "It will never leave you", 100);
         sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f);
         wayOut(run, player);
