@@ -136,20 +136,23 @@ const FIGHTS = {
 
   // A lamp that goes round the player's team; a drowned crew that takes its hits at half health; then darkness.
   pharolume(f) {
-    let at = -1, lit = null, crew = 0, until = 0, dark = false;
+    let order = [], at = 0, lit = null, crew = 0, until = 0, dark = false;
     const show = () => crew ? f.meter('crew', crew, 3, `${crew} drowned ${crew === 1 ? 'sailor' : 'sailors'}`)
       : dark ? f.meter('dark', 0, 1, 'The lamp is out') : f.meter('lamp', lit ? 1 : 0, 1, lit ? `The lamp is on ${lit.name}` : 'The lamp is on the open sea');
-    /** One step round the living team, with the open sea after the last of them. */
+    /** The next place after this one with somebody living in it, or the open sea after the last. Places are the team's as it stood at the start: a switch reorders the side's own list. */
+    const after = from => {
+      for (let i = from >= order.length ? 0 : from + 1; i < order.length; i++) if (!order[i].fainted && order[i].hp > 0) return i;
+      return order.length;
+    };
     const turn = () => {
-      const team = f.party();
-      at = at + 1 > team.length ? 0 : at + 1;
-      lit = team[at] || null;
-      const after = team[at + 1 > team.length ? 0 : at + 1];
-      f.say(`The lamp turns to ${lit ? lit.name : 'the open sea'}. Next: ${after ? after.name : 'the open sea'}.`);
+      at = after(at);
+      lit = order[at] || null;
+      const next = order[after(at)];
+      f.say(`The lamp turns to ${lit ? lit.name : 'the open sea'}. Next: ${next ? next.name : 'the open sea'}.`);
       show();
     };
     return {
-      start() { f.say('Whoever stands in the light of the lamp takes half again as much damage. Switch out of it.'); at = f.party().length - 1; turn(); },
+      start() { f.say('Whoever stands in the light of the lamp takes half again as much damage. Switch out of it.'); order = [...f.boss.side.foe.pokemon]; at = order.length - 1; turn(); },
       dealing: foe => !dark && lit === foe ? 1.5 : 1,
       shield: () => crew > 0,
       hit(hit, move) {
@@ -277,7 +280,8 @@ function hang(battle, boss, name, note, calling) {
   const safely = (fn, otherwise) => { try { return fn(); } catch (err) { console.log(`[AscensionLib] ${name}'s fight: ${(err && err.stack) || err}`); return otherwise; } };
   /** The health the stage it is in ends at, and the most it can be healed to. */
   const floor = () => f.stage === 'full' ? share(HALF) : f.stage === 'half' ? Math.max(1, share(lastAt)) : calling ? 1 : 0;
-  f.top = () => f.stage === 'full' ? boss.maxhp : f.stage === 'half' ? share(HALF) : share(lastAt);
+  let crossed = false;                                           // it reached the end of its stage this turn: nothing lifts it back over before the next begins
+  f.top = () => crossed ? floor() : f.stage === 'full' ? boss.maxhp : f.stage === 'half' ? share(HALF) : share(lastAt);
   const isBoss = mon => mon === boss, against = (source, target) => !!source && source !== boss && target === boss;
 
   const rawDamage = boss.damage, rawHeal = boss.heal;
@@ -288,7 +292,9 @@ function hang(battle, boss, name, note, calling) {
       d = Math.min(d, this.hp - floor());
       if (d <= 0) return 0;
     }
-    return rawDamage.call(this, d, source, effect);
+    const dealt = rawDamage.call(this, d, source, effect);
+    if (floor() > 0 && this.hp <= floor()) crossed = true;
+    return dealt;
   };
   boss.heal = function (d, source, effect) {
     const room = f.top() - this.hp;
@@ -333,10 +339,11 @@ function hang(battle, boss, name, note, calling) {
   // order 100: after poison, weather and the like
   on('Residual', {order: 100}, () => {
     if (boss.hp <= 0 || boss.fainted) return;
-    const reached = floor() > 0 && boss.hp <= floor();
+    const reached = crossed || floor() > 0 && boss.hp <= floor();
     if (rule.turnEnd) safely(rule.turnEnd);
     if (!reached || boss.hp <= 0) return;
     f.stage = f.stage === 'full' ? 'half' : 'last';
+    crossed = false;
     if (calling && f.stage === 'last') {
       f.say(`${boss.name} bows its head. Throw a Poké Ball.`);
       battle.add('-bossstage', name, 'yield');

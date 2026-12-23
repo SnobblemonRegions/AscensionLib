@@ -55,6 +55,13 @@ const T = {
     boss(b).damage(9999, lead(b), b.dex.getActiveMove('surf'));
     assert.equal(boss(b).hp, 0);
   },
+  'any: a heal at the end of the turn does not lift it back over the stage it just reached'() {
+    const b = begin('chronubis', ['splash'], wall(['splash', 'tackle']));
+    for (let i = 0; i < 4; i++) go(b);
+    drop(b, 0.5); go(b, 'move 2');                                // the glass flips in the turn that brings it to half
+    assert(said(b, 'Turn the Glass')); assert(said(b, '|-bossstage|chronubis|half'));
+    assert.equal(boss(b).hp, Math.floor(boss(b).maxhp / 2));
+  },
   'any: a Calling has no last stand, bows at its last health and cannot be knocked out'() {
     for (const who of ['orrowl', 'rimewyrm', 'anvilox', 'pharolume', 'mycelune', 'chronubis']) {
       const b = begin(who, ['splash'], wall(['tackle']), {calling: true});
@@ -137,6 +144,12 @@ const T = {
     const deal = turns => { let sum = 0; for (let i = 0; i < 25; i++) { const c = begin('pharolume', ['splash', 'dragonclaw'], wall(['splash']), same([i, 2, 3, 4])); for (let k = 0; k < turns; k++) go(c); const h = lead(c).hp; go(c, 'move 1', 'move 2'); sum += h - lead(c).hp; } return sum; };
     const ratio = deal(1) / deal(0); assert(ratio > 1.35 && ratio < 1.65, 'lit ' + ratio);
     const alone = begin('pharolume', ['splash'], [pack('Blissey', LEAD, ['splash'])]); const seen = new Set(); for (let i = 0; i < 4; i++) { go(alone); seen.add(meter(alone)[3]); } assert.equal(seen.size, 2, 'one Pokemon is not always lit');
+  },
+  'pharolume: the lamp lights whoever it said was next, however the player switches'() {
+    const b = begin('pharolume', ['splash'], wall(['splash'])), turns = () => b.log.filter(line => line.includes('The lamp turns to'));
+    for (const mine of ['switch 2', 'move 1', 'switch 3', 'switch 2', 'move 1', 'switch 2', 'switch 3', 'move 1']) go(b, mine);
+    const told = turns().map(line => /turns to (.*)\. Next: (.*)\./.exec(line));
+    assert(told.length >= 9); for (let i = 1; i < told.length; i++) assert.equal(told[i][1], told[i - 1][2]);
   },
   'pharolume: sailors take its hits, then it surfaces; the last stand goes dark'() {
     const b = begin('pharolume', ['splash'], wall(['tackle', 'earthquake', 'splash']));
