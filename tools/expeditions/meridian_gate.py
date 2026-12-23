@@ -352,7 +352,9 @@ def data():
         "spawn_overrides": {k: {"bounding_box": "piece", "spawns": []} for k in ("monster",)},
         "terrain_adaptation": "none", "start_pool": f"ascensionlib:{NAME}/t3_3", "size": 8, "start_height": {"absolute": 32 - LAVA}, "max_distance_from_center": 128,
         "use_expansion_hack": False})
-    write_json(RES / f"worldgen/structure_set/{NAME}.json", {"structures": [{"structure": f"ascensionlib:{NAME}", "weight": 1}],
+    # one set for every Nether expedition (owner, 2026-12-23): they share this spacing, so five of them are not five times as common, nor on top of each other.
+    # The next one joins this list.
+    write_json(RES / "worldgen/structure_set/nether_expeditions.json", {"structures": [{"structure": f"ascensionlib:{NAME}", "weight": 1}],
                "placement": {"type": "minecraft:random_spread", "spacing": 40, "separation": 16, "salt": 1207715}})
     write_json(RES / f"tags/worldgen/biome/has_structure/{NAME}.json", {"values": ["minecraft:nether_wastes", "minecraft:crimson_forest", "minecraft:warped_forest"]})
     npc = lambda names, skill, party: {"hitbox": "player", "presets": [], "canDespawn": False, "invulnerable": True, "movable": True, "ai": [],
