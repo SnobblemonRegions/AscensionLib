@@ -17,7 +17,7 @@ class SaveCostTest {
 
     @Test void measure() throws Exception {
         long began = System.nanoTime();
-        for (boolean sync : new boolean[] {false, true}) for (int piece : new int[] {25, 100, 250}) {
+        for (boolean sync : new boolean[] {false, true}) for (int piece : new int[] {SeasonCounters.PIECE}) {
             if (System.nanoTime() - began > 80e9) return;                       // a slow disk must not hold the build
             run(sync, "heavy", piece, 100, 100, 4);
             run(sync, "realistic", piece, 12, 25, 6);
@@ -27,18 +27,9 @@ class SaveCostTest {
     private static void run(boolean sync, String name, int piece, int catches, int wins, int rounds) throws Exception {
         var dir = Files.createTempDirectory(Path.of("build").toAbsolutePath(), "season-cost");
         try (var store = ProgressionStore.open(dir.resolve("p.db"), RankedRules.defaults(), new UUID(5, 5))) {
-            if (!sync) {                                                        // what the same save costs without waiting for the disk
-                var field = ProgressionStore.class.getDeclaredField("db");
-                field.setAccessible(true);
-                var db = (java.sql.Connection) field.get(store);
-                db.rollback();
-                db.setAutoCommit(true);
-                try (var statement = db.createStatement()) { statement.execute("PRAGMA synchronous=NORMAL"); }
-                db.setAutoCommit(false);
-            }
             store.seasonClock(() -> DATES.at(DATES.start().plusDays(1).toInstant(), SeasonRules.SHARE));
             var random = new Random(3);
-            var gatherer = new Gatherer(store::seasonRecord);
+            var gatherer = new Gatherer(sync ? store::seasonRecord : store::seasonRecordSmall);
             var empty = new ArrayList<Long>();
             var saves = new ArrayList<Long>();
             int rows = 0;
@@ -62,7 +53,7 @@ class SaveCostTest {
             var warm = new ArrayList<>(saves.subList(saves.size() / 4, saves.size()));
             Collections.sort(warm);
             System.out.printf("COST %s %-9s piece %3d: %4d rows per 15 s, %2d saves; one save middle %.1f, 95%% %.1f, most %.1f ms; empty save middle %.1f, 95%% %.1f, most %.1f ms%n",
-                    sync ? "FULL  " : "NORMAL", name, piece, rows / rounds, saves.size() / rounds, at(warm, 50), at(warm, 95), at(warm, 100), at(empty, 50), at(empty, 95), at(empty, 100));
+                    sync ? "wait " : "quick", name, piece, rows / rounds, saves.size() / rounds, at(warm, 50), at(warm, 95), at(warm, 100), at(empty, 50), at(empty, 95), at(empty, 100));
         }
         try (var files = Files.walk(dir)) { for (var file : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file); }
     }

@@ -69,7 +69,7 @@ public final class SeasonCounters {
     static final int SAVE_TICKS = 300, LOOK_TICKS = 100, SECOND = 20, LADDER_SECONDS = 10;
     /** Saving stops for this tick once it took so long; the rest goes in the next ticks. One operation is always saved. */
     static final long SAVE_NANOS = 3_000_000L;
-    /** The most counts in one operation: about 3 ms of work. Waiting for the disk comes on top and is the same for any size. */
+    /** The most counts in one operation: about 3 ms of work, without waiting for the disk. */
     static final int PIECE = 25;
     private static final String GROWTH = "ascensionlib_season_growth";
 
@@ -151,7 +151,7 @@ public final class SeasonCounters {
         clear();
         server = started;
         store = opened;
-        gatherer = new Gatherer((id, ticks) -> opened.seasonRecord(id, ticks));
+        gatherer = new Gatherer((id, ticks) -> opened.seasonRecordSmall(id, ticks));
         opened.seasonMapper(SeasonCounters::committed);
         look();
     }
