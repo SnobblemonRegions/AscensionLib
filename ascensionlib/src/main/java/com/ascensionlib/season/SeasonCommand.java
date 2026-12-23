@@ -55,7 +55,7 @@ final class SeasonCommand {
                 .then(Commands.literal("chapter").then(Commands.argument("chapter", IntegerArgumentType.integer(1, 6)).then(Commands.literal("open")
                         .executes(c -> live(c.getSource(), () -> chapter(number(c, "chapter")))))))
                 .then(Commands.literal("finale")
-                        .then(Commands.literal("day").executes(c -> day(c.getSource(), 12, 6)))
+                        .then(Commands.literal("day").executes(c -> date(c.getSource(), LocalDate.now(SeasonDates.ZONE).minusDays(SeasonDates.FINALE_DAY))))
                         .then(Commands.literal("close").executes(c -> live(c.getSource(), () -> "The lamps are closed. The ending is " + SeasonCalendar.close() + ".")))
                         .then(Commands.literal("clear").executes(c -> live(c.getSource(), SeasonCommand::clear))))
                 .then(Commands.literal("count").then(Commands.argument("player", EntityArgument.player()).then(Commands.argument("amount", IntegerArgumentType.integer(1, 1000))
@@ -126,7 +126,9 @@ final class SeasonCommand {
             store().seasonState("finaleTold", "");
             SeasonCalendar.begin(source.getServer());
             String said = first == null ? "The date of the config file counts again." : "For a test, the season now began on " + first + ". /season week real undoes it.";
-            return SeasonCalendar.isRunning() ? said + "\n" + status() : said + " The season is switched off.";
+            if (!SeasonCalendar.isRunning()) return said + " The season is switched off.";
+            boolean stale = !SeasonCalendar.world().ending().isEmpty() && !SeasonCalendar.moment().lampsClosed();
+            return said + "\n" + status() + (stale ? "\nAn ending is already written, so the lamps stand still. /season finale clear lets them count again." : "");
         });
     }
 
