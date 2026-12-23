@@ -1,6 +1,8 @@
 package com.ascensionlib.laboratory;
 
 import com.ascensionlib.AscensionApi;
+import com.ascensionlib.expedition.ExpeditionRuntime;
+import com.ascensionlib.expedition.Expeditions;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.LaboratoryLoot;
 import com.cobbleascend.domain.v1.MaterialId;
@@ -54,17 +56,26 @@ public final class LabContainers {
 
     private LabContainers() {}
 
+    /** A personal chest: a laboratory's container, or an expedition's ({@code thing}), which has loot of its own and no currency. */
+    private record Personal(String title, Optional<LaboratoryLoot.Container> lab, Optional<Expeditions.Thing> thing) {}
+
+    private static Optional<Personal> personal(BlockEntity block) {
+        var thing = Expeditions.thingOf(block).filter(found -> found.chest().isPresent());
+        if (thing.isPresent()) return Optional.of(new Personal(thing.get().chest().get().title(thing.get().expedition()), Optional.empty(), thing));
+        return Laboratories.containerOf(block).map(container -> new Personal(container.displayName(), Optional.of(container), Optional.empty()));
+    }
+
     public static void register() {
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (world.isClientSide() || !(player instanceof ServerPlayer serverPlayer) || !(world instanceof ServerLevel level)) return InteractionResult.PASS;
             var pos = hit.getBlockPos();
             var held = player.getItemInHand(hand);
             if (isExtractor(held) && (nearMarked(level, pos) || nearMarked(level, pos.relative(hit.getDirection())))) {
-                serverPlayer.displayClientMessage(Component.literal("The laboratory's wiring sparks: nothing can be attached to its containers.")
+                serverPlayer.displayClientMessage(Component.literal("The wiring sparks: nothing can be attached to these containers.")
                         .withStyle(ChatFormatting.RED), true);
                 return InteractionResult.FAIL;
             }
-            var container = Laboratories.containerOf(level.getBlockEntity(pos));
+            var container = personal(level.getBlockEntity(pos));
             if (container.isEmpty()) return InteractionResult.PASS;
             if (player.isSpectator()) return InteractionResult.FAIL;
             open(serverPlayer, level, pos, container.get());
@@ -72,22 +83,25 @@ public final class LabContainers {
         });
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
             if (world.isClientSide() || player.isCreative()) return true;
-            if (Laboratories.containerOf(blockEntity).isEmpty()) return true;
-            player.displayClientMessage(Component.literal("This container is bolted to the laboratory floor.").withStyle(ChatFormatting.RED), true);
+            if (personal(blockEntity).isEmpty()) return true;
+            player.displayClientMessage(Component.literal("This container is bolted down.").withStyle(ChatFormatting.RED), true);
             return false;
         });
     }
 
     /** Opens this player's own chest. What is said while its window is up goes to the chat: the window covers the line above the hotbar. */
-    static void open(ServerPlayer player, ServerLevel level, BlockPos clicked, LaboratoryLoot.Container container) {
+    private static void open(ServerPlayer player, ServerLevel level, BlockPos clicked, Personal container) {
         var service = AscensionApi.service();
         if (service.isEmpty()) {
-            player.displayClientMessage(Component.literal("The " + container.displayName() + " is sealed (Ascension progression is not running).")
+            player.displayClientMessage(Component.literal("The " + container.title() + " is sealed (Ascension progression is not running).")
                     .withStyle(ChatFormatting.GRAY), true);
             return;
         }
         var pos = clicked.immutable();
-        if (container == LaboratoryLoot.Container.VAULT && !vaultOpenTo(player, level, pos)) {
+        var thing = container.thing();
+        if (thing.isPresent()) {
+            if (!ExpeditionRuntime.chestOpens(player, level, pos, thing.get())) return;
+        } else if (container.lab().get() == LaboratoryLoot.Container.VAULT && !vaultOpenTo(player, level, pos)) {
             player.displayClientMessage(Component.literal("The vault locker is sealed. The Head of Security holds the key.").withStyle(ChatFormatting.RED), true);
             level.playSound(null, pos, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.7f, 0.8f);
             return;
@@ -99,36 +113,43 @@ public final class LabContainers {
             var kept = chests.find(key, player.getUUID());
             if (kept.isPresent()) {
                 chest = kept.get();
-            } else if (service.get().store().hasOperation(LaboratoryLoot.claimOperation(key, player.getUUID()))) {
+            } else if (thing.isPresent() ? ExpeditionRuntime.wasFilled(player, level, pos) : service.get().store().hasOperation(LaboratoryLoot.claimOperation(key, player.getUUID()))) {
                 chest = new SimpleContainer(LabChests.SLOTS);       // emptied, or searched before the chests were personal
-                player.displayClientMessage(Component.literal("You have already emptied this " + container.displayName() + ".")
+                player.displayClientMessage(Component.literal("You have already emptied this " + (thing.isPresent() ? "chest" : container.title()) + ".")
                         .withStyle(ChatFormatting.GRAY), false);
             } else {
                 chest = chests.put(key, player.getUUID(), roll(player, level, pos, container, key));
+                if (thing.isPresent()) ExpeditionRuntime.filled(player, level, pos);
             }
         } catch (RuntimeException failure) {
-            LOG.error("Could not open the {} at {} for {}", container.id(), key, player.getGameProfile().getName(), failure);
-            player.displayClientMessage(Component.literal("The " + container.displayName() + " jammed. Try again in a moment.")
+            LOG.error("Could not open the {} at {} for {}", container.title(), key, player.getGameProfile().getName(), failure);
+            player.displayClientMessage(Component.literal("The " + container.title() + " jammed. Try again in a moment.")
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
         // Field Research from the same container (a Data Drive, specimen notes): once per container and player, however often it is opened.
-        com.ascensionlib.research.FieldResearchRuntime.labSearched(player, level, pos, container);
+        container.lab().ifPresent(lab -> com.ascensionlib.research.FieldResearchRuntime.labSearched(player, level, pos, lab));
         var opened = player.openMenu(new SimpleMenuProvider((id, inventory, viewer) -> new LabChestMenu(id, inventory, chest,
-                who -> who.level() == level && who.canInteractWithBlock(pos, 4.0) && Laboratories.containerOf(level.getBlockEntity(pos)).isPresent(),
-                () -> collect(player, container, key, chest),
+                who -> who.level() == level && who.canInteractWithBlock(pos, 4.0) && personal(level.getBlockEntity(pos)).isPresent(),
+                () -> container.lab().isPresent() && collect(player, container.lab().get(), key, chest),
                 () -> {
                     chests.dropIfEmpty(key, player.getUUID());
                     lid(player, level, pos, false);
-                }), Component.literal(container.displayName())));
+                }), Component.literal(container.title())));
         if (opened.isEmpty()) return;
         lid(player, level, pos, true);
         tellLootr(level.getBlockEntity(pos), player);
     }
 
-    /** What the container holds for this player: the currency, the filler, and Project Fusion's items where that mod is installed. */
-    private static List<ItemStack> roll(ServerPlayer player, ServerLevel level, BlockPos pos, LaboratoryLoot.Container container, String key) {
+    /** What the container holds for this player: a laboratory's currency, filler and Project Fusion items, or an expedition's own pool. */
+    private static List<ItemStack> roll(ServerPlayer player, ServerLevel level, BlockPos pos, Personal chest, String key) {
         long seed = LaboratoryLoot.claimOperation(key, player.getUUID()).getMostSignificantBits();
+        if (chest.thing().isPresent()) {
+            var found = new ArrayList<ItemStack>();
+            for (var table : chest.thing().get().chest().get().tables(chest.thing().get().expedition())) found.addAll(items(player, level, pos, table, seed ^ table.hashCode()));
+            return LabChests.scatter(Map.of(), found, seed);
+        }
+        var container = chest.lab().get();
         var items = new ArrayList<ItemStack>(items(player, level, pos, Laboratories.FILLER_PREFIX + container.id(), seed));
         items.addAll(items(player, level, pos, Laboratories.FUSION_PREFIX + container.id(), ~seed));
         return LabChests.scatter(LaboratoryLoot.roll(container, key, player.getUUID()), items, seed);
@@ -223,7 +244,7 @@ public final class LabContainers {
 
     private static boolean nearMarked(ServerLevel level, BlockPos center) {
         for (var pos : BlockPos.betweenClosed(center.offset(-1, -1, -1), center.offset(1, 1, 1))) {
-            if (Laboratories.containerOf(level.getBlockEntity(pos)).isPresent()) return true;
+            if (personal(level.getBlockEntity(pos)).isPresent()) return true;
         }
         return false;
     }

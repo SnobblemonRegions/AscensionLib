@@ -38,6 +38,8 @@ public final class AscensionLib implements ModInitializer {
         com.ascensionlib.laboratory.LabGuards.register();
         com.ascensionlib.laboratory.GarrisonRuntime.register();
         com.ascensionlib.laboratory.EntranceTidy.register();
+        // Expeditions: the goal, the tracker and the working blocks of the Nether and End structures.
+        com.ascensionlib.expedition.ExpeditionRuntime.register();
         // Field Research: the species catalog, raid and Laboratory research, the Bench locks.
         com.ascensionlib.research.FieldResearchRuntime.register();
         // Optional: with Polymer installed, the item art joins its server resource pack (the class is not loaded otherwise).
