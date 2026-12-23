@@ -22,7 +22,8 @@ class TelemetryWriterTest {
         try (var writer = new TelemetryWriter(dir, clock::get, 30)) {
             assertTrue(writer.offer("{\"n\":1}"));
             assertTrue(writer.offer("{\"n\":2}"));
-            Thread.sleep(700);       // the writer has written both lines under the first day
+            var first = dir.resolve("events-2026-10-22.jsonl");         // both lines must be down before the day changes, however slow the disk is
+            for (int wait = 0; wait < 200 && !(Files.exists(first) && Files.readAllLines(first, StandardCharsets.UTF_8).size() == 2); wait++) Thread.sleep(50);
             clock.set(at("2026-10-23"));
             assertTrue(writer.offer("{\"n\":3}"));
         }
