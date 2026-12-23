@@ -3,6 +3,10 @@
     {
       "structure": "ascensionlib:hollow_moon",
       "weight": 1
+    },
+    {
+      "structure": "ascensionlib:lost_ark",
+      "weight": 1
     }
   ],
   "placement": {

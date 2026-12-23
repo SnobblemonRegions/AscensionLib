@@ -9,8 +9,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * What only one expedition has: its people and their words, and what its working blocks do. Everything the expeditions share (the tracker, the hints, the
@@ -103,4 +107,16 @@ public abstract class Venue {
 
     /** This player's answer to the puzzle, for tests. */
     abstract List<String> answer(String site, UUID player);
+
+    // ------------------------------------------------------------------ what only one player sees
+    /** The side a console is used from, if it stands there and its chunk is loaded. */
+    static Optional<Direction> front(ServerLevel level, BlockPos console) {
+        if (!level.isLoaded(console) || !level.getBlockState(console).hasProperty(BlockStateProperties.ORIENTATION)) return Optional.empty();
+        return Optional.of(level.getBlockState(console).getValue(BlockStateProperties.ORIENTATION).front()).filter(front -> front.getAxis().isHorizontal());
+    }
+
+    /** One block as this player should see it; {@code null} for what is really there. */
+    static void send(ServerPlayer player, ServerLevel level, BlockPos at, Block block) {
+        if (level.isLoaded(at)) player.connection.send(new ClientboundBlockUpdatePacket(at, block == null ? level.getBlockState(at) : block.defaultBlockState()));
+    }
 }

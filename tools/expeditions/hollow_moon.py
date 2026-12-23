@@ -1,12 +1,13 @@
 """The Hollow Moon (docs/EXPEDITIONS-DESIGN.md): templates, pools, structure, marker tables and people. Run: python tools/expeditions/hollow_moon.py
 A cracked moon lying on its own End island. Front (the crack) is z = 0. [--grid FILE] also saves the build for the picture tool."""
+import json
 import pathlib
 import sys
 
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from place import RES, Place, npc, pol, pool, ramp, road, structure, tables, walk, write_json      # noqa: E402
+from place import RES, Place, npc, pol, pool, ramp, road, skirt, structure, tables, walk, write_json      # noqa: E402
 from shapes import Vox                                                 # noqa: E402
 
 NAME = "hollow_moon"
@@ -177,22 +178,6 @@ def lamp(v, x, y, z):
     v.one(x, y + 2, z, LANTERN)
 
 
-def skirt(v):
-    """The island's edge slopes down, so whoever comes over lower ground can walk up; the End's own land meets it anywhere, or nowhere."""
-    ground = (v.a >= 0).any(axis=1)
-    depth = np.zeros(ground.shape, int)                                # steps from the edge of the island
-    inner = ground.copy()
-    for _ in range(12):
-        inner = inner & np.roll(inner, 1, 0) & np.roll(inner, -1, 0) & np.roll(inner, 1, 1) & np.roll(inner, -1, 1)
-        inner[[0, -1], :] = inner[:, [0, -1]] = False
-        depth += inner
-    top = LAND - 6 + (depth + 1) // 2                                  # one down for every two out
-    slope = (depth < 12)[:, None, :]
-    v.a[slope & (v.Y > top[:, None, :])] = -1
-    lone = ground[:, None, :] & slope & (v.Y <= top[:, None, :]) & (v.Y >= top[:, None, :] - 2)
-    v.put(lone & (v.a < 0), "end_stone")
-
-
 def trail(v, whole):
     """A lit path round the foot of the moon to the road, whichever side a player comes from."""
     foot = np.zeros((SX, SZ), bool)
@@ -220,7 +205,7 @@ def build():
     v = Vox(SX, SY, SZ, 23)
     at = Place(NAME, v, "dark_oak", "white", GLOW)
     v.island((56, LAND, 57), 55, 54, 15, ["end_stone"], None, 2, 0.25)
-    skirt(v)
+    skirt(v, LAND)
     whole, wound = moon(v)
     rad = v.rad(C[0], C[2])
     trail(v, whole)
@@ -389,7 +374,9 @@ def data():
     tables(NAME, at.used)
     structure(NAME, ["minecraft:end_highlands"], -LAND, project_start_to_heightmap="WORLD_SURFACE_WG")
     # one set for every End expedition, like nether_expeditions: the next one joins this list. Not on top of an End City.
-    write_json(RES / "worldgen/structure_set/end_expeditions.json", {"structures": [{"structure": f"ascensionlib:{NAME}", "weight": 1}],
+    path, mine = RES / "worldgen/structure_set/end_expeditions.json", {"structure": f"ascensionlib:{NAME}", "weight": 1}
+    others = [s for s in json.loads(path.read_text(encoding="utf-8"))["structures"] if s["structure"] != mine["structure"]] if path.exists() else []
+    write_json(path, {"structures": [mine] + others,
                "placement": {"type": "minecraft:random_spread", "spacing": 40, "separation": 16, "salt": 1207716,
                              "exclusion_zone": {"other_set": "minecraft:end_cities", "chunk_count": 6}}})
     write_json(RES / "npcs/moon_grunt.json", npc(["Raider Ferro", "Raider Nix", "Raider Sorrel", "Raider Quill", "Raider Bram"], 3, pool(2, 3, [

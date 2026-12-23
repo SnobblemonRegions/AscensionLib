@@ -1,5 +1,5 @@
 """What every expedition's generator needs (docs/EXPEDITIONS-DESIGN.md): working blocks, signs, walkable roads, trainers' data, and the walk that proves a
-player on foot can reach everything. Used by meridian_gate.py and hollow_moon.py."""
+player on foot can reach everything. Used by every place in this folder."""
 import json
 import pathlib
 import sys
@@ -81,6 +81,22 @@ def road(v, x0, x1, z0, z1, heights, along, seed, clear=5, body=("tuff_bricks", 
                 face = {("x", -1): "east", ("x", 1): "west", ("z", -1): "south", ("z", 1): "north"}[(along, d)]
                 m = v.box(c, h, z0, c, h, z1) if along == "x" else v.box(x0, h, c, x1, h, c)
                 v.put(m, f"{stairs}_stairs[facing={face},half=bottom,shape=straight,waterlogged=false]")
+
+
+def skirt(v, land):
+    """The island's edge slopes down, so whoever comes over lower ground can walk up; the End's own land meets it anywhere, or nowhere."""
+    ground = (v.a >= 0).any(axis=1)
+    depth = np.zeros(ground.shape, int)                                # steps from the edge of the island
+    inner = ground.copy()
+    for _ in range(12):
+        inner = inner & np.roll(inner, 1, 0) & np.roll(inner, -1, 0) & np.roll(inner, 1, 1) & np.roll(inner, -1, 1)
+        inner[[0, -1], :] = inner[:, [0, -1]] = False
+        depth += inner
+    top = land - 6 + (depth + 1) // 2                                  # one down for every two out
+    slope = (depth < 12)[:, None, :]
+    v.a[slope & (v.Y > top[:, None, :])] = -1
+    lone = ground[:, None, :] & slope & (v.Y <= top[:, None, :]) & (v.Y >= top[:, None, :] - 2)
+    v.put(lone & (v.a < 0), "end_stone")
 
 
 def walk(v, start, used, open_kinds, climb, hot=("lava",), sky=None):

@@ -1,0 +1,91 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "ascensionlib-lost_ark-drifloon",
+      "pokemon": "drifloon",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "10-27",
+      "weight": 900.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:lost_ark"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-lost_ark-wingull",
+      "pokemon": "wingull",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "10-25",
+      "weight": 700.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:lost_ark"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-lost_ark-swablu",
+      "pokemon": "swablu",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "12-30",
+      "weight": 700.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:lost_ark"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-lost_ark-emolga",
+      "pokemon": "emolga",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "uncommon",
+      "level": "18-35",
+      "weight": 300.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:lost_ark"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-lost_ark-drifblim",
+      "pokemon": "drifblim",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "uncommon",
+      "level": "28-40",
+      "weight": 200.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:lost_ark"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-lost_ark-altaria",
+      "pokemon": "altaria",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "rare",
+      "level": "35-42",
+      "weight": 40.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:lost_ark"
+        ]
+      }
+    }
+  ]
+}
