@@ -24,6 +24,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -72,6 +73,7 @@ public final class GarrisonRuntime {
     private static final Map<UUID, Trainer> TRAINERS = new HashMap<>();
     private static final ArrayDeque<Pending> PENDING = new ArrayDeque<>();
     private static final Map<UUID, Long> BATTLE_ENDED = new HashMap<>();      // game time each player's last trainer battle ended
+    private static final Map<UUID, Arrival> ARRIVING = new HashMap<>();       // players who joined and have not settled in yet
     private static final ArrayDeque<NPCEntity> TWINS = new ArrayDeque<>();                 // trainers to take away: their post has one already
     private static boolean missingClassLogged;
 
@@ -80,6 +82,20 @@ public final class GarrisonRuntime {
     /** A chunk to look through for markers, and how often it may still be asked for. */
     private record Pending(ServerLevel level, ChunkPos pos, int tries) {
         Pending(ServerLevel level, ChunkPos pos) { this(level, pos, SCAN_TRIES); }
+    }
+
+    /** Where a player stood and looked when they joined, and on which server tick. */
+    private record Arrival(int tick, double x, double z, float yaw, float pitch) {}
+
+    /** Whether this player's client may still be loading: see {@link Garrison#settledIn}. */
+    private static boolean arriving(ServerPlayer player) {
+        var arrival = ARRIVING.get(player.getUUID());
+        if (arrival == null) return false;
+        boolean moved = Math.abs(player.getX() - arrival.x) > 0.05 || Math.abs(player.getZ() - arrival.z) > 0.05
+                || Math.abs(player.getYRot() - arrival.yaw) > 0.5f || Math.abs(player.getXRot() - arrival.pitch) > 0.5f;
+        if (!Garrison.settledIn(player.server.getTickCount() - arrival.tick, moved)) return true;
+        ARRIVING.remove(player.getUUID());
+        return false;
     }
 
     private enum State { IDLE, ALERT, BATTLE, RETURN }
@@ -151,9 +167,15 @@ public final class GarrisonRuntime {
             TRAINERS.clear();
             PENDING.clear();
             TWINS.clear();
+            ARRIVING.clear();
             BATTLE_ENDED.clear();
         });
         CobblemonEvents.BATTLE_VICTORY.subscribe((Consumer<BattleVictoryEvent>) GarrisonRuntime::onVictory);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            var player = handler.player;
+            ARRIVING.put(player.getUUID(), new Arrival(server.getTickCount(), player.getX(), player.getZ(), player.getYRot(), player.getXRot()));
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ARRIVING.remove(handler.player.getUUID()));
     }
 
     // ------------------------------------------------------------------ markers to trainers
@@ -403,6 +425,7 @@ public final class GarrisonRuntime {
                 continue;
             }
             boolean beatHead = !t.atGate() && !t.lab.isEmpty() && records.hasBeaten(t.lab, player.getUUID());
+            if (arriving(player)) continue;
             if (Garrison.breathing(BATTLE_ENDED.get(player.getUUID()), now)) continue;
             if (!Garrison.mayChallenge(t.rank, beatHead, last == null ? 0 : now - last, last != null)) continue;
             if (BattleRegistry.getBattleByParticipatingPlayer(player) != null || !hasFightingPokemon(player)) continue;
@@ -476,7 +499,7 @@ public final class GarrisonRuntime {
     private static void startBattle(Trainer t, ServerLevel level, ServerPlayer player, long now) {
         var npc = t.npc;
         npc.getNavigation().stop();
-        if (BattleRegistry.getBattleByParticipatingPlayer(player) != null || !hasFightingPokemon(player)) {
+        if (arriving(player) || BattleRegistry.getBattleByParticipatingPlayer(player) != null || !hasFightingPokemon(player)) {
             giveUp(t, level, player, now);
             return;
         }

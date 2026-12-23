@@ -125,4 +125,12 @@ class GarrisonTest {
         for (int i = 0; i < 3; i++) assertTrue(taken.add(Garrison.unusedName(names, taken, 7 * i - 3)));
         assertTrue(names.contains(Garrison.unusedName(names, taken, -9)));
     }
+
+    @Test
+    void nobodyIsChallengedWhileTheirGameIsStillLoading() {
+        assertFalse(Garrison.settledIn(0, false));
+        assertFalse(Garrison.settledIn(Garrison.ARRIVAL_TICKS - 1, true));
+        assertFalse(Garrison.settledIn(100 * Garrison.ARRIVAL_TICKS, false), "a client that loads for minutes must be safe as well");
+        assertTrue(Garrison.settledIn(Garrison.ARRIVAL_TICKS, true));
+    }
 }

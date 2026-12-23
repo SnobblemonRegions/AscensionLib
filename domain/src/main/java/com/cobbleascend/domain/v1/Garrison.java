@@ -135,6 +135,17 @@ public final class Garrison {
         return battleEnded != null && now >= battleEnded && now - battleEnded < BREATHER_TICKS;
     }
 
+    /** How long a player who just joined is left alone, at the least. */
+    public static final long ARRIVAL_TICKS = 10 * 20L;
+
+    /**
+     * Whether a player who joined the server {@code ticksSinceJoin} ago may be challenged. A client that is still loading does not know the Pokemon species
+     * yet, and the first packet of a battle would throw it off the server; one that has moved or looked around since it joined has finished loading.
+     */
+    public static boolean settledIn(long ticksSinceJoin, boolean movedOrLooked) {
+        return ticksSinceJoin >= ARRIVAL_TICKS && movedOrLooked;
+    }
+
     /** A name no other trainer here has, out of {@code names}; {@code pick} may be any number. When all are taken, one of them again. */
     public static <T> T unusedName(java.util.List<T> names, java.util.Set<String> taken, int pick) {
         var free = names.stream().filter(name -> !taken.contains(String.valueOf(name))).toList();
