@@ -66,6 +66,8 @@ final class ExpeditionRun {
     private static final double SPARKLE_RANGE = 32;
     /** Ticks to stand in a way home while there is still something to stay for, and ticks offline after which the Charter is spent. */
     private static final int LEAVING = 40, OFFLINE = 6000;
+    /** Ticks after a rejoin before the panel is opened again: the same wait as the main overlay's. */
+    private static final int REJOINED = 100;
     /** With this many wilds left or fewer, the panel says where the nearest is; and how long the world is left before it is asked again to take one. */
     private static final int FEW = 3, AGAIN = 100;
 
@@ -1010,6 +1012,7 @@ final class ExpeditionRun {
      */
     private void panel(ServerPlayer player) {
         if (connection != player.connection) {                                         // they left the server and came back: the panel went with them
+            if (connection != null && player.tickCount < REJOINED) return;             // asked too soon, their client cannot show it yet
             connection = player.connection;
             panelOpen = panelTried = false;
             lastPanel = "";

@@ -1,0 +1,63 @@
+{
+  "species": "cobblemon:orrowl",
+  "order": 0,
+  "variations": [
+    {
+      "aspects": [],
+      "poser": "cobblemon:orrowl",
+      "model": "cobblemon:orrowl.geo",
+      "texture": "cobblemon:textures/pokemon/9001_orrowl/orrowl.png",
+      "layers": [
+        {
+          "name": "emissive",
+          "texture": "cobblemon:textures/pokemon/9001_orrowl/orrowl_emissive.png",
+          "emissive": true,
+          "translucent": true
+        }
+      ]
+    },
+    {
+      "aspects": [
+        "shiny"
+      ],
+      "texture": "cobblemon:textures/pokemon/9001_orrowl/orrowl_shiny.png",
+      "layers": [
+        {
+          "name": "emissive",
+          "texture": "cobblemon:textures/pokemon/9001_orrowl/orrowl_shiny_emissive.png",
+          "emissive": true,
+          "translucent": true
+        }
+      ]
+    },
+    {
+      "aspects": [
+        "phase-two"
+      ],
+      "texture": "cobblemon:textures/pokemon/9001_orrowl/orrowl_phase2.png",
+      "layers": [
+        {
+          "name": "emissive",
+          "texture": "cobblemon:textures/pokemon/9001_orrowl/orrowl_phase2_emissive.png",
+          "emissive": true,
+          "translucent": true
+        }
+      ]
+    },
+    {
+      "aspects": [
+        "phase-two",
+        "shiny"
+      ],
+      "texture": "cobblemon:textures/pokemon/9001_orrowl/orrowl_phase2_shiny.png",
+      "layers": [
+        {
+          "name": "emissive",
+          "texture": "cobblemon:textures/pokemon/9001_orrowl/orrowl_phase2_shiny_emissive.png",
+          "emissive": true,
+          "translucent": true
+        }
+      ]
+    }
+  ]
+}

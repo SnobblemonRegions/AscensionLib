@@ -290,7 +290,7 @@ public final class CraftNet {
         }
         var service = AscensionApi.service().orElse(null);
         UUID operation;
-        try { operation = UUID.fromString(request.operationId()); } catch (IllegalArgumentException e) { return; }
+        try { operation = WebUi.operation(player, request.operationId()); } catch (IllegalArgumentException e) { return; }
         if (service == null) { fail(player, request, "Progression is unavailable."); return; }
         var found = findOwned(player, request.pokemonId());
         if (found.isEmpty()) { fail(player, request, "That Pokémon is no longer yours to change."); return; }

@@ -177,6 +177,16 @@ public final class WebUi {
     /** An id field (a UUID or a short slot id). */
     public static String id(JsonObject o, String key) { return str(o, key, 36); }
 
+    /**
+     * The operation ID of what a page asks for. A client picks its own, so it is mixed with the player's: the same request sent again is still the same
+     * operation, but nobody can use up an ID the server needs later, for them or for someone else. Throws IllegalArgumentException when it is no UUID.
+     */
+    public static java.util.UUID operation(ServerPlayer player, String clientId) { return operation(player.getUUID(), clientId); }
+
+    static java.util.UUID operation(java.util.UUID player, String clientId) {
+        return java.util.UUID.nameUUIDFromBytes(("page|" + player + "|" + java.util.UUID.fromString(clientId)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     /** A numeric field, or -1 when absent or not a number. */
     public static long num(JsonObject o, String key) {
         var value = o.get(key);

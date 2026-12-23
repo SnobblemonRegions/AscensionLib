@@ -1,0 +1,737 @@
+{
+  "name": "The Broken Observatory",
+  "sky": "night",
+  "arrival": [
+    0,
+    100,
+    4
+  ],
+  "gate": [
+    0,
+    100,
+    12
+  ],
+  "boss": [
+    0,
+    114,
+    -262
+  ],
+  "box": [
+    [
+      -116,
+      39,
+      -321
+    ],
+    [
+      118,
+      197,
+      30
+    ]
+  ],
+  "pieces": [
+    {
+      "file": "observatory_0_0_5.nbt",
+      "offset": [
+        -126,
+        8,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_0_0_6.nbt",
+      "offset": [
+        -126,
+        8,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_1_0_1.nbt",
+      "offset": [
+        -78,
+        8,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_1_0_2.nbt",
+      "offset": [
+        -78,
+        8,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_1_0_5.nbt",
+      "offset": [
+        -78,
+        8,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_2_0_1.nbt",
+      "offset": [
+        -30,
+        8,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_2_0_2.nbt",
+      "offset": [
+        -30,
+        8,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_2_0_4.nbt",
+      "offset": [
+        -30,
+        8,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_2_0_5.nbt",
+      "offset": [
+        -30,
+        8,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_2_0_6.nbt",
+      "offset": [
+        -30,
+        8,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_2_0_7.nbt",
+      "offset": [
+        -30,
+        8,
+        -8
+      ]
+    },
+    {
+      "file": "observatory_3_0_1.nbt",
+      "offset": [
+        18,
+        8,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_3_0_2.nbt",
+      "offset": [
+        18,
+        8,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_3_0_5.nbt",
+      "offset": [
+        18,
+        8,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_3_0_6.nbt",
+      "offset": [
+        18,
+        8,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_4_0_5.nbt",
+      "offset": [
+        66,
+        8,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_0_1_4.nbt",
+      "offset": [
+        -126,
+        56,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_0_1_5.nbt",
+      "offset": [
+        -126,
+        56,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_0_1_6.nbt",
+      "offset": [
+        -126,
+        56,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_1_1_0.nbt",
+      "offset": [
+        -78,
+        56,
+        -344
+      ]
+    },
+    {
+      "file": "observatory_1_1_1.nbt",
+      "offset": [
+        -78,
+        56,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_1_1_2.nbt",
+      "offset": [
+        -78,
+        56,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_1_1_4.nbt",
+      "offset": [
+        -78,
+        56,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_1_1_5.nbt",
+      "offset": [
+        -78,
+        56,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_1_1_6.nbt",
+      "offset": [
+        -78,
+        56,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_2_1_0.nbt",
+      "offset": [
+        -30,
+        56,
+        -344
+      ]
+    },
+    {
+      "file": "observatory_2_1_1.nbt",
+      "offset": [
+        -30,
+        56,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_2_1_2.nbt",
+      "offset": [
+        -30,
+        56,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_2_1_3.nbt",
+      "offset": [
+        -30,
+        56,
+        -200
+      ]
+    },
+    {
+      "file": "observatory_2_1_4.nbt",
+      "offset": [
+        -30,
+        56,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_2_1_5.nbt",
+      "offset": [
+        -30,
+        56,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_2_1_6.nbt",
+      "offset": [
+        -30,
+        56,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_2_1_7.nbt",
+      "offset": [
+        -30,
+        56,
+        -8
+      ]
+    },
+    {
+      "file": "observatory_3_1_0.nbt",
+      "offset": [
+        18,
+        56,
+        -344
+      ]
+    },
+    {
+      "file": "observatory_3_1_1.nbt",
+      "offset": [
+        18,
+        56,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_3_1_2.nbt",
+      "offset": [
+        18,
+        56,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_3_1_3.nbt",
+      "offset": [
+        18,
+        56,
+        -200
+      ]
+    },
+    {
+      "file": "observatory_3_1_4.nbt",
+      "offset": [
+        18,
+        56,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_3_1_5.nbt",
+      "offset": [
+        18,
+        56,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_3_1_6.nbt",
+      "offset": [
+        18,
+        56,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_3_1_7.nbt",
+      "offset": [
+        18,
+        56,
+        -8
+      ]
+    },
+    {
+      "file": "observatory_4_1_1.nbt",
+      "offset": [
+        66,
+        56,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_4_1_4.nbt",
+      "offset": [
+        66,
+        56,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_4_1_5.nbt",
+      "offset": [
+        66,
+        56,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_4_1_6.nbt",
+      "offset": [
+        66,
+        56,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_0_2_4.nbt",
+      "offset": [
+        -126,
+        104,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_0_2_5.nbt",
+      "offset": [
+        -126,
+        104,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_0_2_6.nbt",
+      "offset": [
+        -126,
+        104,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_1_2_0.nbt",
+      "offset": [
+        -78,
+        104,
+        -344
+      ]
+    },
+    {
+      "file": "observatory_1_2_1.nbt",
+      "offset": [
+        -78,
+        104,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_1_2_2.nbt",
+      "offset": [
+        -78,
+        104,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_1_2_3.nbt",
+      "offset": [
+        -78,
+        104,
+        -200
+      ]
+    },
+    {
+      "file": "observatory_1_2_4.nbt",
+      "offset": [
+        -78,
+        104,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_1_2_5.nbt",
+      "offset": [
+        -78,
+        104,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_1_2_6.nbt",
+      "offset": [
+        -78,
+        104,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_2_2_0.nbt",
+      "offset": [
+        -30,
+        104,
+        -344
+      ]
+    },
+    {
+      "file": "observatory_2_2_1.nbt",
+      "offset": [
+        -30,
+        104,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_2_2_2.nbt",
+      "offset": [
+        -30,
+        104,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_2_2_3.nbt",
+      "offset": [
+        -30,
+        104,
+        -200
+      ]
+    },
+    {
+      "file": "observatory_2_2_4.nbt",
+      "offset": [
+        -30,
+        104,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_2_2_5.nbt",
+      "offset": [
+        -30,
+        104,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_2_2_6.nbt",
+      "offset": [
+        -30,
+        104,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_2_2_7.nbt",
+      "offset": [
+        -30,
+        104,
+        -8
+      ]
+    },
+    {
+      "file": "observatory_3_2_0.nbt",
+      "offset": [
+        18,
+        104,
+        -344
+      ]
+    },
+    {
+      "file": "observatory_3_2_1.nbt",
+      "offset": [
+        18,
+        104,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_3_2_2.nbt",
+      "offset": [
+        18,
+        104,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_3_2_3.nbt",
+      "offset": [
+        18,
+        104,
+        -200
+      ]
+    },
+    {
+      "file": "observatory_3_2_4.nbt",
+      "offset": [
+        18,
+        104,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_3_2_5.nbt",
+      "offset": [
+        18,
+        104,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_3_2_6.nbt",
+      "offset": [
+        18,
+        104,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_3_2_7.nbt",
+      "offset": [
+        18,
+        104,
+        -8
+      ]
+    },
+    {
+      "file": "observatory_4_2_1.nbt",
+      "offset": [
+        66,
+        104,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_4_2_2.nbt",
+      "offset": [
+        66,
+        104,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_4_2_4.nbt",
+      "offset": [
+        66,
+        104,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_4_2_5.nbt",
+      "offset": [
+        66,
+        104,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_4_2_6.nbt",
+      "offset": [
+        66,
+        104,
+        -56
+      ]
+    },
+    {
+      "file": "observatory_5_2_4.nbt",
+      "offset": [
+        114,
+        104,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_5_2_5.nbt",
+      "offset": [
+        114,
+        104,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_1_3_0.nbt",
+      "offset": [
+        -78,
+        152,
+        -344
+      ]
+    },
+    {
+      "file": "observatory_1_3_1.nbt",
+      "offset": [
+        -78,
+        152,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_1_3_2.nbt",
+      "offset": [
+        -78,
+        152,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_1_3_4.nbt",
+      "offset": [
+        -78,
+        152,
+        -152
+      ]
+    },
+    {
+      "file": "observatory_1_3_5.nbt",
+      "offset": [
+        -78,
+        152,
+        -104
+      ]
+    },
+    {
+      "file": "observatory_2_3_0.nbt",
+      "offset": [
+        -30,
+        152,
+        -344
+      ]
+    },
+    {
+      "file": "observatory_2_3_1.nbt",
+      "offset": [
+        -30,
+        152,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_3_3_1.nbt",
+      "offset": [
+        18,
+        152,
+        -296
+      ]
+    },
+    {
+      "file": "observatory_3_3_2.nbt",
+      "offset": [
+        18,
+        152,
+        -248
+      ]
+    },
+    {
+      "file": "observatory_4_3_2.nbt",
+      "offset": [
+        66,
+        152,
+        -248
+      ]
+    }
+  ]
+}

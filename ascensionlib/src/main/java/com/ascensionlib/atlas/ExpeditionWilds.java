@@ -183,7 +183,7 @@ final class ExpeditionWilds {
         var player = server.getPlayerList().getPlayer(run.owner);
         LOG.info("Expedition hunt for slot {}: {} after {} ticks", run.where.slot(), run.over == null ? "broke" : "ended early (" + run.over + ")", run.ticks);
         end(server, run.owner);
-        if (player != null && AtlasIsland.isAtlas(player.level())) AtlasIsland.home(player);     // nobody is left on isles whose bridges have stopped
+        if (player != null && player.level().dimension().equals(run.dimension)) AtlasIsland.home(player);     // nobody is left on isles whose bridges have stopped; someone already out on a legend's trip stays there
         if (player != null) player.sendSystemMessage(red(((run.over == null ? "" : run.over) + " The expedition is over.").trim()));
     }
 

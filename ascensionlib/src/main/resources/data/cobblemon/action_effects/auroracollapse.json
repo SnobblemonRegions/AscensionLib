@@ -1,0 +1,52 @@
+{
+  "timeline": [
+    {
+      "type": "add_holds",
+      "holds": [
+        "effects"
+      ]
+    },
+    {
+      "type": "animation",
+      "animation": [
+        "aurora_collapse",
+        "special"
+      ],
+      "delay": 3.4
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:rimewyrm_icefall",
+      "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false",
+      "locators": [
+        "root"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 0.25
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:rimewyrm_snowburst",
+      "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false",
+      "locators": [
+        "root"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 0.8
+    },
+    {
+      "type": "remove_holds",
+      "holds": [
+        "effects"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 1.2
+    }
+  ]
+}

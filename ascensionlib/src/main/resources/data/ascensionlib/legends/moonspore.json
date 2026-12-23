@@ -1,0 +1,633 @@
+{
+  "name": "Moonspore Hollow",
+  "sky": "night",
+  "arrival": [
+    0,
+    98,
+    4
+  ],
+  "gate": [
+    0,
+    98,
+    7
+  ],
+  "boss": [
+    0,
+    105,
+    -224
+  ],
+  "box": [
+    [
+      -92,
+      14,
+      -319
+    ],
+    [
+      101,
+      213,
+      15
+    ]
+  ],
+  "pieces": [
+    {
+      "file": "moonspore_0_0_4.nbt",
+      "offset": [
+        -116,
+        12,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_0_0_5.nbt",
+      "offset": [
+        -116,
+        12,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_1_0_4.nbt",
+      "offset": [
+        -68,
+        12,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_1_0_5.nbt",
+      "offset": [
+        -68,
+        12,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_1_0_6.nbt",
+      "offset": [
+        -68,
+        12,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_2_0_1.nbt",
+      "offset": [
+        -20,
+        12,
+        -274
+      ]
+    },
+    {
+      "file": "moonspore_2_0_2.nbt",
+      "offset": [
+        -20,
+        12,
+        -226
+      ]
+    },
+    {
+      "file": "moonspore_2_0_3.nbt",
+      "offset": [
+        -20,
+        12,
+        -178
+      ]
+    },
+    {
+      "file": "moonspore_2_0_4.nbt",
+      "offset": [
+        -20,
+        12,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_2_0_5.nbt",
+      "offset": [
+        -20,
+        12,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_2_0_6.nbt",
+      "offset": [
+        -20,
+        12,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_3_0_4.nbt",
+      "offset": [
+        28,
+        12,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_3_0_5.nbt",
+      "offset": [
+        28,
+        12,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_3_0_6.nbt",
+      "offset": [
+        28,
+        12,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_4_0_4.nbt",
+      "offset": [
+        76,
+        12,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_4_0_5.nbt",
+      "offset": [
+        76,
+        12,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_0_1_4.nbt",
+      "offset": [
+        -116,
+        60,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_0_1_5.nbt",
+      "offset": [
+        -116,
+        60,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_0_1_6.nbt",
+      "offset": [
+        -116,
+        60,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_1_1_1.nbt",
+      "offset": [
+        -68,
+        60,
+        -274
+      ]
+    },
+    {
+      "file": "moonspore_1_1_2.nbt",
+      "offset": [
+        -68,
+        60,
+        -226
+      ]
+    },
+    {
+      "file": "moonspore_1_1_3.nbt",
+      "offset": [
+        -68,
+        60,
+        -178
+      ]
+    },
+    {
+      "file": "moonspore_1_1_4.nbt",
+      "offset": [
+        -68,
+        60,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_1_1_5.nbt",
+      "offset": [
+        -68,
+        60,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_1_1_6.nbt",
+      "offset": [
+        -68,
+        60,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_2_1_1.nbt",
+      "offset": [
+        -20,
+        60,
+        -274
+      ]
+    },
+    {
+      "file": "moonspore_2_1_2.nbt",
+      "offset": [
+        -20,
+        60,
+        -226
+      ]
+    },
+    {
+      "file": "moonspore_2_1_3.nbt",
+      "offset": [
+        -20,
+        60,
+        -178
+      ]
+    },
+    {
+      "file": "moonspore_2_1_4.nbt",
+      "offset": [
+        -20,
+        60,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_2_1_5.nbt",
+      "offset": [
+        -20,
+        60,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_2_1_6.nbt",
+      "offset": [
+        -20,
+        60,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_2_1_7.nbt",
+      "offset": [
+        -20,
+        60,
+        14
+      ]
+    },
+    {
+      "file": "moonspore_3_1_1.nbt",
+      "offset": [
+        28,
+        60,
+        -274
+      ]
+    },
+    {
+      "file": "moonspore_3_1_2.nbt",
+      "offset": [
+        28,
+        60,
+        -226
+      ]
+    },
+    {
+      "file": "moonspore_3_1_3.nbt",
+      "offset": [
+        28,
+        60,
+        -178
+      ]
+    },
+    {
+      "file": "moonspore_3_1_4.nbt",
+      "offset": [
+        28,
+        60,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_3_1_5.nbt",
+      "offset": [
+        28,
+        60,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_3_1_6.nbt",
+      "offset": [
+        28,
+        60,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_4_1_4.nbt",
+      "offset": [
+        76,
+        60,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_4_1_5.nbt",
+      "offset": [
+        76,
+        60,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_4_1_6.nbt",
+      "offset": [
+        76,
+        60,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_0_2_4.nbt",
+      "offset": [
+        -116,
+        108,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_0_2_5.nbt",
+      "offset": [
+        -116,
+        108,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_1_2_1.nbt",
+      "offset": [
+        -68,
+        108,
+        -274
+      ]
+    },
+    {
+      "file": "moonspore_1_2_2.nbt",
+      "offset": [
+        -68,
+        108,
+        -226
+      ]
+    },
+    {
+      "file": "moonspore_1_2_3.nbt",
+      "offset": [
+        -68,
+        108,
+        -178
+      ]
+    },
+    {
+      "file": "moonspore_1_2_4.nbt",
+      "offset": [
+        -68,
+        108,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_1_2_5.nbt",
+      "offset": [
+        -68,
+        108,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_1_2_6.nbt",
+      "offset": [
+        -68,
+        108,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_2_2_0.nbt",
+      "offset": [
+        -20,
+        108,
+        -322
+      ]
+    },
+    {
+      "file": "moonspore_2_2_1.nbt",
+      "offset": [
+        -20,
+        108,
+        -274
+      ]
+    },
+    {
+      "file": "moonspore_2_2_2.nbt",
+      "offset": [
+        -20,
+        108,
+        -226
+      ]
+    },
+    {
+      "file": "moonspore_2_2_3.nbt",
+      "offset": [
+        -20,
+        108,
+        -178
+      ]
+    },
+    {
+      "file": "moonspore_2_2_4.nbt",
+      "offset": [
+        -20,
+        108,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_2_2_5.nbt",
+      "offset": [
+        -20,
+        108,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_2_2_6.nbt",
+      "offset": [
+        -20,
+        108,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_2_2_7.nbt",
+      "offset": [
+        -20,
+        108,
+        14
+      ]
+    },
+    {
+      "file": "moonspore_3_2_1.nbt",
+      "offset": [
+        28,
+        108,
+        -274
+      ]
+    },
+    {
+      "file": "moonspore_3_2_2.nbt",
+      "offset": [
+        28,
+        108,
+        -226
+      ]
+    },
+    {
+      "file": "moonspore_3_2_3.nbt",
+      "offset": [
+        28,
+        108,
+        -178
+      ]
+    },
+    {
+      "file": "moonspore_3_2_4.nbt",
+      "offset": [
+        28,
+        108,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_3_2_5.nbt",
+      "offset": [
+        28,
+        108,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_3_2_6.nbt",
+      "offset": [
+        28,
+        108,
+        -34
+      ]
+    },
+    {
+      "file": "moonspore_4_2_4.nbt",
+      "offset": [
+        76,
+        108,
+        -130
+      ]
+    },
+    {
+      "file": "moonspore_4_2_5.nbt",
+      "offset": [
+        76,
+        108,
+        -82
+      ]
+    },
+    {
+      "file": "moonspore_1_3_0.nbt",
+      "offset": [
+        -68,
+        156,
+        -322
+      ]
+    },
+    {
+      "file": "moonspore_1_3_1.nbt",
+      "offset": [
+        -68,
+        156,
+        -274
+      ]
+    },
+    {
+      "file": "moonspore_1_3_2.nbt",
+      "offset": [
+        -68,
+        156,
+        -226
+      ]
+    },
+    {
+      "file": "moonspore_2_3_0.nbt",
+      "offset": [
+        -20,
+        156,
+        -322
+      ]
+    },
+    {
+      "file": "moonspore_2_3_1.nbt",
+      "offset": [
+        -20,
+        156,
+        -274
+      ]
+    },
+    {
+      "file": "moonspore_2_3_2.nbt",
+      "offset": [
+        -20,
+        156,
+        -226
+      ]
+    },
+    {
+      "file": "moonspore_3_3_1.nbt",
+      "offset": [
+        28,
+        156,
+        -274
+      ]
+    },
+    {
+      "file": "moonspore_3_3_2.nbt",
+      "offset": [
+        28,
+        156,
+        -226
+      ]
+    },
+    {
+      "file": "moonspore_2_4_0.nbt",
+      "offset": [
+        -20,
+        204,
+        -322
+      ]
+    },
+    {
+      "file": "moonspore_2_4_1.nbt",
+      "offset": [
+        -20,
+        204,
+        -274
+      ]
+    }
+  ]
+}

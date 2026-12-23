@@ -1,0 +1,69 @@
+{
+  "timeline": [
+    {
+      "type": "add_holds",
+      "holds": [
+        "effects"
+      ]
+    },
+    {
+      "type": "animation",
+      "animation": [
+        "hammerfall",
+        "physical"
+      ],
+      "delay": 1.5
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:anvilox_hammer",
+      "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false",
+      "locators": [
+        "root"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 1.05
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:anvilox_impact",
+      "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false",
+      "locators": [
+        "middle",
+        "root"
+      ]
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:anvilox_shockwave",
+      "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false",
+      "locators": [
+        "root"
+      ]
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:anvilox_dust",
+      "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false",
+      "locators": [
+        "root"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 0.8
+    },
+    {
+      "type": "remove_holds",
+      "holds": [
+        "effects"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 1.2
+    }
+  ]
+}

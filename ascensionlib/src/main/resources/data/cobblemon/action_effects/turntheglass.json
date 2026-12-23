@@ -1,0 +1,41 @@
+{
+  "timeline": [
+    {
+      "type": "add_holds",
+      "holds": [
+        "effects"
+      ]
+    },
+    {
+      "type": "animation",
+      "animation": [
+        "turntheglass",
+        "special"
+      ],
+      "delay": 4.6
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:chronubis_flip",
+      "entityCondition": "q.entity.is_user == true",
+      "locators": [
+        "middle",
+        "root"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 0.8
+    },
+    {
+      "type": "remove_holds",
+      "holds": [
+        "effects"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 1.2
+    }
+  ]
+}

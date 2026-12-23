@@ -14,6 +14,8 @@ import com.cobbleascend.domain.v1.CharterCorruption;
 import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.CraftException;
 import com.cobbleascend.domain.v1.CurrencyItems;
+import com.cobbleascend.domain.v1.LegendRules;
+import com.cobbleascend.domain.v1.LegendRules.Legend;
 import com.cobbleascend.domain.v1.MaterialId;
 import com.cobbleascend.store.ProgressionStore;
 import com.cobbleascend.store.StoreException;
@@ -77,7 +79,15 @@ public final class AtlasWeb {
      * {@code routes}, keyed {@code a1_a4}: "charted" between two lit stars, "open" from a lit one, else "locked".
      */
     public record View(int charted, Map<String, String> stars, Map<String, String> types, Map<String, String> routes,
-                       List<CharterView> charters, PortalView portal, List<PartyPlan.Seat> plan, int ink, CraftView craft) {}
+                       List<CharterView> charters, PortalView portal, List<PartyPlan.Seat> plan, int ink, CraftView craft, LegendsView legends) {}
+
+    /** One legendary: {@code island} is where it lives, {@code triesLeft} those left of the Super Charter in use, {@code here} false when this server has not got it. */
+    public record LegendView(String id, String name, String island, List<String> types, boolean here, int marks, int charters, int triesLeft, int fragments,
+                             int stars, int golden, int wins, int owned) {}
+
+    /** The legends track. {@code freeIn} is seconds until the next free Charter, 0 when one is ready and -1 before the first celestial boss. */
+    public record LegendsView(boolean open, boolean gift, String tracked, List<LegendView> all, int marksNeeded, int fragmentsNeeded, int goldenNeeded, int tries,
+                              int free, long freeIn, int freeTier) {}
 
     /** The chart of one Charter, for the star it would be set in. */
     record ChartView(String id, int revision, int tier, String type, int inkCost, SurveyCard card) {}
@@ -123,6 +133,18 @@ public final class AtlasWeb {
             String type = WebUi.str(o, "type", 12), habitat = WebUi.str(o, "habitat", 12);
             if (seat < 0 || seat > 5 || !PartyPlan.valid((int) seat, type, habitat)) return;
             AscensionApi.store().ifPresent(store -> store.planSeat(player.getUUID(), (int) seat, new ProgressionStore.PlanSeat(type, habitat)));
+            send(player);
+        });
+        on("ascension_atlas_legend", (player, o) -> {
+            if (!RateLimit.allow(player.getUUID(), "atlas.act", 2, 1)) return;
+            String refusal = legend(player, WebUi.id(o, "operationId"), WebUi.str(o, "legend", 12), WebUi.str(o, "action", 12));
+            if (refusal != null) refuse(player, refusal);
+            send(player);
+        });
+        on("ascension_atlas_free", (player, o) -> {
+            if (!RateLimit.allow(player.getUUID(), "atlas.act", 2, 1)) return;
+            String refusal = freeCharter(player, WebUi.id(o, "operationId"));
+            if (refusal != null) refuse(player, refusal);
             send(player);
         });
         on("ascension_atlas_close", (player, o) -> {
@@ -179,7 +201,7 @@ public final class AtlasWeb {
         if (store == null) return "Progression is unavailable.";
         UUID operation, id;
         try {
-            operation = UUID.fromString(operationText);
+            operation = WebUi.operation(player, operationText);
             id = UUID.fromString(charterText);
         } catch (IllegalArgumentException malformed) {
             return "That is not a Charter.";
@@ -216,7 +238,7 @@ public final class AtlasWeb {
         if (store == null) return refused.apply("Progression is unavailable.");
         UUID operation, id;
         try {
-            operation = UUID.fromString(operationText);
+            operation = WebUi.operation(player, operationText);
             id = UUID.fromString(charterText);
         } catch (IllegalArgumentException malformed) {
             return refused.apply("That is not a Charter.");
@@ -246,7 +268,7 @@ public final class AtlasWeb {
             var corruption = after.charter().corruption();
             if (!outcome.replayed()) {
                 payment.take(player);
-                player.getInventory().setItem(slot, corruption == CharterCorruption.DESTROYED ? net.minecraft.world.item.ItemStack.EMPTY : CharterItems.create(after, rules));
+                player.getInventory().setItem(slot, corruption == CharterCorruption.DESTROYED ? net.minecraft.world.item.ItemStack.EMPTY : CharterItems.create(after, rules, store.charterOwner(after.id()).isPresent()));
                 player.inventoryMenu.broadcastChanges();
                 LOG.info("Player {} changed charter {} ({}): {}", player.getUUID(), id, action, after.charter());
             }
@@ -256,6 +278,57 @@ public final class AtlasWeb {
         } catch (RuntimeException failure) {
             LOG.error("Changing charter {} for {} failed", id, player.getGameProfile().getName(), failure);
             return refused.apply("Something went wrong; nothing changed.");
+        }
+    }
+
+    /** One step of the legends track: follow a trail, make a Calling Star, or set out. The answer is why it was refused, or null. */
+    private static String legend(ServerPlayer player, String operationText, String legendText, String action) {
+        var store = AscensionApi.store().orElse(null);
+        var legend = Legend.of(legendText);
+        if (store == null) return "Progression is unavailable.";
+        if (legend == null) return "There is no such legend.";
+        if (near(player) == null) return "Stand by the Charting Atlas.";
+        if (!player.isAlive() || player.isSpectator()) return "You cannot do that now.";
+        boolean leaves = action.equals("go") || action.equals("call") || action.equals("callgolden");
+        if (leaves && BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) return "Finish your battle first.";
+        if (leaves && AtlasIsland.isAtlas(player.level())) return "You cannot set out from the sky world.";
+        if (leaves && AtlasPortals.standing(player) != null) return "Close your open portal first.";
+        try {
+            var operation = WebUi.operation(player, operationText);
+            switch (action) {
+                case "track" -> store.trackLegend(operation, player.getUUID(), legend);
+                case "star" -> store.makeCallingStar(operation, player.getUUID(), legend, false);
+                case "golden" -> store.makeCallingStar(operation, player.getUUID(), legend, true);
+                case "go" -> { return LegendRuns.go(player, legend, LegendRuns.Kind.SUPER); }
+                case "call" -> { return LegendRuns.go(player, legend, LegendRuns.Kind.CALLING); }
+                case "callgolden" -> { return LegendRuns.go(player, legend, LegendRuns.Kind.GOLDEN); }
+                default -> { return "That is not a step of the trail."; }
+            }
+            return null;
+        } catch (CraftException | StoreException refused) {
+            return refused.getMessage();
+        } catch (IllegalArgumentException malformed) {
+            return "Something went wrong; nothing changed.";
+        } catch (RuntimeException failure) {
+            LOG.error("The step {} of {} for {} failed", action, legendText, player.getGameProfile().getName(), failure);
+            return "Something went wrong; nothing changed.";
+        }
+    }
+
+    private static String freeCharter(ServerPlayer player, String operationText) {
+        var store = AscensionApi.store().orElse(null);
+        if (store == null) return "Progression is unavailable.";
+        if (!player.isAlive() || near(player) == null) return "Stand by the Charting Atlas.";
+        try {
+            if (!store.takeFreeCharter(WebUi.operation(player, operationText), player.getUUID()).replayed()) AtlasPortals.handOver(player, store);
+            return null;
+        } catch (CraftException | StoreException refused) {
+            return refused.getMessage();
+        } catch (IllegalArgumentException malformed) {
+            return "Something went wrong; nothing changed.";
+        } catch (RuntimeException failure) {
+            LOG.error("The free Charter of {} failed", player.getGameProfile().getName(), failure);
+            return "Something went wrong; nothing changed.";
         }
     }
 
@@ -283,7 +356,7 @@ public final class AtlasWeb {
         if (store == null) return "Progression is unavailable.";
         UUID operation, charterId;
         try {
-            operation = UUID.fromString(operationText);
+            operation = WebUi.operation(player, operationText);
             charterId = UUID.fromString(charterText);
         } catch (IllegalArgumentException malformed) {
             return "That is not a Charter.";
@@ -348,7 +421,22 @@ public final class AtlasWeb {
         }
         return new View(lit.size(), stars, new LinkedHashMap<>(lit), routeStates(rules, lit.keySet()), charters, AtlasPortals.standing(player),
                 PartyPlan.seats(store.partyPlan(player.getUUID()), charters.stream().map(CharterView::map).toList()),
-                CharterPayment.carried(player, MaterialId.fromId(store.charterRules().surveyCost().item())), craftView(player, store.charterRules()));
+                CharterPayment.carried(player, MaterialId.fromId(store.charterRules().surveyCost().item())), craftView(player, store.charterRules()), legendsView(player, store));
+    }
+
+    private static LegendsView legendsView(ServerPlayer player, ProgressionStore store) {
+        var state = store.legends(player.getUUID());
+        var all = new ArrayList<LegendView>();
+        for (var legend : Legend.values()) {
+            var p = state.progress().get(legend);
+            var plan = LegendIsland.plan(player.getServer(), legend);
+            boolean here = plan != null && com.cobblemon.mod.common.api.pokemon.PokemonSpecies.getByName(legend.id()) != null;
+            all.add(new LegendView(legend.id(), LegendRuns.name(legend), plan == null ? "" : plan.name(), legend.types().stream().sorted().toList(), here, p.marks(), p.charters(),
+                    LegendRules.TRIES - p.tries(), p.fragments(), p.stars(), p.golden(), p.wins(), p.owned()));
+        }
+        long wait = state.freeAt() == 0 ? -1 : state.freeCharters() > 0 ? 0 : Math.max(1, (state.freeAt() - System.currentTimeMillis()) / 1000);
+        return new LegendsView(state.open(), state.gift(), state.tracked() == null ? "" : state.tracked().id(), all, LegendRules.MARKS_PER_CHARTER,
+                LegendRules.FRAGMENTS_PER_STAR, LegendRules.FRAGMENTS_PER_GOLDEN_STAR, LegendRules.TRIES, state.freeCharters(), wait, state.freeTier());
     }
 
     private static CraftView craftView(ServerPlayer player, CharterRules rules) {

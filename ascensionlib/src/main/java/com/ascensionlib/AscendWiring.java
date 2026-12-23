@@ -91,6 +91,7 @@ final class AscendWiring {
         com.ascensionlib.dex.DexItem.install();
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.BleedWatch::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.Participation::tick);
+        ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.BossFights::tick);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, left) -> {
             sweepQueue.removeIf(job -> job.player().equals(handler.getPlayer().getUUID()));
             known.remove(handler.getPlayer().getUUID());
@@ -154,6 +155,10 @@ final class AscendWiring {
             if (stationTest != null) dispatcher.register(stationTest);
             var expeditionTest = com.ascensionlib.atlas.ExpeditionTestCommand.node();
             if (expeditionTest != null) dispatcher.register(expeditionTest);
+            var bossTest = com.ascensionlib.battle.BossFightCommand.node();
+            if (bossTest != null) dispatcher.register(bossTest);
+            var legendTest = com.ascensionlib.atlas.LegendTestCommand.node();
+            if (legendTest != null) dispatcher.register(legendTest);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }
@@ -161,6 +166,7 @@ final class AscendWiring {
     private void stop(MinecraftServer stopping) {
         sweepQueue.clear();
         known.clear();
+        com.ascensionlib.battle.BossFights.clear();
         pending.entrySet().removeIf(e -> e.getValue().server() == stopping);
         server = null;
     }

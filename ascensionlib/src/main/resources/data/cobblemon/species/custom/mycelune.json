@@ -1,0 +1,119 @@
+{
+  "_inventedMoves": {
+    "midnightbloom": "Fairy, special, 100 power, 100 accuracy, 5 PP. Every spore on the field bursts at once; Mycelune heals for a share of the damage."
+  },
+  "_bossNotes": [
+    "Spores build up each turn (max 5). The player can clear them before they bloom.",
+    "At 50% health: play 'phase_change', then set the aspect 'moonlit' (new colours and the pose 'battle-moonlit'). The wings open at 3.5 s, so switch the aspect while they are closed, at about 2.5 s.",
+    "Last stand: the moon rises and the wings hypnotize (battle_idle_moonlit, turning moons)."
+  ],
+  "implemented": true,
+  "name": "Mycelune",
+  "nationalPokedexNumber": 9005,
+  "primaryType": "poison",
+  "secondaryType": "fairy",
+  "abilities": [
+    "effectspore",
+    "h:magicguard"
+  ],
+  "baseStats": {
+    "hp": 106,
+    "attack": 60,
+    "defence": 90,
+    "special_attack": 138,
+    "special_defence": 126,
+    "speed": 80
+  },
+  "catchRate": 3,
+  "maleRatio": -1,
+  "shoulderMountable": false,
+  "baseExperienceYield": 306,
+  "baseFriendship": 0,
+  "evYield": {
+    "hp": 0,
+    "attack": 0,
+    "defence": 0,
+    "special_attack": 3,
+    "special_defence": 0,
+    "speed": 0
+  },
+  "experienceGroup": "slow",
+  "eggCycles": 120,
+  "eggGroups": [
+    "undiscovered"
+  ],
+  "drops": {
+    "amount": 0,
+    "entries": []
+  },
+  "moves": [
+    "1:gust",
+    "1:poisonpowder",
+    "1:fairywind",
+    "8:sleeppowder",
+    "16:moonlight",
+    "24:venoshock",
+    "32:silverwind",
+    "40:toxicspikes",
+    "48:moonblast",
+    "56:quiverdance",
+    "64:sludgebomb",
+    "72:strengthsap",
+    "80:hurricane",
+    "96:midnightbloom",
+    "tm:protect",
+    "tm:rest",
+    "tm:dazzlinggleam",
+    "tm:psychic",
+    "tm:bugbuzz",
+    "tm:toxic",
+    "tm:energyball"
+  ],
+  "labels": [
+    "legendary",
+    "custom",
+    "fakemon",
+    "boss"
+  ],
+  "pokedex": [
+    "cobblemon.species.mycelune.desc"
+  ],
+  "preEvolution": null,
+  "evolutions": [],
+  "baseScale": 0.75,
+  "hitbox": {
+    "width": 4.0,
+    "height": 10.5,
+    "fixed": false
+  },
+  "height": 88,
+  "weight": 420,
+  "aspects": [],
+  "behaviour": {
+    "resting": {
+      "canSleep": true,
+      "depth": "normal",
+      "times": [
+        "any"
+      ]
+    },
+    "moving": {
+      "walk": {
+        "canWalk": false,
+        "avoidsLand": false
+      },
+      "fly": {
+        "canFly": true
+      }
+    },
+    "combat": {
+      "willDefendSelf": true,
+      "willDefendOwner": true,
+      "willFlee": false
+    }
+  },
+  "lightingData": {
+    "lightLevel": 10,
+    "liquidGlowMode": "LAND"
+  }
+}

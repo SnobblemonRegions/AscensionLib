@@ -1,0 +1,745 @@
+{
+  "name": "Wreckwater",
+  "sky": "night",
+  "arrival": [
+    0,
+    103,
+    4
+  ],
+  "gate": [
+    0,
+    103,
+    10
+  ],
+  "boss": [
+    0,
+    89,
+    -216
+  ],
+  "box": [
+    [
+      -112,
+      27,
+      -289
+    ],
+    [
+      102,
+      186,
+      14
+    ]
+  ],
+  "pieces": [
+    {
+      "file": "wreckwater_0_0_1.nbt",
+      "offset": [
+        -112,
+        12,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_0_0_3.nbt",
+      "offset": [
+        -112,
+        12,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_0_0_4.nbt",
+      "offset": [
+        -112,
+        12,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_1_0_0.nbt",
+      "offset": [
+        -64,
+        12,
+        -290
+      ]
+    },
+    {
+      "file": "wreckwater_1_0_1.nbt",
+      "offset": [
+        -64,
+        12,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_1_0_2.nbt",
+      "offset": [
+        -64,
+        12,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_1_0_3.nbt",
+      "offset": [
+        -64,
+        12,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_1_0_4.nbt",
+      "offset": [
+        -64,
+        12,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_1_0_5.nbt",
+      "offset": [
+        -64,
+        12,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_1_0_6.nbt",
+      "offset": [
+        -64,
+        12,
+        -2
+      ]
+    },
+    {
+      "file": "wreckwater_2_0_0.nbt",
+      "offset": [
+        -16,
+        12,
+        -290
+      ]
+    },
+    {
+      "file": "wreckwater_2_0_1.nbt",
+      "offset": [
+        -16,
+        12,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_2_0_2.nbt",
+      "offset": [
+        -16,
+        12,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_2_0_3.nbt",
+      "offset": [
+        -16,
+        12,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_2_0_4.nbt",
+      "offset": [
+        -16,
+        12,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_2_0_5.nbt",
+      "offset": [
+        -16,
+        12,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_2_0_6.nbt",
+      "offset": [
+        -16,
+        12,
+        -2
+      ]
+    },
+    {
+      "file": "wreckwater_3_0_0.nbt",
+      "offset": [
+        32,
+        12,
+        -290
+      ]
+    },
+    {
+      "file": "wreckwater_3_0_1.nbt",
+      "offset": [
+        32,
+        12,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_3_0_2.nbt",
+      "offset": [
+        32,
+        12,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_3_0_3.nbt",
+      "offset": [
+        32,
+        12,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_3_0_4.nbt",
+      "offset": [
+        32,
+        12,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_3_0_5.nbt",
+      "offset": [
+        32,
+        12,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_3_0_6.nbt",
+      "offset": [
+        32,
+        12,
+        -2
+      ]
+    },
+    {
+      "file": "wreckwater_4_0_4.nbt",
+      "offset": [
+        80,
+        12,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_4_0_5.nbt",
+      "offset": [
+        80,
+        12,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_0_1_1.nbt",
+      "offset": [
+        -112,
+        60,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_0_1_2.nbt",
+      "offset": [
+        -112,
+        60,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_0_1_3.nbt",
+      "offset": [
+        -112,
+        60,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_0_1_4.nbt",
+      "offset": [
+        -112,
+        60,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_0_1_5.nbt",
+      "offset": [
+        -112,
+        60,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_1_1_0.nbt",
+      "offset": [
+        -64,
+        60,
+        -290
+      ]
+    },
+    {
+      "file": "wreckwater_1_1_1.nbt",
+      "offset": [
+        -64,
+        60,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_1_1_2.nbt",
+      "offset": [
+        -64,
+        60,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_1_1_3.nbt",
+      "offset": [
+        -64,
+        60,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_1_1_4.nbt",
+      "offset": [
+        -64,
+        60,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_1_1_5.nbt",
+      "offset": [
+        -64,
+        60,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_1_1_6.nbt",
+      "offset": [
+        -64,
+        60,
+        -2
+      ]
+    },
+    {
+      "file": "wreckwater_2_1_0.nbt",
+      "offset": [
+        -16,
+        60,
+        -290
+      ]
+    },
+    {
+      "file": "wreckwater_2_1_1.nbt",
+      "offset": [
+        -16,
+        60,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_2_1_2.nbt",
+      "offset": [
+        -16,
+        60,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_2_1_3.nbt",
+      "offset": [
+        -16,
+        60,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_2_1_4.nbt",
+      "offset": [
+        -16,
+        60,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_2_1_5.nbt",
+      "offset": [
+        -16,
+        60,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_2_1_6.nbt",
+      "offset": [
+        -16,
+        60,
+        -2
+      ]
+    },
+    {
+      "file": "wreckwater_3_1_0.nbt",
+      "offset": [
+        32,
+        60,
+        -290
+      ]
+    },
+    {
+      "file": "wreckwater_3_1_1.nbt",
+      "offset": [
+        32,
+        60,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_3_1_2.nbt",
+      "offset": [
+        32,
+        60,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_3_1_3.nbt",
+      "offset": [
+        32,
+        60,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_3_1_4.nbt",
+      "offset": [
+        32,
+        60,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_3_1_5.nbt",
+      "offset": [
+        32,
+        60,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_3_1_6.nbt",
+      "offset": [
+        32,
+        60,
+        -2
+      ]
+    },
+    {
+      "file": "wreckwater_4_1_4.nbt",
+      "offset": [
+        80,
+        60,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_4_1_5.nbt",
+      "offset": [
+        80,
+        60,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_0_2_1.nbt",
+      "offset": [
+        -112,
+        108,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_0_2_2.nbt",
+      "offset": [
+        -112,
+        108,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_0_2_3.nbt",
+      "offset": [
+        -112,
+        108,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_0_2_4.nbt",
+      "offset": [
+        -112,
+        108,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_0_2_5.nbt",
+      "offset": [
+        -112,
+        108,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_1_2_0.nbt",
+      "offset": [
+        -64,
+        108,
+        -290
+      ]
+    },
+    {
+      "file": "wreckwater_1_2_1.nbt",
+      "offset": [
+        -64,
+        108,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_1_2_2.nbt",
+      "offset": [
+        -64,
+        108,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_1_2_3.nbt",
+      "offset": [
+        -64,
+        108,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_1_2_4.nbt",
+      "offset": [
+        -64,
+        108,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_1_2_5.nbt",
+      "offset": [
+        -64,
+        108,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_1_2_6.nbt",
+      "offset": [
+        -64,
+        108,
+        -2
+      ]
+    },
+    {
+      "file": "wreckwater_2_2_0.nbt",
+      "offset": [
+        -16,
+        108,
+        -290
+      ]
+    },
+    {
+      "file": "wreckwater_2_2_2.nbt",
+      "offset": [
+        -16,
+        108,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_2_2_3.nbt",
+      "offset": [
+        -16,
+        108,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_2_2_4.nbt",
+      "offset": [
+        -16,
+        108,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_2_2_5.nbt",
+      "offset": [
+        -16,
+        108,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_2_2_6.nbt",
+      "offset": [
+        -16,
+        108,
+        -2
+      ]
+    },
+    {
+      "file": "wreckwater_3_2_0.nbt",
+      "offset": [
+        32,
+        108,
+        -290
+      ]
+    },
+    {
+      "file": "wreckwater_3_2_1.nbt",
+      "offset": [
+        32,
+        108,
+        -242
+      ]
+    },
+    {
+      "file": "wreckwater_3_2_2.nbt",
+      "offset": [
+        32,
+        108,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_3_2_3.nbt",
+      "offset": [
+        32,
+        108,
+        -146
+      ]
+    },
+    {
+      "file": "wreckwater_3_2_4.nbt",
+      "offset": [
+        32,
+        108,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_3_2_5.nbt",
+      "offset": [
+        32,
+        108,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_3_2_6.nbt",
+      "offset": [
+        32,
+        108,
+        -2
+      ]
+    },
+    {
+      "file": "wreckwater_4_2_4.nbt",
+      "offset": [
+        80,
+        108,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_4_2_5.nbt",
+      "offset": [
+        80,
+        108,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_0_3_4.nbt",
+      "offset": [
+        -112,
+        156,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_0_3_5.nbt",
+      "offset": [
+        -112,
+        156,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_1_3_2.nbt",
+      "offset": [
+        -64,
+        156,
+        -194
+      ]
+    },
+    {
+      "file": "wreckwater_1_3_4.nbt",
+      "offset": [
+        -64,
+        156,
+        -98
+      ]
+    },
+    {
+      "file": "wreckwater_1_3_5.nbt",
+      "offset": [
+        -64,
+        156,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_2_3_0.nbt",
+      "offset": [
+        -16,
+        156,
+        -290
+      ]
+    },
+    {
+      "file": "wreckwater_2_3_5.nbt",
+      "offset": [
+        -16,
+        156,
+        -50
+      ]
+    },
+    {
+      "file": "wreckwater_3_3_2.nbt",
+      "offset": [
+        32,
+        156,
+        -194
+      ]
+    }
+  ]
+}

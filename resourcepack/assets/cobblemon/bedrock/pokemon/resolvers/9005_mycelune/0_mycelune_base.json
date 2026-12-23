@@ -1,0 +1,87 @@
+{
+ "species": "cobblemon:mycelune",
+ "order": 0,
+ "variations": [
+  {
+   "aspects": [],
+   "poser": "cobblemon:mycelune",
+   "model": "cobblemon:mycelune.geo",
+   "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune.png",
+   "layers": [
+    {
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_emissive.png",
+     "emissive": true,
+     "translucent": true
+    },
+    {
+     "name": "transparency",
+     "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_transparency.png",
+     "translucent": true,
+     "translucent_cull": true
+    }
+   ]
+  },
+  {
+   "aspects": [
+    "shiny"
+   ],
+   "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_shiny.png",
+   "layers": [
+    {
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_shiny_emissive.png",
+     "emissive": true,
+     "translucent": true
+    },
+    {
+     "name": "transparency",
+     "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_shiny_transparency.png",
+     "translucent": true,
+     "translucent_cull": true
+    }
+   ]
+  },
+  {
+   "aspects": [
+    "moonlit"
+   ],
+   "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_moonlit.png",
+   "layers": [
+    {
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_moonlit_emissive.png",
+     "emissive": true,
+     "translucent": true
+    },
+    {
+     "name": "transparency",
+     "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_moonlit_transparency.png",
+     "translucent": true,
+     "translucent_cull": true
+    }
+   ]
+  },
+  {
+   "aspects": [
+    "shiny",
+    "moonlit"
+   ],
+   "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_shiny_moonlit.png",
+   "layers": [
+    {
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_shiny_moonlit_emissive.png",
+     "emissive": true,
+     "translucent": true
+    },
+    {
+     "name": "transparency",
+     "texture": "cobblemon:textures/pokemon/9005_mycelune/mycelune_shiny_moonlit_transparency.png",
+     "translucent": true,
+     "translucent_cull": true
+    }
+   ]
+  }
+ ]
+}

@@ -100,7 +100,7 @@ public final class CharterCommands {
             var op = UUID.randomUUID();
             store.mintCharter(op, type, tier);
             var record = store.charter(ProgressionStore.charterId(op)).orElseThrow();
-            var stack = CharterItems.create(record, store.charterRules());
+            var stack = CharterItems.create(record, store.charterRules(), false);
             if (!player.getInventory().add(stack)) player.drop(stack, false);
             LOG.info("Player {} was given charter {} ({} tier {})", player.getUUID(), record.id(), type, tier);
             return done(source, "Gave a tier " + tier + " " + type + " Charter.");
@@ -139,7 +139,7 @@ public final class CharterCommands {
             payment.take(player);
             var after = store.charter(id.get()).orElseThrow();
             boolean destroyed = after.charter().corruption() == CharterCorruption.DESTROYED;
-            player.setItemInHand(InteractionHand.MAIN_HAND, destroyed ? ItemStack.EMPTY : CharterItems.create(after, store.charterRules()));
+            player.setItemInHand(InteractionHand.MAIN_HAND, destroyed ? ItemStack.EMPTY : CharterItems.create(after, store.charterRules(), store.charterOwner(after.id()).isPresent()));
             player.getInventory().setChanged();
             LOG.info("Player {} changed charter {}: {}", player.getUUID(), id.get(), after.charter());
             return done(source, destroyed ? "The Charter was destroyed."

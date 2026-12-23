@@ -274,7 +274,7 @@ final class AtlasExpedition {
         level.getChunkSource().chunkMap.resendBiomesForChunks(painted);
     }
 
-    private static int empty(ServerLevel level, LevelChunk chunk) {
+    static int empty(ServerLevel level, LevelChunk chunk) {
         var air = Blocks.AIR.defaultBlockState();
         var pos = new BlockPos.MutableBlockPos();
         var sections = chunk.getSections();

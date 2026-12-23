@@ -1,0 +1,75 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "cobblemon:anvilox_sparks",
+      "basic_render_parameters": {
+        "material": "particles_alpha",
+        "texture": "textures/particles/pokemon/anvilox/spark"
+      }
+    },
+    "components": {
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.1
+      },
+      "minecraft:emitter_rate_instant": {
+        "num_particles": 22
+      },
+      "minecraft:emitter_shape_sphere": {
+        "radius": 0.2,
+        "direction": [
+          "(v.particle_random_1-0.5)*2",
+          "v.particle_random_2+0.4",
+          "(v.particle_random_3-0.5)*2"
+        ]
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "0.02",
+          "0.11*v.s"
+        ],
+        "facing_camera_mode": "direction_y",
+        "uv": {
+          "texture_width": 1,
+          "texture_height": 5,
+          "uv": [
+            0,
+            0
+          ],
+          "uv_size": [
+            1,
+            5
+          ]
+        }
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.random(0.35,0.8)"
+      },
+      "minecraft:particle_initial_speed": "math.random(2.5,6)",
+      "minecraft:particle_motion_dynamic": {
+        "linear_acceleration": [
+          0,
+          -9,
+          0
+        ],
+        "linear_drag_coefficient": 0.6
+      },
+      "cobblemon:emitter_space": {
+        "scaling": "entity"
+      }
+    },
+    "curves": {
+      "variable.s": {
+        "type": "linear",
+        "input": "v.particle_age",
+        "horizontal_range": "v.particle_lifetime",
+        "nodes": [
+          1,
+          1,
+          0.7,
+          0
+        ]
+      }
+    }
+  }
+}

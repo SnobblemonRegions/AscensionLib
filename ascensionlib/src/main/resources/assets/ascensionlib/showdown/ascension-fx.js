@@ -208,6 +208,14 @@ try {
 } catch (err) {
   console.log('[AscensionLib] The star module could not be loaded; stars do nothing this session: ' + ((err && err.stack) || err));
 }
+// The constellation bosses' own fights, the same way.
+let bosses = null;
+try {
+  bosses = require('./ext-ascensionlib-bosses');
+} catch (err) {
+  console.log('[AscensionLib] The boss module could not be loaded; those bosses fight plainly this session: ' + ((err && err.stack) || err));
+}
+const FIGHT_IDS = bosses ? bosses.IDS : [];
 const STAR_IDS = stars ? stars.STAR_IDS : new Set();
 
 // Imprints (docs/IMPRINTS-DESIGN.md). The damage ones are rows of OUTGOING and INCOMING above; the one that heals has its own hook below.
@@ -230,7 +238,7 @@ const HIDE_SEEPS = 0.5;       // share of poison, burns, traps and the like
 const CROWN_STARS = 3;
 
 const HANDLED = new Set([...Object.keys(OUTGOING), ...Object.keys(INCOMING), ...Object.keys(HEALING),
-  ...Object.keys(POTENCY), RENDING, ...Object.keys(UNIQUES), ...MECHANICS, ...HAUNT_MECHANICS, ...YULE_MECHANICS, ...IMPRINT_MECHANICS, ...STAR_IDS, AURA, ...BOSS_IDS, LEVEL_CAP]);
+  ...Object.keys(POTENCY), RENDING, ...Object.keys(UNIQUES), ...MECHANICS, ...HAUNT_MECHANICS, ...YULE_MECHANICS, ...IMPRINT_MECHANICS, ...STAR_IDS, AURA, ...BOSS_IDS, ...FIGHT_IDS, LEVEL_CAP]);
 for (const id of INTERNAL) HANDLED.delete(id);   // only a validated transcendent may create these
 
 function clamp(value, low, high, fallback) {
@@ -559,6 +567,7 @@ function apply(battle, payload) {
   applyImprints(battle, byUuid, caps, has);
   if (stars) stars.apply(battle, byUuid, note);
   transcend = applyTranscendents({battle, byUuid, weatherNow, rawHeal, shared});
+  if (bosses) bosses.apply(battle, byUuid, note);   // before the hide, so it sees what a hit really takes
   applyBoss(battle, byUuid);
   applyLevelCap(battle, byUuid);   // last: it rescales what every effect above has made of a hit
   return byUuid.size;
@@ -2820,6 +2829,7 @@ for (const [id, spec] of Object.entries(COMPOSED_SIGNATURES)) {
 
 function install(sim) {
   const Battle = sim.Battle;
+  if (bosses) bosses.remember(Battle);
   const oldStart = Battle.prototype.start;
   Battle.prototype.start = function () {
     const result = oldStart.apply(this, arguments);

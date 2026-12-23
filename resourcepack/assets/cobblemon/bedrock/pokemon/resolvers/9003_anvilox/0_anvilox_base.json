@@ -1,0 +1,34 @@
+{
+ "species": "cobblemon:anvilox",
+ "order": 0,
+ "variations": [
+  {
+   "aspects": [],
+   "poser": "cobblemon:anvilox",
+   "model": "cobblemon:anvilox.geo",
+   "texture": "cobblemon:textures/pokemon/9003_anvilox/anvilox.png",
+   "layers": [
+    {
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9003_anvilox/anvilox_emissive.png",
+     "emissive": true,
+     "translucent": true
+    }
+   ]
+  },
+  {
+   "aspects": [
+    "shiny"
+   ],
+   "texture": "cobblemon:textures/pokemon/9003_anvilox/anvilox_shiny.png",
+   "layers": [
+    {
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9003_anvilox/anvilox_shiny_emissive.png",
+     "emissive": true,
+     "translucent": true
+    }
+   ]
+  }
+ ]
+}

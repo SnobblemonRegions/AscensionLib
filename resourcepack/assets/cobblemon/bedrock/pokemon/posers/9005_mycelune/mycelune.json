@@ -1,0 +1,106 @@
+{
+  "rootBone": "mycelune",
+  "portraitScale": 0.46,
+  "portraitTranslation": [
+    -0.16,
+    4.12,
+    0
+  ],
+  "profileScale": 0.2,
+  "profileTranslation": [
+    0,
+    0.95,
+    0
+  ],
+  "animations": {
+    "cry": "q.bedrock_stateful('mycelune', 'cry')",
+    "recoil": "q.bedrock_stateful('mycelune', 'recoil')",
+    "faint": "q.bedrock_primary('mycelune', 'faint', q.curve('one'))",
+    "physical": "q.bedrock_primary('mycelune', 'physical', q.curve('symmetrical_wide'))",
+    "special": "q.bedrock_primary('mycelune', 'special', q.curve('symmetrical_wide'))",
+    "status": "q.bedrock_primary('mycelune', 'status', q.curve('symmetrical_wide'))",
+    "midnight_bloom": "q.bedrock_primary('mycelune', 'midnight_bloom', q.curve('symmetrical_wide'))",
+    "phase_change": "q.bedrock_primary('mycelune', 'phase_change', q.curve('one'))",
+    "midnightbloom": "q.bedrock_primary('mycelune', 'midnight_bloom', q.curve('symmetrical_wide'))"
+  },
+  "poses": {
+    "battle-moonlit": {
+      "poseTypes": [
+        "STAND",
+        "HOVER",
+        "FLOAT"
+      ],
+      "isBattle": true,
+      "condition": "q.has_aspect('moonlit')",
+      "animations": [
+        "q.look('head_ai', 0.7, 0.7, 18, -18, 34, -34)",
+        "q.bedrock('mycelune', 'battle_idle_moonlit')"
+      ],
+      "quirks": [
+        "q.bedrock_quirk('mycelune', 'blink')"
+      ],
+      "transformTicks": 8
+    },
+    "battle-standing": {
+      "poseTypes": [
+        "STAND",
+        "HOVER",
+        "FLOAT"
+      ],
+      "isBattle": true,
+      "condition": "!q.has_aspect('moonlit')",
+      "animations": [
+        "q.look('head_ai', 0.7, 0.7, 18, -18, 34, -34)",
+        "q.bedrock('mycelune', 'battle_idle')"
+      ],
+      "quirks": [
+        "q.bedrock_quirk('mycelune', 'blink')"
+      ],
+      "transformTicks": 8
+    },
+    "standing": {
+      "poseTypes": [
+        "STAND",
+        "NONE",
+        "PORTRAIT",
+        "PROFILE",
+        "FLOAT",
+        "HOVER"
+      ],
+      "isBattle": false,
+      "animations": [
+        "q.look('head_ai', 0.7, 0.7, 18, -18, 34, -34)",
+        "q.bedrock('mycelune', 'air_idle')"
+      ],
+      "quirks": [
+        "q.bedrock_quirk('mycelune', 'blink')",
+        "q.bedrock_quirk('mycelune', 'quirk_preen', 20, 60, 1)"
+      ],
+      "transformTicks": 8
+    },
+    "flying": {
+      "poseTypes": [
+        "WALK",
+        "FLY",
+        "SWIM"
+      ],
+      "animations": [
+        "q.look('head_ai', 0.7, 0.7, 18, -18, 34, -34)",
+        "q.bedrock('mycelune', 'air_fly')"
+      ],
+      "quirks": [
+        "q.bedrock_quirk('mycelune', 'blink')"
+      ],
+      "transformTicks": 8
+    },
+    "sleep": {
+      "poseTypes": [
+        "SLEEP"
+      ],
+      "animations": [
+        "q.bedrock('mycelune', 'sleep')"
+      ],
+      "transformTicks": 10
+    }
+  }
+}
