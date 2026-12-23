@@ -151,6 +151,7 @@ final class SeasonCommand {
         }
         out.append("\nLight waiting: ").append(world.pool()).append("\nChapters open: ").append(String.join(", ", world.openChapters()));
         if (!world.ending().isEmpty()) out.append("\nEnding: ").append(world.ending());
+        if (!SeasonSpots.missing().isEmpty()) out.append("\nPlaces missing (goals are made smaller to fit):\n").append(String.join("\n", SeasonSpots.missing()));
         return out.toString();
     }
 
@@ -183,7 +184,7 @@ final class SeasonCommand {
 
     private static String status(ServerPlayer player) {
         var view = SeasonCalendar.store().season(player.getUUID());
-        var out = new StringBuilder(player.getGameProfile().getName() + ": " + view.done().size() + " of 40 done, Starlight today " + view.lightToday()
+        var out = new StringBuilder(player.getGameProfile().getName() + ": " + view.done().size() + " of " + SeasonSpots.now().challenges() + " done, Starlight today " + view.lightToday()
                 + ", in all " + view.lightTotal() + ", joined in week " + view.joinedWeek() + ", level cap " + LevelCaps.of(player));
         out.append("\nCounts: ").append(view.counts().isEmpty() ? "none" : view.counts());
         out.append("\nChapters: ").append(view.chapters().isEmpty() ? "none" : view.chapters()).append(view.chapter().isEmpty() ? "" : "; in " + view.chapter());

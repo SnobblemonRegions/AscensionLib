@@ -46,7 +46,7 @@ class SeasonModuleTest {
         contract("isFinaleDay", boolean.class);
         contract("meteorsStopped", boolean.class);
         contract("levelCap", int.class, UUID.class);
-        contract("count", void.class, String.class, UUID.class, String.class, String.class, int.class);
+        contract("count", boolean.class, String.class, UUID.class, String.class, String.class, int.class);
         contract("openChapter", boolean.class, UUID.class, String.class);
         contract("chapterTask", boolean.class, String.class, UUID.class, String.class, int.class);
         contract("finishChapter", String.class, UUID.class, String.class);
@@ -63,7 +63,7 @@ class SeasonModuleTest {
         assertEquals("{}", AscensionSeason.view(ANN));
         assertEquals("{}", AscensionSeason.calendar());
         assertFalse(AscensionSeason.isFinaleDay() || AscensionSeason.meteorsStopped() || AscensionSeason.treatOn(1));
-        AscensionSeason.count("op", ANN, "raid", "", 1);
+        assertTrue(AscensionSeason.count("op", ANN, "raid", "", 1), "nothing was lost");
         AscensionSeason.count(null, null, null, null, 0);
         assertFalse(AscensionSeason.openChapter(ANN, "prologue"));
         assertFalse(AscensionSeason.chapterTask("op", ANN, "chapter1", 1));
@@ -146,7 +146,8 @@ class SeasonModuleTest {
             store.seasonTick();
             store.seasonRecord(new UUID(3, 3), List.of(new SeasonTick(ANN, "moon_night_catch", "", 4)));
             var view = SeasonJson.view(dates, dates.at(now, SeasonRules.SHARE), now, store.season(ANN),
-                    new SeasonJson.Extras(45, List.of(), new JsonObject(), "", List.of()));
+                    new SeasonJson.Extras(45, List.of(), new JsonObject(), "", List.of(), SeasonRules.Places.ALL, null));
+            assertFalse(view.has("places"));
             assertTrue(keys(view).containsAll(Set.of("calendar", "cap", "badges", "challenges", "done", "steps", "light", "lamps", "chapters", "torn", "firstCharter",
                     "keeperPick", "keepersMet", "chapter", "ending", "roads")), view.toString());
             assertEquals(45, view.get("cap").getAsInt());
@@ -164,7 +165,7 @@ class SeasonModuleTest {
             assertEquals(10, dex.get("goal").getAsInt());
             assertTrue(dex.get("open").getAsBoolean() && !dex.get("done").getAsBoolean());
             assertEquals(4, view.getAsJsonArray("steps").size());
-            assertEquals(Set.of("at", "earned", "claimed", "handed"), keys(view.getAsJsonArray("steps").get(0).getAsJsonObject()));
+            assertEquals(Set.of("at", "need", "earned", "claimed", "handed"), keys(view.getAsJsonArray("steps").get(0).getAsJsonObject()));
             assertEquals(6, view.getAsJsonArray("lamps").size());
             assertEquals(Set.of("n", "goal", "light", "lit", "litAt", "opensWeek", "pace"), keys(view.getAsJsonArray("lamps").get(0).getAsJsonObject()));
             assertEquals("waiting", view.getAsJsonArray("lamps").get(0).getAsJsonObject().get("pace").getAsString());

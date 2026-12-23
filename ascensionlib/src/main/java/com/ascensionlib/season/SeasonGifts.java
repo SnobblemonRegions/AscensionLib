@@ -2,6 +2,8 @@ package com.ascensionlib.season;
 
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.AscensionLib;
+import com.ascensionlib.mixin.PlayerListAccessor;
+import com.cobbleascend.domain.v1.SeasonDates;
 import com.cobbleascend.store.SeasonView.Gift;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -21,7 +23,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Hands over what the store says a player is owed: items (when there is room) and the board's rewards, once asked for. Each is marked after it arrived,
- * so one that cannot arrive yet (a full inventory, a missing mod) waits. Items work without a season.
+ * so one that cannot arrive yet (a full inventory, a missing mod) waits. All of it works without a season: what was earned is kept for good.
  */
 final class SeasonGifts {
     private static final Logger LOG = LoggerFactory.getLogger(AscensionLib.MOD_ID);
@@ -30,20 +32,21 @@ final class SeasonGifts {
     /** Players told that their inventory is too full, so they hear it once a visit. */
     private static final Set<UUID> TOLD = ConcurrentHashMap.newKeySet();
     private static final Set<String> SAID = ConcurrentHashMap.newKeySet();
+    private static Handing handing = new Handing();
 
     private SeasonGifts() {}
 
     /** Something may wait for this player. */
     static void look(UUID player) { WAITING.add(player); }
 
-    static void clear() { WAITING.clear(); TOLD.clear(); SAID.clear(); }
+    static void clear() { WAITING.clear(); TOLD.clear(); SAID.clear(); handing = new Handing(); }
 
     static void tick(MinecraftServer server) {
         if (WAITING.isEmpty()) return;
         for (var id : Set.copyOf(WAITING)) {
             var player = server.getPlayerList().getPlayer(id);
             if (player == null) { WAITING.remove(id); TOLD.remove(id); }
-            else if (!player.isDeadOrDying() && handOver(player)) WAITING.remove(id);
+            else if (!player.isDeadOrDying()) SeasonCalendar.guarded("handing over a gift", () -> { if (handOver(player)) WAITING.remove(id); });
         }
     }
 
@@ -52,12 +55,18 @@ final class SeasonGifts {
         var store = AscensionApi.store().orElse(null);
         if (store == null) return true;
         boolean all = true;
-        for (var gift : store.seasonGifts(player.getUUID())) {
-            if (gift.handed() || !gift.claimed()) continue;
+        var id = player.getUUID();
+        // the board is closed now, so what was earned there comes by itself
+        boolean over = !SeasonCalendar.isRunning() || SeasonCalendar.moment().phase() == SeasonDates.Phase.AFTER;
+        for (var gift : store.seasonGifts(id)) {
+            if (gift.handed()) continue;
             boolean step = gift.item().isEmpty();
-            if (step && !AscensionSeason.enabled()) continue;
-            if (step ? step(player, gift) : item(player, gift)) store.seasonGiftHanded(player.getUUID(), gift.gift());   // after it arrived, as with every other prize
-            else if (!step && !unknown(gift.item())) all = false;
+            if (!gift.claimed() && !(step && over && store.claimSeasonStep(id, Integer.parseInt(gift.gift().substring("step:".length()))))) continue;
+            Runnable mark = () -> store.seasonGiftHanded(id, gift.gift());
+            if (step) { if (step(player, gift)) mark.run(); }       // a look or a title may be given twice
+            else if (!handing.hand(id + "|" + gift.gift(), () -> room(player, gift),
+                    () -> store.seasonState("giving", id + "|" + gift.gift() + "|" + System.currentTimeMillis()), () -> item(player, gift), () -> ((PlayerListAccessor) player.server.getPlayerList()).ascensionlib$save(player), mark)
+                    && !unknown(gift.item())) all = false;
         }
         return all;
     }
@@ -71,7 +80,7 @@ final class SeasonGifts {
         return name == null ? null : BuiltInRegistries.ITEM.getOptional(name).orElse(null);
     }
 
-    private static boolean item(ServerPlayer player, Gift gift) {
+    private static boolean room(ServerPlayer player, Gift gift) {
         var item = itemOf(gift.item());
         if (item == null) { say("no item " + gift.item() + "; the gift is kept", null); return false; }
         int most = item.getDefaultMaxStackSize();
@@ -80,12 +89,17 @@ final class SeasonGifts {
             if (TOLD.add(player.getUUID())) player.sendSystemMessage(Component.literal("A gift is waiting for you. Make some room in your bag."));
             return false;
         }
+        return true;
+    }
+
+    private static void item(ServerPlayer player, Gift gift) {
+        var item = itemOf(gift.item());
+        int most = item.getDefaultMaxStackSize();
         for (int left = gift.amount(); left > 0; ) {
             var stack = new ItemStack(item, Math.min(left, most));
             left -= stack.getCount();
             if (!player.getInventory().add(stack) && !stack.isEmpty()) player.drop(stack, false);
         }
-        return true;
     }
 
     // --- the board's rewards --------------------------------------------------------------------------

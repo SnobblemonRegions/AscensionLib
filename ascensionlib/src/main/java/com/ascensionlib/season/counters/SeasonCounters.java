@@ -2,6 +2,7 @@ package com.ascensionlib.season.counters;
 
 import com.ascensionlib.season.AscensionSeason;
 import com.ascensionlib.season.SeasonConfig;
+import com.ascensionlib.season.SeasonSpots;
 import com.cobbleascend.store.ProgressionStore;
 import com.cobbleascend.store.SeasonFact;
 import com.cobbleascend.store.SeasonTick;
@@ -426,16 +427,16 @@ public final class SeasonCounters {
     private static boolean chapter(UUID player, ChapterTasks.Deed deed) {
         String chapter = AscensionSeason.currentChapter(player);
         if (chapter == null || chapter.isEmpty()) return false;
-        var task = ChapterTasks.of(chapter, deed);
+        var task = ChapterTasks.of(chapter, deed, SeasonSpots.now().lanterns() > 0);
         return task != null && AscensionSeason.chapterTask("season-task/" + chapter + "/" + task.id() + "/" + player, player, chapter, task.amount());
     }
 
     // --- counts from other code ----------------------------------------------------------------------------
 
-    /** One report from another mod or another part of this one; see {@link CounterMap}. Never throws. */
-    public static void count(String operationId, UUID player, String counter, String mark, int amount) {
-        if (!on() || operationId == null || operationId.isBlank() || player == null || counter == null) return;
-        safely("count " + counter, () -> {
+    /** One report from another mod or another part of this one; see {@link CounterMap}. Never throws; false only when it was lost. */
+    public static boolean count(String operationId, UUID player, String counter, String mark, int amount) {
+        if (!on() || operationId == null || operationId.isBlank() || player == null || counter == null) return true;
+        return safely("count " + counter, () -> {
             var ticks = CounterMap.map(player, counter, mark, amount);
             if (ticks.isEmpty()) {
                 if (amount > 0) once("counter " + counter, null);
@@ -531,11 +532,11 @@ public final class SeasonCounters {
         }
         count("season-mark/" + mark + "/" + player.getUUID(), player.getUUID(), "hub_mark", mark, 1);
         int found = store.seasonMarks(player.getUUID(), "winter_marks").size();
-        tell(player, "You found an old mark! " + found + " of " + marks.size());
+        tell(player, "You found an old mark! " + found + " of " + SeasonSpots.now().marks());
         var json = new JsonObject();
         json.addProperty("id", mark);
         json.addProperty("count", found);
-        json.addProperty("of", marks.size());
+        json.addProperty("of", SeasonSpots.now().marks());
         Links.post(player, "mark.found", json.toString());
     }
 
@@ -663,8 +664,8 @@ public final class SeasonCounters {
         }
     }
 
-    private static void safely(String part, Runnable work) {
-        try { work.run(); } catch (RuntimeException | LinkageError failure) { once(part, failure); }
+    private static boolean safely(String part, Runnable work) {
+        try { work.run(); return true; } catch (RuntimeException | LinkageError failure) { once(part, failure); return false; }
     }
 
     private static void once(String part, Throwable failure) {

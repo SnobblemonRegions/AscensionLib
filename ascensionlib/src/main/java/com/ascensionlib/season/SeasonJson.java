@@ -16,8 +16,9 @@ final class SeasonJson {
     static final String SEASON = "fallen_star";
     private static final Gson GSON = new Gson();
 
-    /** What other parts of the library add to a player's view. */
-    record Extras(int cap, Object torn, Object firstCharter, String keeperPick, List<String> keepersMet) {}
+    /** What other parts of the library add to a player's view; {@code places} is null while there are none. */
+    record Extras(int cap, Object torn, Object firstCharter, String keeperPick, List<String> keepersMet, SeasonRules.Places goals,
+                  JsonArray places) {}
 
     private SeasonJson() {}
 
@@ -45,11 +46,12 @@ final class SeasonJson {
 
         var challenges = new JsonArray();
         for (var challenge : SeasonRules.CHALLENGES) {
+            if (extras.goals().target(challenge) == 0) continue;            // it cannot be done here, so it is not one of them
             var row = new JsonObject();
             row.addProperty("id", challenge.id());
             row.addProperty("group", challenge.group());
             row.addProperty("count", player.counts().getOrDefault(challenge.id(), 0));
-            row.addProperty("goal", challenge.target());
+            row.addProperty("goal", extras.goals().target(challenge));
             row.addProperty("done", player.done().contains(challenge.id()));
             row.addProperty("open", moment.counting() && SeasonRules.counts(challenge, moment.week()));
             row.addProperty("opensWeek", challenge.opensWeek());
@@ -57,12 +59,14 @@ final class SeasonJson {
         }
         out.add("challenges", challenges);
         out.addProperty("done", player.done().size());
+        out.addProperty("total", extras.goals().challenges());
 
         var steps = new JsonArray();
         for (int step : SeasonRules.STEPS) {
             var gift = player.gifts().stream().filter(g -> g.gift().equals("step:" + step)).findFirst();
             var row = new JsonObject();
             row.addProperty("at", step);
+            row.addProperty("need", Math.min(step, extras.goals().challenges()));
             row.addProperty("earned", gift.isPresent());
             row.addProperty("claimed", gift.map(SeasonView.Gift::claimed).orElse(false));
             row.addProperty("handed", gift.map(SeasonView.Gift::handed).orElse(false));
@@ -92,7 +96,8 @@ final class SeasonJson {
             row.addProperty("id", chapter.id());
             row.addProperty("open", world.openChapters().contains(chapter.id()));
             row.addProperty("count", mine == null ? 0 : mine.count());
-            row.addProperty("goal", chapter.goal());
+            row.addProperty("goal", extras.goals().goal(chapter));
+            if (chapter.id().equals(SeasonRules.Places.LANTERNS)) row.addProperty("way", extras.goals().lanterns() == 0 ? "night" : "lanterns");
             row.addProperty("done", mine != null && mine.done());
             row.addProperty("paid", mine != null && mine.paid());
             row.addProperty("begun", mine != null);
@@ -104,6 +109,7 @@ final class SeasonJson {
         out.add("firstCharter", json(extras.firstCharter()));
         out.addProperty("keeperPick", extras.keeperPick());
         out.add("keepersMet", json(extras.keepersMet()));
+        if (extras.places() != null) out.add("places", extras.places());
         return out;
     }
 

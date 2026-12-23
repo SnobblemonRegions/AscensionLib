@@ -30,6 +30,8 @@ final class SeasonCalendar {
     private static final int EVERY_TICKS = 100;
     /** The name in the store of a first day set by staff; it wins over the file's. */
     private static final String STAFF_DAY = "firstDay";
+    /** The first day the season last ran with. */
+    private static final String USED_DAY = "usedDay";
 
     /** A running season: {@code world} is what the store said last. */
     private record Running(ProgressionStore store, SeasonDates dates, double share) {}
@@ -90,6 +92,9 @@ final class SeasonCalendar {
         running = next;
         LOG.info("The season runs from {} to {}; it is week {} ({})", next.dates.opening(), next.dates.end(), next.dates.week(Instant.now()),
                 next.dates.phase(Instant.now()).id());
+        sameDay(next, first);
+        store.forgetSmallSeasonCounts();
+        places(server, next);
         SeasonCounters.start(server, store);
         for (var player : server.getPlayerList().getPlayers()) guarded("a player's arrival", () -> meet(player));
         tick(server);
@@ -106,6 +111,7 @@ final class SeasonCalendar {
             was.store.seasonMapper(null);
             was.store.onSeason(null);
             CHAPTERS.clear();
+            SeasonSpots.clear();
             AscensionSeason.changed();
         }
     }
@@ -116,13 +122,35 @@ final class SeasonCalendar {
         now.store.seasonTick();
         world = now.store.seasonWorld();
         var moment = moment();
+        if (endingDue(moment, world)) close();
         if (!moment.counting()) return;
+        if (places(server, now)) CHAPTERS.clear();                // so everybody online is met again, with the new goals
         for (var player : server.getPlayerList().getPlayers()) if (!CHAPTERS.containsKey(player.getUUID())) meet(player);
         if (dates().finaleDay(Instant.now()) && now.store.seasonState("finaleTold").isEmpty()) {
             now.store.seasonState("finaleTold", "day");
             AscensionSeason.tell("finale", "{\"state\":\"day\"}");
         }
-        if (moment.lampsClosed() && world.ending().isEmpty()) close();
+    }
+
+    private static boolean places(MinecraftServer server, Running now) {
+        boolean changed = SeasonSpots.refresh(server);
+        now.store.seasonPlaces(SeasonSpots.now());
+        if (changed) AscensionSeason.changed();
+        return changed;
+    }
+
+    /** Starlight is kept by season day, so another first day mixes the days of two counts. */
+    private static void sameDay(Running now, LocalDate first) {
+        String last = now.store.seasonState(USED_DAY), day = first.toString();
+        if (last.equals(day)) return;
+        if (!last.isEmpty() && (!world.lamps().isEmpty() || world.pool() > 0))
+            LOG.warn("The season's first day was {} and is now {}. Starlight already given stays with its old season days, so limits and lamp goals can be wrong", last, day);
+        now.store.seasonState(USED_DAY, day);
+    }
+
+    /** Whether the ending is due and not written, however late. A world without a single lamp goal never had this season. */
+    static boolean endingDue(SeasonDates.Moment moment, SeasonView.World world) {
+        return moment.lampsClosed() && world.ending().isEmpty() && !world.lamps().isEmpty();
     }
 
     /** Saves the last light, then ends the count of the lamps and writes the ending. */
@@ -144,6 +172,7 @@ final class SeasonCalendar {
         boolean late = isNew && world.openChapters().size() > 1;
         var config = SeasonConfig.current();
         now.store.joinSeason(id, moment().week(), late && config.on("welcome") ? config.welcome() : Map.of());
+        now.store.settleSeasonPlayer(id);
         CHAPTERS.put(id, now.store.season(id).chapter());
         SeasonGifts.look(id);
     }

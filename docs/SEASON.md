@@ -19,6 +19,8 @@ Numbers: `SeasonRules`, `SeasonDates` (module `domain`). Records: the `season_*`
 | `title` | The CobbleTowers title for 20 |
 | `off` | Single parts to leave out, such as `["welcome"]` |
 
+The goals follow the places that can really be used: up to 6 marks and 4 lanterns, each with an `id` of its own, in a world that exists, with a block to click. Without marks their challenge is left out, and the last reward asks for the other 39. Without lanterns chapter 4 asks for three catches or wins at night or in a cave. What is missing stands in the log at the start and in `/season status`.
+
 The file is read when the server starts and by `/season enable`.
 
 ## The calendar
@@ -29,7 +31,7 @@ The file is read when the server starts and by `/season enable`.
 | Midnight UTC | The daily Starlight limit begins again |
 | Week 5 | The ten challenges of the Second Wave begin to count |
 | Monday of week 11, 6 pm | The last meteor. The calendar's phase becomes `quiet` |
-| Saturday of week 12 | Finale day: no other World Boss. At 7 pm the lamps stop counting and the ending is written |
+| Saturday of week 12 | Finale day: no other World Boss. At 7 pm the lamps stop counting and the ending is written. A server that was off writes it when it comes back, from the lamps as they stood |
 
 Phases: `before`, `running`, `quiet`, `finale`, `after`. Nothing counts in `before` and `after`.
 
@@ -51,7 +53,7 @@ A chapter opens for everybody when its lamp is lit, or on its last date. Opening
 
 ## Rewards
 
-At 10, 20, 30 and 40 finished challenges. A reward is written down first and handed over second, then marked. One that cannot arrive (a full bag, a missing mod, an unknown look) waits and is tried again at the next visit.
+At 10, 20, 30 and 40 finished challenges. A reward is written down first and handed over second, then marked. One that cannot arrive (a full bag, a missing mod, an unknown look) waits and is tried again at the next visit. Items are put in the bag, the player is saved, and only then is the gift marked. While the database cannot write, nothing is handed over. When the season is over or switched off, rewards not yet asked for come by themselves at the next login.
 
 ## What keeps it honest
 
@@ -79,14 +81,14 @@ Permission level 2.
 | `/season count <player> <amount> <challenge>` | Adds to a challenge. `light:catch` and the like give Starlight |
 | `/season reset <player>` | That player starts anew, the Torn Charters included. Light already given stays, and items owed stay owed |
 
-Moving the date does not take back lamps, goals, chapters or an ending. Use a copy of the world.
+Moving the date does not take back lamps, goals, chapters or an ending. Starlight is kept by season day, so another first day also mixes daily limits and lamp goals; the log warns about it. The same holds for a second season in the same world: it needs new records first. Use a copy of the world.
 
 ## For other mods
 
 `com.ascensionlib.season.AscensionSeason` by reflection. Only `java.*` types, and no method throws. Signatures are pinned in `SeasonModuleTest`; add methods, never change one.
 
 - `enabled()`, `calendar()`, `view(player)`: the last two are JSON, `{}` when off. Fields are only added, never renamed.
-- `count(operationId, player, counter, mark, amount)`: the counters are listed in `CounterMap`.
+- `count(operationId, player, counter, mark, amount)`: the counters are listed in `CounterMap`. `false` only when a count was lost.
 - `openChapter`, `chapterTask`, `finishChapter`, `claim`, `pickKeeper`, `choice`.
 - `isFinaleDay()`, `meteorsStopped()`, `treatOn(lamp)`, `levelCap(player)`, `currentChapter(player)`.
 - `listen((name, json) -> ...)`: `week`, `lamp.lit`, `chapter.opened`, `chapter.ready`, `challenge.done`, `finale`. They announce and never pay. They come on the server thread, so be quick.

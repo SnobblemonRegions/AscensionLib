@@ -52,7 +52,7 @@ public final class AscensionSeason {
             if (kept != null && kept.until > System.currentTimeMillis()) return kept.view;
             var store = SeasonCalendar.store();
             var extras = new SeasonJson.Extras(LevelCaps.of(player), SeasonParts.torn(player), SeasonParts.firstCharter(player),
-                    store.seasonChoice(player, KEEPER), SeasonParts.keepersMet(player));
+                    store.seasonChoice(player, KEEPER), SeasonParts.keepersMet(player), SeasonSpots.now(), SeasonPlaces.view(store, player));
             var view = SeasonJson.view(SeasonCalendar.dates(), SeasonCalendar.moment(), Instant.now(), store.season(player), extras).toString();
             VIEWS.put(player, new Kept(view, System.currentTimeMillis() + KEEP_MILLIS));
             return view;
@@ -82,12 +82,13 @@ public final class AscensionSeason {
         }
     }
 
-    /** Something happened that may count. {@code mark} makes a thing count once ever. Small things are saved together a little later. */
-    public static void count(String operationId, UUID player, String counter, String mark, int amount) {
-        safely("count " + counter, null, () -> {
-            if (player != null && counter != null && amount > 0) SeasonCounters.count(operationId, player, counter, mark == null ? "" : mark, amount);
-            return null;
-        });
+    /**
+     * Something happened that may count. {@code mark} makes a thing count once ever. Small things are saved together a little later. False only when it
+     * should have counted and was lost; true also when the season is off.
+     */
+    public static boolean count(String operationId, UUID player, String counter, String mark, int amount) {
+        if (player == null || counter == null || amount < 1) return true;
+        return !enabled() || safely("count " + counter, false, () -> SeasonCounters.count(operationId, player, counter, mark == null ? "" : mark, amount));
     }
 
     /** Whether the treat of a lamp is on: for seven days from its lighting. The sixth waits for the Sunday after the finale and needs no lit lamp. */
@@ -136,14 +137,15 @@ public final class AscensionSeason {
     public static String finishChapter(UUID player, String chapter) {
         return safely("finishChapter", "{\"first\":false,\"paid\":[],\"why\":\"off\"}", () -> {
             var found = SeasonRules.chapter(chapter);
-            boolean first = player != null && found.isPresent() && SeasonCalendar.store().finishSeasonChapter(player, found.get());
+            var light = player == null || found.isEmpty() ? java.util.OptionalInt.empty() : SeasonCalendar.store().endSeasonChapter(player, found.get());
+            boolean first = light.isPresent();
             var out = new JsonObject();
             out.addProperty("first", first);
             var paid = new JsonArray();
             if (first) {
                 changed(player);
                 if (found.get().lamp() == 0) paid.add(paid("pip_scarf", 1));
-                paid.add(paid("starlight", SeasonRules.Light.CHALLENGE.each));
+                if (light.getAsInt() > 0) paid.add(paid("starlight", light.getAsInt()));
             } else {
                 var row = player == null || found.isEmpty() ? null : SeasonCalendar.store().season(player).chapters().get(chapter);
                 out.addProperty("why", row == null ? "not_open" : row.paid() ? "paid" : "task");
@@ -164,17 +166,36 @@ public final class AscensionSeason {
 
     /** The player asks for the reward at 10, 20, 30 or 40 challenges. {@code why}: off, step, not_earned, slow_down. Asking again is fine. */
     public static String claim(UUID player, int step) {
-        return safely("claim", no("off"), () -> {
+        try {
+            var store = AscensionApi.store().orElse(null);       // not the running season's: a reward earned is kept when the season is over or off
+            if (store == null) return no("off");
             if (player == null || !SeasonRules.STEPS.contains(step)) return no("step");
             if (!RateLimit.allow(player, "season_claim", 5, 1)) return no("slow_down");
-            if (!SeasonCalendar.store().claimSeasonStep(player, step)) return no("not_earned");
+            if (!store.claimSeasonStep(player, step)) return no(enabled() ? "not_earned" : "off");
             changed(player);
-            var server = AscensionApi.server();
-            var online = server == null ? null : server.getPlayerList().getPlayer(player);
-            if (online != null) SeasonGifts.handOver(online);
+            arrive(player);
             VIEWS.remove(player);
             return "{\"ok\":true}";
-        });
+        } catch (RuntimeException | LinkageError failure) {
+            SeasonCalendar.say("claim", failure);
+            return no("off");
+        }
+    }
+
+    /**
+     * For this library: owes a player some of an item and hands it over at once if they are here with room, else as soon as they are. Works without a
+     * season. A repeat of the operation changes nothing. Unlike everything else here it throws when the store cannot write, so the caller can try again.
+     */
+    public static void gift(UUID operationId, UUID player, String item, int amount) {
+        AscensionApi.store().orElseThrow().giveSeasonItem(operationId, player, item, amount);
+        arrive(player);
+    }
+
+    private static void arrive(UUID player) {
+        SeasonGifts.look(player);
+        var server = AscensionApi.server();
+        var online = server == null ? null : server.getPlayerList().getPlayer(player);
+        if (online != null && !online.isDeadOrDying()) SeasonCalendar.guarded("handing over a gift", () -> SeasonGifts.handOver(online));
     }
 
     private static String no(String why) { return "{\"ok\":false,\"why\":\"" + why + "\"}"; }
