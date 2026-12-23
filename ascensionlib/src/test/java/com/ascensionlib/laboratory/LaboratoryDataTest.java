@@ -23,6 +23,19 @@ class LaboratoryDataTest {
             assertEquals(0, marker.getAsJsonArray("pools").size(), "a marker must stay empty, so unpacking one yields nothing");
             var filler = json("loot_table/" + Laboratories.FILLER_PREFIX + container.id() + ".json");
             assertFalse(filler.toString().contains("ascensionlib:currency"), "materials are paid by LaboratoryLoot, never by the filler table");
+            assertFalse(filler.toString().contains("cobblemon_project_fusion"), "an unknown item would void the whole table on a server without that mod");
+        }
+    }
+
+    @Test void projectFusionLootLoadsOnlyWithThatModAndLeavesItsRarestOut() {
+        for (var container : LaboratoryLoot.Container.values()) {
+            var table = json("loot_table/" + Laboratories.FUSION_PREFIX + container.id() + ".json");
+            var condition = table.getAsJsonArray("fabric:load_conditions").get(0).getAsJsonObject();
+            assertEquals("fabric:all_mods_loaded", condition.get("condition").getAsString());
+            assertEquals("cobblemon_project_fusion", condition.getAsJsonArray("values").get(0).getAsString());
+            assertFalse(table.getAsJsonArray("pools").isEmpty());
+            for (var rare : java.util.List.of("genomite", "morph_crystal", "smithing_template", "shining"))
+                assertFalse(table.toString().contains(rare), container + " holds " + rare);
         }
     }
 

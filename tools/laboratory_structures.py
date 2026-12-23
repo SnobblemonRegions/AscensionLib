@@ -7,7 +7,7 @@ Writes, under ascensionlib/src/main/resources/data/ascensionlib/:
   worldgen/structure/laboratory.json, worldgen/structure_set/laboratory.json, worldgen/processor_list/laboratory_decay.json
   tags/worldgen/biome/has_structure/laboratory.json
   loot_table/laboratory/*.json        EMPTY marker tables (the mod recognises a lab container by them; never rename)
-  loot_table/chests/laboratory/*.json vanilla filler given on a player's first search
+  loot_table/chests/laboratory/*.json vanilla and Cobblemon items in a player's own chest (fusion/*.json: Project Fusion's, only with that mod)
   spawn_pool_world/laboratory.json    the guards (Cobblemon spawn file)
 
 Pure Python, deterministic: running it twice writes identical files. Run: python -I tools/laboratory_structures.py
@@ -201,6 +201,23 @@ def filler(rolls_lo, rolls_hi, entries):
             "pools": [{"rolls": {"type": "minecraft:uniform", "min": rolls_lo, "max": rolls_hi}, "entries": entries}]}
 
 
+FUSION = "cobblemon_project_fusion"
+
+
+def fusion(name, weight, lo=1, hi=1): return item(FUSION + ":" + name, weight, lo, hi)
+
+
+def fusion_table(rolls, entries, nothing=0):
+    """Project Fusion's items. The file loads only with that mod (an unknown item id would void the table); `nothing` is the weight of no item."""
+    if nothing: entries = entries + [{"type": "minecraft:empty", "weight": nothing}]
+    return {"fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": [FUSION]}],
+            "type": "minecraft:chest", "pools": [{"rolls": rolls, "entries": entries}]}
+
+
+GENE_BOOK = {"type": "minecraft:item", "name": "minecraft:book", "weight": 1,
+             "functions": [{"function": "minecraft:set_enchantments", "enchantments": {FUSION + ":gene_harvest": 1}}]}
+
+
 JSON = {
     "worldgen/structure/laboratory.json": {
         "type": "minecraft:jigsaw", "biomes": "#" + NS + ":has_structure/laboratory", "step": "top_layer_modification", "liquid_settings": "ignore_waterlogging",
@@ -227,7 +244,7 @@ JSON = {
     "tags/worldgen/biome/has_structure/laboratory.json": {"replace": False, "values": [
         "#minecraft:is_forest", "#minecraft:is_taiga", "#minecraft:is_jungle", "#minecraft:is_savanna", "#minecraft:is_badlands",
         "minecraft:plains", "minecraft:sunflower_plains", "minecraft:desert", "minecraft:snowy_plains", "minecraft:meadow", "minecraft:swamp"]},
-    # Marker tables: empty on purpose. The mod pays a search itself; a hopper or an explosion that unpacks one gets nothing.
+    # Marker tables: empty on purpose. The mod fills each player's own chest itself; a hopper or an explosion that unpacks one gets nothing.
     "loot_table/laboratory/supply.json": {"type": "minecraft:chest", "pools": []},
     "loot_table/laboratory/specimen.json": {"type": "minecraft:chest", "pools": []},
     "loot_table/laboratory/terminal.json": {"type": "minecraft:chest", "pools": []},
@@ -242,6 +259,15 @@ JSON = {
         item("cobblemon:ultra_ball", 6, 1, 2), item("cobblemon:rare_candy", 3), item("cobblemon:exp_candy_m", 6, 1, 2),
         item("cobblemon:upgrade", 2), item("cobblemon:dubious_disc", 1), item("cobblemon:electirizer", 1), item("cobblemon:magnet", 2),
         item("cobblemon:metal_coat", 2), item("cobblemon:link_cable", 1), item("minecraft:diamond", 2), item("minecraft:experience_bottle", 6, 2, 5)]),
+    # Project Fusion (owner, 2026-12-22). Its rarest things (Genomite, Morph Crystal, the Chimerite upgrade template, Shining Fluid) are left out.
+    "loot_table/chests/laboratory/fusion/supply.json": fusion_table(1, [
+        fusion("nucleotide", 6, 1, 2), fusion("chimerite_nugget", 4, 1, 2), fusion("fusion_ball", 3, 1, 3)], nothing=13),
+    "loot_table/chests/laboratory/fusion/specimen.json": fusion_table(1, [
+        fusion("nucleotide", 8, 2, 4), fusion("fusion_ball", 5, 2, 4), fusion("dna_helix", 3)]),
+    "loot_table/chests/laboratory/fusion/terminal.json": fusion_table(1, [
+        fusion("dna_helix", 7, 1, 2), fusion("chimerite_ingot", 4), fusion("golden_helix", 2), fusion("genetics_encyclopedia", 2), GENE_BOOK]),
+    "loot_table/chests/laboratory/fusion/vault.json": fusion_table(2, [
+        fusion("dna_helix", 7, 2, 3), fusion("chimerite_ingot", 5, 1, 2), fusion("golden_helix", 3), fusion("fusion_ball", 4, 4, 8), GENE_BOOK]),
 }
 
 
