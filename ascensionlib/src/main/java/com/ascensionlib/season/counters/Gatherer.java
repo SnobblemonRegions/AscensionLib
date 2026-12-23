@@ -20,6 +20,8 @@ final class Gatherer {
 
     /** More than this waiting means the store has been failing for long: new things are dropped rather than filling the memory. */
     static final int MOST_WAITING = 20_000;
+    /** A batch that fails this often is given up, so one bad row cannot stop the counting for good. */
+    static final int MOST_TRIES = 20;
 
     private record Key(UUID player, String target, String mark) {}
 
@@ -27,6 +29,7 @@ final class Gatherer {
     private Map<Key, Integer> waiting = new LinkedHashMap<>();
     private List<SeasonTick> batch = List.of();
     private UUID batchId;
+    private int tries;
     /** For each online player, the marks already counted since they joined, so the same biome or square costs nothing the second time. */
     private final Map<UUID, Set<String>> seen = new HashMap<>();
     /** For each online player, the challenges they have finished. */
@@ -36,6 +39,8 @@ final class Gatherer {
     Gatherer(Sink sink) { this.sink = sink; }
 
     void secondWave(boolean open) { secondWave = open; }
+
+    boolean secondWave() { return secondWave; }
 
     void done(UUID player, String challenge) { done.computeIfAbsent(player, p -> new HashSet<>()).add(challenge); }
 
@@ -85,8 +90,19 @@ final class Gatherer {
     }
 
     private void save() {
-        sink.save(batchId, batch);
+        try {
+            sink.save(batchId, batch);
+        } catch (RuntimeException failure) {
+            if (++tries < MOST_TRIES) throw failure;
+            clearBatch();
+            throw new IllegalStateException("Given up after " + MOST_TRIES + " tries; these counts are lost", failure);
+        }
+        clearBatch();
+    }
+
+    private void clearBatch() {
         batch = List.of();
         batchId = null;
+        tries = 0;
     }
 }
