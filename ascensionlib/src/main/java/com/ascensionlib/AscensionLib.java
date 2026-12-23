@@ -74,6 +74,7 @@ public final class AscensionLib implements ModInitializer {
     private void start(MinecraftServer server) {
         CompatReport.log(LOG);
         com.ascensionlib.compat.ProjectFusionGuard.check(LOG);
+        com.ascensionlib.worldgen.HabitatGuard.check();
         var config = TunablesConfig.loadAndUse(TunablesConfig.file());
         var changed = TunablesConfig.differences(com.cobbleascend.domain.v1.Tunables.defaults(), config.tunables());
         if (!changed.isEmpty()) LOG.info("Configuration differs from the defaults: {}", changed);

@@ -1,8 +1,8 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate is built and bot-tested on a private server, not yet seen in a client; the other nine are mocks.** The owner approved the
+Status: **2026-12-23: the Meridian Gate is built, played through in a client and merged; the Hollow Moon is built and bot-tested; the other eight are mocks.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
-below: each place has its own pool, and none of the laboratories'. **The amounts, trainer levels and how often the Gate generates are provisional until the owner
+below: each place has its own pool, and none of the laboratories'. **The amounts, trainer levels and how often the End's places generate are provisional until the owner
 approves them.**
 
 ## What every expedition has
@@ -65,7 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
-Only the Gate's pool is in the mod; the others are written when their structures are built.
+The Gate's and the Moon's pools are in the mod; the others are written when their structures are built.
 
 ## The Meridian Gate
 
@@ -101,3 +101,41 @@ A ring gate between worlds stands in the Nether. Something came through, the rin
 - A working block that is destroyed comes back within two seconds while a player is there, and a lost named trainer when somebody uses its console.
 - Testing: `-Dascensionlib.testResearch=true` adds `/ascendtestplace show|things|forget|idle`. `/place structure` does not make a working Gate (the game records no
   structure for it): use `/locate structure ascensionlib:meridian_gate` in the Nether.
+
+## The Hollow Moon
+
+A cracked moon lies on its own island in the End highlands, with a town inside it. Raiders came through the crack to dig for moonstones; the townsfolk want
+help, and the Moon Ball's guardian lets friends of the moon in.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Help the townsfolk (0/3) | Talks to Odile, Tobin and Wren, then beats the captain at the camp, beats the captain in the cave, finds three Cleffa in pink baskets, and goes back to each | Whoever wants something sparkles, and the baskets do; they say where to look; the tracker says "Go back to Odile" when a wish is met |
+| 2. Set the four lights of the lake | Sets each light to a moon: new, crescent, half or full | Each of the three tells one light's moon; no two are alike, so the fourth follows. The wall under the balcony shows all four |
+| 3. Face Guardian Selene | Battles her on the balcony behind the Moon Ball | She does not battle before the lights are set, and says so |
+| 4. Open the vault | Crosses the bridge into the Moon Ball | |
+
+- **The lights are personal.** Each player has their own answer, and sees the lights as they set them: the world keeps the dark new moon, and the lit cells are
+  sent to that player alone. Four different moons in the wrong places are called wrong; there is no other penalty.
+- **Order does not matter.** A captain beaten or a Cleffa found before anybody asked counts.
+- **With both captains beaten** the raiders stop challenging that player.
+- **Hidden chests (3):** in a crater outside, in the geode below the town, and on a shard in the air (needs blocks or a flying Pokemon).
+- **Coming from any side:** the island's edge slopes down to lower ground, and a lit path runs round the foot of the moon to the stairs. The End's land may meet
+  the island anywhere, so the stairs themselves can face the void.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 crates, 3 hidden, 1 vault | its own pool, see Loot |
+| Raiders (4) / captains (2) / Guardian Selene | the Gate's levels | the Gate |
+| Spacing | shared by all End places (`structure_set/end_expeditions`): one per 40 x 40 chunks, never closer than 16, none within 6 chunks of an End City. From 60 random places in the outer End half are within 1,060 blocks of a Moon, nine in ten within 2,100 | new |
+| Biome | End highlands | new |
+| Wild Pokemon | cleffa, clefairy, lunatone (common), munna, minior (uncommon), clefable (rare) | new |
+
+## Adding the next one
+
+1. `tools/expeditions/<name>.py` builds it with `place.py` (consoles, signs, trainers, road, reachability walk, data files). Run it with Python 3.12.
+2. `domain/.../<Name>.java` holds its steps, puzzle and answer; `ascensionlib/.../expedition/<Name>Venue.java` its people, their words and what its blocks do. Add the
+   venue to `Expeditions.VENUES`.
+3. Skins for new kinds of people in `tools/trainer_skins.py` and `TrainerLooks.SKINS`; `ExpeditionDataTest` gets a line in `BUILT`.
+
+Things that go wrong without a sign: Cobblemon's habitat features (24 blocks across, air included) used to cut through finished structures from the next chunk;
+`worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. After building a place, compare a few generated ones with the plan block by block, not only by eye.

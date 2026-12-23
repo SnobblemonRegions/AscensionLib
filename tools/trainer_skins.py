@@ -1,4 +1,4 @@
-"""Draws the 64x64 skins the trainers of the Meridian Gate and the laboratories wear.
+"""Draws the 64x64 skins the people of the expeditions and the laboratories wear.
 
     py -3 tools/trainer_skins.py [--sheet out.png]
 
@@ -238,6 +238,120 @@ def lab_head():
     return s
 
 
+def moon_raider(n, skin, hair, eyes, **kw):
+    """Whoever came through the crack for the moonstones: dusty plum work clothes, a scarf over the mouth, a miner's lamp."""
+    s = person(f"moon_raider_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#5a4a63", "#3d3a45", "#2a2220", gloves="#6b5236")
+    s.fill("body", "#6b5236", ("front", "back"), slice(1, 9), slice(1, 7), True)                   # leather jerkin
+    for x in (3, 4): s.fill("body", "#5a4a63", ("front",), slice(1, 9), slice(x, x + 1), True, 3)
+    for y in (3, 5, 7): s.dot("body", "front", 2, y, "#c9a24a", True); s.dot("body", "front", 5, y, "#c9a24a", True)
+    s.fill("body", "#b8405e", SIDES, slice(0, 1), over=True)                                       # scarf
+    s.fill("head", "#b8405e", ("front",), slice(6, 8), over=True, noise=6)
+    s.fill("head", "#9c3450", ("right", "left", "back"), slice(6, 8), over=True, noise=6)
+    s.fill("head", "#4a4038", ("top",), over=True)                                                 # cap with a lamp
+    s.fill("head", "#4a4038", SIDES, slice(0, 2), over=True)
+    for x in (3, 4): s.dot("head", "front", x, 0, "#ffe9a0", True); s.dot("head", "front", x, 1, "#e2b84e", True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#c9a8e8", SIDES, slice(2, 3), noise=8)             # stone dust
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#6b5236", ("front",), slice(4, 7), over=True)
+    return s
+
+
+def moon_captain(n, skin, hair, eyes, **kw):
+    """A raider captain: a long plum coat with a crimson lining, and amethyst on the shoulders."""
+    s = person(f"moon_captain_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#d9cfc0", "#2f2a38", "#1d181c", gloves="#2a2220", sleeves="#4b2f5e")
+    s.fill("body", "#4b2f5e", ("right", "left", "back"), over=True)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#4b2f5e", ("front",), cols=cols, over=True)
+    for x in (2, 5): s.fill("body", "#b8405e", ("front",), slice(0, 12), slice(x, x + 1), True, 4)
+    for y in range(1, 9): s.dot("body", "front", min(7, y), y, "#6b5236")                          # strap across the shirt
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#4b2f5e", ("right", "left", "back"), slice(0, 7), over=True)
+        s.fill(leg, "#b8405e", ("right", "left", "back"), slice(6, 7), over=True, noise=4)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#b58be0", SIDES + ("top",), slice(0, 2), over=True, noise=14)
+        s.fill(arm, "#b8405e", SIDES, slice(8, 9), over=True, noise=4)
+    s.fill("head", "#2f2136", ("top",), over=True)                                                 # a wide hat, turned up
+    s.fill("head", "#2f2136", SIDES, slice(0, 3), over=True)
+    s.fill("head", "#b8405e", SIDES, slice(2, 3), over=True, noise=4)
+    for x in (5, 6): s.dot("head", "left", x, 1, "#e8d9ff", True)
+    return s
+
+
+def moon_guardian():
+    """Guardian Selene: midnight robes with silver moons on them, white hair, a crescent on the brow."""
+    s = person("moon_guardian", "#d9b79a", "#e8ecf5", "#5b7bd0", long_hair=True)
+    clothes(s, "#27356b", "#27356b", "#c9cede", gloves="#c9cede")
+    s.fill("body", "#1f2a57", SIDES, slice(6, 12), noise=4)
+    s.fill("body", "#c9cede", SIDES, slice(10, 11), noise=3)
+    s.fill("body", "#33468a", ("front",), slice(0, 10), slice(3, 5), noise=4)
+    for x, y in ((3, 2), (2, 3), (2, 4), (3, 5)): s.dot("body", "front", x, y, "#f3e7a8")           # a crescent on the chest
+    for x, y in ((2, 3), (3, 2), (2, 5), (3, 6), (1, 4), (5, 3), (6, 7), (5, 8)): s.dot("body", "back", x, y, "#f3e7a8" if x < 4 and y < 7 else "#dfe6ff")
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#27356b", SIDES, slice(0, 11), over=True, noise=4)                           # the robe falls to the ankles
+        s.fill(leg, "#c9cede", SIDES, slice(10, 11), over=True, noise=3)
+        for x, y in ((1, 3), (2, 7)): s.dot(leg, "front", x, y, "#dfe6ff", True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#33468a", SIDES + ("top",), slice(0, 2), over=True, noise=4)
+        s.fill(arm, "#c9cede", SIDES, slice(7, 8), over=True, noise=3)
+    s.fill("head", "#f3e7a8", SIDES, slice(2, 3), over=True, noise=5)                              # circlet
+    for x in (3, 4): s.dot("head", "front", x, 1, "#fff8d0", True)
+    s.dot("head", "front", 2, 2, "#fff8d0", True); s.dot("head", "front", 5, 2, "#fff8d0", True)
+    s.fill("body", "#e8ecf5", ("back",), slice(0, 4), slice(1, 7), True, 8)                        # hair down the back
+    return s
+
+
+def moon_baker():
+    """Odile: flour on everything, a cream apron over a rose dress, a kerchief."""
+    s = person("moon_baker", "#c68e63", "#6b3a22", "#4a3220", long_hair=True)
+    clothes(s, "#c4697c", "#a85468", "#5a3a2a", skin="#c68e63")
+    s.fill("body", "#f2ead8", ("front",), slice(2, 12), slice(1, 7), True, 6)
+    for x in (1, 6): s.fill("body", "#f2ead8", ("front", "back"), slice(0, 2), slice(x, x + 1), True, 4)
+    s.fill("body", "#e0d4bc", ("front",), slice(7, 9), slice(2, 6), True, 4)
+    s.fill("body", "#f2ead8", ("back", "right", "left"), slice(8, 9), over=True, noise=4)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#a85468", SIDES, slice(0, 8), over=True)
+        s.fill(leg, "#f2ead8", ("front",), slice(0, 6), over=True, noise=6)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#c68e63", SIDES, slice(5, 9), noise=3)
+        s.fill(arm, "#f2ead8", SIDES, slice(4, 5), noise=5)
+    s.fill("head", "#f2ead8", ("top",), over=True)
+    s.fill("head", "#f2ead8", SIDES, slice(0, 2), over=True, noise=6)
+    s.dot("head", "front", 6, 5, "#fbf6ea")
+    return s
+
+
+def moon_lamplighter():
+    """Tobin: an old hand in a teal coat, a flat cap, soot on the gloves and a lit lamp on the belt."""
+    s = person("moon_lamplighter", "#8d5a3b", "#8f8a86", "#2e2018", beard="#a09a94")
+    clothes(s, "#2f6b6a", "#4a4038", "#2a2220", gloves="#3a3432")
+    s.fill("body", "#3b7f7c", ("front", "back", "right", "left"), slice(0, 9), over=True)
+    for x in (3, 4): s.fill("body", "#e6d9b8", ("front",), slice(0, 4), slice(x, x + 1), True, 3)
+    for y in (5, 7): s.dot("body", "front", 4, y, "#d4a94e", True)
+    for x, y, c in ((6, 9, "#5a4632"), (6, 10, "#ffd76a"), (7, 10, "#ffb84a"), (6, 11, "#5a4632")): s.dot("body", "front", x, y, c, True)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#3b7f7c", ("right", "left", "back"), slice(0, 4), over=True)
+    s.fill("head", "#4a4038", ("top",), over=True)
+    s.fill("head", "#4a4038", SIDES, slice(0, 2), over=True)
+    s.fill("head", "#38302a", ("front",), slice(2, 3), over=True, noise=2)
+    return s
+
+
+def moon_child():
+    """Wren: a Clefairy-pink hood with little ears, and mittens."""
+    s = person("moon_child", "#f0c8a8", "#b0562c", "#3f6f5a")
+    clothes(s, "#f0a8bf", "#7a86b8", "#f2ead8", gloves="#f2ead8")
+    s.fill("body", "#f7c9d6", ("front",), slice(5, 9), slice(2, 6), noise=4)
+    for y in (1, 3): s.dot("body", "front", 4, y, "#8a4a5c")
+    s.fill("head", "#f0a8bf", ("top",), over=True)
+    s.fill("head", "#f0a8bf", ("right", "left", "back"), over=True)
+    s.fill("head", "#f0a8bf", ("front",), slice(0, 1), over=True)
+    for x in (0, 7):
+        s.fill("head", "#f0a8bf", ("front",), slice(0, 8), slice(x, x + 1), True)
+        s.dot("head", "front", x, 0, "#6b3d3a", True)
+        s.dot("head", "top", x, 6, "#6b3d3a", True); s.dot("head", "top", x, 7, "#6b3d3a", True)
+    for x in (1, 6): s.dot("head", "front", x, 5, "#f09a92")
+    return s
+
+
 def everyone():
     tones = [("#e0ac86", "#5a3a22", "#4a6b8a"), ("#8d5a3b", "#1f1814", "#2e2018"), ("#c68e63", "#2a1d17", "#3d5a34"), ("#f0c8a8", "#b0562c", "#3f6f5a")]
     for n, t in enumerate(tones, 1): yield gate_guard(n, *t, long_hair=n in (2, 4))
@@ -246,6 +360,12 @@ def everyone():
     for n, t in enumerate(tones, 1): yield lab_guard(n, *t, long_hair=n in (1, 3))
     for n, t in enumerate((tones[1], tones[3], tones[2]), 1): yield lab_lieutenant(n, *t, long_hair=n == 2)
     yield lab_head()
+    for n, t in enumerate((tones[1], tones[3], tones[2]), 1): yield moon_raider(n, *t, long_hair=n == 2)
+    for n, t in enumerate((("#e0ac86", "#1f1814", "#7a3b2e"), ("#8d5a3b", "#7a2f3a", "#2e2018")), 1): yield moon_captain(n, *t, long_hair=n == 1, beard="#2a1712" if n == 2 else None)
+    yield moon_guardian()
+    yield moon_baker()
+    yield moon_lamplighter()
+    yield moon_child()
 
 
 def figure(px, back=False):

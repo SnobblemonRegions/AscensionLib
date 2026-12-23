@@ -18,15 +18,17 @@ public final class TrainerLooks {
     private static final Logger LOG = LoggerFactory.getLogger("ascensionlib/garrison");
     static final ResourceLocation PERSON = ResourceLocation.fromNamespaceAndPath("cobblemon", "standard");
     /** How many skins there are of each kind; a kind with one has no number in its file name. */
-    static final Map<String, Integer> SKINS = Map.of("gate_guard", 4, "gate_technician", 3, "gate_director", 1, "lab_guard", 4, "lab_lieutenant", 3, "lab_head", 1);
+    static final Map<String, Integer> SKINS = Map.ofEntries(Map.entry("gate_guard", 4), Map.entry("gate_technician", 3), Map.entry("gate_director", 1),
+            Map.entry("lab_guard", 4), Map.entry("lab_lieutenant", 3), Map.entry("lab_head", 1), Map.entry("moon_raider", 3), Map.entry("moon_captain", 2), Map.entry("moon_guardian", 1),
+            Map.entry("moon_baker", 1), Map.entry("moon_lamplighter", 1), Map.entry("moon_child", 1));
 
     private TrainerLooks() {}
 
-    static String kind(boolean gate, Garrison.Rank rank) {
+    static String labKind(Garrison.Rank rank) {
         return switch (rank) {
-            case GRUNT -> gate ? "gate_guard" : "lab_guard";
-            case LIEUTENANT -> gate ? "gate_technician" : "lab_lieutenant";
-            case HEAD -> gate ? "gate_director" : "lab_head";
+            case GRUNT -> "lab_guard";
+            case LIEUTENANT -> "lab_lieutenant";
+            case HEAD -> "lab_head";
         };
     }
 
@@ -37,9 +39,9 @@ public final class TrainerLooks {
     }
 
     /** Dresses a trainer. The same trainer always gets the same skin. A skin that cannot be read leaves a plain Cobblemon trainer. */
-    static void dress(NPCEntity npc, boolean gate, Garrison.Rank rank) {
+    static void dress(NPCEntity npc, String kind) {
         npc.setForcedResourceIdentifier(PERSON);
-        String file = file(kind(gate, rank), npc.getUUID().hashCode());
+        String file = file(kind, npc.getUUID().hashCode());
         try {
             npc.loadTexture(TrainerLooks.class.getResource(file).toURI(), NPCPlayerModelType.DEFAULT);
         } catch (Exception unreadable) {

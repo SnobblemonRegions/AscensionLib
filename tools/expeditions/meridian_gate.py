@@ -1,19 +1,14 @@
 """The Meridian Gate (docs/EXPEDITIONS-DESIGN.md): templates, pools, structure, marker tables and trainers. Run: python tools/expeditions/meridian_gate.py
 Front (the way in) is z = 0. Local y 7 is the Nether's lava sea. [--grid FILE] also saves the build for the picture tool."""
-import json
 import pathlib
 import sys
-from collections import deque
 
 import numpy as np
 
-HERE = pathlib.Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "structures")]
-from nbt import Byte                                                   # noqa: E402
-import loot                                                            # noqa: E402
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from place import BULB, RES, Place, npc, pol, pool, ramp, road, structure, tables, walk, write_json      # noqa: E402
 from shapes import Vox                                                 # noqa: E402
 
-RES = HERE.parents[1] / "ascensionlib/src/main/resources/data/ascensionlib"
 NAME = "meridian_gate"
 SX, SY, SZ = 112, 76, 92
 LAVA = 7
@@ -23,64 +18,15 @@ CU = ["weathered_cut_copper", "oxidized_cut_copper", "exposed_cut_copper", "oxid
 TU = ["tuff_bricks", "polished_tuff", "tuff_bricks", "tuff"]
 WHITE = ["smooth_quartz", "quartz_block", "quartz_bricks", "calcite", "bone_block"]
 ROCK = ["netherrack", "blackstone", "netherrack", "basalt", "crimson_nylium"]
-BULB = "waxed_copper_bulb[lit=true,powered=false]"
 GEN = {"west": (18, 57), "east": (94, 57)}
 START = (56, 10, 4)                                                    # where a player comes in: the pier's head
 
-used = {}                                                              # thing -> cells that carry it
+at = None                                                              # the Place being built
 
 
-def pol(cx, cz, r, deg):
-    t = np.radians(deg)
-    return cx + r * np.cos(t), cz + r * np.sin(t)
-
-
-def thing(v, x, y, z, kind, block):
-    """A working block: a container with one of the empty marker tables."""
-    v.one(x, y, z, block)
-    entity = {"crafter": "minecraft:crafter", "chest": "minecraft:chest", "barrel": "minecraft:barrel"}[block.partition("[")[0]]
-    v.ents[(x, y, z)] = {"id": entity, "LootTable": f"ascensionlib:expedition/{NAME}/{kind}"}
-    used.setdefault(kind, []).append((x, y, z))
-
-
-def sign(v, x, y, z, lines, rotation):
-    """A waxed, glowing standing sign, the same on both sides."""
-    lines = (list(lines) + [""] * 4)[:4]
-    side = lambda: {"messages": [json.dumps(line) for line in lines], "color": "light_blue", "has_glowing_text": Byte(1)}
-    v.one(x, y, z, f"dark_oak_sign[rotation={rotation},waterlogged=false]")
-    v.ents[(x, y, z)] = {"id": "minecraft:sign", "front_text": side(), "back_text": side(), "is_waxed": Byte(1)}
-
-
-def console(v, x, y, z, kind, facing, lines):
-    """Everything a player can use looks the same: a machine with a glowing sign on it and a lit tile before it. facing: the side its user stands on."""
-    dx, dz = {"south": (0, 1), "north": (0, -1), "east": (1, 0), "west": (-1, 0)}[facing]
-    v.one(x + dx, y - 1, z + dz, BULB)
-    thing(v, x, y, z, kind, f"crafter[crafting=false,orientation={facing}_up,triggered=false]")
-    sign(v, x, y + 1, z, lines, {"south": 0, "west": 4, "north": 8, "east": 12}[facing])
-
-
-def road(v, x0, x1, z0, z1, heights, along, seed, clear=5):
-    """A walkable way: solid under foot, clear above. heights: {coordinate along the way: floor height}; every rise of one becomes a stair."""
-    for c, h in heights.items():
-        m = v.box(c, 0, z0, c, h, z1) if along == "x" else v.box(x0, 0, c, x1, h, c)
-        v.paint(m & (v.Y > max(0, h - 5)), TU, 4, 0.5, seed)
-        v.put((v.box(c, h + 1, z0, c, h + clear, z1) if along == "x" else v.box(x0, h + 1, c, x1, h + clear, c)), "air")
-    for c, h in heights.items():
-        for n, d in ((c - 1, -1), (c + 1, 1)):
-            if heights.get(n) == h - 1:
-                face = {("x", -1): "east", ("x", 1): "west", ("z", -1): "south", ("z", 1): "north"}[(along, d)]
-                m = v.box(c, h, z0, c, h, z1) if along == "x" else v.box(x0, h, c, x1, h, c)
-                v.put(m, f"polished_tuff_stairs[facing={face},half=bottom,shape=straight,waterlogged=false]")
-
-
-def ramp(points):
-    """{c: height} through (c, height) corners, a step at a time."""
-    out = {}
-    for (a, ha), (b, hb) in zip(points, points[1:]):
-        n = abs(b - a)
-        for i in range(n + 1):
-            out[a + (1 if b > a else -1) * i] = int(round(ha + (hb - ha) * i / max(n, 1)))
-    return out
+def thing(v, *a): at.thing(*a)
+def sign(v, *a): at.sign(*a)
+def console(v, *a): at.console(*a)
 
 
 def cavern(v):
@@ -110,7 +56,9 @@ def cavern(v):
 
 
 def build():
+    global at
     v = Vox(SX, SY, SZ, 15)
+    at = Place(NAME, v)
     cavern(v)
     # ---- the headland
     edge = 26 + (v.noise(12, 5, 3)[:, 0:1, :] - 0.5) * 12
@@ -302,71 +250,25 @@ def things(v):
     # ---- the trainers: light blocks (Garrison.markerFor, MeridianGate.postFor)
     for (x, y, z), level in (((GEN["west"][0] + 3, 18, 48), 2), ((GEN["east"][0] - 3, 18, 48), 4), ((CX, 20, 44), 3),
                              ((CX - 13, 14, 32), 5), ((CX + 13, 14, 32), 5), ((30, 16, 36), 1), ((CX, 10, 12), 1)):
-        assert v.get(x, y, z) == "air" and v.get(x, y + 1, z) == "air", (x, y, z, v.get(x, y, z), v.get(x, y + 1, z))
-        v.one(x, y, z, f"light[level={level},waterlogged=false]")
-        used.setdefault("trainer", []).append((x, y, z))
+        at.trainer(x, y, z, level)
 
 
 OPEN = ("air", "light", "crimson_roots", "crimson_fungus", "nether_sprouts", "weeping_vines_plant", "ladder", "dark_oak_sign")
 
 
 def check(v):
-    """Walks the place as a player on foot would (one block up, three down) and says whether every working block and trainer can be reached."""
-    kinds = [p.partition("[")[0] for p in v.pal]
-    free = np.array([k in OPEN for k in kinds] + [False])
-    ladder = np.array([k in ("ladder", "waxed_oxidized_copper_trapdoor") for k in kinds] + [False])
-    hot = np.array([k == "lava" for k in kinds] + [False])
-    f, lad = free[v.a] | ladder[v.a], ladder[v.a]
-    ground = ~f & ~hot[v.a] & (v.a >= 0)
-    ok = lambda x, y, z: f[x, y, z] and f[x, y + 1, z] and (ground[x, y - 1, z] or lad[x, y, z] or lad[x, y - 1, z])
-    assert ok(*START), "the way in is blocked"
-    seen, todo = {START}, deque([START])
-    while todo:
-        x, y, z = todo.popleft()
-        steps = [(x + a, y + b, z + c) for a, c in ((1, 0), (-1, 0), (0, 1), (0, -1)) for b in (1, 0, -1, -2, -3)] + ([(x, y + 1, z), (x, y - 1, z)] if lad[x, y, z] or lad[x, y - 1, z] else [])
-        for n in steps:
-            if n in seen or not (0 <= n[0] < SX and 1 <= n[1] < SY - 1 and 0 <= n[2] < SZ) or not ok(*n):
-                continue
-            if n[1] > y and not f[x, y + 2, z] or n[1] < y and not f[n[0], y + 1, n[2]] and (n[0], n[2]) != (x, z):
-                continue
-            seen.add(n)
-            todo.append(n)
-    reach = lambda c, r: any((x, y, z) in seen for x in range(c[0] - r, c[0] + r + 1) for y in range(c[1] - 2, c[1] + 2) for z in range(c[2] - r, c[2] + r + 1) if (x, y, z) != c)
-    lost = [(k, c) for k, cells in used.items() for c in cells if not (c in seen if k == "trainer" else reach(c, 2))]
-    for x in (0, SX - 1):
-        if (x, 10, 17) not in seen:
-            lost.append(("causeway", (x, 10, 17)))
-    return seen, lost
-
-
-def write_json(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    """Whether every working block and trainer can be reached on foot, and both causeways."""
+    seen, lost = walk(v, START, at.used, OPEN, ("ladder", "waxed_oxidized_copper_trapdoor"))
+    return seen, lost + [("causeway", (x, 10, 17)) for x in (0, SX - 1) if (x, 10, 17) not in seen]
 
 
 def data():
-    for old in (RES / "loot_table/expedition" / NAME).glob("*.json"):
-        old.unlink()
-    for kind in used:
-        if kind != "trainer":
-            write_json(RES / f"loot_table/expedition/{NAME}/{kind}.json", {"type": "minecraft:chest", "pools": []})
-    for path, table in loot.tables(NAME).items():
-        write_json(RES / "loot_table" / path, table)
-    write_json(RES / f"worldgen/structure/{NAME}.json", {
-        "type": "minecraft:jigsaw", "biomes": f"#ascensionlib:has_structure/{NAME}", "step": "top_layer_modification", "liquid_settings": "ignore_waterlogging",
-        # no ghasts, piglins or magma cubes inside: they would break into battles and wreck the place
-        "spawn_overrides": {k: {"bounding_box": "piece", "spawns": []} for k in ("monster",)},
-        "terrain_adaptation": "none", "start_pool": f"ascensionlib:{NAME}/t3_3", "size": 8, "start_height": {"absolute": 32 - LAVA}, "max_distance_from_center": 128,
-        "use_expansion_hack": False})
+    tables(NAME, at.used)
+    structure(NAME, ["minecraft:nether_wastes", "minecraft:crimson_forest", "minecraft:warped_forest"], 32 - LAVA)
     # one set for every Nether expedition (owner, 2026-12-23): they share this spacing, so five of them are not five times as common, nor on top of each other.
     # The next one joins this list.
     write_json(RES / "worldgen/structure_set/nether_expeditions.json", {"structures": [{"structure": f"ascensionlib:{NAME}", "weight": 1}],
                "placement": {"type": "minecraft:random_spread", "spacing": 40, "separation": 16, "salt": 1207715}})
-    write_json(RES / f"tags/worldgen/biome/has_structure/{NAME}.json", {"values": ["minecraft:nether_wastes", "minecraft:crimson_forest", "minecraft:warped_forest"]})
-    npc = lambda names, skill, party: {"resourceIdentifier": "cobblemon:standard", "hitbox": "player", "presets": [], "canDespawn": False, "invulnerable": True, "movable": True, "ai": [],
-                                       "battleConfiguration": {"canChallenge": True, "simultaneousBattles": False, "healAfterwards": True}, "names": names, "skill": skill, "party": party}
-    pool = lambda lo, hi, mons: {"type": "pool", "minPokemon": lo, "maxPokemon": hi, "isStatic": True,
-                                 "pool": [{"pokemon": m, "weight": w, "selectableTimes": 1, "npcLevels": "1-100", "levelVariation": "8"} for m, w in mons]}
     write_json(RES / "npcs/gate_grunt.json", npc(["Guard Osei", "Guard Halloran", "Guard Petrov", "Guard Nakai", "Guard Dunmore"], 3, pool(2, 3, [
         ("houndour", 10), ("magmar", 8), ("magneton", 8), ("lampent", 8), ("numel", 6), ("heatmor", 6), ("sableye", 5)])))
     write_json(RES / "npcs/gate_lieutenant.json", npc(["Technician Imber", "Technician Solano", "Technician Wray"], 4, pool(3, 4, [
@@ -386,4 +288,4 @@ if __name__ == "__main__":
         sys.exit("Not written.")
     tiles, blocks = v.tiles(NAME, (3, 3), 1, RES)
     data()
-    print(f"{tiles} tiles, {blocks} blocks; " + ", ".join(f"{k} x{len(c)}" for k, c in sorted(used.items())))
+    print(f"{tiles} tiles, {blocks} blocks; " + ", ".join(f"{k} x{len(c)}" for k, c in sorted(at.used.items())))

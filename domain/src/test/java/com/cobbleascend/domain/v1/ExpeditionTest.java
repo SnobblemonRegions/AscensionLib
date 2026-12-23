@@ -131,9 +131,11 @@ class ExpeditionTest {
 
     @Test
     void everyLineFitsTheTracker() {
-        for (var step : GATE.steps()) assertTrue(step.task().length() <= 40, step.task());
-        assertTrue(GATE.goal().length() <= 90, GATE.goal());
-        assertTrue(GATE.knownFor().length() <= 90, GATE.knownFor());
+        for (var place : List.of(GATE, HollowMoon.EXPEDITION)) {
+            for (var step : place.steps()) assertTrue(step.task().length() <= 40, step.task());
+            assertTrue(place.goal().length() <= 90, place.goal());
+            assertTrue(place.knownFor().length() <= 90, place.knownFor());
+        }
     }
 
     @Test

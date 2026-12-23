@@ -1,7 +1,6 @@
 package com.ascensionlib.expedition;
 
 import com.cobbleascend.domain.v1.Expedition;
-import com.cobbleascend.domain.v1.MeridianGate;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -25,17 +24,11 @@ public final class Expeditions {
     /** One expedition standing in the world. The key names its start chunk, so it is stable for the life of the world. */
     public record Site(Expedition expedition, String key) {}
 
-    /** A block that does something: {@code symbol_3} of the Meridian Gate. */
+    /** A block that does something: {@code symbol_3} of the Meridian Gate, {@code light_rose} of the Hollow Moon. */
     public record Thing(Expedition expedition, String id) {
-        /** The step a thing belongs to and its mark there, or empty for a hidden chest. */
+        /** The step a thing belongs to and its mark there, or empty for one that finishes nothing by itself. */
         public Optional<String[]> mark() {
-            if (id.startsWith("generator_")) return Optional.of(new String[] {MeridianGate.GENERATORS, id.substring(10)});
-            if (id.startsWith("symbol_")) return Optional.of(new String[] {MeridianGate.SYMBOLS, id.substring(7)});
-            return switch (id) {
-                case "console" -> Optional.of(new String[] {MeridianGate.LOCK, MeridianGate.DONE});
-                case "vault" -> Optional.of(new String[] {MeridianGate.VAULT, MeridianGate.DONE});
-                default -> Optional.empty();
-            };
+            return id.equals("vault") ? Optional.of(new String[] {Expedition.VAULT, Expedition.DONE}) : venue(expedition).mark(id);
         }
 
         public Optional<String> secret() {
@@ -70,11 +63,23 @@ public final class Expeditions {
         }
     }
 
-    private static final List<Expedition> ALL = List.of(MeridianGate.EXPEDITION);
+    private static final List<Venue> VENUES = List.of(new GateVenue(), new MoonVenue());
+    private static final List<Expedition> ALL = VENUES.stream().map(Venue::expedition).toList();
 
     private Expeditions() {}
 
     public static List<Expedition> all() { return ALL; }
+
+    static Venue venue(Expedition expedition) {
+        for (var venue : VENUES) if (venue.expedition() == expedition) return venue;
+        throw new IllegalArgumentException("No venue for " + expedition.id());
+    }
+
+    /** What is special about the expedition a site key names ({@code hollow_moon|minecraft:the_end/80,-12}); empty for a laboratory's key. */
+    public static Optional<Venue> venueOf(String siteKey) {
+        int end = siteKey.indexOf('|');
+        return end < 0 ? Optional.empty() : byId(siteKey.substring(0, end)).map(Expeditions::venue);
+    }
 
     public static Optional<Expedition> byId(String id) {
         return ALL.stream().filter(expedition -> expedition.id().equals(id)).findFirst();

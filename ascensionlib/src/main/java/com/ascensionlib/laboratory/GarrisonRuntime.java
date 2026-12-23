@@ -3,8 +3,8 @@ package com.ascensionlib.laboratory;
 import com.ascensionlib.expedition.ExpeditionRecords;
 import com.ascensionlib.expedition.ExpeditionRuntime;
 import com.ascensionlib.expedition.Expeditions;
+import com.ascensionlib.expedition.Venue;
 import com.cobbleascend.domain.v1.Garrison;
-import com.cobbleascend.domain.v1.MeridianGate;
 import com.cobblemon.mod.common.Cobblemon;
 import com.cobblemon.mod.common.api.events.CobblemonEvents;
 import com.cobblemon.mod.common.api.events.battles.BattleVictoryEvent;
@@ -62,7 +62,7 @@ public final class GarrisonRuntime {
     static final String PATROL_PREFIX = "ascensionlib_patrol:";   // dx,dz,length
     static final String LAB_PREFIX = "ascensionlib_lab:";
     static final String TIER_PREFIX = "ascensionlib_tier:";
-    static final String POST_PREFIX = "ascensionlib_post:";       // at an expedition: who this is ("west", "east", "lead"), absent for a guard
+    static final String POST_PREFIX = "ascensionlib_post:";       // at an expedition: who this is ("west", "lead", "baker"), absent for a guard
 
     /** How often trainers think, in ticks (spotting is the costly part, and four ticks is quick enough to feel alert). */
     private static final int THINK_EVERY = 4;
@@ -132,6 +132,8 @@ public final class GarrisonRuntime {
         final int patrolDx, patrolDz, patrolLength;
         final String lab;                                  // a laboratory's key, or an expedition's site key
         final String post;
+        final Venue.Person person;                         // who this is at an expedition, null in a laboratory
+        final Venue venue;
         State state = State.IDLE;
         UUID target;
         long alertStart, battleStart, returnStart, waitUntil;
@@ -151,11 +153,15 @@ public final class GarrisonRuntime {
             this.patrolLength = patrol[2];
             this.lab = lab;
             this.post = post;
+            this.venue = Expeditions.venueOf(lab).orElse(null);
+            this.person = venue == null ? null : venue.personFor(post, rank);
         }
 
-        boolean atGate() { return lab.startsWith(MeridianGate.EXPEDITION.id() + "|"); }
+        boolean atExpedition() { return venue != null; }
 
-        String title() { return atGate() ? gateTitle(rank) : rank.title(); }
+        boolean friendly() { return person != null && person.friendly(); }
+
+        String title() { return person != null ? person.title() : rank.title(); }
 
         boolean patrols() { return patrolLength > 0; }
     }
@@ -220,11 +226,11 @@ public final class GarrisonRuntime {
                     for (int z = 0; z < 16; z++) {
                         var state = section.getBlockState(x, y, z);
                         if (!state.is(Blocks.LIGHT)) continue;
-                        var marker = Garrison.markerFor(state.getValue(LightBlock.LEVEL));
-                        if (marker.isEmpty()) continue;
+                        int light = state.getValue(LightBlock.LEVEL);
+                        if (light == 0 || light > Venue.HIGHEST_MARKER) continue;
                         var pos = new BlockPos(pending.pos().getMinBlockX() + x, baseY + y, pending.pos().getMinBlockZ() + z);
                         try {
-                            spawnFor(level, pos, marker.get(), MeridianGate.postFor(state.getValue(LightBlock.LEVEL)));
+                            spawnFor(level, pos, light);
                         } catch (RuntimeException failure) {
                             LOG.error("Could not put a trainer at {}", pos, failure);
                         }
@@ -236,24 +242,28 @@ public final class GarrisonRuntime {
     }
 
     /** Swaps the marker at {@code pos} for a trainer, if it lies inside a guarded laboratory or an expedition. The marker is only removed once the trainer exists. */
-    static void spawnFor(ServerLevel level, BlockPos pos, Garrison.Marker marker, String gatePost) {
+    static void spawnFor(ServerLevel level, BlockPos pos, int light) {
         var lab = Laboratories.labKey(level, pos);
-        boolean gate = false;
+        Venue.Person person = null;
         if (lab.isEmpty()) {
             lab = Expeditions.siteAt(level, pos).map(Expeditions.Site::key);
-            gate = lab.isPresent();
+            person = lab.flatMap(Expeditions::venueOf).flatMap(venue -> venue.person(light)).orElse(null);
+            if (person == null) return;                              // a light block somebody placed, not a marker
         }
-        if (lab.isEmpty()) return;                                   // a light block somebody placed, not a marker
-        String post = gate ? gatePost : "";
-        if (!post.isEmpty()) {
-            marker = new Garrison.Marker(marker.rank(), false);
-            ExpeditionRecords.get(level.getServer()).rememberPost(lab.get(), post, pos);
-        }
-        if (at(lab.get(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5) != null) {      // the marker came back after a crash, its trainer was saved
+        var known = person == null ? Garrison.markerFor(light) : java.util.Optional.of(person.marker());
+        if (known.isEmpty()) return;
+        spawn(level, pos, lab.get(), known.get(), person);
+    }
+
+    /** @param person who it is at an expedition, null in a laboratory */
+    private static void spawn(ServerLevel level, BlockPos pos, String site, Garrison.Marker marker, Venue.Person person) {
+        String post = person == null ? "" : person.post();
+        if (!post.isEmpty()) ExpeditionRecords.get(level.getServer()).rememberPost(site, post, pos);
+        if (at(site, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5) != null) {      // the marker came back after a crash, its trainer was saved
             if (level.getBlockState(pos).is(Blocks.LIGHT)) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             return;
         }
-        var rankId = ResourceLocation.fromNamespaceAndPath(Laboratories.NAMESPACE, (gate ? "gate_" : "lab_") + marker.rank().id());
+        var rankId = ResourceLocation.fromNamespaceAndPath(Laboratories.NAMESPACE, person == null ? "lab_" + marker.rank().id() : person.npcClass());
         var npcClass = NPCClasses.getByIdentifier(rankId);
         if (npcClass == null) {
             if (!missingClassLogged) LOG.error("The NPC class {} is missing, so the laboratory's trainers cannot spawn (is the datapack loaded?)", rankId);
@@ -262,6 +272,7 @@ public final class GarrisonRuntime {
         }
         int[] best = bestLine(level, pos);                           // {direction index, free cells}
         Direction facing = post.isEmpty() ? Direction.from2DDataValue(best[0]) : consoleFront(level, pos).orElse(Direction.from2DDataValue(best[0]));
+        if (person != null && person.backToWay()) facing = facing.getOpposite();
         float yaw = facing.toYRot();
         int length = marker.patrol() ? Math.min(Garrison.PATROL_LENGTH, best[1] - 1) : 0;
         if (length < 2) length = 0;
@@ -270,20 +281,21 @@ public final class GarrisonRuntime {
         npc.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0.0f);
         npc.setNpc(npcClass);
         var names = npcClass.getNames().stream().map(Component::getString).toList();
-        if (!names.isEmpty()) {
+        if (person != null && !person.name().isEmpty()) npc.setCustomName(Component.literal(person.name()));
+        else if (!names.isEmpty()) {
             var taken = new java.util.HashSet<String>();
-            for (var other : TRAINERS.values()) if (other.lab.equals(lab.get())) taken.add(other.npc.getName().getString());
+            for (var other : TRAINERS.values()) if (other.lab.equals(site)) taken.add(other.npc.getName().getString());
             npc.setCustomName(Component.literal(Garrison.unusedName(names, taken, level.getRandom().nextInt(1 << 16))));
         }
         // Cobblemon adds an entry's levelVariation to this level, and only where the entry names no level of its own.
         npc.initialize(marker.rank().level());
         npc.setYHeadRot(yaw);
-        TrainerLooks.dress(npc, gate, marker.rank());
+        TrainerLooks.dress(npc, person == null ? TrainerLooks.labKind(marker.rank()) : person.skin());
         npc.addTag(TAG);
         npc.addTag(RANK_PREFIX + marker.rank().id());
         npc.addTag(HOME_PREFIX + (pos.getX() + 0.5) + "," + pos.getY() + "," + (pos.getZ() + 0.5) + "," + yaw);
         npc.addTag(PATROL_PREFIX + (length > 0 ? facing.getStepX() + "," + facing.getStepZ() + "," + length : "0,0,0"));
-        npc.addTag(LAB_PREFIX + lab.get());
+        npc.addTag(LAB_PREFIX + site);
         npc.addTag(TIER_PREFIX + Laboratories.Kind.GUARDED.guardTier());
         if (!post.isEmpty()) npc.addTag(POST_PREFIX + post);
         if (!level.addFreshEntity(npc)) {
@@ -302,15 +314,22 @@ public final class GarrisonRuntime {
         var home = ExpeditionRecords.get(level.getServer()).post(site, post);
         if (home.isEmpty() || !level.isPositionEntityTicking(home.get())) return;
         LOG.info("The {} trainer of {} was gone; putting a new one at {}", post, site, home.get().toShortString());
-        spawnFor(level, home.get(), new Garrison.Marker(post.equals(MeridianGate.LEAD) ? Garrison.Rank.HEAD : Garrison.Rank.LIEUTENANT, false), post);
+        Expeditions.venueOf(site).flatMap(venue -> venue.person(post)).ifPresent(person -> spawn(level, home.get(), site, person.marker(), person));
     }
 
-    private static String gateTitle(Garrison.Rank rank) {
-        return switch (rank) {
-            case GRUNT -> "Gate Guard";
-            case LIEUTENANT -> "Gate Technician";
-            case HEAD -> "Director Voss";
-        };
+    /** Who this is, if it is someone at an expedition who does not battle: their post. */
+    public static java.util.Optional<String> friendlyPost(Entity entity) {
+        var trainer = TRAINERS.get(entity.getUUID());
+        return trainer != null && trainer.friendly() ? java.util.Optional.of(trainer.post) : java.util.Optional.empty();
+    }
+
+    /** Whoever has this post looks at the player for a moment. */
+    public static void turnTo(String site, String post, ServerPlayer player) {
+        for (var t : TRAINERS.values()) {
+            if (!t.lab.equals(site) || !t.post.equals(post) || t.npc.level() != player.level()) continue;
+            face(t.npc, player);
+            t.waitUntil = player.level().getGameTime() + 100;
+        }
     }
 
     /** The side a player uses the nearest console from: a named trainer stands by one, and faces whoever walks up to it. */
@@ -385,7 +404,7 @@ public final class GarrisonRuntime {
         }
         var trainer = new Trainer(npc, rank, home, patrol, lab, post);
         TRAINERS.put(npc.getUUID(), trainer);
-        TrainerLooks.dress(npc, trainer.atGate(), rank);         // every time, so trainers from before the skins get theirs too
+        TrainerLooks.dress(npc, trainer.person == null ? TrainerLooks.labKind(rank) : trainer.person.skin());         // every time, so trainers from before the skins get theirs too
     }
 
     /** The tier a laboratory trainer is rated at in battle, or 0 for any other entity. */
@@ -416,6 +435,10 @@ public final class GarrisonRuntime {
         switch (t.state) {
             case IDLE -> {
                 if (npc.isInBattle()) return;
+                if (t.friendly()) {
+                    if (now >= t.waitUntil) holdPost(t);
+                    return;
+                }
                 var seen = spot(t, level, now);
                 if (seen != null) {
                     alert(t, level, seen, now);
@@ -446,12 +469,12 @@ public final class GarrisonRuntime {
                 if (ExpeditionRuntime.leadWaits(level.getServer(), t.lab, player.getUUID(), t.post) && npc.hasLineOfSight(player) && t.told.add(player.getUUID())) {
                     face(npc, player);
                     player.sendSystemMessage(Component.literal("[" + t.title() + "] ").withStyle(ChatFormatting.RED).append(Component.literal(
-                            "Look all you like. Without power and the right symbols, this ring is scrap.").withStyle(ChatFormatting.WHITE)));
+                            t.venue.waits()).withStyle(ChatFormatting.WHITE)));
                 }
                 continue;
             }
-            if (t.atGate() && t.post.isEmpty() && ExpeditionRuntime.leadBeaten(level.getServer(), t.lab, player.getUUID())) continue;     // their Director told them to stand down
-            boolean beatHead = !t.atGate() && !t.lab.isEmpty() && records.hasBeaten(t.lab, player.getUUID());
+            if (t.atExpedition() && t.post.isEmpty() && ExpeditionRuntime.standDown(level.getServer(), t.lab, player.getUUID())) continue;
+            boolean beatHead = !t.atExpedition() && !t.lab.isEmpty() && records.hasBeaten(t.lab, player.getUUID());
             if (arriving(player)) continue;
             if (Garrison.breathing(BATTLE_ENDED.get(player.getUUID()), now)) continue;
             if (!Garrison.mayChallenge(t.rank, beatHead, last == null ? 0 : now - last, last != null)) continue;
@@ -484,15 +507,7 @@ public final class GarrisonRuntime {
         level.sendParticles(ParticleTypes.ANGRY_VILLAGER, npc.getX(), npc.getY() + npc.getBbHeight() + 0.4, npc.getZ(), 4, 0.25, 0.1, 0.25, 0.0);
         level.playSound(null, npc.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.0f, 0.7f);
         player.sendSystemMessage(Component.literal("[" + t.title() + "] ").withStyle(ChatFormatting.RED)
-                .append(Component.literal(t.atGate() ? gateShout(t.rank, level.getRandom().nextInt(2)) : shout(t.rank, level.getRandom().nextInt(3))).withStyle(ChatFormatting.WHITE)));
-    }
-
-    private static String gateShout(Garrison.Rank rank, int pick) {
-        return switch (rank) {
-            case GRUNT -> new String[] {"Nobody goes near the gate! Director's orders!", "How did you get in here? Stop right there!"}[pick];
-            case LIEUTENANT -> new String[] {"Hands off my generator! If it starts, the gate starts.", "The power stays off. You will have to go through me."}[pick];
-            case HEAD -> new String[] {"You set the gate? Good. Then nothing but you stands in my way.", "It is open again. I will not let you close it."}[pick];
-        };
+                .append(Component.literal(t.atExpedition() ? t.venue.shout(t.person, level.getRandom().nextInt(2)) : shout(t.rank, level.getRandom().nextInt(3))).withStyle(ChatFormatting.WHITE)));
     }
 
     private static String shout(Garrison.Rank rank, int pick) {
@@ -653,13 +668,14 @@ public final class GarrisonRuntime {
         if (!trainer.post.isEmpty()) {
             // A player can also start the battle themself, before its time or again: such a win must not count, or the real one never could.
             if (!ExpeditionRuntime.wouldBattle(level.getServer(), trainer.lab, player.getUUID(), trainer.post)) {
+                trainer.lastWith.remove(player.getUUID());          // no rest after a battle that did not count: the lead is ready the moment it would
                 player.sendSystemMessage(Component.literal("[" + trainer.title() + "] ").withStyle(ChatFormatting.RED).append(Component.literal(
-                        ExpeditionRuntime.leadWaits(level.getServer(), trainer.lab, player.getUUID(), trainer.post) ? "That settles nothing while the gate is dead. Set it, and face me then."
+                        ExpeditionRuntime.leadWaits(level.getServer(), trainer.lab, player.getUUID(), trainer.post) ? trainer.venue.tooEarly()
                                 : "You have beaten me already. Leave me be.").withStyle(ChatFormatting.WHITE)));
                 return;
             }
             player.sendSystemMessage(Component.literal("[" + trainer.title() + "] ").withStyle(ChatFormatting.RED).append(Component.literal(
-                    trainer.rank == Garrison.Rank.HEAD ? "Enough. Take the vault, and shut that thing down." : "Fine! Start it. You will regret it.").withStyle(ChatFormatting.WHITE)));
+                    trainer.venue.yields(trainer.person)).withStyle(ChatFormatting.WHITE)));
             ExpeditionRuntime.beaten(player, BlockPos.containing(trainer.homeX, trainer.homeY, trainer.homeZ), trainer.post);
             return;
         }
@@ -683,7 +699,7 @@ public final class GarrisonRuntime {
         var lines = new java.util.ArrayList<String>();
         for (var t : TRAINERS.values()) {
             var n = t.npc;
-            lines.add(t.rank.id() + (t.post.isEmpty() ? "" : ":" + t.post) + (t.patrols() ? " patrol" : " post") + " " + t.state + " at " + n.blockPosition().toShortString() + " home " + (int) t.homeX + "," + (int) t.homeY + ","
+            lines.add((t.friendly() ? "folk" : t.rank.id()) + (t.post.isEmpty() ? "" : ":" + t.post) + (t.patrols() ? " patrol" : " post") + " " + t.state + " at " + n.blockPosition().toShortString() + " home " + (int) t.homeX + "," + (int) t.homeY + ","
                     + (int) t.homeZ + " yaw " + (int) n.getYRot() + " lab " + t.lab + " party " + partySize(n));
         }
         return lines;
@@ -703,7 +719,7 @@ public final class GarrisonRuntime {
         Trainer nearest = null;
         double best = Double.MAX_VALUE;
         for (var t : TRAINERS.values()) {
-            if (t.rank != rank || t.npc.level() != player.level()) continue;
+            if (t.rank != rank || t.friendly() || t.npc.level() != player.level()) continue;
             double d = t.npc.distanceToSqr(player);
             if (d < best) {
                 best = d;
