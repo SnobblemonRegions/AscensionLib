@@ -6,6 +6,7 @@ Loot per hall is fixed (docs/LABORATORY-DESIGN.md): cargo bay 2 supply; containm
 
 Preview: py -3 tools/laboratory_halls.py --peek [out_dir] [hall[:view] ...]
 """
+import contextlib
 import math
 import os
 import sys
@@ -26,8 +27,18 @@ AGED, GREEN = "minecraft:waxed_exposed_copper", "minecraft:waxed_weathered_coppe
 STEP = 7                                            # the ribs stand seven apart: 0, 7, 14, 21, 28
 
 
-def shell(name, seed, dead=0.1):
-    p = Piece(name, W, H, D, seed)
+@contextlib.contextmanager
+def sized(width, height, step):
+    """The same shell and wall helpers for a square hall of another size (the Security Lab's atrium): ribs `step` apart, the ledges as far under the roof."""
+    global W, H, D, MID, STEP
+    keep = W, H, D, MID, STEP
+    W, H, D, MID, STEP = width, height, width, width // 2, step
+    try: yield
+    finally: W, H, D, MID, STEP = keep
+
+
+def shell(name, seed, dead=0.1, entrance=True):
+    p, up = Piece(name, W, H, D, seed), H - 17
     for x in range(W):
         for z in range(D):
             a, b = min(x, W - 1 - x), min(z, D - 1 - z)
@@ -36,23 +47,24 @@ def shell(name, seed, dead=0.1):
             for y in range(H):
                 if y == 0: s_ = STONE if m <= 1 or beam else "minecraft:deepslate_tiles"
                 elif y == H - 1: s_ = STONE if beam else masonry(p)
-                elif m == 0: s_ = {1: TUFF, 9: "minecraft:tuff_bricks", 10: "minecraft:chiseled_tuff_bricks"}.get(y) or masonry(p)
-                elif m == 1 and (rib or a == b): s_ = STONE if y == 1 else CHISELED if y == 10 else BASALT
-                elif y == 11 and m == 1 or y == 12 and m <= 2: s_ = "minecraft:tuff_bricks" if m < y - 10 else OLD_COPPER
-                elif y == 13 and m <= 3: s_ = "minecraft:tuff_bricks" if m < 3 else bulb(0) if along % STEP in (3, 4) and p.chance(1 - dead) else OLD_COPPER
-                elif y == 14 and m <= 4: s_ = "minecraft:tuff_bricks" if m < 4 else STONE
-                elif y == 15 and beam: s_ = STONE
+                elif m == 0: s_ = {1: TUFF, 9 + up: "minecraft:tuff_bricks", 10 + up: "minecraft:chiseled_tuff_bricks"}.get(y) or masonry(p)
+                elif m == 1 and (rib or a == b): s_ = STONE if y == 1 else CHISELED if y == 10 + up else BASALT
+                elif y == 11 + up and m == 1 or y == 12 + up and m <= 2: s_ = "minecraft:tuff_bricks" if m < y - 10 - up else OLD_COPPER
+                elif y == 13 + up and m <= 3: s_ = "minecraft:tuff_bricks" if m < 3 else bulb(0) if along % STEP in (3, 4) and p.chance(1 - dead) else OLD_COPPER
+                elif y == 14 + up and m <= 4: s_ = "minecraft:tuff_bricks" if m < 4 else STONE
+                elif y == 15 + up and beam: s_ = STONE
                 else: s_ = AIR
                 p.set(x, y, z, s_)
-    for x in (10, 11, 17, 18):
-        for z in (10, 11, 17, 18): p.set(x, H - 1, z, DEAD_LAMP if p.chance(dead) else bulb(0))
-    door(p, "west", MID, half=3, height=5, enter=True, frame="minecraft:tuff_bricks")
+    mid = [STEP * k + o for k in (1, 2) for o in (3, 4)]
+    for x in mid:
+        for z in mid: p.set(x, H - 1, z, DEAD_LAMP if p.chance(dead) else bulb(0))
+    if entrance: door(p, "west", MID, half=3, height=5, enter=True, frame="minecraft:tuff_bricks")
     return p
 
 
 def finish(p, web=7):
     """Lamps on the ribs that are still free, cobwebs, a clear doorway."""
-    for i in (7, 14, 21):
+    for i in range(STEP, W - 1, STEP):
         for side, (ax, az) in SIDES.items():
             if side == "west" and i == MID: continue
             x, z = (i, 2 if az < 0 else D - 3) if az else (2 if ax < 0 else W - 3, i)
@@ -77,7 +89,7 @@ def bay(side, n):
 def window(p, side, n, glass, y0=3, y1=8):
     for i in bay(side, n):
         for y in range(y0, y1 + 1):
-            if i % STEP in (2, 3, 4, 5) and y0 < y < y1: on(p, side, i, y, 0, "minecraft:sea_lantern"); on(p, side, i, y, 1, f"minecraft:{glass}_stained_glass")
+            if 2 <= i % STEP <= STEP - 2 and y0 < y < y1: on(p, side, i, y, 0, "minecraft:sea_lantern"); on(p, side, i, y, 1, f"minecraft:{glass}_stained_glass")
             else: on(p, side, i, y, 1, OLD_COPPER if y in (y0, y1) else CHISELED)
 
 

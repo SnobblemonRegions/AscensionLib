@@ -119,6 +119,24 @@ no jigsaw blocks were left and the containers kept their markers. `tools/laborat
 3D without a client. Not yet seen in a real client (light levels and the cave-ins on real terrain).
 
 
+## The look of the Deep Campus and the Security Lab (2026-12-22)
+
+Both were rebuilt room by room after the owner turned down the white-concrete look and picked a direction from concept boards.
+
+- **Materials:** deepslate and tuff walls between basalt ribs, aged (waxed) copper beams and ledges, amber copper bulbs, cyan or red glass lit from
+  behind. Nothing white except the Poke Balls. The Campus is a ruin: dead lamps, cobwebs, cave-ins, vines. The Security Lab is staffed: every lamp
+  burns and nothing is broken.
+- **It must read as a Pokemon laboratory,** not as any dungeon: Poke Balls in floors, walls and doors, ball banners, Cobblemon's own PCs, healing
+  machines and broken monitors, and signs that talk about Pokemon. `tools/laboratory_marks.py` holds those parts and marks the Campus rooms.
+- **Shells:** `laboratory_rooms.py` (side rooms, 21 x 12 x 21) and `laboratory_halls.py` (halls, 29 x 17 x 29; `sized()` makes other sizes).
+  Everything else is built inside them, in bays between the ribs.
+- **Entrances** have 24 blocks of cleared air over their court. World generation can still lean a tree over it, so `EntranceTidy` takes away the
+  tree tops that hang over the court or stand before its gate, once per entrance.
+- **The gate meets the ground.** The entrance stands at the height of the ground under one corner, so on a slope its gate would open over a drop or into
+  a bank. `EntranceTidy` then builds steps with kerbs and lanterns, on a footing or through a cutting (planned by `GateApproach`, up to 32 blocks). It
+  never cuts through water or anything that looks built, and leaves the gate as it is where the land cannot be reached.
+- **Rules the generator enforces:** no unset cells (water would come in), nothing hanging in the air, no doorway connector built over.
+
 ## The Deep Campus (2026-12-17)
 
 The owner asked for "more elaborate, highly detailed, massive abandoned laboratories, and guarded ones with active trainers". Two new structures
@@ -127,7 +145,7 @@ Institute Deep Campus** (`ascensionlib:laboratory_complex`). The guarded Securit
 
 - **Where:** rare. `random_spread`, spacing 80, separation 30 chunks, and it keeps 8 chunks clear of an Annex (`exclusion_zone`). It is an
   underground structure; only a ruined surface pavilion shows. Allowed in the same biomes as the Annex (`has_structure/laboratory_complex`).
-- **Size:** about 175 x 95 x 175 blocks. The pavilion's shaft (a 60-rung ladder) drops to the Concourse, 26 blocks high and 41 across, under a
+- **Size:** about 195 x 122 x 195 blocks (24 of the height is air kept clear over the entrance). The pavilion's shaft (a 60-rung ladder) drops to the Concourse, 32 blocks high and 49 across, over a
   Poke Ball floor, with a mezzanine and a gallery. Four wings leave it in a cross, each in its own colour, as in the Annex: spine corridor
   (clean, collapsed or flooded), then a junction plaza with two side rooms, then an end hall. A service ladder continues down to the Reactor hall.
 - **Pieces (22 templates):** pavilion, concourse, reactor, three spines, junction, nine side rooms (greenhouse, server hall, dormitory,
@@ -138,17 +156,19 @@ Institute Deep Campus** (`ascensionlib:laboratory_complex`). The guarded Securit
   for it; about four times the dust of an Annex, a structure about 2.8 times rarer. Provisional: the owner sets reward numbers.
 - **Guards:** wild Pokemon spawn only in the Campus's own pieces, below the surface (`spawn_pool_world/laboratory_complex.json`, 17 machine and
   ooze species), and are marked tier 4 on spawn. The Annex stays tier 3. `Laboratories.Kind` carries the id and tier of each structure.
-- **Tools:** `tools/lab_kit.py` (shared parts), `tools/laboratory_complex.py` and `tools/laboratory_complex_rooms.py` (the generator and its
-  `--peek <piece>` 3D renders), `tools/laboratory_assemble.py <structure> [seed] [count] [--png plan]` (assembles the structure from the shipped
+- **Tools:** `tools/lab_kit.py` (shared parts), `tools/laboratory_complex.py` (the generator; rooms, halls, wings, reactor and entrance each
+  have their own `tools/laboratory_*.py` with `--peek` renders), `tools/laboratory_assemble.py <structure> [seed] [count] [--png plan]` (assembles the structure from the shipped
   pools like Minecraft's jigsaw placer: overlaps, open doorways, broken ladders, loot counts, a plan PNG). 200 seeds assemble with no failures.
 - **Checked live:** `/place structure ascensionlib:laboratory_complex` on the integration server: 0 jigsaw blocks left, 16 barrels, 8 chests,
   36 wall signs, the ladder 60 rungs unbroken, a Supply Crate pays once per player.
 
 ## The Security Lab (2026-12-17)
 
-A third laboratory, `ascensionlib:laboratory_guarded` (never rename), about 83x41x83: a fenced surface yard with a guard booth, a shaft down 12 blocks to an atrium, and from there a barracks (west), an armory (east) and a command centre (south) with the vault behind it. Uncommon (spacing 56, separation 20, keeps five chunks clear of an Annex). Made by `tools/laboratory_guarded.py`; `tools/laboratory_assemble.py` assembles 100 seeds and checks the pieces, the ladder and the trainer counts.
+A third laboratory, `ascensionlib:laboratory_guarded` (never rename), about 83x65x83 (24 of that is air kept clear over the yard): a walled surface yard with a guard booth and a bunker whose front is a Poke Ball, a shaft down 20 blocks to a two-storey atrium, and from there a barracks (west), a training hall with the armory (east) and a command centre (south) with the vault behind it. Uncommon (spacing 56, separation 20, keeps five chunks clear of an Annex). Made by `tools/laboratory_guarded.py` (pools, loot) and `tools/laboratory_security.py` (the six pieces); `tools/laboratory_assemble.py` assembles 100 seeds and checks the pieces, the ladder and the trainer counts.
 
 **Owner decisions (2026-12-17).** Trainers spot and challenge; ranks are grunt, lieutenant, head of security; they pay nothing; beating the head (once per player) opens the vault. So the lab is a sink for a trainer's time and Pokemon health, never a faucet.
+
+**Placing trainers.** A trainer faces, and patrols, along the longest free run of floor (up to 14 blocks) from its marker, so the row or column it should watch must stay clear of furniture.
 
 **Trainers.** Cobblemon NPCs (`ascensionlib:lab_grunt`, `lab_lieutenant`, `lab_head`, datapack JSON under `data/ascensionlib/npcs`). The structure templates carry them as `minecraft:light` marker blocks (level 1 grunt post, 2 lieutenant post, 3 head, 4 lieutenant patrol, 5 grunt patrol); `GarrisonRuntime` swaps each marker inside a guarded lab for air and a trainer when its chunk loads (queued, three chunks a tick, only chunks with structure references). 14 trainers per lab: 9 grunts, 4 lieutenants, 1 head. Their rules are the pure `Garrison` class: they notice a player within 12 blocks (6 if sneaking), inside a 110 degree view, within 5 blocks of height and with line of sight; they shout, turn, walk up and start a battle; they give up when the player is 26 blocks away, out of sight for three seconds, or after ten seconds of chasing; after a battle or a give-up they rest an hour (ten seconds after a give-up) and walk home. A head you have beaten never challenges you again. State that must survive a restart rides on entity tags (`ascensionlib_garrison`, rank, home, patrol, lab, tier); the rest is rebuilt when the entity loads.
 

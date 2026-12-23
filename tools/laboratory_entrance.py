@@ -59,8 +59,8 @@ def ground(p):
             for x in (10, 14): p.set(x, D, z, bulb(0) if p.chance(0.8) else DEAD_LAMP)
 
 
-def shaft(p):
-    D = SHAFT
+def shaft(p, D=SHAFT, C=C, connector=("cx_shaft", "laboratory_complex/concourse", "cx_top")):
+    """The ladder shaft from the connector at the bottom to the hatch at height D (the Security Lab's gatehouse has one like it)."""
     for y in range(0, D + 1):
         for x in range(C - 2, C + 3):
             for z in range(C - 2, C + 3):
@@ -82,7 +82,7 @@ def shaft(p):
             else:
                 side = "east" if x == C - 2 else "west" if x == C + 2 else "south" if z == C - 2 else "north"      # where the hatch lies
                 p.set(x, D + 1, z, trapdoor("waxed_copper", OPP[side], "bottom", True))
-    p.jigsaw(C, 0, C, "down_south", NS + ":cx_shaft", NS + ":laboratory_complex/concourse", NS + ":cx_top", joint="aligned")
+    p.jigsaw(C, 0, C, "down_south", *(NS + ":" + name for name in connector), joint="aligned")
 
 
 def house(p):
