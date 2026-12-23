@@ -201,6 +201,7 @@ final class SeasonCommand {
 
     private static String reset(ServerPlayer player) {
         var id = player.getUUID();
+        com.ascensionlib.season.counters.SeasonCounters.forget(id);
         SeasonCalendar.store().resetSeasonPlayer(id);
         SeasonCalendar.forget(id);
         for (int n = 1; n <= 2; n++) com.ascensionlib.atlas.TornCharters.reset(id, n);

@@ -68,7 +68,11 @@ final class PlayRules {
      */
     record Win(UUID player, Collection<String> fought, int bestLevel, Collection<Integer> beatenLevels, boolean rental) {}
 
-    static boolean countsAsWin(boolean caught, boolean playerAmongLosers) { return !caught && !playerAmongLosers; }
+    /** CobbleRaids leaves this note on the opponent of a story fight. */
+    static final String STORY = "cobbleraids_story";
+
+    /** A story fight is told to one player, not won by strength: it counts for nothing at all. */
+    static boolean countsAsWin(boolean caught, boolean playerAmongLosers, boolean storyAmongLosers) { return !caught && !playerAmongLosers && !storyAmongLosers; }
 
     static List<SeasonTick> won(Win w) {
         var out = new ArrayList<SeasonTick>();

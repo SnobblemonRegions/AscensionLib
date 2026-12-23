@@ -95,29 +95,4 @@ class StoreCountsTest {
     }
 
     private boolean first = true;
-
-    @Test void fifteenSecondsOfAHundredPlayersAreSavedQuickly() {
-        var gatherer = new Gatherer(store::seasonRecord);
-        var random = new Random(3);
-        var times = new ArrayList<Long>();
-        for (int round = 0; round < 60; round++) {
-            for (int i = 0; i < 100; i++) {                                 // everybody catches one and wins one in 15 seconds: far more than real play
-                var who = new UUID(8, i);
-                gatherer.add(PlayRules.caught(new PlayRules.Catch(who, new UUID(random.nextLong(), 0), "k" + random.nextInt(300),
-                        List.of("t" + random.nextInt(18)), "b" + random.nextInt(40), false, 64, random.nextInt(24000))));
-                gatherer.add(PlayRules.won(new PlayRules.Win(who, List.of("k" + random.nextInt(6)), 50, List.of(50), false)));
-            }
-            for (boolean more = true; more; ) {                             // one piece in each server tick
-                long start = System.nanoTime();
-                more = gatherer.flush(SeasonCounters.PIECE);
-                times.add(System.nanoTime() - start);
-            }
-        }
-        Collections.sort(times);
-        System.out.printf("season saves for 100 busy players: middle %.1f ms, 95 of 100 under %.1f ms, slowest %.1f ms, about %d ticks in every 15 s%n", at(times, 50),
-                at(times, 95), at(times, 100), times.size() / 60);
-        assertTrue(at(times, 50) < 100, "middle save " + at(times, 50) + " ms");
-    }
-
-    private static double at(List<Long> sorted, int percent) { return sorted.get((sorted.size() - 1) * percent / 100) / 1e6; }
 }

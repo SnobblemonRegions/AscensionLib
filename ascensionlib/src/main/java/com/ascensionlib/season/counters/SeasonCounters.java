@@ -67,8 +67,10 @@ import org.slf4j.LoggerFactory;
 public final class SeasonCounters {
     private static final Logger LOG = LoggerFactory.getLogger("ascensionlib");
     static final int SAVE_TICKS = 300, LOOK_TICKS = 100, SECOND = 20, LADDER_SECONDS = 10;
-    /** The most counts saved in one server tick; a bigger heap takes several ticks. */
-    static final int PIECE = 250;
+    /** Saving stops for this tick once it took so long; the rest goes in the next ticks. One operation is always saved. */
+    static final long SAVE_NANOS = 3_000_000L;
+    /** The most counts in one operation: about 3 ms of work. Waiting for the disk comes on top and is the same for any size. */
+    static final int PIECE = 25;
     private static final String GROWTH = "ascensionlib_season_growth";
 
     private SeasonCounters() {}
@@ -93,7 +95,7 @@ public final class SeasonCounters {
     /** Work the store's own transactions leave for after they are committed; they may run on another thread. */
     private static final Queue<Runnable> LATER = new ConcurrentLinkedQueue<>();
     private static final Set<String> SAID = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private static Map<Place, String> marks = Map.of(), baskets = Map.of();
+    private static Map<Place, String> marks = Map.of(), baskets = Map.of(), lanterns = Map.of();
     private static boolean saving, saveFailed;
 
     private static boolean on() { return counting; }
@@ -173,18 +175,30 @@ public final class SeasonCounters {
         SAID.clear();
         marks = Map.of();
         baskets = Map.of();
+        lanterns = Map.of();
     }
 
     /** Saves everything that waits, now. Never throws; what fails stays for the next time. */
     public static void flushNow() {
-        while (flush(Integer.MAX_VALUE)) { }
+        while (flush(Integer.MAX_VALUE, Long.MAX_VALUE)) { }
     }
 
-    /** One batch. True when more waits and the store is well. */
-    private static boolean flush(int most) {
+    /**
+     * Staff let the player start the season anew: everything remembered about them goes, and what still waits for them is dropped. Call it before the
+     * store forgets them; no new login is needed. Never throws.
+     */
+    public static void forget(UUID player) {
+        if (store == null || player == null) return;
+        for (Runnable work; (work = LATER.poll()) != null; ) safely("later", work);
+        gatherer.drop(player);
+        WATCHES.remove(player);
+    }
+
+    /** Batches for the given time. True when more waits and the store is well. */
+    private static boolean flush(int most, long nanos) {
         if (gatherer.empty()) return false;
         try {
-            boolean more = gatherer.flush(most);
+            boolean more = gatherer.flush(most, nanos, System::nanoTime);
             saveFailed = false;
             return more;
         } catch (RuntimeException failure) {
@@ -209,7 +223,7 @@ public final class SeasonCounters {
         for (Runnable work; (work = LATER.poll()) != null; ) safely("later", work);
         if (now % SECOND == 0) second(running, now);
         if (now % SAVE_TICKS == 0) saving = true;
-        if (saving) saving = flush(PIECE);
+        if (saving) saving = flush(PIECE, SAVE_NANOS);
     }
 
     /** Is the season counting? Read from the calendar every few seconds, so all other code asks one field. */
@@ -224,6 +238,7 @@ public final class SeasonCounters {
                 if (count) {
                     marks = SeasonConfig.current().on("marks") ? places(SeasonConfig.current().marks()) : Map.of();
                     baskets = SeasonConfig.current().on("baskets") && AscensionSeason.treatOn(1) ? places(SeasonConfig.current().baskets()) : Map.of();
+                    lanterns = SeasonConfig.current().on("lanterns") ? places(SeasonConfig.current().lanterns()) : Map.of();
                 }
             }
         } catch (RuntimeException failure) {
@@ -368,7 +383,9 @@ public final class SeasonCounters {
         var battle = event.getBattle().getBattleId();
         var knocked = KNOCKOUTS.end(battle);
         boolean player = event.getLosers().stream().anyMatch(actor -> actor.getType() == ActorType.PLAYER);
-        if (!PlayRules.countsAsWin(event.getWasWildCapture(), player)) return;
+        boolean story = event.getLosers().stream().anyMatch(actor -> actor.getPokemonList().stream()
+                .anyMatch(foe -> foe.getEffectedPokemon().getPersistentData().getBoolean(PlayRules.STORY)));
+        if (!PlayRules.countsAsWin(event.getWasWildCapture(), player, story)) return;
         var beaten = new ArrayList<Integer>();
         for (var loser : event.getLosers()) for (var foe : loser.getPokemonList()) beaten.add(foe.getEffectedPokemon().getLevel());
         for (BattleActor winner : event.getWinners()) {
@@ -400,11 +417,12 @@ public final class SeasonCounters {
         }
     }
 
-    private static void chapter(UUID player, ChapterTasks.Deed deed) {
+    /** True when the task moved. */
+    private static boolean chapter(UUID player, ChapterTasks.Deed deed) {
         String chapter = AscensionSeason.currentChapter(player);
-        if (chapter == null || chapter.isEmpty()) return;
+        if (chapter == null || chapter.isEmpty()) return false;
         var task = ChapterTasks.of(chapter, deed);
-        if (task != null) AscensionSeason.chapterTask("season-task/" + chapter + "/" + task.id() + "/" + player, player, chapter, task.amount());
+        return task != null && AscensionSeason.chapterTask("season-task/" + chapter + "/" + task.id() + "/" + player, player, chapter, task.amount());
     }
 
     // --- counts from other code ----------------------------------------------------------------------------
@@ -481,17 +499,22 @@ public final class SeasonCounters {
     // --- the hub: old marks, Moon Baskets, Tamsin's list ------------------------------------------------------
 
     private static InteractionResult click(Player clicker, Level level, InteractionHand hand, BlockPos spot) {
-        if (marks.isEmpty() && baskets.isEmpty() || hand != InteractionHand.MAIN_HAND || !(clicker instanceof ServerPlayer player) || player.isSpectator())
+        if (marks.isEmpty() && baskets.isEmpty() && lanterns.isEmpty() || hand != InteractionHand.MAIN_HAND || !(clicker instanceof ServerPlayer player) || player.isSpectator())
             return InteractionResult.PASS;
         var place = new Place(level.dimension().location().toString(), spot);
         String mark = marks.get(place);
         boolean basket = mark == null && baskets.containsKey(place);
-        if (mark == null && !basket) return InteractionResult.PASS;
+        // outside its chapter a lantern is an ordinary block
+        String lantern = mark == null && !basket ? lanterns.get(place) : null;
+        if (lantern != null && !"chapter4".equals(AscensionSeason.currentChapter(player.getUUID()))) lantern = null;
+        if (mark == null && !basket && lantern == null) return InteractionResult.PASS;
         var watch = watch(player);
         int now = player.getServer().getTickCount();
         if (now - watch.clicked < 10) return InteractionResult.SUCCESS;
         watch.clicked = now;
-        guard(basket ? "basket" : "mark", player, () -> { if (basket) basket(player, spot); else mark(player, mark); });
+        if (basket) guard("basket", player, () -> basket(player, spot));
+        else if (mark != null) guard("mark", player, () -> mark(player, mark));
+        else light(player, lantern, spot);
         return InteractionResult.SUCCESS;
     }
 
@@ -509,6 +532,27 @@ public final class SeasonCounters {
         json.addProperty("count", found);
         json.addProperty("of", marks.size());
         Links.post(player, "mark.found", json.toString());
+    }
+
+    /** Chapter 4: one of the four lanterns at the tower gates. Everybody lights their own, each once. */
+    private static void light(ServerPlayer player, String lantern, BlockPos spot) {
+        guard("lantern", player, () -> {
+            if (!chapter(player.getUUID(), ChapterTasks.Deed.other(ChapterTasks.What.LANTERN, lantern))) {
+                tell(player, "This lantern is lit already.");
+                return;
+            }
+            var json = new JsonObject();
+            json.addProperty("id", lantern);
+            for (var entry : JsonParser.parseString(AscensionSeason.view(player.getUUID())).getAsJsonObject().getAsJsonArray("chapters")) {
+                var row = entry.getAsJsonObject();
+                if (!row.get("id").getAsString().equals("chapter4")) continue;
+                json.addProperty("count", row.get("count").getAsInt());
+                json.addProperty("of", row.get("goal").getAsInt());
+            }
+            player.serverLevel().sendParticles(player, ParticleTypes.GLOW, false, spot.getX() + 0.5, spot.getY() + 0.6, spot.getZ() + 0.5, 12, 0.3, 0.3, 0.3, 0);
+            tell(player, "You lit a lantern! " + json.get("count") + " of " + json.get("of"));
+            Links.post(player, "lantern.lit", json.toString());
+        });
     }
 
     /** Three berries a day for each player. The day is saved first: a crash in between can lose them, never double them. */

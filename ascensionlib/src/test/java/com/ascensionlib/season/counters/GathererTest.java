@@ -54,6 +54,30 @@ class GathererTest {
         assertTrue(gatherer.empty());
     }
 
+    @Test void savingStopsWhenItsTimeIsUp() {
+        for (int i = 0; i < 100; i++) gatherer.add(List.of(tick(ANN, "moon_night_catch", "m" + i)));
+        var clock = new long[1];
+        assertTrue(gatherer.flush(10, 3, () -> clock[0]++), "one look at the clock before, one after each batch");
+        assertEquals(3, saved.size());
+        assertTrue(gatherer.flush(10, 0, () -> clock[0] += 1000));
+        assertEquals(4, saved.size(), "a slow disk still gets one batch through");
+        assertFalse(gatherer.flush(10, Long.MAX_VALUE, () -> clock[0]++));
+        assertEquals(10, saved.size());
+        assertTrue(gatherer.empty());
+    }
+
+    @Test void afterAResetThePlayerCountsAnewWithoutJoiningAgain() {
+        gatherer.add(List.of(tick(ANN, "moon_all_types", "fire"), tick(BEN, "fire_wins", "")));
+        gatherer.flush();
+        gatherer.done(ANN, "fire_wins");
+        gatherer.add(List.of(tick(ANN, "moon_all_types", "water"), tick(BEN, "moon_all_types", "water")));
+        gatherer.drop(ANN);
+        assertFalse(gatherer.waitingFor(ANN), "what was done before the reset is gone");
+        assertTrue(gatherer.waitingFor(BEN));
+        gatherer.add(List.of(tick(ANN, "moon_all_types", "fire"), tick(ANN, "fire_wins", "")));
+        assertEquals(3, gatherer.size());
+    }
+
     @Test void aBigHeapIsSavedInPieces() {
         for (int i = 0; i < 25; i++) gatherer.add(List.of(tick(ANN, "moon_night_catch", "m" + i)));
         assertTrue(gatherer.flush(10));

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 
 /**
  * Keeps small counts in memory until they are saved together as one operation. A batch keeps its operation id until it is saved, so trying again
@@ -67,6 +68,12 @@ final class Gatherer {
         }
     }
 
+    /** The player starts anew: nothing is remembered, and what waits for them is dropped. A batch that failed keeps its contents and its id. */
+    void drop(UUID player) {
+        forget(player);
+        waiting.keySet().removeIf(key -> key.player().equals(player));
+    }
+
     boolean empty() { return waiting.isEmpty() && batch.isEmpty(); }
 
     int size() { return waiting.size() + batch.size(); }
@@ -79,6 +86,14 @@ final class Gatherer {
 
     /** Saves everything. What cannot be saved now stays for the next time, under the same operation id. */
     void flush() { while (!empty()) flush(Integer.MAX_VALUE); }
+
+    /** Saves batches of at most {@code most} counts until {@code nanos} are used up, but always one. True when more is waiting. */
+    boolean flush(int most, long nanos, LongSupplier clock) {
+        long start = clock.getAsLong();
+        boolean more;
+        do more = flush(most); while (more && clock.getAsLong() - start < nanos);
+        return more;
+    }
 
     /** Saves one batch of at most {@code most} counts, the oldest first. True when more is waiting. */
     boolean flush(int most) {

@@ -96,6 +96,8 @@ class CounterMapTest {
         assertEquals(ChapterTasks.ALL, ChapterTasks.of("chapter3", Deed.other(What.RAID, "r")).amount());
         assertEquals(ChapterTasks.ALL, ChapterTasks.of("chapter4", Deed.other(What.FLOOR, "f")).amount());
         assertNull(ChapterTasks.of("chapter4", won(6000, false)));
+        assertEquals(new ChapterTasks.Task("lantern:north", 1), ChapterTasks.of("chapter4", Deed.other(What.LANTERN, "north")), "the same lantern has the same id");
+        assertNull(ChapterTasks.of("chapter3", Deed.other(What.LANTERN, "north")));
         assertEquals("day", ChapterTasks.of("chapter5", caught("a", 6000, false)).id());
         assertEquals("night", ChapterTasks.of("chapter5", caught("a", 18000, false)).id());
         assertNull(ChapterTasks.of("chapter5", caught("a", PlayRules.NO_TIME, false)));

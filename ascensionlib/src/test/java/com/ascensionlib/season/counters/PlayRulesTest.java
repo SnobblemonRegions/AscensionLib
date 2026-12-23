@@ -65,9 +65,14 @@ class PlayRulesTest {
     }
 
     @Test void battlesWithPlayersAndCatchesAreNotWins() {
-        assertTrue(PlayRules.countsAsWin(false, false));
-        assertFalse(PlayRules.countsAsWin(false, true), "two friends taking turns");
-        assertFalse(PlayRules.countsAsWin(true, false), "a catch is counted as a catch");
+        assertTrue(PlayRules.countsAsWin(false, false, false));
+        assertFalse(PlayRules.countsAsWin(false, true, false), "two friends taking turns");
+        assertFalse(PlayRules.countsAsWin(true, false, false), "a catch is counted as a catch");
+    }
+
+    @Test void aStoryFightCountsForNothing() {
+        assertFalse(PlayRules.countsAsWin(false, false, true), "no win, no knockouts, no Underdog, no chapter task");
+        assertEquals("cobbleraids_story", PlayRules.STORY, "the name CobbleRaids writes");
     }
 
     @Test void onlyFightersThatKnockedSomethingOutCount() {
