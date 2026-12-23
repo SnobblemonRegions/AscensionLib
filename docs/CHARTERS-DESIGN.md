@@ -91,6 +91,8 @@ next one instead.
 - The Atlas page is told which parts to draw (`AtlasTabs`); no request is refused for a part that is not drawn.
 - The torn Charter (`TornCharters`) is a small trip from cap 32 on: five isles, six wilds, three landmarks and a prize. It is not an item. Its Pokemon are
   rolled once for each player and saved whole, one of them may be kept, ever, and it closes when the prize is caught or beaten.
+- The second torn Charter opens at cap 52 from week 3 on: seven ice isles, eight wilds, three tracks and a prize, the only one that may be kept. Its short way
+  north is shut until its far side is reached by the long way. What each holds is in `TornKind`, the ground in `TornIsles`.
 
 - **Threat model: the shared Atlas and the first Charter**
   - Walking into someone else's portal → a portal only takes its owner.

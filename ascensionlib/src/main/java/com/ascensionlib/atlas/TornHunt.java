@@ -76,6 +76,14 @@ final class TornHunt extends ExpeditionQuests.Quest {
         if (shadow != null && !shadow.tick()) shadow = null;
     }
 
+    /** An aurora in the north. It points at nothing: the tracks do that. */
+    @Override public void marks(ExpeditionRun run, ServerLevel level, ServerPlayer player, boolean calm) {
+        super.marks(run, level, player, calm);
+        if (run.ticks % 8 != 0) return;
+        var from = player.position().add(-30, 24, -20);
+        ExpeditionMarks.ribbon(level, player, from, from.add(60, 0, 0), 60, List.of(ExpeditionMarks.GREEN, ExpeditionMarks.TEAL, ExpeditionMarks.VIOLET));
+    }
+
     @Override public void end(ExpeditionRun run, ServerPlayer player) {
         if (shadow != null) shadow.gone();
         shadow = null;
