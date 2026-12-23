@@ -32,7 +32,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Takes away the tree tops that world generation leaves hanging over the entrance of a Deep Campus or a Security Lab. The entrance clears its own court, but the world is made chunk by
+ * Takes away the tree tops that world generation leaves hanging over the entrance of a laboratory. The entrance clears its own court, but the world is made chunk by
  * chunk: a neighbouring chunk can grow a tree into a finished part of the court afterwards and then lose the trunk to its own part of the entrance.
  * It also fells the trees that stand right in front of the gate, and on a slope builds steps from the gate to the land ({@link GateApproach}).
  *
@@ -54,7 +54,7 @@ public final class EntranceTidy {
     /** How far down the footing of the steps may go to find the ground. */
     private static final int DEEPEST_FOOTING = 40;
     private static final int TALLEST_TREE = 32;
-    /** The height of the space over the court in the entrances' templates (laboratory_entrance.py and laboratory_security.py: RISE). */
+    /** The height of the space over the court in the entrances' templates (RISE in laboratory_entrance.py, laboratory_security.py and laboratory_annex.py). */
     private static final int RISE = 24;
     /** Ticks a chunk may have had a player near it and still count as untouched. */
     private static final long UNTOUCHED = 1200;
@@ -63,7 +63,7 @@ public final class EntranceTidy {
     private static final int PATIENCE = 120;
 
     /** The laboratories whose entrance has a cleared court with its gate in the template's south wall. */
-    private static final List<Laboratories.Kind> WITH_COURT = List.of(Laboratories.Kind.CAMPUS, Laboratories.Kind.GUARDED);
+    private static final List<Laboratories.Kind> WITH_COURT = List.of(Laboratories.Kind.ANNEX, Laboratories.Kind.CAMPUS, Laboratories.Kind.GUARDED);
 
     private record Entrance(ResourceKey<Level> dimension, Laboratories.Kind kind, ChunkPos start) {}
 
@@ -124,6 +124,7 @@ public final class EntranceTidy {
         if (start == null || !start.isValid()) return true;
         var entrance = start.getPieces().getFirst();                                // a jigsaw's first piece is its start: the entrance
         BoundingBox court = entrance.getBoundingBox();
+        if (!hasCourt(court.getYSpan())) return true;
         int x0 = court.minX() - MARGIN, z0 = court.minZ() - MARGIN, y0 = court.maxY() - RISE + 1 - BELOW;
         int sizeX = court.getXSpan() + 2 * MARGIN, sizeZ = court.getZSpan() + 2 * MARGIN;
         int sizeY = Math.min(level.getMaxBuildHeight(), court.maxY() + MARGIN) - y0;
@@ -148,6 +149,14 @@ public final class EntranceTidy {
         for (var cell : loose) level.setBlock(new BlockPos(x0 + cell.x(), y0 + cell.y(), z0 + cell.z()), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         if (!loose.isEmpty()) LOG.info("Cleared {} tree blocks round the laboratory entrance at {}, {}", loose.size(), court.getCenter().getX(), court.getCenter().getZ());
         return true;
+    }
+
+    /**
+     * Whether an entrance this tall is one with a court. Annexes made before 2026-12-22 start with a hut 24 blocks tall, shaft and all: what would be the
+     * height of the court there is the bottom of the shaft, and steps would be dug under the ground.
+     */
+    static boolean hasCourt(int height) {
+        return height > RISE + 1;
     }
 
     /** Builds steps from the gate to the land when it lies higher or lower: treads with a kerb and lanterns, on a footing or in an open cutting. */

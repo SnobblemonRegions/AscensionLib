@@ -16,7 +16,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import lab_kit as K  # noqa: E402
-from lab_kit import (Piece, NS, BARREL, COLORS, DEAD_LAMP, ROCK, RUBBLE, bulb, chain, concrete, door, ladder, lantern, lectern, sign, slab_state, stair)  # noqa: E402
+from lab_kit import (Piece, NS, BARREL, COLORS, DEAD_LAMP, ROCK, RUBBLE, bulb, chain, door, ladder, lantern, lectern, sign, slab_state, stair)  # noqa: E402
 from laboratory_reactor import AIR, BASALT, OPP, SIDES, drop_lone_posts, is_air, masonry, railing, solid, state  # noqa: E402
 
 W, H, C = 49, 32, 24
@@ -80,7 +80,7 @@ def floor(p, x, z):
         if dz < 0: return "minecraft:waxed_cut_copper" if p.chance(0.85) else "minecraft:waxed_exposed_cut_copper"
         return "minecraft:smooth_stone" if p.chance(0.88) else "minecraft:polished_andesite"
     if d <= 12.4: return "minecraft:polished_blackstone"
-    if side != "corner" and abs(u) == 2: return concrete(COLORS[side])
+    if side != "corner" and abs(u) == 2: return f"minecraft:{COLORS[side]}_concrete"
     if side != "corner" and abs(u) < 2: return "minecraft:polished_deepslate"
     return "minecraft:deepslate_tiles" if (x // 2 + z // 2) % 2 else "minecraft:polished_deepslate"
 

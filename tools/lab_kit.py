@@ -1,12 +1,11 @@
-"""Shared kit for the big laboratories (docs/LABORATORY-DESIGN.md, "Abandoned Complex" and "Guarded Security Lab").
+"""Shared kit for the three laboratories (docs/LABORATORY-DESIGN.md).
 
-Builds on the Annex generator (tools/laboratory_structures.py): the same Piece class, NBT writer, facility look and set-piece helpers, plus what a
-bigger structure needs: doors of any width on any wall, stair flights, columns, a furniture set, a textured preview of any piece, and the
-jigsaw connector names the big structures share. Pure Python (the preview also needs numpy + Pillow and a Minecraft client jar; see peek()).
+Builds on the Annex generator (tools/laboratory_structures.py): the same Piece class and NBT writer, plus what a
+structure of many rooms needs: doors of any width on any wall, stair flights, columns, a furniture set, a textured preview of any piece, and the
+jigsaw connector names they share. Pure Python (the preview also needs numpy + Pillow and a Minecraft client jar; see peek()).
 
-Connector rule (differs from the Annex, on purpose): every piece's way IN is a jigsaw named ENTER with no pool; every way OUT is named EXIT with
-target ENTER and the pool to draw from. A child can therefore only ever attach by its entrance, never backwards through one of its exits (the
-Annex halls have two identical doors, so a hall can be placed reversed; here that cannot happen).
+Connector rule: every piece's way IN is a jigsaw named ENTER with no pool; every way OUT is named EXIT with
+target ENTER and the pool to draw from. A child can therefore only ever attach by its entrance, never backwards through one of its exits.
 """
 import os
 import sys
@@ -16,9 +15,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import laboratory_structures as L  # noqa: E402  (the Annex generator: building it is cheap and has no side effects but the build)
-from laboratory_structures import (Piece, NS, ROOT, DOOR, b8, i32, s, lst, comp, nbt_bytes, write, chest, concrete, slab, pipe, lantern, pot,  # noqa: E402,F401
-                                   facility, bulbs, cobwebs, cave_in, sign, hazard, pokeball_emblem, BULBS, DEAD_LAMP, BARREL, CEILING,
-                                   SKIRT, CORNICE, PILASTER, RUBBLE, ROCK)
+from laboratory_structures import (Piece, NS, ROOT, b8, i32, s, lst, comp, nbt_bytes, write, chest, lantern, pot, sign, DEAD_LAMP, BARREL,  # noqa: E402,F401
+                                   RUBBLE, ROCK)
 
 ENTER = NS + ":cx_in"
 EXIT = NS + ":cx_out"

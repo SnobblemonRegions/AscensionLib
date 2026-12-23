@@ -75,7 +75,7 @@ Rough expectation per lab: about 70-110 dust, 1.5-2 Facets, 0.15 Unique Fragment
   Cobblemon `structures` condition. Any wild Pokemon that spawns inside a lab piece gets `ascensionlib_zone_tier = 3` in its persistent data
   (never rename: captured Pokemon keep it). `ProfileZones.tierOf(Pokemon, dimension)` = max(dimension tier, mark), still 0 where the
   configuration turns profiles off; used by capture, the Scouter, battle rating and the admin preview. Guard tier 3 kept (owner, 2026-11-20).
-- **Structure:** `tools/laboratory_structures.py` generates every file (9 templates, pools, structure, structure set spacing 48 /
+- **Structure (sizes as first built; see "The Annex rebuilt"):** `tools/laboratory_structures.py` generates every file (9 templates, pools, structure, structure set spacing 48 /
   separation 16, biome tag, a decay processor, loot tables, the spawn file). Hut + 14-block ladder shaft (start piece, `start_height` -14,
   projected to the surface) -> hub (aligned vertical jigsaw) -> two halls -> one room each (storage 3, dorm 2, server room 2, containment 2)
   and the core lab (terminal + one supply crate). `tools/laboratory_preview.py` assembles labs the way the jigsaw placer does, checks overlaps,
@@ -91,40 +91,31 @@ Rough expectation per lab: about 70-110 dust, 1.5-2 Facets, 0.15 Unique Fragment
 - **Not verified:** the claim message and the look in a real client; the hut on steep slopes (terrain adaptation `none`); water from caves
   flooding rooms; a real guard battle and capture keeping tier 3 (the mark is in the Pokemon's saved data, which Cobblemon's codec keeps).
 
-## The look (overhaul, 2026-12-09)
+## The Annex rebuilt (2026-12-22)
 
-The owner found the first build plain (every room the same speckled white concrete). The rooms keep their sizes, doorways, jigsaws, containers
-and guards; only what is inside changed. The story: the **Meridian Research Annex**, a Resonance study lab, abandoned after a power surge drew
-every electric Pokemon nearby (hence the guards).
+The first Annex was white concrete in 11-block rooms. The owner turned that look down, so all nine pieces were built again in `tools/laboratory_annex.py`
+(`--peek` renders them), in the look of the other two. Piece names, pools, weights and the containers in each piece are the same, so the loot of a lab is too.
 
-- **One facility language** (`facility()` in `tools/laboratory_structures.py`): a gray skirting, a coloured wayfinding stripe, white panels
-  with gray pilasters every four blocks, a gray cornice, a two-tone 2x2 tiled floor, deepslate door frames.
-- **A colour per wing:** hub and core lab red, storage yellow, dorm light blue, server room cyan, containment purple; halls neutral with a white
-  guide line and a copper pipe run.
-- **Light:** waxed copper bulbs (lit; exposed and weathered ones glow dimmer) with some dead redstone lamps; screens of stained glass lit by sea
-  lanterns set in the wall behind them. Waxed, so nothing oxidises further and no redstone is needed to keep them lit.
-- **Set pieces:** a Poke Ball floor emblem in the hub and under the core lab's Resonance pod (copper ring, glass column, glowing core, coil);
-  a reception counter; the terminal wall with a red alarm screen; storage racks with a fallen one and a hazard-striped loading bay; bunks,
-  iron-door lockers and a rug in the dorm; rack rows and a monitor wall in the server room; two specimen tanks in containment, one broken open,
-  with an ooze trail to the door.
-- **Story signs** (waxed, so players cannot edit them): the hut's closure notice, the hub plaque and evacuation notice, LOG 114 at the terminal,
-  the server node, the cells, the dorm and the stores.
-- **Cave-ins:** a corner of the hub and of the core lab, and the webbed hall, have raw rock in place of ceiling panels over a rubble pile.
-  First built as unset cells (the terrain showing through); in a client a lab placed by the sea flooded through them, so the rock is now
-  placed and the generator refuses any underground piece with an unset cell (water, aquifers or lava would come in).
+- **The story is kept:** the **Meridian Research Annex**, a Resonance study lab, abandoned after a power surge drew every electric Pokemon nearby (hence
+  the guards). The signs carry it, and now the rooms do as well: lightning split the dome of the entrance, lamps are dead, ceilings are down.
+- **Size:** about 85 x 57 x 50 (24 of the height is air kept clear over the yard). Entrance `hut` 23 x 44 x 23, `hub` 25 x 13 x 25, halls 11 x 9 x 11, side rooms
+  19 x 12 x 19, `core` 25 x 16 x 25. The shaft is 20 deep. Doors are 5 wide and 4 tall.
+- **One Pokemon thing to see from every door:** the bunker is a Poke Ball sunk to its band; reception has a ball in the floor and one on the wall; the
+  Resonance pod in the core lab is a ball nine wide, standing open; the thing in the network is a Porygon on NODE 3's screens; the night shift's Voltorb is
+  a wool one, seven blocks across; what got out of Cell B lies on the floor and smiles; the stores hold crates of red and white.
+- **Steps at the gate:** `EntranceTidy` covers the Annex too. Annexes that were already in a world start with the old hut (24 blocks tall, no court) and
+  are left alone (`EntranceTidy.hasCourt`).
+- **Distance:** from its start chunk an Annex reaches 53 blocks, a Campus 109 and a Security Lab 82, so those two keep 10 and 8 chunks clear of an Annex.
 
-Checked: `tools/laboratory_preview.py` (seeds 0 to 11: no overlaps, doorways, ladder, one terminal), `LaboratoryDataTest`, and live on the
-integration server: `/place structure ascensionlib:laboratory` placed one whole, its signs read back with their text, the bulbs stayed lit,
-no jigsaw blocks were left and the containers kept their markers. `tools/laboratory_scene.py` + `tools/laboratory_view.html` draw any seed in
-3D without a client. Not yet seen in a real client (light levels and the cave-ins on real terrain).
+Every cell of every piece is set, the entrance included: a lab can stand by the sea or beside an aquifer, and an unset cell lets the water in (that happened
+once). Checked: `tools/laboratory_assemble.py laboratory` over 120 seeds, and `LaboratoryDataTest`.
 
+## The look of all three laboratories (2026-12-22)
 
-## The look of the Deep Campus and the Security Lab (2026-12-22)
-
-Both were rebuilt room by room after the owner turned down the white-concrete look and picked a direction from concept boards.
+They were rebuilt room by room after the owner turned down the white-concrete look and picked a direction from concept boards.
 
 - **Materials:** deepslate and tuff walls between basalt ribs, aged (waxed) copper beams and ledges, amber copper bulbs, cyan or red glass lit from
-  behind. Nothing white except the Poke Balls. The Campus is a ruin: dead lamps, cobwebs, cave-ins, vines. The Security Lab is staffed: every lamp
+  behind. Nothing white except the Poke Balls. The Campus is a ruin: dead lamps, cobwebs, cave-ins, vines; so is the Annex. The Security Lab is staffed: every lamp
   burns and nothing is broken.
 - **It must read as a Pokemon laboratory,** not as any dungeon: Poke Balls in floors, walls and doors, ball banners, Cobblemon's own PCs, healing
   machines and broken monitors, and signs that talk about Pokemon. `tools/laboratory_marks.py` holds those parts and marks the Campus rooms.
@@ -140,10 +131,10 @@ Both were rebuilt room by room after the owner turned down the white-concrete lo
 ## The Deep Campus (2026-12-17)
 
 The owner asked for "more elaborate, highly detailed, massive abandoned laboratories, and guarded ones with active trainers". Two new structures
-sit beside the common Meridian Annex, which stays as it is. This section covers the first: **the Abandoned Complex, the Meridian Resonance
+sit beside the common Meridian Annex. This section covers the first: **the Abandoned Complex, the Meridian Resonance
 Institute Deep Campus** (`ascensionlib:laboratory_complex`). The guarded Security Lab follows in its own change.
 
-- **Where:** rare. `random_spread`, spacing 80, separation 30 chunks, and it keeps 8 chunks clear of an Annex (`exclusion_zone`). It is an
+- **Where:** rare. `random_spread`, spacing 80, separation 30 chunks, and it keeps 10 chunks clear of an Annex (`exclusion_zone`). It is an
   underground structure; only a ruined surface pavilion shows. Allowed in the same biomes as the Annex (`has_structure/laboratory_complex`).
 - **Size:** about 195 x 122 x 195 blocks (24 of the height is air kept clear over the entrance). The pavilion's shaft (a 60-rung ladder) drops to the Concourse, 32 blocks high and 49 across, over a
   Poke Ball floor, with a mezzanine and a gallery. Four wings leave it in a cross, each in its own colour, as in the Annex: spine corridor
@@ -164,7 +155,7 @@ Institute Deep Campus** (`ascensionlib:laboratory_complex`). The guarded Securit
 
 ## The Security Lab (2026-12-17)
 
-A third laboratory, `ascensionlib:laboratory_guarded` (never rename), about 83x65x83 (24 of that is air kept clear over the yard): a walled surface yard with a guard booth and a bunker whose front is a Poke Ball, a shaft down 20 blocks to a two-storey atrium, and from there a barracks (west), a training hall with the armory (east) and a command centre (south) with the vault behind it. Uncommon (spacing 56, separation 20, keeps five chunks clear of an Annex). Made by `tools/laboratory_guarded.py` (pools, loot) and `tools/laboratory_security.py` (the six pieces); `tools/laboratory_assemble.py` assembles 100 seeds and checks the pieces, the ladder and the trainer counts.
+A third laboratory, `ascensionlib:laboratory_guarded` (never rename), about 83x65x83 (24 of that is air kept clear over the yard): a walled surface yard with a guard booth and a bunker whose front is a Poke Ball, a shaft down 20 blocks to a two-storey atrium, and from there a barracks (west), a training hall with the armory (east) and a command centre (south) with the vault behind it. Uncommon (spacing 56, separation 20, keeps eight chunks clear of an Annex). Made by `tools/laboratory_guarded.py` (pools, loot) and `tools/laboratory_security.py` (the six pieces); `tools/laboratory_assemble.py` assembles 100 seeds and checks the pieces, the ladder and the trainer counts.
 
 **Owner decisions (2026-12-17).** Trainers spot and challenge; ranks are grunt, lieutenant, head of security; they pay nothing; beating the head (once per player) opens the vault. So the lab is a sink for a trainer's time and Pokemon health, never a faucet.
 

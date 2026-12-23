@@ -119,7 +119,7 @@ def json_files():
         "worldgen/structure_set/laboratory_complex.json": {
             "structures": [{"structure": CX, "weight": 1}],
             "placement": {"type": "minecraft:random_spread", "spacing": 80, "separation": 30, "salt": 1561284407,
-                          "exclusion_zone": {"other_set": NS + ":laboratory", "chunk_count": 8}}},
+                          "exclusion_zone": {"other_set": NS + ":laboratory", "chunk_count": 10}}},
         "tags/worldgen/biome/has_structure/laboratory_complex.json": BIOMES,
         "spawn_pool_world/laboratory_complex.json": {"enabled": True, "neededInstalledMods": [], "neededUninstalledMods": [], "spawns": [
             spawn("porygon", "porygon", "20-38", 500.0), spawn("porygon2", "porygon2", "36-46", 160.0, "uncommon"), spawn("magnemite", "magnemite", "20-35", 800.0),

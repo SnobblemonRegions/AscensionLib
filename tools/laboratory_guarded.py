@@ -68,7 +68,7 @@ def json_files():
         "worldgen/structure_set/laboratory_guarded.json": {
             "structures": [{"structure": GD, "weight": 1}],
             "placement": {"type": "minecraft:random_spread", "spacing": 56, "separation": 20, "salt": 1844674407,
-                          "exclusion_zone": {"other_set": NS + ":laboratory", "chunk_count": 5}}},
+                          "exclusion_zone": {"other_set": NS + ":laboratory", "chunk_count": 8}}},
         "tags/worldgen/biome/has_structure/laboratory_guarded.json": C.BIOMES,
         # The vault marker table is empty on purpose, like the other markers: the mod pays a search itself, and only to a player who beat the head.
         "loot_table/laboratory/vault.json": {"type": "minecraft:chest", "pools": []},
