@@ -1025,6 +1025,8 @@ final class ExpeditionRun {
     /** The run is over: its wilds go, and nothing more of it can be caught. */
     void end(MinecraftServer server) {
         var leaver = server.getPlayerList().getPlayer(owner);
+        // a ball that already holds one may still close after the run is gone, and nobody would count it then
+        if (trip != null && !held.isEmpty() && trip.held != null) trip.caught(trip.held);
         spend();
         rides.stop();
         gate.close(server.getLevel(dimension));

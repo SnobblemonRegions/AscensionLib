@@ -214,6 +214,8 @@ public final class TornCharters {
         final Pokemon prize;
         /** Catches still to be had. */
         final int left;
+        /** The Pokemon in a ball that will hold, until it is caught. */
+        Pokemon held;
 
         private Trip(UUID owner, int number, List<Pokemon> wilds, Pokemon prize, int left) {
             this.owner = owner;
@@ -225,6 +227,7 @@ public final class TornCharters {
 
         /** One was kept: saved here and now, so that no other ever is. */
         void caught(Pokemon pokemon) {
+            held = null;
             try {
                 var store = AscensionApi.store().orElseThrow();
                 store.mark(owner, kept(pokemon));

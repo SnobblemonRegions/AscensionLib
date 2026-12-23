@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 public final class TelemetryFields {
     public static final int MAX_FIELDS = 32, MAX_ITEMS = 32, MAX_TEXT = 96;
     /** Event types other mods may write: their own namespace, never one of the library's own events. */
-    static final Pattern TYPE = Pattern.compile("(raid|tower|dungeon|world_boss)_[a-z0-9_]{1,40}");
+    static final Pattern TYPE = Pattern.compile("(raid|tower|dungeon|world_boss|guide)_[a-z0-9_]{1,40}");
     private static final Pattern KEY = Pattern.compile("[a-zA-Z][a-zA-Z0-9_]{0,31}");
 
     private TelemetryFields() {}

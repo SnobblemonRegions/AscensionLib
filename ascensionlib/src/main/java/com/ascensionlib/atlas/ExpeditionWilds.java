@@ -274,6 +274,7 @@ final class ExpeditionWilds {
         boolean hunter = run != null && run.unique instanceof ExpeditionStalker stalker && stalker.is(body.getUUID());
         if (counted && wild != null && !wild.wary && (prize ? run.prizeCatch : run.catches).reserve(ball.getUUID())) {
             run.held.put(ball.getUUID(), ball);
+            if (run.trip != null) run.trip.held = body.getPokemon();
             if (prize) run.heldPrize.add(ball.getUUID());
             return;
         }
