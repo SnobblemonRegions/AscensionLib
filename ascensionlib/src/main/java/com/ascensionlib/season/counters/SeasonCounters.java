@@ -8,6 +8,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** The season's counters: what players do, turned into counts for challenges, Starlight and the chapters' tasks. */
 public final class SeasonCounters {
+    static final int PIECE = 250;
+
     private SeasonCounters() {}
 
     public static void register() {}

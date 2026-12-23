@@ -54,6 +54,17 @@ class GathererTest {
         assertTrue(gatherer.empty());
     }
 
+    @Test void aBigHeapIsSavedInPieces() {
+        for (int i = 0; i < 25; i++) gatherer.add(List.of(tick(ANN, "moon_night_catch", "m" + i)));
+        assertTrue(gatherer.flush(10));
+        assertTrue(gatherer.flush(10));
+        assertFalse(gatherer.flush(10));
+        assertEquals(List.of(10, 10, 5), saved.stream().map(s -> s.ticks().size()).toList());
+        assertEquals(3, saved.stream().map(Saved::id).distinct().count());
+        assertFalse(gatherer.flush(10));
+        assertEquals(3, saved.size(), "nothing waits, nothing is saved");
+    }
+
     @Test void theSecondWaveWaitsForWeekFive() {
         gatherer.add(List.of(tick(ANN, "winter_ride", "a")));
         assertTrue(gatherer.empty());

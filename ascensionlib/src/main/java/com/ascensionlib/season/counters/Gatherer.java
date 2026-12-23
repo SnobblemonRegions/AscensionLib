@@ -26,7 +26,7 @@ final class Gatherer {
     private record Key(UUID player, String target, String mark) {}
 
     private final Sink sink;
-    private Map<Key, Integer> waiting = new LinkedHashMap<>();
+    private final Map<Key, Integer> waiting = new LinkedHashMap<>();
     private List<SeasonTick> batch = List.of();
     private UUID batchId;
     private int tries;
@@ -78,15 +78,23 @@ final class Gatherer {
     }
 
     /** Saves everything. What cannot be saved now stays for the next time, under the same operation id. */
-    void flush() {
-        if (!batch.isEmpty()) save();                          // an older batch that failed goes first, unchanged
-        if (waiting.isEmpty()) return;
-        var next = new ArrayList<SeasonTick>(waiting.size());
-        waiting.forEach((key, amount) -> next.add(new SeasonTick(key.player(), key.target(), key.mark(), amount)));
-        waiting = new LinkedHashMap<>();
-        batch = next;
-        batchId = UUID.randomUUID();
-        save();
+    void flush() { while (!empty()) flush(Integer.MAX_VALUE); }
+
+    /** Saves one batch of at most {@code most} counts, the oldest first. True when more is waiting. */
+    boolean flush(int most) {
+        if (batch.isEmpty()) {
+            if (waiting.isEmpty()) return false;
+            var next = new ArrayList<SeasonTick>(Math.min(most, waiting.size()));
+            for (var entries = waiting.entrySet().iterator(); entries.hasNext() && next.size() < most; ) {
+                var entry = entries.next();
+                next.add(new SeasonTick(entry.getKey().player(), entry.getKey().target(), entry.getKey().mark(), entry.getValue()));
+                entries.remove();
+            }
+            batch = next;
+            batchId = UUID.randomUUID();
+        }
+        save();                                                 // an older batch that failed goes first, unchanged
+        return !waiting.isEmpty();
     }
 
     private void save() {
