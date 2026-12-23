@@ -15,7 +15,11 @@
   Ember Cup's three rounds, against Duelists Kell, Amara and Rusk. Then read the old carvings to learn in which order the arena's four braziers pass on their fire, light them, and face Champion Vesna for the vault.
   You see your own flames, and the order is your own. Three chests are hidden. The Colosseum has loot of its own: Choice items, Life Orbs, Focus Sashes, Assault Vests, fighting card packs, and the TMs Close Combat, Swords
   Dance, Bulk Up and Drain Punch. New terrain only.
-- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (33 skins), where they used to be drawn as Cobblemon's green
+- **The Lost Ark, the second End expedition.** Sky pirates hold an airship that ran aground in the End, under a balloon painted like a Poke Ball. Beat their two mates, Gunner Flint and Boatswain Brine,
+  find the three pages of the captain's log, and work out which of the twelve crates in the hold hides the strongroom key. Then face Captain Sable for the vault. The crate is your own, and the cloth comes off
+  the crates you have searched for you alone. Three chests are hidden. The Ark has loot of its own: King's Rocks, Deep Sea Teeth and Scales, Prism Scales, heaps of Relic Coins, water and ice card packs, and the
+  TMs Surf, Hydro Pump, Hurricane and Pay Day. New terrain only.
+- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (40 skins), where they used to be drawn as Cobblemon's green
   stand-in doll. Players need no resource pack for it, and trainers already standing in a world change too. Two trainers in one place no longer share a name while there are names left.
 - **A breather between trainers.** After a battle with a trainer in a laboratory or an expedition, won or lost, the others leave you alone for ten seconds.
 - **Joining beside a trainer is safe.** A trainer who saw you the moment you joined could start a battle before your game had loaded, which threw you off the server. Trainers now wait until you have been back for ten

@@ -1,9 +1,9 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate and the Hollow Moon are built, played through in a client and merged; the Cinder Colosseum is built and tested; the other seven are mocks.** The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon and the Cinder Colosseum are built, played through in a client and merged; the Lost Ark is built and tested; the other six are mocks.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Colosseum's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -65,7 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
-The Gate's, the Moon's and the Colosseum's pools are in the mod; the others are written when their structures are built.
+The Gate's, the Moon's, the Colosseum's and the Ark's pools are in the mod; the others are written when their structures are built.
 
 ## The Meridian Gate
 
@@ -156,6 +156,29 @@ have burned cold and blue since the arena broke.
 | Spacing | shared by all Nether places (`structure_set/nether_expeditions`), which the owner approved | the Gate |
 | Biomes | soul sand valley and basalt deltas, where the Gate does not stand | new |
 
+## The Lost Ark
+
+An airship aground on an island in the End highlands, under a torn balloon painted like a Poke Ball. Sky pirates threw its crew off and cannot open its strongroom.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Beat the pirates' two mates (0/2) | Gunner Flint in the hold, Boatswain Brine on deck, in either order | First Mate Marin at the camp says who is where; the boarding stairs start beside the camp |
+| 2. Find the pages of the captain's log (0/3) | One at the camp, one in the crew's cabin, one in the cabin at the bow | Each page is a lit console that sparkles until it is read; Marin repeats the pages already read |
+| 3. Find the captain's key in the cargo | Searches one of twelve crates: three colours of cloth, four kinds of cargo | One page names the cloth, the other two say which cargo it is not, so exactly one crate fits. A wrong crate costs nothing |
+| 4. Face Captain Sable | Battles Sable in the wheelhouse | Sable does not battle before both mates are beaten and the key is found, and says so |
+| 5. Open the vault | Takes the wheelhouse stairs down to the strongroom | |
+
+- **The crate is personal**, and so is the cloth: it comes off a searched crate for that player alone (`ArkVenue.uncover`), the world keeps its wool.
+- **The crates do not open before the log is read**; they say so.
+- **Hidden chests (3):** inside the balloon (up the mast), in the bilge under the hold, and in the mooring rock.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 5 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Pirates (6) / mates (2) / Captain Sable | the Gate's levels | the Gate |
+| Spacing | shared by all End places (`structure_set/end_expeditions`), which the owner approved | the Moon |
+| Biomes | End highlands | new |
+
 ## Adding the next one
 
 1. `tools/expeditions/<name>.py` builds it with `place.py` (consoles, signs, trainers, road, reachability walk, data files). Run it with Python 3.12.
@@ -165,3 +188,4 @@ have burned cold and blue since the arena broke.
 
 Things that go wrong without a sign: Cobblemon's habitat features (24 blocks across, air included) used to cut through finished structures from the next chunk;
 `worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. Vanilla's nether fossils did the same (`NetherFossilMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.
+On a server with Lootr, any barrel or chest with a loot table becomes Lootr's own block. Use a console (`place.py`, `console`) for anything a puzzle depends on, never a barrel.

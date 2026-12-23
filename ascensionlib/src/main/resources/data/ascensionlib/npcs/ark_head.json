@@ -1,0 +1,29 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Captain Sable"
+  ],
+  "skill": 5,
+  "party": {
+    "type": "simple",
+    "pokemon": [
+      "honchkrow level=60",
+      "gyarados level=60",
+      "drifblim level=58",
+      "krookodile level=58",
+      "blastoise level=60",
+      "dhelmise level=62"
+    ]
+  }
+}

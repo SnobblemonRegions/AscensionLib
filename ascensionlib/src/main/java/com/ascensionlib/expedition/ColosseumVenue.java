@@ -20,13 +20,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /** The Cinder Colosseum: a herald, three duelists who battle in order, three carvings, four braziers, and Champion Vesna. */
 final class ColosseumVenue extends Venue {
@@ -224,12 +222,6 @@ final class ColosseumVenue extends Venue {
         }
     }
 
-    /** The side a console is used from, if it stands there and its chunk is loaded. */
-    private static Optional<Direction> front(ServerLevel level, BlockPos console) {
-        if (!level.isLoaded(console) || !level.getBlockState(console).hasProperty(BlockStateProperties.ORIENTATION)) return Optional.empty();
-        return Optional.of(level.getBlockState(console).getValue(BlockStateProperties.ORIENTATION).front()).filter(front -> front.getAxis().isHorizontal());
-    }
-
     private static Optional<BlockPos> bowl(ServerLevel level, BlockPos console) {
         return front(level, console).map(front -> console.relative(front.getOpposite(), BOWL_AWAY).above(BOWL_UP)).filter(level::isLoaded);
     }
@@ -270,11 +262,6 @@ final class ColosseumVenue extends Venue {
             case LEAF -> Blocks.LIME_CONCRETE;
             case SPARK -> Blocks.YELLOW_CONCRETE;
         };
-    }
-
-    /** One block as this player should see it; {@code null} for what is really there. */
-    private static void send(ServerPlayer player, ServerLevel level, BlockPos at, Block block) {
-        if (level.isLoaded(at)) player.connection.send(new ClientboundBlockUpdatePacket(at, block == null ? level.getBlockState(at) : block.defaultBlockState()));
     }
 
     @Override

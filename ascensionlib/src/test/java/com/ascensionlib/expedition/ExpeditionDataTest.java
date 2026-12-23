@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.cobbleascend.domain.v1.CinderColosseum;
 import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.HollowMoon;
+import com.cobbleascend.domain.v1.LostArk;
 import com.cobbleascend.domain.v1.MeridianGate;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -29,7 +30,8 @@ class ExpeditionDataTest {
 
     private static final Map<String, Built> BUILT = Map.of("meridian_gate", new Built(7, 6, "nether_expeditions", Set.of()),
             "hollow_moon", new Built(7, 7, "end_expeditions", Set.of("light_rose", "light_mint", "light_gold", "light_sky")),
-            "cinder_colosseum", new Built(7, 8, "nether_expeditions", Set.of("brazier_ember", "brazier_tide", "brazier_leaf", "brazier_spark")));
+            "cinder_colosseum", new Built(7, 8, "nether_expeditions", Set.of("brazier_ember", "brazier_tide", "brazier_leaf", "brazier_spark")),
+            "lost_ark", new Built(8, 7, "end_expeditions", LostArk.Crate.all().stream().map(crate -> "crate_" + crate.id()).collect(java.util.stream.Collectors.toSet())));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -89,6 +91,7 @@ class ExpeditionDataTest {
             }
             done.add(Expedition.LEAD + "/" + Expedition.DONE);              // a battle, below
             if (expedition == CinderColosseum.EXPEDITION) for (var round : CinderColosseum.Round.values()) if (venue.person(round.post()).isPresent()) done.add(CinderColosseum.ROUNDS + "/" + round.mark());
+            if (expedition == LostArk.EXPEDITION) for (var post : List.of(LostArk.DECK, LostArk.HOLD)) if (venue.person(post).isPresent()) done.add(LostArk.CREW + "/" + post);
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
@@ -186,6 +189,31 @@ class ExpeditionDataTest {
         visit.progress = CinderColosseum.EXPEDITION.mark(visit.progress, CinderColosseum.FLAMES, Expedition.DONE).progress();
         assertEquals("Face Champion Vesna", cup.tracker(visit));
         assertFalse(waits.apply(visit, Expedition.LEAD));
+    }
+
+    /** The crates sparkle once every page is read, but not one the player has looked into; the pirates give up with their mates. */
+    @Test
+    void theArksCargoWaitsForTheLog() {
+        var ark = Expeditions.venue(LostArk.EXPEDITION);
+        var visit = new ExpeditionRecords.Visit();
+        var crate = new Expeditions.Thing(LostArk.EXPEDITION, "crate_red_fruit");
+        var captain = ark.person(Expedition.LEAD).orElseThrow();
+        assertFalse(ark.wants(visit, crate));
+        assertTrue(ark.wants(visit, new Expeditions.Thing(LostArk.EXPEDITION, "log_2")));
+        for (var page : List.of("1", "2", "3")) visit.progress = LostArk.EXPEDITION.mark(visit.progress, LostArk.LOG, page).progress();
+        assertTrue(ark.wants(visit, crate));
+        visit.dials = new java.util.ArrayList<>(List.of("red_fruit", "nonsense"));
+        assertEquals(List.of("red_fruit"), ArkVenue.opened(visit).stream().map(LostArk.Crate::id).toList(), "nonsense in a save is left out");
+        assertFalse(ark.wants(visit, crate));
+        visit.progress = LostArk.EXPEDITION.mark(visit.progress, LostArk.KEY, Expedition.DONE).progress();
+        assertTrue(ark.notYet(visit, captain));
+        visit.beaten.add(LostArk.HOLD);
+        assertFalse(ark.standsDown(visit));
+        visit.beaten.add(LostArk.DECK);
+        assertTrue(ark.standsDown(visit));
+        for (var mark : List.of(LostArk.DECK, LostArk.HOLD)) visit.progress = LostArk.EXPEDITION.mark(visit.progress, LostArk.CREW, mark).progress();
+        assertFalse(ark.notYet(visit, captain));
+        assertEquals("not with the fruit, and not with the honey", ArkVenue.clue(new LostArk.Page(java.util.Optional.empty(), List.of(LostArk.Cargo.FRUIT, LostArk.Cargo.HONEY))));
     }
 
     /** Every place has its own loot, and none of the laboratories': no currency, and an emptied chest is remembered rather than filled again. */

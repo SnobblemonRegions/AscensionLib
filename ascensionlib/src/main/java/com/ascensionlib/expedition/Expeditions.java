@@ -63,7 +63,7 @@ public final class Expeditions {
         }
     }
 
-    private static final List<Venue> VENUES = List.of(new GateVenue(), new MoonVenue(), new ColosseumVenue());
+    private static final List<Venue> VENUES = List.of(new GateVenue(), new MoonVenue(), new ColosseumVenue(), new ArkVenue());
     private static final List<Expedition> ALL = VENUES.stream().map(Venue::expedition).toList();
 
     private Expeditions() {}

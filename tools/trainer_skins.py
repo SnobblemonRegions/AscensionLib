@@ -419,6 +419,102 @@ def cup_herald():
     return s
 
 
+def ark_pirate(n, skin, hair, eyes, main, **kw):
+    """The sky pirates: a striped shirt under an open vest, a bandana, and flying goggles pushed up on it."""
+    s = person(f"ark_pirate_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#ece6d8", "#4a4152", "#3a2a22", skin=skin)
+    for y in range(0, 10, 2): s.fill("body", "#4d6f8f", SIDES, slice(y, y + 1), noise=4)
+    for arm in ("arm_r", "arm_l"):
+        for y in range(0, 7, 2): s.fill(arm, "#4d6f8f", SIDES, slice(y, y + 1), noise=4)
+        s.fill(arm, skin, SIDES, slice(7, 12), noise=3)
+    s.fill("body", "#5b4030", ("right", "left", "back"), slice(0, 9), over=True)                   # vest
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#5b4030", ("front",), slice(0, 9), cols, True)
+    s.fill("body", main, SIDES, slice(9, 11), over=True)                                           # sash
+    s.fill("head", main, ("top",), over=True)
+    s.fill("head", main, SIDES, slice(0, 2), over=True)
+    s.fill("head", main, ("back",), slice(2, 5), slice(3, 5), True)                                # its knot
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 1, "#8fd0e0", True)
+    for x in (0, 3, 4, 7): s.dot("head", "front", x, 1, "#7a5a34", True)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#3a2a22", SIDES, slice(7, 9), over=True)
+    return s
+
+
+def ark_brine():
+    """Boatswain Brine: a sea-green oilskin with brass buttons, a rope over the shoulder and a whistle."""
+    s = person("ark_brine", "#8d5a3b", "#1f1814", "#2e2018", beard="#2a1d17")
+    clothes(s, "#2f7f78", "#2b3a48", "#2a2220", gloves="#d9c08a")
+    s.fill("body", "#2f7f78", SIDES, slice(0, 12), over=True)
+    s.fill("body", "#256660", ("front",), slice(0, 12), slice(3, 5), True, 3)
+    for y in (1, 4, 7): s.dot("body", "front", 2, y, "#d9a93f", True); s.dot("body", "front", 5, y, "#d9a93f", True)
+    for i in range(8): s.dot("body", "front", i, i, "#cdb27a", True); s.dot("body", "back", 7 - i, i, "#cdb27a", True)
+    s.dot("body", "front", 3, 3, "#f0d060", True)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#2f7f78", ("right", "left", "back"), slice(0, 4), over=True)
+    s.fill("head", "#e8c23a", ("top",), over=True)                                                 # a sou'wester
+    s.fill("head", "#e8c23a", SIDES, slice(0, 2), over=True)
+    s.fill("head", "#c9a22c", SIDES, slice(2, 3), over=True, noise=3)
+    s.fill("head", "#e8c23a", ("back",), slice(3, 5), over=True)
+    return s
+
+
+def ark_flint():
+    """Gunner Flint: a soot-stained leather apron, red hair, ear guards and burnt gloves."""
+    s = person("ark_flint", "#f0c8a8", "#b0462c", "#3f6f5a", long_hair=True)
+    clothes(s, "#8f3f34", "#3d3a45", "#2a2220", gloves="#3a3432")
+    s.fill("body", "#6b4a30", ("front",), slice(1, 12), slice(1, 7), True, 8)
+    for x in (1, 6): s.fill("body", "#4a3424", ("front", "back"), slice(0, 2), slice(x, x + 1), True, 3)
+    s.fill("body", "#4a3424", SIDES, slice(8, 9), over=True, noise=3)
+    for x, y in ((2, 4), (5, 6), (3, 10)): s.dot("body", "front", x, y, "#2a2220", True)           # soot
+    for x in (2, 3): s.dot("body", "front", x, 7, "#d8332c" if x == 2 else "#f2f2ee", True)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#6b4a30", ("front",), slice(0, 5), over=True, noise=8)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#c98a3a", SIDES, slice(8, 9), over=True, noise=6)
+    for side in ("right", "left"):
+        s.fill("head", "#e0a030", (side,), slice(3, 6), slice(3, 6), True, 4)
+        s.dot("head", side, 4, 4, "#5a4632", True)
+    s.fill("head", "#5a4632", ("top",), cols=slice(3, 5), over=True)
+    s.dot("head", "front", 6, 5, "#6a5a50"); s.dot("head", "front", 1, 6, "#6a5a50")
+    return s
+
+
+def ark_captain():
+    """Captain Sable: a long black coat edged in gold, a crimson sash, a tricorne, and a patch over one eye."""
+    s = person("ark_captain", "#c99570", "#1d1a22", "#d9a93f", long_hair=True)
+    clothes(s, "#efe6d2", "#2b2730", "#17141a", gloves="#17141a", sleeves="#23202a")
+    s.fill("body", "#23202a", ("right", "left", "back"), over=True)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#23202a", ("front",), cols=cols, over=True)
+    for x in (2, 5): s.fill("body", "#d9a93f", ("front",), slice(0, 12), slice(x, x + 1), True, 6)
+    s.fill("body", "#9c2438", ("front",), slice(8, 10), slice(2, 6), True, 4)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#23202a", ("right", "left", "back"), slice(0, 8), over=True)
+        s.fill(leg, "#d9a93f", ("right", "left", "back"), slice(7, 8), over=True, noise=6)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#d9a93f", SIDES + ("top",), slice(0, 1), over=True, noise=8)
+        s.fill(arm, "#9c2438", SIDES, slice(7, 9), over=True, noise=4)
+        s.fill(arm, "#d9a93f", SIDES, slice(7, 8), over=True, noise=6)
+    s.fill("head", "#1a171f", ("top",), over=True)
+    s.fill("head", "#1a171f", SIDES, slice(0, 3), over=True)
+    s.fill("head", "#d9a93f", SIDES, slice(2, 3), over=True, noise=6)
+    ball_badge(s, 3, 0, True, part="head")
+    for x, y in ((4, 3), (5, 4), (6, 4), (5, 3), (6, 3), (5, 5)): s.dot("head", "front", x, y, "#17141a", True)
+    s.fill("body", "#1d1a22", ("back",), slice(0, 4), slice(2, 6), True, 6)                        # hair down the back
+    return s
+
+
+def ark_mate():
+    """Marin, first mate: the Ark's own white and sky-blue uniform, worn thin, a captain's cap with the ball on it."""
+    s = person("ark_mate", "#7a4a30", "#2a1d17", "#3f7fb0", long_hair=True)
+    clothes(s, "#e9eef2", "#3b6fa0", "#5a4632", skin="#7a4a30")
+    s.fill("body", "#3b6fa0", ("front",), slice(0, 3), slice(2, 6), noise=4)
+    for x in (3, 4): s.dot("body", "front", x, 3, "#d8332c")
+    s.fill("body", "#3b6fa0", ("back",), slice(0, 3), noise=4)
+    for y in (5, 8): s.dot("body", "front", 4, y, "#d9a93f")
+    s.dot("body", "front", 6, 8, "#a8adb0"); s.dot("body", "back", 2, 6, "#a8adb0")                # patched
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#d9a93f", SIDES, slice(0, 1), over=True, noise=6)
+        s.fill(arm, "#3b6fa0", SIDES, slice(7, 9), over=True, noise=4)
+    cap(s, "#f2f2ee", peak="#26364a")
+    return s
+
+
 def everyone():
     tones = [("#e0ac86", "#5a3a22", "#4a6b8a"), ("#8d5a3b", "#1f1814", "#2e2018"), ("#c68e63", "#2a1d17", "#3d5a34"), ("#f0c8a8", "#b0562c", "#3f6f5a")]
     for n, t in enumerate(tones, 1): yield gate_guard(n, *t, long_hair=n in (2, 4))
@@ -441,6 +537,13 @@ def everyone():
     yield cup_duelist("cup_rusk", "#c99570", "#8b8f98", "#59606c", "#5a2730", "#c9a24a", "#1f1c20", beard="#7c8088")
     yield cup_champion()
     yield cup_herald()
+    yield ark_pirate(1, "#e0ac86", "#5a3a22", "#4a6b8a", "#b8322c")
+    yield ark_pirate(2, "#8d5a3b", "#1f1814", "#2e2018", "#3f7f6a", long_hair=True)
+    yield ark_pirate(3, "#f0c8a8", "#b0562c", "#3f6f5a", "#c98a2a", beard="#a0502a")
+    yield ark_brine()
+    yield ark_flint()
+    yield ark_captain()
+    yield ark_mate()
 
 
 def figure(px, back=False):
