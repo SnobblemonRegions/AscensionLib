@@ -135,6 +135,17 @@ public final class Garrison {
         return battleEnded != null && now >= battleEnded && now - battleEnded < BREATHER_TICKS;
     }
 
+    /** How far from their opponent a player in a trainer battle is still left alone by monsters, in blocks. */
+    public static final double SHELTER_RANGE = 24;
+
+    /**
+     * Whether monsters leave a player in a trainer battle alone: nobody can dodge while they look at a battle menu. It ends a little way from the trainer,
+     * so that an unfinished battle is no free walk through the Nether.
+     */
+    public static boolean sheltered(boolean inBattle, double distanceToTrainer) {
+        return inBattle && distanceToTrainer <= SHELTER_RANGE;
+    }
+
     /** How long a player who just joined is left alone, at the least. */
     public static final long ARRIVAL_TICKS = 10 * 20L;
 

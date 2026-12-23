@@ -133,4 +133,12 @@ class GarrisonTest {
         assertFalse(Garrison.settledIn(100 * Garrison.ARRIVAL_TICKS, false), "a client that loads for minutes must be safe as well");
         assertTrue(Garrison.settledIn(Garrison.ARRIVAL_TICKS, true));
     }
+
+    @Test
+    void monstersLeaveAPlayerAloneOnlyDuringTheBattleAndNearTheTrainer() {
+        assertTrue(Garrison.sheltered(true, 5));
+        assertTrue(Garrison.sheltered(true, Garrison.SHELTER_RANGE));
+        assertFalse(Garrison.sheltered(true, Garrison.SHELTER_RANGE + 1), "a battle left open must not protect a walk through the Nether");
+        assertFalse(Garrison.sheltered(false, 5));
+    }
 }

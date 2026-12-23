@@ -56,6 +56,7 @@ public final class ExpeditionRuntime {
         Site site;
         final ServerBossEvent tracker;
         int idle, hints, looks;
+        boolean finale;                                          // finished, and yet to see the title: a window would hide it
         List<BlockPos> sparkling = List.of();
 
         Guest(Site site, ServerPlayer player) {
@@ -124,6 +125,10 @@ public final class ExpeditionRuntime {
         for (var at : guest.sparkling) sparkle(level, player, at);
         guest.idle += LOOK_EVERY;
         hint(player, guest, visit);
+        if (guest.finale && player.containerMenu == player.inventoryMenu) {
+            guest.finale = false;
+            finale(player, site, visit);
+        }
         draw(guest, visit);
     }
 
@@ -231,7 +236,7 @@ public final class ExpeditionRuntime {
             return;
         }
         var mark = thing.mark().orElse(null);
-        if (mark == null) return;
+        if (mark == null || busy(player)) return;
         switch (mark[0]) {
             case MeridianGate.GENERATORS -> {
                 if (visit.progress.of(mark[0]).contains(mark[1])) tell(player, "This generator is already running.", ChatFormatting.GRAY);
@@ -279,6 +284,19 @@ public final class ExpeditionRuntime {
         sound(player, SoundEvents.BOOK_PAGE_TURN, 1.0f, 1.0f);
     }
 
+    private static void finale(ServerPlayer player, Site site, ExpeditionRecords.Visit visit) {
+        player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(site.expedition().secretsLine(visit.progress)).withStyle(ChatFormatting.GRAY)));
+        player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Expedition complete").withStyle(ChatFormatting.GREEN)));
+    }
+
+    /** A battle can be left open while its player walks on. Nothing here answers until it is over, or nobody would have to beat a guard. */
+    private static boolean busy(ServerPlayer player) {
+        if (com.cobblemon.mod.common.battles.BattleRegistry.getBattleByParticipatingPlayer(player) == null) return false;
+        refuse(player, "Finish your battle first.");
+        return true;
+    }
+
     /** Reports a mark. True if it counted. Everything a player should hear about it is said here. */
     static boolean report(ServerPlayer player, Site site, String stepId, String mark) {
         var records = ExpeditionRecords.get(player.server);
@@ -300,9 +318,8 @@ public final class ExpeditionRuntime {
             sound(player, SoundEvents.PLAYER_LEVELUP, 0.7f, 1.2f);
         }
         if (outcome.complete()) {
-            player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
-            player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(site.expedition().secretsLine(visit.progress)).withStyle(ChatFormatting.GRAY)));
-            player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Expedition complete").withStyle(ChatFormatting.GREEN)));
+            if (guest != null) guest.finale = true;
+            else finale(player, site, visit);
             sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.0f);
         }
         return true;
@@ -312,7 +329,7 @@ public final class ExpeditionRuntime {
     /** Whether an expedition's chest opens to this player; it says why when it does not. Opening the vault finishes the expedition. */
     public static boolean chestOpens(ServerPlayer player, ServerLevel level, BlockPos pos, Thing thing) {
         var site = Expeditions.siteAt(level, pos).orElse(null);
-        if (site == null || site.expedition() != thing.expedition()) return false;
+        if (site == null || site.expedition() != thing.expedition() || busy(player)) return false;
         var records = ExpeditionRecords.get(level.getServer());
         var visit = records.visit(site.key(), player.getUUID());
         if (thing.secret().isPresent()) {
@@ -354,6 +371,11 @@ public final class ExpeditionRuntime {
         var visit = ExpeditionRecords.get(server).visit(siteKey, player);
         if (visit.beaten.contains(post)) return false;
         return !post.equals(MeridianGate.LEAD) || MeridianGate.EXPEDITION.finished(MeridianGate.EXPEDITION.step(MeridianGate.LOCK), visit.progress);
+    }
+
+    /** Whether this player has beaten the Director here: the guards leave them alone from then on. */
+    public static boolean leadBeaten(MinecraftServer server, String siteKey, UUID player) {
+        return ExpeditionRecords.get(server).visit(siteKey, player).beaten.contains(MeridianGate.LEAD);
     }
 
     /** Whether {@code post} is the Director, and this player has yet to set the gate. */

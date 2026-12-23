@@ -74,6 +74,7 @@ public final class GarrisonRuntime {
     private static final ArrayDeque<Pending> PENDING = new ArrayDeque<>();
     private static final Map<UUID, Long> BATTLE_ENDED = new HashMap<>();      // game time each player's last trainer battle ended
     private static final Map<UUID, Arrival> ARRIVING = new HashMap<>();       // players who joined and have not settled in yet
+    private static final java.util.Set<UUID> SHELTERED = new java.util.HashSet<>();     // players in one of these battles right now, near their opponent
     private static final ArrayDeque<NPCEntity> TWINS = new ArrayDeque<>();                 // trainers to take away: their post has one already
     private static boolean missingClassLogged;
 
@@ -96,6 +97,28 @@ public final class GarrisonRuntime {
         if (!Garrison.settledIn(player.server.getTickCount() - arrival.tick, moved)) return true;
         ARRIVING.remove(player.getUUID());
         return false;
+    }
+
+    /** Whether monsters must leave this player alone just now: see {@link Garrison#sheltered}. */
+    public static boolean sheltered(net.minecraft.world.entity.LivingEntity entity) {
+        return !SHELTERED.isEmpty() && entity instanceof ServerPlayer player && SHELTERED.contains(player.getUUID());
+    }
+
+    private static void shelter(net.minecraft.server.MinecraftServer server) {
+        SHELTERED.clear();
+        for (var t : TRAINERS.values()) {
+            if (t.state != State.BATTLE || t.target == null || t.npc.isRemoved()) continue;
+            var player = server.getPlayerList().getPlayer(t.target);
+            if (player == null || player.level() != t.npc.level()) continue;
+            if (Garrison.sheltered(t.npc.isInBattle() && BattleRegistry.getBattleByParticipatingPlayer(player) != null, t.npc.distanceTo(player))) SHELTERED.add(player.getUUID());
+        }
+    }
+
+    /** What a monster shot before the battle, and the fire it left, do no harm either. Lava, falls and everything else still do. */
+    private static boolean harms(net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.damagesource.DamageSource source) {
+        if (!sheltered(entity)) return true;
+        return !(source.getEntity() instanceof net.minecraft.world.entity.Mob) && !source.is(net.minecraft.world.damagesource.DamageTypes.IN_FIRE)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.ON_FIRE);
     }
 
     private enum State { IDLE, ALERT, BATTLE, RETURN }
@@ -153,6 +176,7 @@ public final class GarrisonRuntime {
                 else if (next.tries() > 0) PENDING.add(new Pending(next.level(), next.pos(), next.tries() - 1));
             }
             for (var twin = TWINS.poll(); twin != null; twin = TWINS.poll()) if (!twin.isRemoved()) twin.discard();
+            if (server.getTickCount() % THINK_EVERY == 0) shelter(server);
             if (server.getTickCount() % THINK_EVERY == 0 && !TRAINERS.isEmpty()) {
                 for (var trainer : new java.util.ArrayList<>(TRAINERS.values())) {
                     try {
@@ -167,10 +191,12 @@ public final class GarrisonRuntime {
             TRAINERS.clear();
             PENDING.clear();
             TWINS.clear();
+            SHELTERED.clear();
             ARRIVING.clear();
             BATTLE_ENDED.clear();
         });
         CobblemonEvents.BATTLE_VICTORY.subscribe((Consumer<BattleVictoryEvent>) GarrisonRuntime::onVictory);
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> harms(entity, source));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             var player = handler.player;
             ARRIVING.put(player.getUUID(), new Arrival(server.getTickCount(), player.getX(), player.getZ(), player.getYRot(), player.getXRot()));
@@ -424,6 +450,7 @@ public final class GarrisonRuntime {
                 }
                 continue;
             }
+            if (t.atGate() && t.post.isEmpty() && ExpeditionRuntime.leadBeaten(level.getServer(), t.lab, player.getUUID())) continue;     // their Director told them to stand down
             boolean beatHead = !t.atGate() && !t.lab.isEmpty() && records.hasBeaten(t.lab, player.getUUID());
             if (arriving(player)) continue;
             if (Garrison.breathing(BATTLE_ENDED.get(player.getUUID()), now)) continue;
