@@ -10,6 +10,7 @@ import numpy as np
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "structures")]
 from nbt import Byte                                                   # noqa: E402
+import loot                                                            # noqa: E402
 from shapes import Vox                                                 # noqa: E402
 
 RES = HERE.parents[1] / "ascensionlib/src/main/resources/data/ascensionlib"
@@ -123,7 +124,7 @@ def build():
         v.paint(v.top(m), ["polished_deepslate", "deepslate_tiles", "polished_tuff"], 4, 0.5, 8)
         v.paint(v.top(m) & ((abs(v.X - CX) > hw - 1) | (v.Z == z0)), CU, 4, 0.5, 9)
     v.put(v.box(CX - 18, 20, 40, CX + 18, 28, CZ + 8), "air")
-    # ---- the pier, with the Institute's Poke Ball in its floor
+    # ---- the pier, with a Poke Ball in its floor
     pier = v.box(CX - 8, 0, 2, CX + 8, 9, 27)
     v.paint(pier, DS, 4, 0.5, 12)
     v.put(v.box(CX - 8, 10, 2, CX + 8, 16, 27), "air")
@@ -254,12 +255,11 @@ def things(v):
             pad(v, 34, 35, 37, 39, 15)
         console(v, x, y, z, f"symbol_{i}", facing, ["SURVEY POST", str(i), "", "Right-click"])
     console(v, CX, 20, CZ - 4, "console", "north", ["GATE CONSOLE", "", "", "Right-click"])
-    console(v, 19, 16, 38, "terminal", "north", ["DATA TERMINAL", "", "", "Right-click"])
     thing(v, 12, 16, 34, "vault", "chest[facing=east,type=single,waterlogged=false]")
     v.paint(v.box(12, 16, 32, 12, 18, 33) | v.box(12, 16, 35, 12, 18, 36) | v.box(12, 18, 34, 12, 18, 34), CU, 3, 0.5, 44)
     v.one(12, 19, 34, BULB)
     sign(v, 13, 16, 32, ["VAULT", "Director's", "clearance only"], 12)
-    # the bunker's desks and shelves, with the Institute's ball on the floor
+    # the bunker's desks and shelves, with a Poke Ball on the floor
     v.pokeball_disc(19, 34, 3, 15, ["red_concrete"], ["smooth_quartz"], ["black_concrete"], ["sea_lantern"])
     for x in (15, 16, 17, 21, 22, 23):
         v.one(x, 16, 38, "polished_deepslate_slab[type=top,waterlogged=false]")
@@ -274,7 +274,7 @@ def things(v):
         v.paint(v.box(x, 20, CZ - 4, x, 21, CZ - 4), CU, 3, 0.5, 47)
         v.one(x, 22, CZ - 4, BULB)
     # ---- the chests on the way
-    for x, y, z in ((CX - 6, 10, 6), (25, 16, 30), (78, 14, 34), (GEN["west"][0] - 8, 18, 57), (GEN["east"][0] + 8, 18, 57)):
+    for x, y, z in ((CX - 6, 10, 6), (25, 16, 30), (19, 16, 38), (78, 14, 34), (GEN["west"][0] - 8, 18, 57), (GEN["east"][0] + 8, 18, 57)):
         thing(v, x, y, z, "supply", "barrel[facing=up,open=false]")
     # ---- the hidden ones: on the wreck in the air, under the pier, behind the west generator
     thing(v, 84, 66, 44, "secret_ring", "chest[facing=north,type=single,waterlogged=false]")
@@ -344,6 +344,8 @@ def data():
     for kind in used:
         if kind != "trainer":
             write_json(RES / f"loot_table/expedition/{NAME}/{kind}.json", {"type": "minecraft:chest", "pools": []})
+    for path, table in loot.tables(NAME).items():
+        write_json(RES / "loot_table" / path, table)
     write_json(RES / f"worldgen/structure/{NAME}.json", {
         "type": "minecraft:jigsaw", "biomes": f"#ascensionlib:has_structure/{NAME}", "step": "top_layer_modification", "liquid_settings": "ignore_waterlogging",
         # no ghasts, piglins or magma cubes inside: they would break into battles and wreck the place

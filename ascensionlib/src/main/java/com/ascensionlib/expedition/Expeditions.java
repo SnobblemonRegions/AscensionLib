@@ -1,7 +1,6 @@
 package com.ascensionlib.expedition;
 
 import com.cobbleascend.domain.v1.Expedition;
-import com.cobbleascend.domain.v1.LaboratoryLoot;
 import com.cobbleascend.domain.v1.MeridianGate;
 import java.util.List;
 import java.util.Optional;
@@ -43,12 +42,31 @@ public final class Expeditions {
             return id.startsWith("secret_") ? Optional.of(id.substring(7)) : Optional.empty();
         }
 
-        /** The loot it holds, if it is a chest. Provisional: the laboratories' own containers, until the owner sets the expeditions' loot. */
-        public Optional<LaboratoryLoot.Container> chest() {
-            if (id.equals("vault")) return Optional.of(LaboratoryLoot.Container.VAULT);
-            if (id.equals("supply")) return Optional.of(LaboratoryLoot.Container.SUPPLY);
-            if (id.equals("terminal")) return Optional.of(LaboratoryLoot.Container.TERMINAL);
-            return secret().isPresent() ? Optional.of(LaboratoryLoot.Container.SPECIMEN) : Optional.empty();
+        /** Which of this place's own loot pools it holds, if it is a chest (tools/expeditions/loot.py). */
+        public Optional<Chest> chest() {
+            if (id.equals("vault")) return Optional.of(Chest.VAULT);
+            if (id.equals("supply")) return Optional.of(Chest.CRATE);
+            return secret().isPresent() ? Optional.of(Chest.HIDDEN) : Optional.empty();
+        }
+    }
+
+    /** The three kinds of chest. Every expedition has its own pool for each, and no two share an item. */
+    public enum Chest {
+        CRATE("crate", "Crate"), HIDDEN("hidden", "Hidden Chest"), VAULT("vault", "Vault");
+
+        private final String id, title;
+
+        Chest(String id, String title) {
+            this.id = id;
+            this.title = title;
+        }
+
+        public String title(Expedition expedition) { return expedition.name().replaceFirst("^The ", "") + ": " + title; }
+
+        /** Its loot tables under {@code ascensionlib:}; the second loads only with the Cobblemon Cards mod. */
+        public List<String> tables(Expedition expedition) {
+            var folder = "chests/expedition/" + expedition.id() + "/";
+            return List.of(folder + id, folder + "cards/" + id);
         }
     }
 

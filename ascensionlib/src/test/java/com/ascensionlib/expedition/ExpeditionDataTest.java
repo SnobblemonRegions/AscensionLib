@@ -107,6 +107,28 @@ class ExpeditionDataTest {
         assertEquals("Director Voss", json("npcs/gate_head.json").getAsJsonArray("names").get(0).getAsString());
     }
 
+    /** Every place has its own loot, and none of the laboratories': no currency, and an emptied chest is remembered rather than filled again. */
+    @Test
+    void everyExpeditionHasItsOwnLoot() {
+        var owner = new HashMap<String, String>();
+        for (var expedition : Expeditions.all()) {
+            for (var chest : Expeditions.Chest.values()) {
+                var table = json("loot_table/" + chest.tables(expedition).getFirst() + ".json");
+                assertFalse(table.getAsJsonArray("pools").isEmpty());
+                assertFalse(table.toString().contains("cobblemon-cards"), "an unknown item would void the whole table on a server without that mod");
+                assertFalse(table.toString().contains("ascensionlib:"), "no wallet currency");
+                for (var pool : table.getAsJsonArray("pools"))
+                    for (var entry : pool.getAsJsonObject().getAsJsonArray("entries")) {
+                        var item = entry.getAsJsonObject();
+                        var name = item.get("name").getAsString().equals("cobblemon:technical_machine") ? item.toString() : item.get("name").getAsString();
+                        assertEquals(expedition.id(), owner.computeIfAbsent(name, n -> expedition.id()), name + " is in two places");
+                    }
+                if (chest != Expeditions.Chest.CRATE) assertEquals("cobblemon-cards", json("loot_table/" + chest.tables(expedition).get(1) + ".json").getAsJsonArray("fabric:load_conditions")
+                        .get(0).getAsJsonObject().getAsJsonArray("values").get(0).getAsString());
+            }
+        }
+    }
+
     @Test
     void recordsSurviveASave() {
         var player = new java.util.UUID(3, 4);
@@ -114,6 +136,7 @@ class ExpeditionDataTest {
         var visit = records.visit("meridian_gate|x/1,2", player);
         visit.welcomed = true;
         visit.beaten.add("west");
+        visit.opened.add(-77L);
         visit.progress = MeridianGate.EXPEDITION.secret(MeridianGate.EXPEDITION.mark(visit.progress, "generators", "west").progress(), "ring");
         visit.dials.set(2, MeridianGate.Symbol.DUSK);
         records.rememberPost("meridian_gate|x/1,2", "lead", new net.minecraft.core.BlockPos(1, -2, 3));
@@ -122,6 +145,7 @@ class ExpeditionDataTest {
         assertTrue(back.welcomed);
         assertEquals(visit.progress, back.progress);
         assertEquals(visit.beaten, back.beaten);
+        assertEquals(visit.opened, back.opened);
         assertEquals(visit.dials, back.dials);
         assertEquals(new net.minecraft.core.BlockPos(1, -2, 3), again.post("meridian_gate|x/1,2", "lead").orElseThrow());
     }

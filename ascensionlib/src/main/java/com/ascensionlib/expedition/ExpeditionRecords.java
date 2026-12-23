@@ -29,6 +29,7 @@ public final class ExpeditionRecords extends SavedData {
     static final class Visit {
         Progress progress = Progress.NONE;
         final Set<String> beaten = new HashSet<>();
+        final Set<Long> opened = new HashSet<>();        // the chests already filled for them, by place: an emptied one stays empty
         List<MeridianGate.Symbol> dials = new ArrayList<>(java.util.Collections.nCopies(MeridianGate.DIALS, MeridianGate.Symbol.POKE));
         boolean welcomed;
     }
@@ -85,6 +86,7 @@ public final class ExpeditionRecords extends SavedData {
                 entry.put("marks", marks);
                 entry.put("secrets", strings(visit.progress.secrets()));
                 entry.put("beaten", strings(visit.beaten));
+                entry.putLongArray("opened", visit.opened.stream().toList());
                 entry.put("dials", strings(visit.dials.stream().map(Enum::name).toList()));
                 players.add(entry);
             });
@@ -123,6 +125,7 @@ public final class ExpeditionRecords extends SavedData {
                 for (var step : saved.getAllKeys()) marks.put(step, new HashSet<>(strings(saved, step)));
                 visit.progress = new Progress(marks, new HashSet<>(strings(entry, "secrets")));
                 visit.beaten.addAll(strings(entry, "beaten"));
+                for (long chest : entry.getLongArray("opened")) visit.opened.add(chest);
                 try {
                     var dials = strings(entry, "dials").stream().map(MeridianGate.Symbol::valueOf).toList();
                     if (dials.size() == MeridianGate.DIALS) visit.dials = new ArrayList<>(dials);

@@ -1,8 +1,9 @@
 # Expeditions: Nether and End structures with something to do
 
 Status: **2026-12-23: the Meridian Gate is built and bot-tested on a private server, not yet seen in a client; the other nine are mocks.** The owner approved the
-ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. **Loot, trainer levels and how often the Gate generates are
-provisional until the owner approves them.**
+ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
+below: each place has its own pool, and none of the laboratories'. **The amounts, trainer levels and how often the Gate generates are provisional until the owner
+approves them.**
 
 ## What every expedition has
 
@@ -16,7 +17,7 @@ Rules that hold for all of them:
 
 - **Progress is per player.** Nobody can solve it for the next visitor, or lock them out.
 - **The reward checks progress, not walls.** Players dig, so a door is scenery; the vault asks whether this player has finished the objective.
-- **Nothing outside the structure is ever needed.** Clues elsewhere (the laboratories) may be shortcuts only.
+- **Nothing outside the structure is ever needed.** The expeditions have nothing to do with the laboratories: no shared story, loot or clues.
 - **No step can be missed or undone.** Steps done early count when their turn comes.
 
 ## Knowing what to do
@@ -35,9 +36,38 @@ The test: a player who walks in knowing nothing knows the goal within ten second
 
 Hidden chests are never pointed at. The tracker's end card and the briefing post show only "Secrets found 1/3".
 
+## Loot
+
+Owner, 2026-12-23: every place has different loot, so players seek each one out and get excited when they see it, and none of it is the laboratories'.
+
+- **No item, TM or card pack is in two pools.** `tools/expeditions/loot.py` holds all ten pools and refuses to write them if one is shared.
+- **No wallet currency, Project Fusion items or Field Research** from these chests.
+- The chat says what a place is known for on arrival, and again at the briefing post.
+
+| Chest | Holds |
+|---|---|
+| Crate (on the way) | 2-3 rolls of the place's common things |
+| Hidden | 2 rare things, 1-2 common, and a card pack half the time |
+| Vault | always one prize, one of the place's four TMs and a card pack; 2-3 rare things; a 10% chance of the jackpot |
+
+| Place | Vault prizes | TMs | Card packs | Jackpot |
+|---|---|---|---|---|
+| Hanging Foundry | Metal Alloy, Magmarizer, Auspicious or Malicious Armor, Cherish Balls | Flash Cannon, Iron Head, Heavy Slam, Steel Beam | steel | Netherite Ingot |
+| Cinder Colosseum | Choice Band/Specs/Scarf, Life Orb, Focus Sash, Assault Vest, Weakness Policy | Close Combat, Swords Dance, Bulk Up, Drain Punch | fighting | Ability Patch |
+| Dragon's Rest | Dragon Scale, Old Amber, Jaw and Sail Fossils, fossilized Drake and Dino | Draco Meteor, Outrage, Dragon Dance, Earth Power | dragon, rock, ground | 2 Ancient Debris |
+| Emberwing Roost | Fire Stones, Flame Orb, Heavy-Duty Boots, Oval Stone, Razor Claw | Brave Bird, Flare Blitz, Heat Wave, Roost | fire, flying | Lucky Egg |
+| Meridian Gate | Beast Balls, Reaper Cloth, Dusk Stones, Terrain Extender, Ability Shield | Trick Room, Shadow Ball, Poltergeist, Phantom Force | ghost, electric | Covert Cloak |
+| Starfall Observatory | Sun Stones, Wide Lens, Scope Lens, Star Sweet, Starf Berries | Meteor Beam, Psychic, Future Sight, Gravity | psychic | 3 Exp. Candy XL |
+| Lost Ark | King's Rock, Deep Sea Tooth and Scale, Prism Scale, Masterpiece Teacup, 30-50 Relic Coins | Surf, Hydro Pump, Hurricane, Pay Day | water, ice | Elytra |
+| Hollow Moon | Moon Stones, Dream Balls, Whipped Dream, Sachet, Love Balls | Play Rough, Dazzling Gleam, Calm Mind, Misty Explosion | fairy | Ability Capsule |
+| Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug | Leftovers |
+| Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb |
+
+Only the Gate's pool is in the mod; the others are written when their structures are built.
+
 ## The Meridian Gate
 
-The laboratories' Institute built a ring gate into the Nether. Something came through, the ring burst, and the project lead stayed behind to open it again.
+A ring gate between worlds stands in the Nether. Something came through, the ring burst, and its Director stayed behind to open it again.
 
 | Step | The player does | What helps them |
 |---|---|---|
@@ -49,22 +79,20 @@ The laboratories' Institute built a ring gate into the Nether. Something came th
 
 - **The code** is made from the gate and the player, so an answer posted in chat is no use to anyone else. A wrong setting costs nothing and says how many
   dials are right.
-- **Laboratory notes** (later): reading one in any laboratory gives a player their code's first two symbols.
 - **Hidden chests (3):** on a floating piece of the ring (needs a bridge or a flying Pokemon), under a trapdoor in the pier, and behind the west generator.
 
 ### Provisional numbers
 
 | What | Now | From |
 |---|---|---|
-| Chests | 5 supply, 1 terminal, 3 hidden (specimen locker loot), 1 vault | the laboratories' tables, unchanged |
-| Currency over the whole Gate, once per player and Gate | about 200 Dust, 4 Facets, 0.6 Unique Fragments | the same |
+| Chests | 6 crates, 3 hidden, 1 vault | its own pool, see Loot |
 | Guards (4) / technicians (2) / Director Voss | level 36-44 / 48-56 / 58-62, six Pokemon | the Security Lab's |
 | Spacing | one per 40 x 40 chunks, never closer than 16 | new |
 | Biomes | nether wastes, crimson forest, warped forest | new |
 
 ### How it is made
 
-- `tools/expeditions/meridian_gate.py` writes everything: 42 tiles joined by jigsaw blocks, the empty marker tables, the worldgen files and the trainers. It walks the
+- `tools/expeditions/meridian_gate.py` writes everything: 42 tiles joined by jigsaw blocks, the empty marker tables, its loot (`loot.py`), the worldgen files and the trainers. It walks the
   finished build as a player on foot and refuses to write one where something cannot be reached (`--force` for the chest in the air).
 - `domain/.../Expedition.java` holds the rules (steps, tracker, hints), `MeridianGate.java` this structure's steps and code. `ascensionlib/.../expedition/` does the rest;
   the trainers are the laboratories' `GarrisonRuntime`, the chests its `LabContainers`.

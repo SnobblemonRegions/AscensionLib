@@ -138,6 +138,7 @@ public final class ExpeditionRuntime {
             player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(expedition.current(visit.progress).map(Expedition.Step::task).orElse("")).withStyle(ChatFormatting.WHITE)));
             player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(expedition.name()).withStyle(ChatFormatting.LIGHT_PURPLE)));
             say(player, site, expedition.goal());
+            knownFor(player, expedition);
             sound(player, SoundEvents.UI_TOAST_IN, 1.0f, 0.8f);
         } else {
             say(player, site, expedition.current(visit.progress).map(step -> "You left off here: " + step.task() + ".").orElse(expedition.secretsLine(visit.progress) + "."));
@@ -270,6 +271,7 @@ public final class ExpeditionRuntime {
             player.sendSystemMessage(Component.literal(" Now: " + progressOf(site, visit, step.get())).withStyle(ChatFormatting.WHITE));
             player.sendSystemMessage(Component.literal(" " + step.get().hints().getFirst()).withStyle(ChatFormatting.GRAY));
         }
+        knownFor(player, expedition);
         player.sendSystemMessage(Component.literal(" " + expedition.secretsLine(visit.progress)).withStyle(ChatFormatting.GRAY));
         sound(player, SoundEvents.BOOK_PAGE_TURN, 1.0f, 1.0f);
     }
@@ -332,6 +334,18 @@ public final class ExpeditionRuntime {
         return true;
     }
 
+    /** Whether this player's chest here was already filled once. It must be asked before a chest is rolled: nothing else remembers one that was emptied. */
+    public static boolean wasFilled(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        return Expeditions.siteAt(level, pos).map(site -> ExpeditionRecords.get(level.getServer()).visit(site.key(), player.getUUID()).opened.contains(pos.asLong())).orElse(true);
+    }
+
+    public static void filled(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        Expeditions.siteAt(level, pos).ifPresent(site -> {
+            var records = ExpeditionRecords.get(level.getServer());
+            if (records.visit(site.key(), player.getUUID()).opened.add(pos.asLong())) records.setDirty();
+        });
+    }
+
     /** Whether the trainer at {@code post} still wants to battle this player. The Director waits until the gate is set. */
     public static boolean wouldBattle(MinecraftServer server, String siteKey, UUID player, String post) {
         var visit = ExpeditionRecords.get(server).visit(siteKey, player);
@@ -357,6 +371,10 @@ public final class ExpeditionRuntime {
     }
 
     // ------------------------------------------------------------------ small things
+    private static void knownFor(ServerPlayer player, Expedition expedition) {
+        player.sendSystemMessage(Component.literal(" Known for: ").withStyle(ChatFormatting.GOLD).append(Component.literal(expedition.knownFor() + ".").withStyle(ChatFormatting.WHITE)));
+    }
+
     static void say(ServerPlayer player, Site site, String text) {
         player.sendSystemMessage(Component.literal("[" + site.expedition().name() + "] ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
     }

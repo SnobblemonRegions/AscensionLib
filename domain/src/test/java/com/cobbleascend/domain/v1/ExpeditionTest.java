@@ -123,16 +123,17 @@ class ExpeditionTest {
         assertThrows(IllegalArgumentException.class, () -> new Expedition.Step("a", "A", Set.of("x"), Set.of(), "", List.of()));
         var needsLater = new Expedition.Step("a", "A", Set.of("x"), Set.of("b"), "", hint);
         var b = new Expedition.Step("b", "B", Set.of("x"), Set.of(), "", hint);
-        assertThrows(IllegalArgumentException.class, () -> new Expedition("e", "E", "g", List.of(needsLater, b), Set.of()));
+        assertThrows(IllegalArgumentException.class, () -> new Expedition("e", "E", "g", "k", List.of(needsLater, b), Set.of()));
         var settled = new Expedition.Step("a", "A", Set.of("x"), Set.of(), "b", hint);
         var needsSettled = new Expedition.Step("b", "B", Set.of("x"), Set.of("a"), "", hint);
-        assertThrows(IllegalArgumentException.class, () -> new Expedition("e", "E", "g", List.of(settled, needsSettled), Set.of()));
+        assertThrows(IllegalArgumentException.class, () -> new Expedition("e", "E", "g", "k", List.of(settled, needsSettled), Set.of()));
     }
 
     @Test
     void everyLineFitsTheTracker() {
         for (var step : GATE.steps()) assertTrue(step.task().length() <= 40, step.task());
         assertTrue(GATE.goal().length() <= 90, GATE.goal());
+        assertTrue(GATE.knownFor().length() <= 90, GATE.knownFor());
     }
 
     @Test

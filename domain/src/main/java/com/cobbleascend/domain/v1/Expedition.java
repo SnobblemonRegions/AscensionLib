@@ -12,8 +12,9 @@ import java.util.TreeSet;
  * A structure with a goal (docs/EXPEDITIONS-DESIGN.md): a few steps, each finished by collecting named marks (a generator started, a symbol found, a
  * boss beaten), and some hidden chests that are only ever counted. Pure rules with no Minecraft types: the mod reports what a player did, and this says
  * whether it counted, which step they are on, what the tracker reads and when a hint is due. Progress is one player's, at one structure.
+ * {@code knownFor} names loot no other expedition has, said on arrival: the reason to seek out this one.
  */
-public record Expedition(String id, String name, String goal, List<Step> steps, Set<String> secrets) {
+public record Expedition(String id, String name, String goal, String knownFor, List<Step> steps, Set<String> secrets) {
 
     /**
      * @param id        written into saves: never rename

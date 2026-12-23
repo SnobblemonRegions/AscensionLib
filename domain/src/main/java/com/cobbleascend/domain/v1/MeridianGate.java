@@ -9,7 +9,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
-/** The Meridian Gate (docs/EXPEDITIONS-DESIGN.md): the laboratories' own gate into the Nether, burst open. Its goal, its steps and its lock. */
+/** The Meridian Gate (docs/EXPEDITIONS-DESIGN.md): a ring gate between worlds, burst open. Its goal, its steps and its lock. */
 public final class MeridianGate {
     private MeridianGate() {}
 
@@ -17,7 +17,8 @@ public final class MeridianGate {
     public static final String WEST = "west", EAST = "east", DONE = "done";
 
     public static final Expedition EXPEDITION = new Expedition("meridian_gate", "The Meridian Gate",
-            "The Institute's gate is failing. Power it, set it, and stop the one who broke it.",
+            "A gate between worlds is tearing open. Power it, set it, and stop the one who broke it.",
+            "Beast Balls, Dusk Stones, Reaper Cloths and the TMs of ghosts and warped space",
             List.of(
                     new Expedition.Step(GENERATORS, "Restart the generators", Set.of(WEST, EAST), Set.of(), "", List.of(
                             "The generators are the two glass towers on either side of the gate.",
