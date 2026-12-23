@@ -61,6 +61,8 @@ public final class GarrisonRuntime {
     /** How often trainers think, in ticks (spotting is the costly part, and four ticks is quick enough to feel alert). */
     private static final int THINK_EVERY = 4;
     private static final int CHUNKS_PER_TICK = 3;
+    /** A new chunk is announced a moment before the world hands it out, so a scan that comes too early is tried again, once a tick. */
+    private static final int SCAN_TRIES = 200;
 
     private static final Map<UUID, Trainer> TRAINERS = new HashMap<>();
     private static final ArrayDeque<Pending> PENDING = new ArrayDeque<>();
@@ -68,7 +70,10 @@ public final class GarrisonRuntime {
 
     private GarrisonRuntime() {}
 
-    private record Pending(ServerLevel level, ChunkPos pos) {}
+    /** A chunk to look through for markers, and how often it may still be asked for. */
+    private record Pending(ServerLevel level, ChunkPos pos, int tries) {
+        Pending(ServerLevel level, ChunkPos pos) { this(level, pos, SCAN_TRIES); }
+    }
 
     private enum State { IDLE, ALERT, BATTLE, RETURN }
 
@@ -111,7 +116,12 @@ public final class GarrisonRuntime {
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> TRAINERS.remove(entity.getUUID()));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            for (int i = 0; i < CHUNKS_PER_TICK && !PENDING.isEmpty(); i++) scanChunk(PENDING.poll());
+            int scanned = 0;
+            for (int left = PENDING.size(); left > 0 && scanned < CHUNKS_PER_TICK; left--) {
+                var next = PENDING.poll();
+                if (scanChunk(next)) scanned++;
+                else if (next.tries() > 0) PENDING.add(new Pending(next.level(), next.pos(), next.tries() - 1));
+            }
             if (server.getTickCount() % THINK_EVERY == 0 && !TRAINERS.isEmpty()) {
                 for (var trainer : new java.util.ArrayList<>(TRAINERS.values())) {
                     try {
@@ -130,10 +140,11 @@ public final class GarrisonRuntime {
     }
 
     // ------------------------------------------------------------------ markers to trainers
-    private static void scanChunk(Pending pending) {
+    /** Puts trainers in place of the chunk's markers. False when the chunk is not there (yet). */
+    private static boolean scanChunk(Pending pending) {
         ServerLevel level = pending.level();
         LevelChunk chunk = level.getChunkSource().getChunkNow(pending.pos().x, pending.pos().z);
-        if (chunk == null) return;
+        if (chunk == null) return false;
         var sections = chunk.getSections();
         for (int i = 0; i < sections.length; i++) {
             var section = sections[i];
@@ -156,6 +167,7 @@ public final class GarrisonRuntime {
                 }
             }
         }
+        return true;
     }
 
     /** Swaps the marker at {@code pos} for a trainer, if it lies inside a guarded laboratory. The marker is only removed once the trainer exists. */

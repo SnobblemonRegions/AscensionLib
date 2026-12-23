@@ -110,7 +110,8 @@ def emit_level(state):
     if short == 'beacon':
         return 15
     if short.endswith('copper_bulb'):
-        return 15 if props.get('lit', 'false') == 'true' else 0
+        aged = {'exposed': 12, 'weathered': 8, 'oxidized': 4}.get(short.split('_')[0], 15)
+        return aged if props.get('lit', 'false') == 'true' else 0
     if short.endswith('candle'):
         return 3 * int(props.get('candles', '1')) if props.get('lit', 'false') == 'true' else 0
     if short == 'campfire' and props.get('lit', 'true') == 'false':
@@ -133,6 +134,8 @@ def block_textures(state):
     if short.startswith('waxed_'):
         short = short[6:]
     plain = lambda t, tint=None: {f: (t, tint, False) for f in FACES}
+    if short.endswith('copper_bulb') and props.get('lit') == 'true':
+        return plain(short + '_lit')
     front = props.get('facing')
     if short == 'water':
         return plain('water_still', (0.25, 0.46, 0.89))
@@ -287,7 +290,7 @@ def shape_mask(state):
         if not op:
             m[:, 0 if half == 'bottom' else 3, :] = True
         else:
-            _side_plane(m, vox.OPP[facing] if False else facing)
+            _side_plane(m, vox.OPP[facing])               # the game's model: the panel stands on the side opposite the facing
         return m
     if short.endswith('_door'):
         facing, op, hinge = props.get('facing', 'north'), props.get('open', 'false') == 'true', props.get('hinge', 'left')
