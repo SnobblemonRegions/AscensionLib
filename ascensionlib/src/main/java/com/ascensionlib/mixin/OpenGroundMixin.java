@@ -24,7 +24,7 @@ abstract class OpenGroundMixin {
     private Optional<Structure.GenerationStub> ascensionlib$levelLand(Structure.GenerationContext context, Holder<StructureTemplatePool> pool, Optional<ResourceLocation> name, int depth, BlockPos at,
             boolean hack, Optional<Heightmap.Types> heightmap, int distance, PoolAliasLookup aliases, DimensionPadding padding, LiquidSettings liquids, Operation<Optional<Structure.GenerationStub>> original) {
         if (!OpenGround.standsOn(pool)) return original.call(context, pool, name, depth, at, hack, heightmap, distance, aliases, padding, liquids);
-        var spot = OpenGround.spot(context);
+        var spot = OpenGround.spot(context, pool);
         if (spot.isEmpty()) return Optional.empty();
         return original.call(context, pool, name, depth, spot.get(), hack, Optional.<Heightmap.Types>empty(), distance, aliases, padding, liquids);
     }

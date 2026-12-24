@@ -1,0 +1,87 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Wrecker Tar",
+    "Wrecker Kip",
+    "Wrecker Moll",
+    "Wrecker Grit",
+    "Wrecker Bosun",
+    "Wrecker Eel"
+  ],
+  "skill": 3,
+  "party": {
+    "type": "pool",
+    "minPokemon": 2,
+    "maxPokemon": 3,
+    "isStatic": true,
+    "pool": [
+      {
+        "pokemon": "sharpedo",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "crawdaunt",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "tentacruel",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "qwilfish",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "barraskewda",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "toxapex",
+        "weight": 4,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "drednaw",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "malamar",
+        "weight": 5,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      }
+    ]
+  }
+}

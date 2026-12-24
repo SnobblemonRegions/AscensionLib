@@ -51,17 +51,19 @@ public final class ExpeditionTestCommand {
         var first = new TreeMap<String, Integer>();
         var nowhere = new TreeMap<String, Integer>();
         var found = new ArrayList<String>();
+        var middles = new TreeMap<Integer, Integer>();
         long start = System.nanoTime();
         for (int i = 0; i < 100; i++) {
             var source = level.getChunkSource();
             var search = new OpenGround.Search(new Structure.GenerationContext(level.registryAccess(), source.getGenerator(), source.getGenerator().getBiomeSource(), source.randomState(), level.getStructureManager(),
-                    level.getSeed(), new ChunkPos(x + i % 10 * 32, z + i / 10 * 32), level, structure.biomes()::contains));
+                    level.getSeed(), new ChunkPos(x + i % 10 * 32, z + i / 10 * 32), level, structure.biomes()::contains), place);
             var spot = search.nearest();
+            search.middles.stream().limit(1).forEach(middle -> middles.merge(middle, 1, Integer::sum));
             first.merge(search.faults.isEmpty() ? "FINE" : search.faults.getFirst().name(), 1, Integer::sum);
             if (spot.isPresent()) found.add(spot.get().toShortString());
             else nowhere.merge(search.faults.stream().max(java.util.Comparator.naturalOrder()).orElseThrow().name(), 1, Integer::sum);
         }
-        return found.size() + " of 100 found, " + (System.nanoTime() - start) / 100_000_000 + " ms each | the chunk itself " + first + " | none near, the best was " + nowhere + " | " + found;
+        return found.size() + " of 100 found, " + (System.nanoTime() - start) / 100_000_000 + " ms each | the chunk itself " + first + " | none near, the best was " + nowhere + " | middle heights " + middles + " | " + found;
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> on(String name, Function<ServerPlayer, String> action) {

@@ -83,6 +83,12 @@ POOLS = {
         "rare": [c("light_ball"), c("electric_gem", 4, 1, 2), c("berry_sweet", 4), c("clover_sweet", 4), c("flower_sweet", 4), c("blunder_policy", 3), c("rare_candy", 4, 1, 2)],
         "prize": [c("thunder_stone", 5, 1, 2), c("electirizer"), c("throat_spray"), c("metronome", 4), c("big_malasada", 3, 2, 4)],
         "tms": ["thunderbolt", "voltswitch", "explosion", "metronome"], "packs": ["gen2", "gen5", "gen9"], "jackpot": c("loaded_dice")},
+    "tidelight": {
+        "vanilla": [m("dried_kelp_block", 7, 2, 5), m("salmon", 7, 3, 8), m("packed_ice", 6, 4, 10), m("sponge", 4, 1, 3), m("blue_ice", 4, 1, 4), m("turtle_scute", 3, 1, 3), m("trident", 1)],
+        "crate": [c("azure_ball", 7, 2, 4), c("ultra_ball", 5, 1, 3), c("ice_heal", 4, 1, 3), c("passho_berry", 4, 1, 3), c("yache_berry", 4, 1, 3), c("max_ether", 3)],
+        "rare": [c("never_melt_ice"), c("ice_gem", 4, 1, 2), c("icy_rock", 4), c("absorb_bulb", 4), c("luminous_moss", 4), c("utility_umbrella", 3), c("float_stone", 3)],
+        "prize": [c("ice_stone", 5, 1, 2), c("shed_shell", 4), c("safety_goggles", 4), c("galarica_wreath", 4), c("full_restore", 3, 2, 3)],
+        "tms": ["icebeam", "blizzard", "waterfall", "flipturn"], "packs": ["gen3", "gen6", "gen7"], "jackpot": c("clear_amulet")},
 }
 # What wallet currency looks like (design/currency-items.json): never here, or a player would take one for the other.
 WALLET_LOOKS = {M + n for n in ("glowstone_dust", "amethyst_shard", "heart_of_the_sea", "echo_shard", "nether_star", "prismarine_crystals", "nautilus_shell", "ghast_tear", "prismarine_shard", "disc_fragment_5", "knowledge_book")}

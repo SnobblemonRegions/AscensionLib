@@ -7,6 +7,7 @@ import com.cobbleascend.domain.v1.DragonsRest;
 import com.cobbleascend.domain.v1.EmberwingRoost;
 import com.cobbleascend.domain.v1.ChorusWorldtree;
 import com.cobbleascend.domain.v1.StarfallObservatory;
+import com.cobbleascend.domain.v1.Tidelight;
 import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.HangingFoundry;
 import com.cobbleascend.domain.v1.HollowMoon;
@@ -45,7 +46,8 @@ class ExpeditionDataTest {
             Map.entry("starfall_observatory", new Built(7, 7, "end_expeditions", Set.of("gear_inner", "gear_middle", "gear_outer"))),
             Map.entry("chorus_worldtree", new Built(7, 7, "end_expeditions", Set.of("bell_red", "bell_gold", "bell_blue", "bell_white"))),
             Map.entry("mirrored_temple", new Built(7, 7, "end_expeditions", Set.of("lamp_sun", "lamp_flame", "lamp_leaf", "lamp_moon", "lamp_wave", "lamp_star"))),
-            Map.entry("midnight_carnival", new Built(7, 7, "overworld_expeditions", Set.of())));
+            Map.entry("midnight_carnival", new Built(7, 7, "overworld_expeditions", Set.of())),
+            Map.entry("tidelight", new Built(7, 7, "ocean_expeditions", Set.of("mirror_coral", "mirror_amber", "mirror_kelp", "mirror_tide"))));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -113,6 +115,7 @@ class ExpeditionDataTest {
             if (expedition == ChorusWorldtree.EXPEDITION) for (var who : ChorusWorldtree.Ranger.values()) if (venue.person(who.post()).isPresent()) done.add(ChorusWorldtree.CLIMB + "/" + who.post());
             if (expedition == MirroredTemple.EXPEDITION) for (var who : MirroredTemple.Guardian.values()) if (venue.person(who.post()).isPresent()) done.add(MirroredTemple.GUARDIANS + "/" + who.post());
             if (expedition == MidnightCarnival.EXPEDITION) for (var who : MidnightCarnival.Keeper.values()) if (venue.person(who.post()).isPresent()) done.add(MidnightCarnival.STALLS + "/" + who.post());
+            if (expedition == Tidelight.EXPEDITION) for (var who : Tidelight.Mate.values()) if (venue.person(who.post()).isPresent()) done.add(Tidelight.LENSES + "/" + who.post());
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
@@ -336,6 +339,34 @@ class ExpeditionDataTest {
         visit.progress = MidnightCarnival.EXPEDITION.mark(visit.progress, MidnightCarnival.BOARD, Expedition.DONE).progress();
         assertFalse(fair.notYet(visit, fair.person(Expedition.LEAD).orElseThrow()));
         assertEquals("Face Ringmaster Barnaby", fair.tracker(visit));
+    }
+
+    /** The tracker names the next lens, then the lamp, then how many mirrors the light goes through; the mirrors sparkle once there is light. */
+    @Test
+    void theTidelightsMirrorsWaitForTheLamp() {
+        var tide = Expeditions.venue(Tidelight.EXPEDITION);
+        var lamp = new Expeditions.Thing(Tidelight.EXPEDITION, "lamp");
+        var mirror = new Expeditions.Thing(Tidelight.EXPEDITION, "mirror_coral");
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Get the lens from Mate Gannet, on the steps to the tower 0/3", tide.tracker(visit));
+        assertFalse(tide.wants(visit, lamp));
+        for (var mate : Tidelight.Mate.values()) {
+            visit.beaten.add(mate.post());
+            visit.progress = Tidelight.EXPEDITION.mark(visit.progress, Tidelight.LENSES, mate.post()).progress();
+        }
+        assertEquals("Light the great lamp", tide.tracker(visit));
+        assertTrue(tide.wants(visit, lamp));
+        assertFalse(tide.wants(visit, mirror));
+        visit.progress = Tidelight.EXPEDITION.mark(visit.progress, Tidelight.LAMP, Expedition.DONE).progress();
+        visit.dials = List.of("coral>kelp", "lit:2");
+        assertTrue(tide.wants(visit, mirror));
+        assertEquals("Carry the light to the pearl: through 2 of 4 mirrors", tide.tracker(visit));
+        visit.dials = List.of("coral>kelp", "lit:4");
+        assertEquals("Carry the light to the pearl: turn the last mirror to it", tide.tracker(visit));
+        assertTrue(tide.notYet(visit, tide.person(Expedition.LEAD).orElseThrow()));
+        visit.progress = Tidelight.EXPEDITION.mark(visit.progress, Tidelight.PEARL, Expedition.DONE).progress();
+        assertFalse(tide.notYet(visit, tide.person(Expedition.LEAD).orElseThrow()));
+        assertEquals("Face Captain Morwen", tide.tracker(visit));
     }
 
     /** What a place in the open stands on: the middle height of its land, and nowhere at all if any of it is too far from that. */

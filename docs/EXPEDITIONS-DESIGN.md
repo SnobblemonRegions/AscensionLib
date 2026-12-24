@@ -1,9 +1,9 @@
 # Expeditions: structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory, the Chorus Worldtree and the Mirrored Temple, all ten, are built, played through in a client and merged.** 2026-12-24: the owner made the Nether places rarer and the End places a little more common, and approved three for the overworld: the Midnight Carnival (built), then the Tidelight and the Sleeping Colossus. The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory, the Chorus Worldtree and the Mirrored Temple, all ten, are built, played through in a client and merged.** 2026-12-24: the owner made the Nether places rarer and the End places a little more common, and approved three for the overworld: the Midnight Carnival (merged), the Tidelight (built), then the Sleeping Colossus. The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's, the Temple's and the Carnival's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's, the Temple's and the Tidelight's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -65,6 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 | Midnight Carnival | Thunder Stones, Electirizer, Throat Spray, Metronome, Big Malasadas | Thunderbolt, Volt Switch, Explosion, Metronome | generations 2, 5, 9 | Loaded Dice | firework rockets, gunpowder, pumpkin pies, note blocks, redstone lamps, jukeboxes |
+| Tidelight | Ice Stones, Shed Shell, Safety Goggles, Galarica Wreath, Full Restores | Ice Beam, Blizzard, Waterfall, Flip Turn | generations 3, 6, 7 | Clear Amulet | dried kelp blocks, salmon, packed and blue ice, sponges, turtle scutes, tridents |
 
 All of these pools are in the mod.
 
@@ -370,6 +371,36 @@ A fair stands in the open plains, half its lamps dark: a Ferris wheel whose cars
 
 Measured 2026-12-24 from 49 points: half have a Carnival within 3,570 blocks, 90% within 5,320, the worst 6,960.
 
+## The Tidelight
+
+A lighthouse stands on a rock in the deep sea, its lamp dark and a black-sailed boat at its jetty. Under it, on the sea bed, lies a hall of glass and copper with a pearl asleep in a giant shell.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Take back the lamp's lenses (0/3) | Beats Mates Gannet, Hollis and Dredge, in any order | The tracker names who is next and where; Cora on the jetty says the same |
+| 2. Light the great lamp | Uses the console at the top of the tower | The lamp lights up, a beam sweeps over the sea and another falls down the glass pipe |
+| 3. Carry the light to the pearl | Follows the stair down and turns four mirrors | A strip of sea lanterns on the floor, the light itself, and the tracker: "through 2 of 4 mirrors" |
+| 4. Face Captain Morwen | Stands before the shell already, and battles once it has opened | |
+| 5. Open the pearl's chest | Walks up the steps to it | |
+
+- **The mirrors.** Each turns to the other three and to the pearl in turn. The light has to go through all four before the pearl, and three black sails hang across lines it may not take. `Tidelight.hall` only
+  deals halls with exactly one way through. The keeper's notes name the sails, and every click says where the light ends now.
+- **What hangs in the hall is drawn, not built.** Mirrors, sails and light are block displays sent to one player and never added to the world (`Props`): nothing to save, to tick or to clean up. What changes eases into its new
+  place, so a beam swings when its mirror turns. The places on the plan are in `TideVenue` and in the generator; `faults()` checks that nothing stands between them.
+- **The shell is really open** and drawn shut: hidden light levels 9 (pink) and 10 (white) mark its lid. The lamp is quartz in the world and drawn lit.
+- **Water.** The plan leaves the sea alone wherever it builds nothing. Anything hollow below the sea's level that touches it would flood, so `faults()` refuses to write such a build.
+- **Hidden chests (3):** behind the shell, in a cave at the back of the rock that is entered from the water, and in the air left in the cabin of a wreck on the sea bed.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Wreckers (6) / mates (3) / Morwen | the Gate's levels | the Gate |
+| Mirrors | 4, with 3 sails | new |
+| Spacing | 80 chunks, at least 32 apart, a set of its own (`ocean_expeditions`): a cell in the sea is no use to a place on land | new |
+| Wild Pokemon | Wingull, Clamperl, Finneon, Chinchou, Spheal, Lapras | new |
+
+Measured 2026-12-24 from 75 points in three unexplored areas: half have a Tidelight within 2,100 to 2,800 blocks, 90% within 3,800 to 5,100, the worst 5,800.
+
 ## Standing in the open
 
 The overworld's places need land, and the game does not look for any. `worldgen/OpenGround` does, for the places named in it:
@@ -378,6 +409,8 @@ The overworld's places need land, and the game does not look for any. `worldgen/
   three chunks away, because further out the game no longer finds a structure of this size. Villages, outposts and laboratories keep their distance, if their biome is right for them. About one chunk in nine has a spot.
 - **The ground.** Local y 0 of the plan is the ground. The game's `beard_box` smooths the land round it, and `underpin` fills what is still hollow below. The plan leaves its ragged rim to the land.
 - **The trees.** Those of the chunks around would grow into it afterwards; while land is made, none start within seven blocks (`overgrows`).
+- **The sea.** The Tidelight always stands at the same height, 24 blocks under the topmost water, or its jetty would not meet the sea. Its bed may be up to 10 blocks higher or lower (14 at six points). Only deep oceans are asked:
+  ordinary ones are nearly always too shallow. The game starts a jigsaw structure one block below the point it is given.
 - `/ascendtestplace land <place> <x> <z>` (test servers only) asks about 100 chunks and says what was wrong with the refused ones.
 
 While land is made, the game stops the server if it is asked about a chunk that is not at hand yet. Only ask about the chunk being decorated, its eight neighbours, and the ones its own structure references name.

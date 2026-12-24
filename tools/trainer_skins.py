@@ -814,6 +814,130 @@ def mirror_otto():
     return s
 
 
+def tide_wrecker(n, skin, hair, eyes, scarf, **kw):
+    """The wreckers: a tarred black smock with a rope for a belt, a scarf over the chin and a knitted cap."""
+    s = person(f"tide_wrecker_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#2b3036", "#3f4a55", "#1d1b1c", skin=skin)
+    s.fill("body", "#353c44", SIDES, slice(0, 12), over=True, noise=7)
+    s.fill("body", "#23272d", ("front",), slice(2, 12), slice(3, 5), True, 3)
+    s.fill("body", "#cdb27a", SIDES, slice(9, 10), over=True, noise=9)
+    for y in (10, 11): s.dot("body", "front", 5, y, "#cdb27a", True)
+    s.fill("body", scarf, SIDES, slice(0, 2), over=True, noise=6)
+    for y in (2, 3, 4): s.dot("body", "front", 1, y, scarf, True)
+    ball_badge(s, 5, 4, True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#353c44", SIDES, slice(0, 7), over=True, noise=7)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#23272d", SIDES, slice(7, 10), over=True, noise=5)
+    s.fill("head", scarf, ("top",), over=True, noise=8)
+    s.fill("head", scarf, SIDES, slice(0, 2), over=True, noise=8)
+    s.fill("head", rgb(scarf) * 0.72, SIDES, slice(2, 3), over=True, noise=5)
+    return s
+
+
+def tide_gannet():
+    """Mate Gannet: a white and slate jacket like a sea bird's back, a yellow sash and hair cropped the colour of straw."""
+    s = person("tide_gannet", "#e8bd98", "#e3c25c", "#4f8fb0")
+    clothes(s, "#eef1f2", "#4b5866", "#2a2a2e", gloves="#e8b23a")
+    s.fill("body", "#5d6b79", ("right", "left", "back"), slice(0, 9), over=True, noise=6)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#5d6b79", ("front",), slice(0, 9), cols, True, 6)
+    s.fill("body", "#e8b23a", SIDES, slice(9, 11), over=True, noise=4)
+    ball_badge(s, 3, 3, True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#5d6b79", SIDES + ("top",), slice(0, 5), over=True, noise=6)
+        for y, x in ((5, 0), (5, 2), (6, 1), (6, 3)): s.dot(arm, "front", x, y, "#5d6b79", True)                          # feathered cuffs
+    for x in (2, 5): s.dot("head", "front", x, 0, "#f2d880", True)
+    s.fill("head", "#e3c25c", ("top",), slice(0, 8), slice(3, 5), True, 10)
+    return s
+
+
+def tide_hollis():
+    """Mate Hollis: the keeper's own dressing gown over a wrecker's trousers, a nightcap, and a thick red beard."""
+    s = person("tide_hollis", "#d99f7c", "#a3472a", "#3f6f5a", beard="#a3472a")
+    clothes(s, "#d8d3c4", "#39424d", "#8a4a3a", skin="#d99f7c")
+    s.fill("body", "#4f6fa3", SIDES, over=True, noise=4)
+    s.fill("body", "#d8d3c4", ("front",), slice(0, 6), slice(3, 5), True, 4)
+    for x in range(0, 8, 2):
+        for side in SIDES:
+            if side in ("front", "back") or x < 4: s.fill("body", "#7f9cc7", (side,), slice(6, 12), slice(x, x + 1), True, 3)
+    s.fill("body", "#c0392f", SIDES, slice(7, 8), over=True, noise=4)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#4f6fa3", SIDES, slice(0, 5), over=True, noise=4)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#4f6fa3", SIDES + ("top",), slice(0, 8), over=True, noise=4)
+        s.fill(arm, "#c0392f", SIDES, slice(7, 8), over=True, noise=4)
+    s.fill("head", "#e9e4d6", ("top",), over=True, noise=5)
+    s.fill("head", "#e9e4d6", SIDES, slice(0, 2), over=True, noise=5)
+    s.fill("head", "#c0392f", SIDES, slice(1, 2), over=True, noise=4)
+    s.fill("head", "#e9e4d6", ("left",), slice(2, 6), slice(4, 6), True, 5)
+    s.dot("head", "left", 5, 6, "#c0392f", True)
+    s.fill("head", "#a3472a", ("front",), slice(6, 8), slice(1, 7), True, 10)
+    for x in (3, 4): s.dot("head", "front", x, 6, "#6a2a1a", True)
+    return s
+
+
+def tide_dredge():
+    """Mate Dredge: a diver's canvas suit with a brass collar and lead soles, dark skin and a shaved head."""
+    s = person("tide_dredge", "#6b4531", "#2a1c16", "#c9a23a")
+    clothes(s, "#b79f6d", "#a88f60", "#4a4d52", gloves="#5a4030", sleeves="#b79f6d")
+    s.fill("body", "#c98a35", SIDES + ("top",), slice(0, 3), over=True, noise=9)
+    for x in (1, 3, 4, 6): s.dot("body", "front", x, 1, "#f2cc70", True)
+    s.fill("body", "#5a4030", SIDES, slice(8, 10), over=True, noise=4)
+    for x in (2, 5): s.fill("body", "#6b6f76", ("front",), slice(4, 7), slice(x, x + 1), True, 4)                         # lead weights
+    ball_badge(s, 3, 4, True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#c98a35", SIDES, slice(8, 9), over=True, noise=8)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#c98a35", SIDES, slice(7, 8), over=True, noise=8)
+        s.fill(leg, "#6b6f76", SIDES, slice(10, 12), over=True, noise=4)
+    s.fill("head", "#6b4531", ("top",), noise=4)
+    s.fill("head", "#5e3c2a", ("back", "right", "left"), slice(0, 3), noise=4)
+    s.fill("head", "#6b4531", ("front",), slice(0, 2), noise=4)
+    for side in ("right", "left"): s.dot("head", side, 4, 5, "#f2cc70", True)
+    return s
+
+
+def tide_morwen():
+    """Captain Morwen: a long sea-green coat with pearl buttons and a collar of net, black hair with a white streak, and a captain's hat with a coral feather."""
+    s = person("tide_morwen", "#e2c4ae", "#17181d", "#3fb0a0", long_hair=True)
+    clothes(s, "#1c2b30", "#20242b", "#121317", gloves="#1c1d22", sleeves="#1f5a5c")
+    s.fill("body", "#1f5a5c", ("right", "left", "back"), over=True, noise=5)
+    for cols in (slice(0, 3), slice(5, 8)): s.fill("body", "#1f5a5c", ("front",), cols=cols, over=True, noise=5)
+    for y in (2, 4, 6, 8): s.dot("body", "front", 2, y, "#f3ecf4", True); s.dot("body", "front", 5, y, "#f3ecf4", True)
+    s.fill("body", "#c9bfa4", SIDES, slice(0, 1), over=True, noise=12)
+    for x in range(0, 8, 2): s.dot("body", "front", x, 1, "#c9bfa4", True); s.dot("body", "back", x, 1, "#c9bfa4", True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#f3ecf4", SIDES, slice(7, 8), over=True, noise=4)
+        s.fill(arm, "#164144", SIDES, slice(8, 9), over=True, noise=4)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#1f5a5c", ("right", "left", "back"), slice(0, 8), over=True, noise=5)
+        s.fill(leg, "#f3ecf4", ("right", "left", "back"), slice(7, 8), over=True, noise=4)
+    for x, y in ((1, 0), (1, 1), (0, 2), (0, 3)): s.dot("head", "front", x, y, "#eef0f2")                                # the white streak
+    s.fill("head", "#eef0f2", ("right",), slice(0, 7), slice(5, 7), noise=5)
+    s.fill("head", "#14262a", ("top",), over=True, noise=4)
+    s.fill("head", "#14262a", SIDES, slice(0, 2), over=True, noise=4)
+    s.fill("head", "#c9a24a", SIDES, slice(1, 2), over=True, noise=6)
+    ball_badge(s, 3, 0, True, part="head")
+    s.fill("head", "#ff7f7a", ("left",), slice(0, 4), slice(2, 4), True, 9)
+    s.fill("body", "#17181d", ("back",), slice(0, 6), slice(1, 7), True, 6)
+    return s
+
+
+def tide_cora():
+    """Cora, keeper of the light: a yellow oilskin, a navy jumper with a white stripe, grey hair and a lantern on the belt."""
+    s = person("tide_cora", "#c98f6b", "#b9bcc2", "#3f6fa8", long_hair=True)
+    clothes(s, "#26406b", "#3b4657", "#e2b52c", skin="#c98f6b")
+    s.fill("body", "#f1efe6", ("front",), slice(4, 6), noise=3)
+    s.fill("body", "#f0c232", ("right", "left", "back"), over=True, noise=5)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#f0c232", ("front",), cols=cols, over=True, noise=5)
+    for y in (2, 5, 8): s.dot("body", "front", 1, y, "#8a6a1c", True)
+    ball_badge(s, 3, 2, True)
+    for x, y, c in ((5, 9, "#5a5f66"), (5, 10, "#ffe58a"), (5, 11, "#5a5f66")): s.dot("body", "front", x, y, c, True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#f0c232", SIDES + ("top",), slice(0, 8), over=True, noise=5)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#f0c232", ("right", "left", "back"), slice(0, 4), over=True, noise=5)
+    s.fill("head", "#f0c232", ("top",), over=True, noise=5)
+    s.fill("head", "#f0c232", SIDES, slice(0, 2), over=True, noise=5)
+    s.fill("head", "#cf9f22", SIDES, slice(2, 3), over=True, noise=4)
+    s.fill("head", "#f0c232", ("back",), slice(3, 5), over=True, noise=5)
+    return s
+
+
 def stripes(s, part, a, b, sides=SIDES, rows=slice(None), over=True, wide=2):
     """Candy stripes down a part, two colours in turn."""
     for side in sides:
@@ -1292,6 +1416,14 @@ def everyone():
     yield fair_trixie()
     yield fair_barnaby()
     yield fair_penny()
+    yield tide_wrecker(1, "#e6b48f", "#4a3020", "#3f6f8a", "#a8322c")
+    yield tide_wrecker(2, "#7a4a30", "#1d1512", "#4a2f1c", "#3f7a6a", long_hair=True)
+    yield tide_wrecker(3, "#d9a27c", "#8a8d92", "#5a6a72", "#c98a35", beard="#8a8d92")
+    yield tide_gannet()
+    yield tide_hollis()
+    yield tide_dredge()
+    yield tide_morwen()
+    yield tide_cora()
 
 
 def figure(px, back=False):
