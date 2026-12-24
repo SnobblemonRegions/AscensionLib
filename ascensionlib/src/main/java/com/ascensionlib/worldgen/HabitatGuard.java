@@ -8,6 +8,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.feature.BasaltColumnsFeature;
+import net.minecraft.world.level.levelgen.feature.BasaltPillarFeature;
+import net.minecraft.world.level.levelgen.feature.DeltaFeature;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.GeodeFeature;
+import net.minecraft.world.level.levelgen.feature.LakeFeature;
+import net.minecraft.world.level.levelgen.feature.MonsterRoomFeature;
+import net.minecraft.world.level.levelgen.feature.SpringFeature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,7 +25,7 @@ import org.slf4j.LoggerFactory;
  * <p>A habitat is a feature some 24 blocks across, air included. Our structures are placed last in their own chunk, but a chunk decorated later writes into its
  * neighbours, and a habitat there cut a hole through a finished Hollow Moon, a guard with it. Every chunk knows the structures that touch it before any
  * chunk is decorated, so a habitat that could reach one of ours is not placed at all. Vanilla's nether fossils do the same and stood in the Cinder Colosseum's
- * arena; they ask here too.
+ * arena, and basalt deltas put lava pools on the Dragon's Rest's road; they ask here too.
  */
 public final class HabitatGuard {
     private HabitatGuard() {}
@@ -39,6 +47,15 @@ public final class HabitatGuard {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether this vanilla feature leaves holes, lava or pillars in what it reaches: deltas, basalt columns and pillars, springs, lakes, geodes and monster rooms. The
+     * others (ores, mushrooms, fire, glowstone) only touch natural rock or empty floor and may stay.
+     */
+    public static boolean ruins(Feature<?> feature) {
+        return feature instanceof DeltaFeature || feature instanceof BasaltColumnsFeature || feature instanceof BasaltPillarFeature || feature instanceof SpringFeature
+                || feature instanceof LakeFeature || feature instanceof GeodeFeature || feature instanceof MonsterRoomFeature;
     }
 
     static <S> boolean holdsOurs(Map<S, ? extends java.util.Collection<Long>> references, Function<S, ResourceLocation> names) {

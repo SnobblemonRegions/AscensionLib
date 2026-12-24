@@ -19,7 +19,11 @@
   find the three pages of the captain's log, and work out which of the twelve crates in the hold hides the strongroom key. Then face Captain Sable for the vault. The crate is your own, and the cloth comes off
   the crates you have searched for you alone. Three chests are hidden. The Ark has loot of its own: King's Rocks, Deep Sea Teeth and Scales, Prism Scales, heaps of Relic Coins, water and ice card packs, and the
   TMs Surf, Hydro Pump, Hurricane and Pay Day. New terrain only.
-- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (40 skins), where they used to be drawn as Cobblemon's green
+- **The Dragon's Rest, the third Nether expedition.** The skeleton of a huge dragon lies in a cavern under the soul sand valleys and nether wastes, and poachers have taken over the dig. Beat their two
+  foremen, Trapper Thorne and Digger Gall, read Professor Odell's three field notes, and put the four missing ribs back in the right gaps. Then the dragon's eyes light up, and you face Boss Varga in its jaws for
+  the vault. You see your own ribs, and the order is your own. Three chests are hidden. The Rest has loot of its own: Dragon Scales, Old Amber, Jaw and Sail Fossils, fossilized Drakes and Dinos, dragon, rock and ground
+  card packs, and the TMs Draco Meteor, Outrage, Dragon Dance and Earth Power. New terrain only.
+- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (47 skins), where they used to be drawn as Cobblemon's green
   stand-in doll. Players need no resource pack for it, and trainers already standing in a world change too. Two trainers in one place no longer share a name while there are names left.
 - **A breather between trainers.** After a battle with a trainer in a laboratory or an expedition, won or lost, the others leave you alone for ten seconds.
 - **Joining beside a trainer is safe.** A trainer who saw you the moment you joined could start a battle before your game had loaded, which threw you off the server. Trainers now wait until you have been back for ten
@@ -28,7 +32,7 @@
 - **The Gate's guards stand down** once you have beaten Director Voss, and nothing at the Gate answers while a battle is still open, so nobody walks past a guard by closing the battle menu.
 - **"Expedition complete" waits** until you close the vault, instead of hiding behind it.
 - **No more holes in our structures.** Cobblemon's natural habitats (chorus briars, fungal dwellings, rocky outcrops) could be placed on top of a finished structure and cut a hole through it. They now keep clear of
-  the laboratories and expeditions, and so do the Nether's fossils.
+  the laboratories and expeditions, and so do the Nether's fossils, lava pools, basalt pillars and lava springs, and the overworld's lakes, geodes and monster rooms.
 - **Never two trainers on one post.** A server that stopped between saving its blocks and its trainers could bring back a trainer's marker beside the trainer. Doubles are now noticed and one is taken away.
 - **The Deep Campus.** A new, rare underground laboratory: a ruined surface pavilion, then a 60-rung ladder down into the Meridian Resonance Institute's Deep Campus, about 175 blocks across. A grand concourse with a Poke Ball floor, a mezzanine and a gallery opens onto four wings, each in its own colour. Down the corridors are greenhouses, server halls, dormitories, a canteen, a medical bay, workshops, archives, a containment block, hangars, an auditorium and the Reactor hall below. It holds about fifteen Supply Crates, five Specimen Lockers and two Research Terminals, each of which you can search once. Its wild guards are tier 4. Only newly generated terrain gets one.
 - **The Security Lab.** A new, uncommon underground laboratory held by trainers: a fenced yard with a guard booth, a shaft down to an atrium, then a barracks, an armory and a command centre, with a vault behind it. Fourteen security trainers (guards, lieutenants and the Head of Security, Hale) stand watch or walk short patrols. A trainer who sees you shouts, walks up and challenges you to a battle, tier 4. They pay nothing. Beat the Head of Security once and the lab's three vault lockers open to you for good: each pays once with Resonance Dust, Facets, sometimes a Unique Fragment, never a Core.
@@ -43,6 +47,7 @@
 - **The star cavern sounds and moves.** Every so often a crystal chimes, one of six notes that always agree with each other, and now and then a star slips down through the skylight and lands in the pool with a sparkle and a high chime. They happen between wishes, near the shrine only.
 
 ### Fixed
+- **A rare server crash when a player teleported away from a Pokemon they had out.** Cobblemon removed the Pokemon while the server was going through its list of entities. It is now removed right after.
 - **NPC trainers' Pokemon now fight with ascension effects.** Rating an NPC's party Pokemon was refused because they report the NPC as their owner, so every trainer battle started without effects.
 - **A wish always pays out.** The prizes are now booked before the show is drawn, so if the show ever failed to draw, the wish still paid out on time.
 

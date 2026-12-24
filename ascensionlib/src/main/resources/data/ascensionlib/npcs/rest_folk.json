@@ -1,0 +1,24 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": false,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Professor"
+  ],
+  "skill": 1,
+  "party": {
+    "type": "simple",
+    "pokemon": [
+      "cubone level=5"
+    ]
+  }
+}

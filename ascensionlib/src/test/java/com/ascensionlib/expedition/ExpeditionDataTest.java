@@ -3,6 +3,7 @@ package com.ascensionlib.expedition;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.cobbleascend.domain.v1.CinderColosseum;
+import com.cobbleascend.domain.v1.DragonsRest;
 import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.HollowMoon;
 import com.cobbleascend.domain.v1.LostArk;
@@ -31,7 +32,8 @@ class ExpeditionDataTest {
     private static final Map<String, Built> BUILT = Map.of("meridian_gate", new Built(7, 6, "nether_expeditions", Set.of()),
             "hollow_moon", new Built(7, 7, "end_expeditions", Set.of("light_rose", "light_mint", "light_gold", "light_sky")),
             "cinder_colosseum", new Built(7, 8, "nether_expeditions", Set.of("brazier_ember", "brazier_tide", "brazier_leaf", "brazier_spark")),
-            "lost_ark", new Built(8, 7, "end_expeditions", LostArk.Crate.all().stream().map(crate -> "crate_" + crate.id()).collect(java.util.stream.Collectors.toSet())));
+            "lost_ark", new Built(8, 7, "end_expeditions", LostArk.Crate.all().stream().map(crate -> "crate_" + crate.id()).collect(java.util.stream.Collectors.toSet())),
+            "dragons_rest", new Built(9, 6, "nether_expeditions", Set.of("rib_pale", "rib_burnt", "rib_amber", "rib_red", "gap_1", "gap_2", "gap_3", "gap_4")));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -92,10 +94,11 @@ class ExpeditionDataTest {
             done.add(Expedition.LEAD + "/" + Expedition.DONE);              // a battle, below
             if (expedition == CinderColosseum.EXPEDITION) for (var round : CinderColosseum.Round.values()) if (venue.person(round.post()).isPresent()) done.add(CinderColosseum.ROUNDS + "/" + round.mark());
             if (expedition == LostArk.EXPEDITION) for (var post : List.of(LostArk.DECK, LostArk.HOLD)) if (venue.person(post).isPresent()) done.add(LostArk.CREW + "/" + post);
+            if (expedition == DragonsRest.EXPEDITION) for (var post : List.of(DragonsRest.CAMP, DragonsRest.PIT)) if (venue.person(post).isPresent()) done.add(DragonsRest.GANG + "/" + post);
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
-            for (int level : people.keySet()) assertTrue(venue.person(level).isPresent(), "nobody for marker " + level);
+            for (int level : people.keySet()) if (level <= Venue.HIGHEST_MARKER) assertTrue(venue.person(level).isPresent(), "nobody for marker " + level);
         }
     }
 
@@ -214,6 +217,31 @@ class ExpeditionDataTest {
         for (var mark : List.of(LostArk.DECK, LostArk.HOLD)) visit.progress = LostArk.EXPEDITION.mark(visit.progress, LostArk.CREW, mark).progress();
         assertFalse(ark.notYet(visit, captain));
         assertEquals("not with the fruit, and not with the honey", ArkVenue.clue(new LostArk.Page(java.util.Optional.empty(), List.of(LostArk.Cargo.FRUIT, LostArk.Cargo.HONEY))));
+    }
+
+    /** The crates sparkle until a rib is in hand, then the empty gaps do, and with every gap filled but not rightly, all of them; the tracker says what is carried. */
+    @Test
+    void theRibsAreCarriedToTheirGaps() {
+        var rest = Expeditions.venue(DragonsRest.EXPEDITION);
+        var things = java.util.stream.Stream.of("rib_pale", "rib_burnt", "rib_amber", "rib_red", "gap_1", "gap_2", "gap_3", "gap_4").map(id -> new Expeditions.Thing(DragonsRest.EXPEDITION, id)).toList();
+        java.util.function.Function<ExpeditionRecords.Visit, List<String>> shown = visit -> things.stream().filter(thing -> rest.wants(visit, thing)).map(Expeditions.Thing::id).toList();
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Beat the poachers' two foremen 0/2", rest.tracker(visit));
+        assertEquals(List.of(), shown.apply(visit), "the notes first");
+        for (var mark : List.of(DragonsRest.CAMP, DragonsRest.PIT)) visit.progress = DragonsRest.EXPEDITION.mark(visit.progress, DragonsRest.GANG, mark).progress();
+        for (var mark : List.of("1", "2", "3")) visit.progress = DragonsRest.EXPEDITION.mark(visit.progress, DragonsRest.NOTES, mark).progress();
+        assertEquals("Put the missing ribs back 0/4", rest.tracker(visit));
+        assertEquals(List.of("rib_pale", "rib_burnt", "rib_amber", "rib_red"), shown.apply(visit));
+        visit.dials = new java.util.ArrayList<>(List.of("2:pale", "hand:red", "nonsense"));
+        assertEquals("Carry the Red Rib to a gap 1/4", rest.tracker(visit));
+        assertEquals(List.of("gap_1", "gap_3", "gap_4"), shown.apply(visit));
+        visit.dials = new java.util.ArrayList<>(List.of("1:red", "2:pale", "3:amber", "4:burnt"));
+        assertEquals("Ribs in the wrong gaps: swap them", rest.tracker(visit));
+        assertEquals(List.of("gap_1", "gap_2", "gap_3", "gap_4"), shown.apply(visit));
+        visit.progress = DragonsRest.EXPEDITION.mark(visit.progress, DragonsRest.SKELETON, Expedition.DONE).progress();
+        assertEquals("Face Boss Varga", rest.tracker(visit));
+        assertEquals(List.of(), shown.apply(visit));
+        assertFalse(rest.notYet(visit, rest.person(Expedition.LEAD).orElseThrow()));
     }
 
     /** Every place has its own loot, and none of the laboratories': no currency, and an emptied chest is remembered rather than filled again. */

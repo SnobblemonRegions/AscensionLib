@@ -419,6 +419,106 @@ def cup_herald():
     return s
 
 
+def rest_poacher(n, skin, hair, eyes, main, **kw):
+    """The poachers of the Dragon's Rest: a dusty shirt, a bone-buttoned vest, a neckerchief over the chin and a wide hat."""
+    s = person(f"rest_poacher_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#b7a27c", "#4f4234", "#2f2620", gloves="#6a4a30")
+    s.fill("body", main, ("right", "left", "back"), slice(0, 10), over=True)
+    for cols in (slice(0, 3), slice(5, 8)): s.fill("body", main, ("front",), slice(0, 10), cols, True)
+    for y in (2, 5, 8): s.dot("body", "front", 2, y, "#efe6cf", True)
+    for i in range(9): s.dot("body", "front", 7 - min(i, 7), i, "#3a2c20", True)                      # the strap of a net
+    s.fill("body", "#a8322c", SIDES, slice(0, 1), over=True, noise=4)
+    for x in (3, 4): s.dot("body", "front", x, 1, "#a8322c", True)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#6a5238", ("front",), slice(5, 7), over=True, noise=4)
+    s.fill("head", "#5a4430", ("top",), over=True, noise=6)
+    s.fill("head", "#5a4430", SIDES, slice(0, 2), over=True, noise=6)
+    s.fill("head", "#2f2218", SIDES, slice(2, 3), over=True, noise=3)
+    s.dot("head", "front", 6, 1, "#efe6cf", True); s.dot("head", "front", 6, 0, "#efe6cf", True)      # a fang in the hatband
+    return s
+
+
+def rest_thorne():
+    """Trapper Thorne: a fur collar, green hunting leathers, coils of rope and trophies on the belt."""
+    s = person("rest_thorne", "#e0ac86", "#6b2f1c", "#3f6f3a", beard="#7a3820")
+    clothes(s, "#4f5f38", "#3d3328", "#241c16", gloves="#4a3424")
+    s.fill("body", "#5f7044", SIDES, slice(2, 9), over=True, noise=6)
+    s.fill("body", "#c9b48c", SIDES + ("top",), slice(0, 2), over=True, noise=16)                    # fur
+    for i in range(9): s.dot("body", "front", i if i < 8 else 7, i, "#cdb27a", True); s.dot("body", "back", 7 - min(i, 7), i, "#cdb27a", True)
+    for x in (1, 3, 6): s.dot("body", "front", x, 11, "#efe6cf", True)
+    s.fill("body", "#2a2018", SIDES, slice(9, 11), over=True, noise=3)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#c9b48c", SIDES + ("top",), slice(0, 2), over=True, noise=16)
+        s.fill(arm, "#2a2018", SIDES, slice(8, 9), over=True, noise=3)
+    s.fill("head", "#6a4a2c", ("top",), over=True, noise=14)                                          # a fur cap
+    s.fill("head", "#6a4a2c", SIDES, slice(0, 3), over=True, noise=14)
+    s.fill("head", "#6a4a2c", ("right", "left"), slice(3, 6), slice(3, 5), True, 14)
+    return s
+
+
+def rest_gall():
+    """Digger Gall: a yellow helmet with a lamp, a dust mask round the neck, mud to the knees."""
+    s = person("rest_gall", "#8d5a3b", "#1f1814", "#2e2018", long_hair=True)
+    clothes(s, "#d8c7a0", "#4a5a74", "#5a4632", gloves="#c98a3a")
+    for side in ("front", "back"):
+        s.fill("body", "#4a5a74", (side,), slice(4, 12), slice(1, 7))
+        for x in (1, 6): s.fill("body", "#3a4760", (side,), slice(0, 4), slice(x, x + 1), noise=3)
+    for x, y in ((2, 6), (5, 8), (3, 9), (6, 5)): s.dot("body", "front", x, y, "#7a5a3a")
+    s.fill("body", "#efe6cf", ("front",), slice(0, 2), slice(2, 6), True, 4)
+    s.fill("body", "#6a4a30", SIDES, slice(10, 11), over=True, noise=4)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#7a5a3a", SIDES, slice(5, 9), over=True, noise=14)
+    s.fill("head", "#e0b02c", ("top",), over=True)
+    s.fill("head", "#e0b02c", SIDES, slice(0, 2), over=True)
+    s.fill("head", "#a87c18", SIDES, slice(2, 3), over=True, noise=3)
+    for x in (3, 4): s.dot("head", "front", x, 0, "#fff6c8", True); s.dot("head", "front", x, 1, "#8b8f98", True)
+    return s
+
+
+def rest_varga():
+    """Boss Varga: a long coat of dark scales with a crimson lining, a collar of teeth, and white hair swept back."""
+    s = person("rest_varga", "#c99570", "#d9d4ca", "#b8322c", long_hair=True)
+    clothes(s, "#2a2024", "#2b2528", "#151113", gloves="#151113", sleeves="#3a4038")
+    s.fill("body", "#3a4038", ("right", "left", "back"), over=True, noise=9)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#3a4038", ("front",), cols=cols, over=True, noise=9)
+    for side in SIDES:                                                                                # scales
+        for y in range(2, 12, 3):
+            for x in range((y // 3) % 2, s.face("body", side, True).shape[1], 2):
+                if side != "front" or x < 2 or x > 5: s.dot("body", side, x, y, "#566052", True)
+    for x in (2, 5): s.fill("body", "#9c2438", ("front",), slice(0, 12), slice(x, x + 1), True, 5)
+    s.fill("body", "#2a2024", SIDES, slice(0, 1), over=True, noise=2)
+    for side in SIDES:
+        for x in range(0, s.face("body", side, True).shape[1], 2): s.dot("body", side, x, 1, "#efe6cf", True)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#3a4038", ("right", "left", "back"), slice(0, 8), over=True, noise=9)
+        s.fill(leg, "#9c2438", ("right", "left", "back"), slice(7, 8), over=True, noise=5)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#566052", SIDES + ("top",), slice(0, 2), over=True, noise=9)
+        for x in (0, 2): s.dot(arm, "front", x, 2, "#efe6cf", True)
+        s.fill(arm, "#9c2438", SIDES, slice(8, 9), over=True, noise=5)
+    s.dot("head", "front", 5, 3, "#8a4a40"); s.dot("head", "front", 5, 5, "#8a4a40")                  # a scar through one brow
+    s.fill("body", "#c9a24a", ("front",), slice(9, 11), slice(3, 5), True, 5)
+    return s
+
+
+def rest_professor():
+    """Professor Odell: a white lab coat gone sandy at the hem, a teal shirt, glasses, and a sun hat with the ball on it."""
+    s = person("rest_professor", "#f0c8a8", "#8b8f98", "#3f6f8a", beard="#9aa0a8")
+    clothes(s, "#2f8f8a", "#7a6a4c", "#4a3424", skin="#f0c8a8", sleeves="#eeeae0")
+    s.fill("body", "#eeeae0", ("right", "left", "back"), over=True, noise=4)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#eeeae0", ("front",), cols=cols, over=True, noise=4)
+    s.dot("body", "front", 1, 3, "#3f6fb0", True); s.dot("body", "front", 1, 4, "#c9c4b8", True)      # a pen
+    ball_badge(s, 6, 3, True)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#eeeae0", ("right", "left", "back"), slice(0, 6), over=True, noise=4)
+        s.fill(leg, "#c9ac7c", ("right", "left", "back"), slice(5, 6), over=True, noise=10)
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 5, "#d9d4ca", True)
+    for x in (0, 3, 4, 7): s.dot("head", "front", x, 4, "#4a4152", True)
+    s.fill("head", "#d9c08a", ("top",), over=True, noise=8)
+    s.fill("head", "#d9c08a", SIDES, slice(0, 2), over=True, noise=8)
+    s.fill("head", "#2f8f8a", SIDES, slice(2, 3), over=True, noise=4)
+    ball_badge(s, 3, 0, True, part="head")
+    return s
+
+
 def ark_pirate(n, skin, hair, eyes, main, **kw):
     """The sky pirates: a striped shirt under an open vest, a bandana, and flying goggles pushed up on it."""
     s = person(f"ark_pirate_{n}", skin, hair, eyes, **kw)
@@ -544,6 +644,13 @@ def everyone():
     yield ark_flint()
     yield ark_captain()
     yield ark_mate()
+    yield rest_poacher(1, "#c99570", "#3a2a1e", "#5a4632", "#7a5a3a")
+    yield rest_poacher(2, "#e0ac86", "#8f4a26", "#3f6f5a", "#5f6a42", long_hair=True)
+    yield rest_poacher(3, "#7a4a30", "#17120f", "#2e2018", "#6b4048", beard="#1f1814")
+    yield rest_thorne()
+    yield rest_gall()
+    yield rest_varga()
+    yield rest_professor()
 
 
 def figure(px, back=False):

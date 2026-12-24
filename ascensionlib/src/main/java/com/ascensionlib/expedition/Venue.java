@@ -5,6 +5,7 @@ import com.ascensionlib.expedition.Expeditions.Site;
 import com.ascensionlib.expedition.Expeditions.Thing;
 import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.Garrison;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
@@ -113,6 +115,17 @@ public abstract class Venue {
     static Optional<Direction> front(ServerLevel level, BlockPos console) {
         if (!level.isLoaded(console) || !level.getBlockState(console).hasProperty(BlockStateProperties.ORIENTATION)) return Optional.empty();
         return Optional.of(level.getBlockState(console).getValue(BlockStateProperties.ORIENTATION).front()).filter(front -> front.getAxis().isHorizontal());
+    }
+
+    /** The light blocks of this level in a box: cells a generator has marked for something only one player will see there. Chunks that are not loaded are skipped. */
+    static List<BlockPos> lights(ServerLevel level, BlockPos from, BlockPos to, int light) {
+        var out = new ArrayList<BlockPos>();
+        for (var at : BlockPos.betweenClosed(from, to)) {
+            if (!level.isLoaded(at)) continue;
+            var state = level.getBlockState(at);
+            if (state.is(Blocks.LIGHT) && state.getValue(BlockStateProperties.LEVEL) == light) out.add(at.immutable());
+        }
+        return out;
     }
 
     /** One block as this player should see it; {@code null} for what is really there. */

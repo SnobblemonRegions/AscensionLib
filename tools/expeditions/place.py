@@ -125,7 +125,15 @@ def walk(v, start, used, open_kinds, climb, hot=("lava",), sky=None):
             seen.add(n)
             todo.append(n)
     reach = lambda c, r: any((x, y, z) in seen for x in range(c[0] - r, c[0] + r + 1) for y in range(c[1] - 2, c[1] + 2) for z in range(c[2] - r, c[2] + r + 1) if (x, y, z) != c)
-    return seen, [(k, c) for k, cells in used.items() for c in cells if not (c in seen if k == "trainer" else reach(c, 2))]
+    out = [(k, c) for k, cells in used.items() for c in cells if not (c in seen if k == "trainer" else reach(c, 2))]
+    for k, cells in used.items():                                      # a console is used from its front: whoever stands there must see all of it
+        for x, y, z in cells:
+            block = v.get(x, y, z) or ""
+            if block.startswith("crafter["):
+                dx, dz = SIDE[block.partition("orientation=")[2].partition("_")[0]]
+                if (x + dx, y, z + dz) not in seen or not f[x + 2 * dx, y, z + 2 * dz] or not f[x + 2 * dx, y + 1, z + 2 * dz]:
+                    out.append((k + " (its front is blocked)", (x, y, z)))
+    return seen, out
 
 
 # ---- data files

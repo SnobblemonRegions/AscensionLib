@@ -1,0 +1,39 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:all_mods_loaded",
+      "values": [
+        "cobblemon-cards"
+      ]
+    }
+  ],
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon-cards:booster_pack_dragon",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon-cards:booster_pack_rock",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "cobblemon-cards:booster_pack_ground",
+          "weight": 1
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.5
+        }
+      ]
+    }
+  ]
+}
