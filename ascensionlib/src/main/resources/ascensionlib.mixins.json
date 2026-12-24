@@ -12,7 +12,8 @@
     "ProjectFusionPlacedMixin",
     "StarCraftingGridMixin",
     "StarCraftingClickMixin",
-    "StarPreviewSlotMixin"
+    "StarPreviewSlotMixin",
+    "TrainerBattleShelterMixin"
   ],
   "injectors": {
     "defaultRequire": 1

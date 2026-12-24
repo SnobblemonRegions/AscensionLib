@@ -93,7 +93,7 @@ class ExpeditionDataTest {
         assertEquals("ascensionlib:" + GATE + "/t3_3", structure.get("start_pool").getAsString());
         assertEquals("top_layer_modification", structure.get("step").getAsString());
         assertEquals("ignore_waterlogging", structure.get("liquid_settings").getAsString());
-        assertEquals("ascensionlib:" + GATE, json("worldgen/structure_set/" + GATE + ".json").getAsJsonArray("structures").get(0).getAsJsonObject().get("structure").getAsString());
+        assertEquals("ascensionlib:" + GATE, json("worldgen/structure_set/nether_expeditions.json").getAsJsonArray("structures").get(0).getAsJsonObject().get("structure").getAsString());
         assertTrue(json("tags/worldgen/biome/has_structure/" + GATE + ".json").getAsJsonArray("values").size() > 0);
     }
 

@@ -127,6 +127,42 @@ public final class Garrison {
     public static final long REST_TICKS = 3 * 60 * 20L;
     /** How long a trainer that gave up a chase leaves that player alone: 10 seconds, so a player can walk away. */
     public static final long GIVE_UP_REST_TICKS = 10 * 20L;
+    /** After a battle with one trainer, how long the others leave that player alone: time to heal, or to back off. */
+    public static final long BREATHER_TICKS = 10 * 20L;
+
+    /** Whether a player whose last trainer battle ended at {@code battleEnded} (null: none yet) still has their breather. */
+    public static boolean breathing(Long battleEnded, long now) {
+        return battleEnded != null && now >= battleEnded && now - battleEnded < BREATHER_TICKS;
+    }
+
+    /** How far from their opponent a player in a trainer battle is still left alone by monsters, in blocks. */
+    public static final double SHELTER_RANGE = 24;
+
+    /**
+     * Whether monsters leave a player in a trainer battle alone: nobody can dodge while they look at a battle menu. It ends a little way from the trainer,
+     * so that an unfinished battle is no free walk through the Nether.
+     */
+    public static boolean sheltered(boolean inBattle, double distanceToTrainer) {
+        return inBattle && distanceToTrainer <= SHELTER_RANGE;
+    }
+
+    /** How long a player who just joined is left alone, at the least. */
+    public static final long ARRIVAL_TICKS = 10 * 20L;
+
+    /**
+     * Whether a player who joined the server {@code ticksSinceJoin} ago may be challenged. A client that is still loading does not know the Pokemon species
+     * yet, and the first packet of a battle would throw it off the server; one that has moved or looked around since it joined has finished loading.
+     */
+    public static boolean settledIn(long ticksSinceJoin, boolean movedOrLooked) {
+        return ticksSinceJoin >= ARRIVAL_TICKS && movedOrLooked;
+    }
+
+    /** A name no other trainer here has, out of {@code names}; {@code pick} may be any number. When all are taken, one of them again. */
+    public static <T> T unusedName(java.util.List<T> names, java.util.Set<String> taken, int pick) {
+        var free = names.stream().filter(name -> !taken.contains(String.valueOf(name))).toList();
+        var from = free.isEmpty() ? names : free;
+        return from.get(Math.floorMod(pick, from.size()));
+    }
 
     public static boolean mayChallenge(Rank rank, boolean playerBeatTheHead, long ticksSinceLastWithThisPlayer, boolean everFought) {
         if (rank == Rank.HEAD && playerBeatTheHead) return false;

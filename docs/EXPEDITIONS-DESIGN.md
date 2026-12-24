@@ -43,7 +43,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 - **No item, TM or card pack is in two pools.** `tools/expeditions/loot.py` holds all ten pools and refuses to write them if one is shared.
 - **Vanilla items to match** (owner, 2026-12-23): ingots, gems and the like, different in each place (`vanilla` in `loot.py`).
 - **No wallet currency, Project Fusion items or Field Research** from these chests. The owner wants Route Charter materials in some of them, and rarely a
-  Charter: that needs the Charter system, so it is built on `feature/expedition-charters` and goes live with it.
+  Charter: that needs the Charter system, so it is built (numbers approved the same day) on `feature/expedition-charters` and goes live with it.
 - The chat says what a place is known for on arrival, and again at the briefing post.
 
 | Chest | Holds |
@@ -89,7 +89,7 @@ A ring gate between worlds stands in the Nether. Something came through, the rin
 |---|---|---|
 | Chests | 6 crates, 3 hidden, 1 vault | its own pool, see Loot |
 | Guards (4) / technicians (2) / Director Voss | level 36-44 / 48-56 / 58-62, six Pokemon | the Security Lab's |
-| Spacing | one per 40 x 40 chunks, never closer than 16; measured from 225 random places: half are within 420 blocks of a Gate, nine in ten within 1,060 | new |
+| Spacing (approved 2026-12-23) | shared by all five Nether places (`structure_set/nether_expeditions`), so together they are as common as the Gate alone is now: one per 40 x 40 chunks, never closer than 16; measured from 225 random places: half are within 420 blocks of a Gate, nine in ten within 1,060 | new |
 | Biomes | nether wastes, crimson forest, warped forest | new |
 
 ### How it is made
