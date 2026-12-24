@@ -1,9 +1,9 @@
-# Expeditions: Nether and End structures with something to do
+# Expeditions: structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory, the Chorus Worldtree and the Mirrored Temple, all ten, are built, played through in a client and merged.** 2026-12-24: the owner made the Nether places rarer and the End places a little more common. The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory, the Chorus Worldtree and the Mirrored Temple, all ten, are built, played through in a client and merged.** 2026-12-24: the owner made the Nether places rarer and the End places a little more common, and approved three for the overworld: the Midnight Carnival (built), then the Tidelight and the Sleeping Colossus. The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's and the Temple's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's, the Temple's and the Carnival's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -40,7 +40,7 @@ Hidden chests are never pointed at. The tracker's end card and the briefing post
 
 Owner, 2026-12-23: every place has different loot, so players seek each one out and get excited when they see it, and none of it is the laboratories'.
 
-- **No item, TM or card pack is in two pools.** `tools/expeditions/loot.py` holds all ten pools and refuses to write them if one is shared.
+- **No item, TM or card pack is in two pools.** `tools/expeditions/loot.py` holds all the pools and refuses to write them if one is shared.
 - **Vanilla items to match** (owner, 2026-12-23): ingots, gems and the like, different in each place (`vanilla` in `loot.py`).
 - **No wallet currency, Project Fusion items or Field Research** from these chests. The owner wants Route Charter materials in some of them, and rarely a
   Charter: that needs the Charter system, so it is built (numbers approved the same day) on `feature/expedition-charters` and goes live with it.
@@ -64,8 +64,9 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Hollow Moon | Moon Stones, Dream Balls, Whipped Dream, Sachet, Love Balls | Play Rough, Dazzling Gleam, Calm Mind, Misty Explosion | fairy | Ability Capsule | cookies, cake, slimeballs, calcite, sea lanterns, froglights |
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
+| Midnight Carnival | Thunder Stones, Electirizer, Throat Spray, Metronome, Big Malasadas | Thunderbolt, Volt Switch, Explosion, Metronome | generations 2, 5, 9 | Loaded Dice | firework rockets, gunpowder, pumpkin pies, note blocks, redstone lamps, jukeboxes |
 
-All ten pools are in the mod.
+All of these pools are in the mod.
 
 ## The Meridian Gate
 
@@ -341,6 +342,45 @@ A white temple stands on an island in the End. Its dark twin hangs upside down b
 | Acolytes (8, 4 of light and 4 of shadow) / guardians (2) / Hannah | the Gate's levels | the Gate |
 | Spacing | shared by all End places, which the owner approved | the Moon |
 | Wild Pokemon | Eevee, Murkrow, Minccino, Girafarig, Inkay, Absol | new |
+
+## The Midnight Carnival
+
+A fair stands in the open plains, half its lamps dark: a Ferris wheel whose cars are Poke Balls, a coaster, a carousel and a big top that is shut. It is the first expedition of the overworld.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Win at the three stalls (0/3) | Beats Keepers Milo, Roxy and Trixie, in any order | The tracker names who is next, the colour of the stall and its side; Penny at the ticket booth says the same |
+| 2. Clear the Voltorb Flip board | Walks on a board of five by five plates and turns over every 2 and 3 by crouching, but no Voltorb | Standing on a plate shows its row and its column; signs along two sides, and a console that lists all ten clues |
+| 3. Face Ringmaster Barnaby | Walks into the big top, which has opened | The lamps come on all over the fair, fireworks, the tracker |
+| 4. Open the grand prize | Walks past the Ringmaster to the chest between two golden Poke Balls | |
+
+- **No board needs a guess.** `MidnightCarnival.deal` only deals boards that can be cleared by looking at one row or one column at a time. A Voltorb shows the whole lost board for four seconds and deals a new one; nothing else is lost.
+- **Each player has their own boards,** drawn over plates that are really shut (green concrete round a verdant froglight). Whoever crouches is looked at every tick (`Venue.step`), or a quick crouch would be missed.
+- **The big top is really open** and drawn shut, like the Temple's gate. Hidden light level 9 marks its doorway; nothing else may use it.
+- **About 375 redstone lamps** are off in the world and drawn lit for whoever has cleared the board. The other half of the lights always burns, so the fair is seen from afar at night.
+- **Hidden chests (3):** in the one car that fell off the wheel, inside the carousel's column with its way in at the back, and in the train that stopped at the top of the coaster, whose track can be walked.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Clowns (7) / keepers (3) / Barnaby | the Gate's levels | the Gate |
+| Board | 6 Voltorb, three 2s, two 3s | new |
+| Spacing | 128 chunks, at least 48 apart, shared by the overworld's places; to be measured again with each new one | new |
+| Wild Pokemon | Voltorb, Ponyta, Drifloon, Mime Jr., Togedemaru, Rotom | new |
+
+Measured 2026-12-24 from 49 points: half have a Carnival within 3,570 blocks, 90% within 5,320, the worst 6,960.
+
+## Standing in the open
+
+The overworld's places need land, and the game does not look for any. `worldgen/OpenGround` does, for the places named in it:
+
+- **The spot.** 64 heights are measured across the place. All but six must lie within 8 blocks of the middle one, and none more than 13 from it. If the game's own chunk will not do, the nearest of the 48 around it that does is taken: up to
+  three chunks away, because further out the game no longer finds a structure of this size. Villages, outposts and laboratories keep their distance, if their biome is right for them. About one chunk in nine has a spot.
+- **The ground.** Local y 0 of the plan is the ground. The game's `beard_box` smooths the land round it, and `underpin` fills what is still hollow below. The plan leaves its ragged rim to the land.
+- **The trees.** Those of the chunks around would grow into it afterwards; while land is made, none start within seven blocks (`overgrows`).
+- `/ascendtestplace land <place> <x> <z>` (test servers only) asks about 100 chunks and says what was wrong with the refused ones.
+
+While land is made, the game stops the server if it is asked about a chunk that is not at hand yet. Only ask about the chunk being decorated, its eight neighbours, and the ones its own structure references name.
 
 ## Adding the next one
 

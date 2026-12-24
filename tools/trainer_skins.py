@@ -814,6 +814,114 @@ def mirror_otto():
     return s
 
 
+def stripes(s, part, a, b, sides=SIDES, rows=slice(None), over=True, wide=2):
+    """Candy stripes down a part, two colours in turn."""
+    for side in sides:
+        for x in range(s.face(part, side, over).shape[1]): s.fill(part, a if x // wide % 2 else b, (side,), rows, slice(x, x + 1), over, 4)
+
+
+def fair_clown(n, wig, suit, dots, eyes):
+    """The Carnival's clowns: a white face with a red nose, a round wig and a spotted suit with a ruff."""
+    s = person(f"fair_clown_{n}", "#f3ece4", wig, eyes)
+    clothes(s, suit, suit, "#c9302c", gloves="#f4f4f0", sleeves=suit)
+    for x, y in ((1, 3), (5, 4), (3, 6), (6, 8), (2, 9)): s.dot("body", "front", x, y, dots); s.dot("body", "back", x, y, dots)
+    for part in ("arm_r", "arm_l", "leg_r", "leg_l"):
+        for side in SIDES:
+            for x, y in ((1, 2), (3, 5)): s.dot(part, side, x, y, dots)
+    s.fill("body", "#f4f4f0", SIDES, slice(0, 2), over=True, noise=3)
+    for x in range(0, 8, 2): s.dot("body", "front", x, 2, "#f4f4f0", True)
+    ball_badge(s, 3, 4, True)
+    s.fill("head", wig, ("top", "back"), over=True, noise=12)
+    s.fill("head", wig, ("right", "left"), slice(0, 5), over=True, noise=12)
+    s.fill("head", wig, ("front",), slice(0, 1), over=True, noise=12)
+    for x in (0, 7): s.fill("head", wig, ("front",), slice(1, 4), slice(x, x + 1), True, 12)
+    for x in (3, 4): s.dot("head", "front", x, 5, "#d8332c", True)
+    for x in (2, 5): s.dot("head", "front", x, 6, "#c9302c")
+    for x in (3, 4): s.dot("head", "front", x, 6, "#8f1f1c")
+    for x in (1, 6): s.dot("head", "front", x, 3, dots)
+    return s
+
+
+def straw_hat(s, band):
+    s.fill("head", "#e6cf8a", ("top",), over=True, noise=7)
+    s.fill("head", "#e6cf8a", SIDES, slice(0, 1), over=True, noise=7)
+    s.fill("head", band, SIDES, slice(1, 2), over=True, noise=3)
+    s.fill("head", "#cdb26a", SIDES, slice(2, 3), over=True, noise=5)
+
+
+def stallholder(name, skin, hair, eyes, colour, apron, **kw):
+    """A stall keeper: a shirt in the stall's stripes, an apron with a full pocket, and a straw hat with a band to match."""
+    s = person(name, skin, hair, eyes, **kw)
+    clothes(s, "#f4f4f0", "#3d4152", "#2b2320", sleeves="#f4f4f0", skin=skin)
+    stripes(s, "body", colour, "#f4f4f0", over=False)
+    for arm in ("arm_r", "arm_l"): stripes(s, arm, colour, "#f4f4f0", rows=slice(0, 7), over=False)
+    s.fill("body", apron, ("front",), slice(4, 12), slice(1, 7), True, 4)
+    for x in (1, 6): s.fill("body", apron, ("front",), slice(0, 4), slice(x, x + 1), True, 4)
+    s.fill("body", rgb(apron) * 0.8, ("front",), slice(8, 9), slice(2, 6), True, 3)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, apron, ("front",), slice(0, 3), over=True, noise=4)
+    ball_badge(s, 3, 5, True)
+    straw_hat(s, colour)
+    return s
+
+
+def fair_milo():
+    s = stallholder("fair_milo", "#8d5a3b", "#1d1512", "#4a2f1c", "#e8b92c", "#7a4a2a")
+    for x, c in ((2, "#d8332c"), (3, "#f2f2ee"), (4, "#3f78d8"), (5, "#f2f2ee")): s.dot("body", "front", x, 8, c, True)       # balls in the pocket
+    return s
+
+
+def fair_roxy():
+    s = stallholder("fair_roxy", "#efc3a0", "#c8452e", "#3f8a4a", "#6fbf3a", "#4a3526", long_hair=True)
+    s.fill("arm_r", "#b98a4a", SIDES, slice(7, 9), over=True, noise=6)                                                    # a wrist guard for the mallet
+    for x in (2, 3): s.dot("body", "front", x, 7, "#8a5a3a", True)
+    return s
+
+
+def fair_trixie():
+    s = stallholder("fair_trixie", "#d9a27c", "#2c4f8f", "#2f6fa8", "#3f78d8", "#e07a2c", long_hair=True)
+    for x, y in ((2, 7), (3, 6), (4, 7), (5, 6)): s.dot("body", "front", x, y, "#f6d87a", True)                            # a Magikarp's crown on the bib
+    return s
+
+
+def fair_barnaby():
+    """Ringmaster Barnaby: a scarlet tailcoat with gold frogging, a white waistcoat, a top hat with a gold band and a waxed moustache."""
+    s = person("fair_barnaby", "#e6b48f", "#2a1d18", "#7a3f9a")
+    clothes(s, "#f4f0e6", "#f1ece0", "#1a1718", gloves="#f4f4f0", sleeves="#c0242a")
+    s.fill("body", "#c0242a", ("right", "left", "back"), over=True, noise=5)
+    for x in (0, 1, 6, 7): s.fill("body", "#c0242a", ("front",), slice(0, 10), slice(x, x + 1), True, 5)
+    for y in (2, 4, 6, 8):
+        for x in (1, 6): s.dot("body", "front", x, y, "#f0c446", True)
+    for x in (2, 5): s.fill("body", "#1a1718", ("front",), slice(0, 5 - (x == 5)), slice(x, x + 1), True, 3)
+    for x in (3, 4): s.dot("body", "front", x, 0, "#1a1718", True)                                                       # a bow tie
+    ball_badge(s, 3, 5, True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#f0c446", SIDES + ("top",), slice(0, 1), over=True, noise=6)
+        s.fill(arm, "#f0c446", SIDES, slice(8, 9), over=True, noise=5)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#c0242a", ("back",), slice(0, 6), over=True, noise=5)                     # its tails
+    s.fill("head", "#1c1a20", ("top",), over=True, noise=3)
+    s.fill("head", "#1c1a20", SIDES, slice(0, 2), over=True, noise=3)
+    s.fill("head", "#f0c446", SIDES, slice(2, 3), over=True, noise=5)
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 5, "#2a1d18")
+    for x in (0, 7): s.dot("head", "front", x, 4, "#2a1d18")
+    return s
+
+
+def fair_penny():
+    """Penny from the ticket booth: a violet usher's jacket with two rows of buttons, a pillbox hat, and a roll of tickets at the belt."""
+    s = person("fair_penny", "#b67a55", "#3a231a", "#8a5fc0", long_hair=True)
+    clothes(s, "#7a3f9a", "#33263f", "#221a24", gloves="#f4f4f0", sleeves="#7a3f9a")
+    for y in range(1, 9, 2):
+        for x in (2, 5): s.dot("body", "front", x, y, "#f0c446", True)
+    s.fill("body", "#f0c446", SIDES, slice(0, 1), over=True, noise=5)
+    ball_badge(s, 3, 3, True)
+    for x in (5, 6): s.dot("body", "front", x, 9, "#f6e6b0", True); s.dot("body", "front", x, 11, "#f6e6b0", True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#f0c446", SIDES, slice(7, 8), over=True, noise=5)
+    s.fill("head", "#7a3f9a", ("top",), over=True, noise=5)
+    s.fill("head", "#7a3f9a", SIDES, slice(0, 1), over=True, noise=5)
+    s.fill("head", "#f0c446", SIDES, slice(1, 2), over=True, noise=5)
+    return s
+
+
 def tree_scout(n, skin, hair, eyes, **kw):
     """The Worldtree's scouts: a plum tunic, a collar of leaves, bark-brown leggings and a pointed purple hood."""
     s = person(f"tree_scout_{n}", skin, hair, eyes, **kw)
@@ -1176,6 +1284,14 @@ def everyone():
     yield mirror_natan()
     yield mirror_hannah()
     yield mirror_otto()
+    yield fair_clown(1, "#e8542c", "#f2c230", "#3f78d8", "#2f6fa8")
+    yield fair_clown(2, "#3fae5a", "#8f4fd6", "#f2c230", "#3f7a4a")
+    yield fair_clown(3, "#e056a0", "#3fa8c9", "#f4f4f0", "#7a3f9a")
+    yield fair_milo()
+    yield fair_roxy()
+    yield fair_trixie()
+    yield fair_barnaby()
+    yield fair_penny()
 
 
 def figure(px, back=False):

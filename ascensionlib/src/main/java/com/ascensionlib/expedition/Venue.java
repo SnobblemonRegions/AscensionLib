@@ -120,6 +120,12 @@ public abstract class Venue {
     /** Called twice a second while the player is here. */
     void tick(ServerPlayer player, ServerLevel level, Site site, Visit visit) {}
 
+    /** Called every tick while the player is here, for a place that has to notice something quick. */
+    void step(ServerPlayer player, ServerLevel level, Site site, Visit visit) {}
+
+    /** The player has gone: from the place, or from the server. */
+    void left(UUID player) {}
+
     /** Why a hidden chest will not open to this player yet; empty when it does. */
     Optional<String> shut(Visit visit, String secret) { return Optional.empty(); }
 

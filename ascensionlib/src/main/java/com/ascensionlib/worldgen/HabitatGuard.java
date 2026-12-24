@@ -7,6 +7,8 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.block.BaseFireBlock;
@@ -43,13 +45,15 @@ public final class HabitatGuard {
     /** Cobblemon's class for all its habitats; the mixin names it too. Checked against 1.8.2. */
     private static final String FEATURE = "com.cobblemon.mod.common.world.feature.structure.CobblemonFeature";
 
-    /** Whether a habitat at {@code origin} could write into one of our structures. A feature may only write to its own chunk and the eight around it. */
+    /** Whether a habitat at {@code origin} could write into one of our structures. A feature may only write to the chunk being decorated and the eight around
+     * it, and about others the game must not be asked: that stops the server. */
     public static boolean reachesOurs(WorldGenLevel level, BlockPos origin) {
         var registry = level.registryAccess().registry(Registries.STRUCTURE).orElse(null);
         if (registry == null) return false;
         int cx = SectionPos.blockToSectionCoord(origin.getX()), cz = SectionPos.blockToSectionCoord(origin.getZ());
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
+                if (level instanceof WorldGenRegion region && region.getCenter().getChessboardDistance(new ChunkPos(cx + dx, cz + dz)) > 1) continue;
                 var chunk = level.getChunk(cx + dx, cz + dz, ChunkStatus.STRUCTURE_REFERENCES, false);
                 if (chunk != null && holdsOurs(chunk.getAllReferences(), registry::getKey)) return true;
             }
