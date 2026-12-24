@@ -1,6 +1,6 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark and the Dragon's Rest are built, played through in a client and merged; the Hanging Foundry is built; the other four are mocks.** The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark and the Dragon's Rest are built, played through in a client and merged; the Hanging Foundry is built and played through; the other four are mocks.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
 spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's and the Foundry's own numbers are provisional.**
@@ -224,6 +224,7 @@ A crucible as wide as a house hangs on four giant chains over the lava sea, and 
 - **Hidden chests (3):** inside the Ball (a hatch in the floor of the crane's cab; it stays shut until the Ball is cast), in a burst casting on the slag bank below the mould shop, and inside one
   of the two bellows, which is hollow at the back.
 - **Nobody falls by accident.** `rails()` walks the build as a player would and fences every cell from which somebody could step or slip into lava or fall more than seven blocks, corners included.
+- **Lit by blocks nobody sees.** The deltas' fog and dark stone swallowed the place in a client although the preview looked fine, so `glow()` hangs invisible light over every walkway and round the Ball.
 
 | What | Now | From |
 |---|---|---|

@@ -401,12 +401,11 @@ def details(v):
     d = np.hypot(v.X - CX, v.Y - (F + 9))
     wall = v.Z == 118
     v.paint(wall & (d <= 5.2), COPPER, 3, 0.4, 114)
-    v.put(wall & (d <= 4.4) & (v.Y > F + 9), "red_stained_glass")
-    v.put(wall & (d <= 4.4) & (v.Y < F + 9), "white_stained_glass")
+    v.put(wall & (d <= 4.4) & (v.Y > F + 9), "red_concrete")
+    v.put(wall & (d <= 4.4) & (v.Y < F + 9), "white_concrete")
     v.put(wall & (d <= 4.4) & (v.Y == F + 9), "black_concrete")
     v.put(wall & (d <= 1.5), "black_concrete")
     v.put(wall & (d <= 0.6), lit)
-    v.put((v.Z == 119) & (d <= 4.4) & (d > 1.5) & (v.Y != F + 9), lit)
     for z in (107, 111, 115):
         v.paint(v.box(CX - 10, F + 13, z, CX + 10, F + 13, z), IRON, 3, 0.4, 115)
         for s in (-1, 1):
@@ -460,6 +459,30 @@ def rails(v):
     sys.exit(f"{len(edges)} open edges are left, one at {next(iter(edges))}")
 
 
+def glow(v):
+    """Light nobody sees the source of: over every walkway, round the great Ball, and on the hall's Ball. Without it the deltas' fog swallows the place."""
+    put = 0
+    def light(x, y, z, level):
+        nonlocal put
+        if 0 <= x < SX and 0 <= y < SY and 0 <= z < SZ and v.get(x, y, z) == "air":
+            v.one(x, y, z, f"light[level={level},waterlogged=false]")
+            put += 1
+            return True
+        return False
+    seen, _ = walk(tall(v), START, {}, OPEN, ("ladder",))
+    for x, y, z in sorted(seen):
+        if x % 5 == 1 and z % 5 == 0:
+            light(x, y + 3, z, 13) or light(x, y + 2, z, 13)
+    for up in range(-2, 3):
+        for a in range(0, 360, 30):
+            high = up * 32
+            x, z = pol(CX, CZ, 10.5 * np.cos(np.radians(high)), a + 15 * (up % 2))
+            light(int(round(x)), int(round(BALL + 10.5 * np.sin(np.radians(high)))), int(round(z)), 15)
+    for a in range(0, 360, 45):
+        light(int(round(CX + 5 * np.cos(np.radians(a)))), int(round(F + 9 + 5 * np.sin(np.radians(a)))), 116, 14)
+    return put
+
+
 def build():
     global at
     v = Vox(SX, SY, SZ, 17)
@@ -477,6 +500,7 @@ def build():
     details(v)
     things(v)
     print("fences set along the edges:", rails(v))
+    print("hidden lights:", glow(v))
     v.connect(RAIL, "iron_bars")
     return v
 
