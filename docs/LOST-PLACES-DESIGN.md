@@ -1,7 +1,8 @@
 # Lost Places: the Lonely prototype
 
 Status: **2026-12-24: design only, nothing is built.** The owner approved the idea and the rule that each place is solved once and then gone, and asked
-for Echo Memories. Every number here is provisional. Names are working names.
+for Echo Memories. The same day the owner decided: the lost one cannot be traded, **every player gets their own**, and strangers may enter after 30 minutes.
+Every number here is provisional. Names are working names.
 
 ## The idea
 
@@ -112,25 +113,29 @@ Mystery Dungeon players love recruiting, so there are others inside.
 
 ## The heart
 
-Before the last door, the group agrees who makes the offer. That player's three acts decide:
+The group makes one offer together. Any of them can do any of the three acts, and the offer is made when all three are done:
 
 | Right | What happens |
 |---|---|
 | **3** | It comes out of the dark and joins them. No battle |
-| **2** | It wants to believe you. One battle to calm it, then it joins |
-| **0 or 1** | It is frightened. A hard battle; win and it slips away, and floor 3 changes and shows one more clue. That player can offer again after 20 minutes |
+| **2** | It wants to believe you. One of the group battles to calm it, then it joins |
+| **0 or 1** | It is frightened. One of the group fights a hard battle; win and it slips away, and floor 3 changes and shows one more clue. Everyone who was at the heart can offer again after 20 minutes |
 
 Guessing is a poor plan: 1 in 36, and each miss costs a hard battle and a wait.
 
 ### What everyone gets
 
-- **Whoever made the offer:** the lost one, with a mark of its own, its story, and one small quirk from its place (Growlithe sits by doors; Mimikyu holds your
-  keepsake). It has no better stats than a good wild catch, normal shiny odds, and cannot be traded or sold.
-- **Everyone else in the group who helped:** one helped stray with the same mark.
+- **Everyone who helped and is inside when it is solved:** their own lost one. Nobody has to give way to a friend, and strangers inside count too.
+  - *Why there are several:* the star's light held one loneliness. When the place closes the light divides, one part for each person who came.
+  - *Why each is still somebody:* it remembers **its** player. Each has the place's mark and story, and one small quirk from what that player did there: the one
+    who sat with it settles beside them, the one who carried its bell likes the sound of bells, the one who was rescued never strays far.
+  - It has no better stats than a good wild catch, normal shiny odds rolled for each player, and cannot be traded or sold.
 - **Everyone who ever helped here,** even if they left days ago: their name on the landmark, an Echo Memory, and credit towards the later armor.
+  A helper who is not inside at the end does not get a lost one: it goes with whoever was there for it.
 - No Dust, Cores, Star Cores, Fusion, Research or wallet currency. Vanilla and Cobblemon odds and ends lie about, but they are not the point.
 
-"Helped" means one of: the first to pair something, the first to find a clue, a rescue, or being there at the heart. Turning up is not enough.
+"Helped" means one of: being in the room when a pair was made or a clue was found for the first time, a rescue, or doing one of the three acts. A friend who
+walks the whole way beside you has helped, whoever touched the cup. Walking in after everything is done has not.
 
 ## When things go wrong
 
@@ -147,7 +152,8 @@ Nothing a player brought in is ever at risk. Losing connection counts as standin
 - The finder and their group have it to themselves for **30 minutes**. After that anyone may enter, up to 8 at once.
 - What is solved stays solved, and found clues stay lit. Someone stuck on floor 3 has still helped whoever comes next.
 - An unsolved place moves on after 7 days. Its progress goes with it to a new forest.
-- When it is solved, everyone inside sees the ending and is walked out.
+- Before the offer, everyone inside hears that the heart has been reached and has two minutes to get there. When it is solved, everyone inside sees the ending and
+  is walked out.
 
 ## In the world
 
@@ -218,10 +224,11 @@ fails is thrown away. A test makes 100,000 plans and expects no failure.
 
 | Exploit | What stops it |
 |---|---|
-| Two players make the right offer in the same instant | One offer at a time; the place turns `SOLVED` in the same save that awards the Pokémon |
+| Two groups make the right offer in the same instant | One offer at a time; the place turns `SOLVED` in the same save that lists who is owed a lost one |
 | A crash between solving and the reward | The reward is keyed on the place and the player, and handed over at the next login |
-| Someone waits at the heart to take the ending | The 30-minute head start; every helper is paid whatever happens; the offer needs credit for at least one act here |
-| Alternate accounts collecting shares | A share needs a first: there are only so many pairs and clues. The mark and the landmark have no market value |
+| Someone waits at the heart to take the ending | The 30-minute head start; their gain takes nothing from anyone, and they must have helped to get a lost one |
+| Alternate accounts collecting lost ones | Each has to be there and help, 8 players at most are inside, and what they get cannot be traded or sold |
+| Trading it anyway (a trade, an auction, a pasture, a daycare) | A lock on the Pokémon, checked everywhere one can change hands. Whether it may breed is still to be decided |
 | Taking dungeon blocks or items out | The place cannot be mined or built in; carried things are not real items |
 | Using it to hide or travel | No homes or teleports inside; the way out is always the entrance |
 | Farming an Echo Memory | It pays nothing |
@@ -255,14 +262,16 @@ At least 12 players who have not read this, some alone and some in groups. They 
 
 If the last two fail, more rooms will not save it. Change the rule, or stop.
 
-## For the owner to decide
+## Decided by the owner, 2026-12-24
 
-| Question | Recommendation |
+| Question | Decision |
 |---|---|
-| Can the lost one be traded? | No. Its worth is the story, and a market would turn places into a race |
-| One lost one for each group, or one for each player? | One, with a marked stray for everyone else who helped. A copy for each player would end the idea that it is somebody |
-| Does the fallen star causing this fit Season 1? | It uses only the star, which CobbleRaids' meteor boss already has. It does not need the Distortion prison |
-| Can anyone enter after 30 minutes, or only invited players? | Anyone. Strangers helping each other is what a server can do and a single-player game cannot |
+| Can the lost one be traded? | No |
+| One for each group, or one for each player? | One for each player |
+| Can strangers enter after the 30-minute head start? | Yes |
+
+**Still open:** whether the fallen star causing this fits Season 1. The design uses only the star, which CobbleRaids' meteor boss already has, and does not need the
+Distortion prison.
 
 ## Not known yet
 
