@@ -1,0 +1,34 @@
+{
+  "structures": [
+    {
+      "structure": "ascensionlib:hollow_moon",
+      "weight": 1
+    },
+    {
+      "structure": "ascensionlib:lost_ark",
+      "weight": 1
+    },
+    {
+      "structure": "ascensionlib:starfall_observatory",
+      "weight": 1
+    },
+    {
+      "structure": "ascensionlib:chorus_worldtree",
+      "weight": 1
+    },
+    {
+      "structure": "ascensionlib:mirrored_temple",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 40,
+    "separation": 16,
+    "salt": 1207716,
+    "exclusion_zone": {
+      "other_set": "minecraft:end_cities",
+      "chunk_count": 6
+    }
+  }
+}

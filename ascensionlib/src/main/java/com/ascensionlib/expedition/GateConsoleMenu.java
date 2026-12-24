@@ -60,6 +60,21 @@ final class GateConsoleMenu extends AbstractContainerMenu {
         draw();
     }
 
+    /** How this player left the dials; one that was never touched, or cannot be read, shows the first symbol. */
+    static List<Symbol> dials(ExpeditionRecords.Visit visit) {
+        var out = new ArrayList<Symbol>();
+        for (int i = 0; i < MeridianGate.DIALS; i++) {
+            var symbol = Symbol.POKE;
+            try {
+                if (i < visit.dials.size()) symbol = Symbol.valueOf(visit.dials.get(i));
+            } catch (IllegalArgumentException unknown) {
+                // back to the first symbol
+            }
+            out.add(symbol);
+        }
+        return out;
+    }
+
     private void draw() {
         var found = visit.progress.of(MeridianGate.SYMBOLS);
         var code = MeridianGate.code(site.key(), player.getUUID());
@@ -69,7 +84,7 @@ final class GateConsoleMenu extends AbstractContainerMenu {
         for (int i = 0; i < DIALS.length; i++) known.add("Dial " + (i + 1) + ": " + (found.contains(String.valueOf(i + 1)) ? code.get(i).title() : "not found yet"));
         window.setItem(HELP, item(Items.WRITTEN_BOOK, "Survey notes", known.toArray(String[]::new)));
         for (int i = 0; i < DIALS.length; i++) {
-            var symbol = visit.dials.get(i);
+            var symbol = dials(visit).get(i);
             window.setItem(DIALS[i], item(ball(symbol), "Dial " + (i + 1) + ": " + symbol.title(), "Click for the next symbol"));
         }
         window.setItem(LEVER, result.isEmpty() ? item(Items.LEVER, "Set the gate") : item(Items.LEVER, "Set the gate", result));
@@ -94,7 +109,9 @@ final class GateConsoleMenu extends AbstractContainerMenu {
         if (type == ClickType.PICKUP || type == ClickType.QUICK_MOVE) {
             for (int i = 0; i < DIALS.length; i++) {
                 if (slot != DIALS[i]) continue;
-                visit.dials.set(i, visit.dials.get(i).next());
+                var dials = dials(visit);
+                dials.set(i, dials.get(i).next());
+                visit.dials = new ArrayList<>(dials.stream().map(Enum::name).toList());
                 ExpeditionRecords.get(player.server).setDirty();
                 result = "";
                 ExpeditionRuntime.sound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.4f, 1.4f);
@@ -106,7 +123,7 @@ final class GateConsoleMenu extends AbstractContainerMenu {
     }
 
     private boolean pull() {
-        int right = MeridianGate.right(MeridianGate.code(site.key(), player.getUUID()), visit.dials);
+        int right = MeridianGate.right(MeridianGate.code(site.key(), player.getUUID()), dials(visit));
         if (right < MeridianGate.DIALS) {
             result = right + " of " + MeridianGate.DIALS + " dials are right";
             ExpeditionRuntime.sound(player, SoundEvents.NOTE_BLOCK_BASS.value(), 0.8f, 0.7f);

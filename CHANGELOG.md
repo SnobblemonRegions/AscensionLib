@@ -7,7 +7,44 @@
   tracker at the top of the screen always shows the next step: restart the two generators, find the gate's four symbols, set the gate, defeat Director Voss and open the vault. Whatever you can use has a glowing sign and
   sparkles while you need it, a briefing post at the entrance repeats the goal, and a hint comes if you are stuck. Progress, the symbol code and every chest are your own. Three chests are hidden. The Gate has loot of its own:
   Beast Balls, Dusk Stones, Reaper Cloths, ghost and electric card packs, and the TMs Trick Room, Shadow Ball, Poltergeist and Phantom Force. New terrain only.
-- **The trainers look like people.** Guards, technicians, lieutenants, Head of Security Hale and Director Voss each wear an outfit of their own (sixteen skins), where they used to be drawn as Cobblemon's green
+- **The Hollow Moon, the first End expedition.** A cracked moon lies in the End highlands with a town inside it, and raiders are digging it up. Help Odile, Tobin and Wren: win back an oven key and a can of
+  lamp oil from the two raider captains, and find three shy Cleffa. Each of them then tells you which moon one of the lake's four lights wears. Set the lights, face Guardian Selene and open the vault inside the
+  Moon Ball. You see the lights as you set them, and your answer is your own. Three chests are hidden. The Moon has loot of its own: Moon Stones, Dream Balls, Whipped Dreams, Sachets, fairy card packs, and the TMs
+  Play Rough, Dazzling Gleam, Calm Mind and Misty Explosion. New terrain only.
+- **The Cinder Colosseum, the second Nether expedition.** A ruined League arena stands in the soul sand valleys and basalt deltas, its Poke Ball floor split by lava. Sign up with Pip and win the
+  Ember Cup's three rounds, against Duelists Kell, Amara and Rusk. Then read the old carvings to learn in which order the arena's four braziers pass on their fire, light them, and face Champion Vesna for the vault.
+  You see your own flames, and the order is your own. Three chests are hidden. The Colosseum has loot of its own: Choice items, Life Orbs, Focus Sashes, Assault Vests, fighting card packs, and the TMs Close Combat, Swords
+  Dance, Bulk Up and Drain Punch. New terrain only.
+- **The Lost Ark, the second End expedition.** Sky pirates hold an airship that ran aground in the End, under a balloon painted like a Poke Ball. Beat their two mates, Gunner Flint and Boatswain Brine,
+  find the three pages of the captain's log, and work out which of the twelve crates in the hold hides the strongroom key. Then face Captain Sable for the vault. The crate is your own, and the cloth comes off
+  the crates you have searched for you alone. Three chests are hidden. The Ark has loot of its own: King's Rocks, Deep Sea Teeth and Scales, Prism Scales, heaps of Relic Coins, water and ice card packs, and the
+  TMs Surf, Hydro Pump, Hurricane and Pay Day. New terrain only.
+- **The Dragon's Rest, the third Nether expedition.** The skeleton of a huge dragon lies in a cavern under the soul sand valleys and nether wastes, and poachers have taken over the dig. Beat their two
+  foremen, Trapper Thorne and Digger Gall, read Professor Odell's three field notes, and put the four missing ribs back in the right gaps. Then the dragon's eyes light up, and you face Boss Varga in its jaws for
+  the vault. You see your own ribs, and the order is your own. Three chests are hidden. The Rest has loot of its own: Dragon Scales, Old Amber, Jaw and Sail Fossils, fossilized Drakes and Dinos, dragon, rock and ground
+  card packs, and the TMs Draco Meteor, Outrage, Dragon Dance and Earth Power. New terrain only.
+- **The Hanging Foundry, the fourth Nether expedition.** A crucible hangs on giant chains over the lava sea in the basalt deltas and nether wastes, with the greatest Poke Ball ever cast
+  hanging above it unfinished. Win three valve keys from its foremen, work out the order of the valves from the old work logs, and open all four before the metal sets: the Ball takes on its colours
+  as you pour. Then face Forgemaster Hild for the vault. The order is your own, and so are
+  the colours you see. Three chests are hidden. The Foundry has loot of its own: Metal Alloy, Magmarizers, Auspicious and Malicious Armor, Cherish Balls, steel card packs, and the TMs Flash
+  Cannon, Iron Head, Heavy Slam and Steel Beam. New terrain only.
+- **The Emberwing Roost, the fifth Nether expedition.** A spire of basalt rises from the lava sea in the crimson forests and nether wastes, with a giant bird asleep on its crown. Climb the stair past
+  its three wardens, read the keepers' notes, and share out four streams of lava so that each of the bird's three eggs gets exactly the heat it needs. The eggs light up, the bird wakes, and Keeper
+  Solenne waits in the nest above the vault. The heats are your own, and so is the light you see. Three chests are hidden. The Roost has loot of its own: Fire Stones, Flame Orbs, Heavy-Duty Boots,
+  Razor Claws, fire and flying card packs, and the TMs Brave Bird, Flare Blitz, Heat Wave and Roost. New terrain only.
+- **The Starfall Observatory, the third End expedition.** A domed observatory stands in the End highlands in the middle of an orrery as big as a town, whose planets are Poke Balls. Its sun has gone
+  out. Beat Astronomers Lyra, Castor and Mira to light the three pylons, study three star charts, and turn the gears until every planet stands in its constellation. Then the sun shines again, and Head
+  Astronomer Altair waits under the dome, before the vault. The charts are your own, and so are the planets, the stars and the sunlight you see. Three chests are hidden. The Observatory has loot of its
+  own: Sun Stones, Wide and Scope Lenses, Star Sweets, Starf Berries, psychic card packs, and the TMs Meteor Beam, Psychic, Future Sight and Gravity. New terrain only.
+- **The Chorus Worldtree, the fourth End expedition.** A chorus plant the size of a hill grows in the End highlands, with a village on its boughs and flowers as big as houses that have forgotten how to
+  bloom. Climb the walkway round its trunk past Rangers Hazel, Linden and Bramble, one on each deck, and read a verse of the villagers' tune beside each of their huts. Ring it on the four flower bells
+  over the hanging bridge, and the tree blooms verse by verse, up to the crown, where Elder Yarrow waits inside the greatest flower of all. The tune is your own, and so is the glow you see. Three chests
+  are hidden. The Worldtree has loot of its own: Leaf Stones, nature Mints, Bright Powder, grass, bug and poison card packs, and the TMs Leaf Storm, Giga Drain, U-turn and Solar Beam. New terrain only.
+- **The Mirrored Temple, the fifth End expedition.** A white temple stands on an island in the End highlands, and its dark twin hangs upside down beneath it. Leap into the rift between them, beat a guardian
+  on each side, and make the six lamps of the white hall burn like the six in the dark: every player's lamps are their own. Then a gate opens below, and Oracle Hannah waits behind it with the vault. Three
+  chests are hidden where the two temples do not match. The Temple has loot of its own: the Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knots, Link Cables, dark and normal card packs, and
+  the TMs Dark Pulse, Foul Play, Role Play and Double Team. New terrain only.
+- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (87 skins), where they used to be drawn as Cobblemon's green
   stand-in doll. Players need no resource pack for it, and trainers already standing in a world change too. Two trainers in one place no longer share a name while there are names left.
 - **A breather between trainers.** After a battle with a trainer in a laboratory or an expedition, won or lost, the others leave you alone for ten seconds.
 - **Joining beside a trainer is safe.** A trainer who saw you the moment you joined could start a battle before your game had loaded, which threw you off the server. Trainers now wait until you have been back for ten
@@ -15,6 +52,8 @@
 - **Monsters leave you alone in a trainer battle.** A ghast could shoot at you while you were looking at a battle menu. Close to a trainer you are battling, monsters no longer attack you.
 - **The Gate's guards stand down** once you have beaten Director Voss, and nothing at the Gate answers while a battle is still open, so nobody walks past a guard by closing the battle menu.
 - **"Expedition complete" waits** until you close the vault, instead of hiding behind it.
+- **No more holes in our structures.** Cobblemon's natural habitats (chorus briars, fungal dwellings, rocky outcrops) could be placed on top of a finished structure and cut a hole through it. They now keep clear of
+  the laboratories and expeditions, and so do the Nether's fossils, lava pools, basalt pillars and lava springs, and the overworld's lakes, geodes and monster rooms.
 - **Never two trainers on one post.** A server that stopped between saving its blocks and its trainers could bring back a trainer's marker beside the trainer. Doubles are now noticed and one is taken away.
 - **The Deep Campus.** A new, rare underground laboratory: a ruined surface pavilion, then a 60-rung ladder down into the Meridian Resonance Institute's Deep Campus, about 175 blocks across. A grand concourse with a Poke Ball floor, a mezzanine and a gallery opens onto four wings, each in its own colour. Down the corridors are greenhouses, server halls, dormitories, a canteen, a medical bay, workshops, archives, a containment block, hangars, an auditorium and the Reactor hall below. It holds about fifteen Supply Crates, five Specimen Lockers and two Research Terminals, each of which you can search once. Its wild guards are tier 4. Only newly generated terrain gets one.
 - **The Security Lab.** A new, uncommon underground laboratory held by trainers: a fenced yard with a guard booth, a shaft down to an atrium, then a barracks, an armory and a command centre, with a vault behind it. Fourteen security trainers (guards, lieutenants and the Head of Security, Hale) stand watch or walk short patrols. A trainer who sees you shouts, walks up and challenges you to a battle, tier 4. They pay nothing. Beat the Head of Security once and the lab's three vault lockers open to you for good: each pays once with Resonance Dust, Facets, sometimes a Unique Fragment, never a Core.
@@ -29,6 +68,7 @@
 - **The star cavern sounds and moves.** Every so often a crystal chimes, one of six notes that always agree with each other, and now and then a star slips down through the skylight and lands in the pool with a sparkle and a high chime. They happen between wishes, near the shrine only.
 
 ### Fixed
+- **A rare server crash when a player teleported away from a Pokemon they had out.** Cobblemon removed the Pokemon while the server was going through its list of entities. It is now removed right after.
 - **NPC trainers' Pokemon now fight with ascension effects.** Rating an NPC's party Pokemon was refused because they report the NPC as their owner, so every trainer battle started without effects.
 - **A wish always pays out.** The prizes are now booked before the show is drawn, so if the show ever failed to draw, the wish still paid out on time.
 

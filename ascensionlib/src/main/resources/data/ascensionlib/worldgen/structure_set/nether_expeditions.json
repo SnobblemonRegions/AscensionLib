@@ -3,6 +3,22 @@
     {
       "structure": "ascensionlib:meridian_gate",
       "weight": 1
+    },
+    {
+      "structure": "ascensionlib:dragons_rest",
+      "weight": 1
+    },
+    {
+      "structure": "ascensionlib:cinder_colosseum",
+      "weight": 1
+    },
+    {
+      "structure": "ascensionlib:hanging_foundry",
+      "weight": 1
+    },
+    {
+      "structure": "ascensionlib:emberwing_roost",
+      "weight": 1
     }
   ],
   "placement": {

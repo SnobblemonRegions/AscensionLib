@@ -13,8 +13,8 @@ import java.util.UUID;
 public final class MeridianGate {
     private MeridianGate() {}
 
-    public static final String GENERATORS = "generators", SYMBOLS = "symbols", LOCK = "lock", LEAD = "lead", VAULT = "vault";
-    public static final String WEST = "west", EAST = "east", DONE = "done";
+    public static final String GENERATORS = "generators", SYMBOLS = "symbols", LOCK = "lock", LEAD = Expedition.LEAD, VAULT = Expedition.VAULT;
+    public static final String WEST = "west", EAST = "east", DONE = Expedition.DONE;
 
     public static final Expedition EXPEDITION = new Expedition("meridian_gate", "The Meridian Gate",
             "A gate between worlds is tearing open. Power it, set it, and stop the one who broke it.",
@@ -56,19 +56,6 @@ public final class MeridianGate {
     }
 
     public static final int DIALS = 4;
-
-    /**
-     * Who a trainer marker stands for here (the markers are {@link Garrison#markerFor}'s light levels). The two technicians and the Director are people a
-     * player beats once, so each has a post of their own; a guard has none.
-     */
-    public static String postFor(int lightLevel) {
-        return switch (lightLevel) {
-            case 2 -> WEST;
-            case 4 -> EAST;
-            case 3 -> LEAD;
-            default -> "";
-        };
-    }
 
     /** This player's code at this gate: four different symbols. Every player has their own, so an answer passed on is no use to anyone else. */
     public static List<Symbol> code(String site, UUID player) {

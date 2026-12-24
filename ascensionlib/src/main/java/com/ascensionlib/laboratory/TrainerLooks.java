@@ -18,15 +18,27 @@ public final class TrainerLooks {
     private static final Logger LOG = LoggerFactory.getLogger("ascensionlib/garrison");
     static final ResourceLocation PERSON = ResourceLocation.fromNamespaceAndPath("cobblemon", "standard");
     /** How many skins there are of each kind; a kind with one has no number in its file name. */
-    static final Map<String, Integer> SKINS = Map.of("gate_guard", 4, "gate_technician", 3, "gate_director", 1, "lab_guard", 4, "lab_lieutenant", 3, "lab_head", 1);
+    static final Map<String, Integer> SKINS = Map.ofEntries(Map.entry("gate_guard", 4), Map.entry("gate_technician", 3), Map.entry("gate_director", 1),
+            Map.entry("lab_guard", 4), Map.entry("lab_lieutenant", 3), Map.entry("lab_head", 1), Map.entry("moon_raider", 3), Map.entry("moon_captain", 2), Map.entry("moon_guardian", 1),
+            Map.entry("moon_baker", 1), Map.entry("moon_lamplighter", 1), Map.entry("moon_child", 1),
+            Map.entry("cup_fighter", 3), Map.entry("cup_kell", 1), Map.entry("cup_amara", 1), Map.entry("cup_rusk", 1), Map.entry("cup_champion", 1), Map.entry("cup_herald", 1),
+            Map.entry("ark_pirate", 3), Map.entry("ark_brine", 1), Map.entry("ark_flint", 1), Map.entry("ark_captain", 1), Map.entry("ark_mate", 1),
+            Map.entry("rest_poacher", 3), Map.entry("rest_thorne", 1), Map.entry("rest_gall", 1), Map.entry("rest_varga", 1), Map.entry("rest_professor", 1),
+            Map.entry("foundry_smelter", 3), Map.entry("foundry_bessa", 1), Map.entry("foundry_tarn", 1), Map.entry("foundry_pike", 1), Map.entry("foundry_hild", 1),
+            Map.entry("foundry_nell", 1),
+            Map.entry("roost_guard", 3), Map.entry("roost_petra", 1), Map.entry("roost_corin", 1), Map.entry("roost_isolde", 1), Map.entry("roost_solenne", 1), Map.entry("roost_fenn", 1),
+            Map.entry("observatory_stargazer", 3), Map.entry("observatory_lyra", 1), Map.entry("observatory_castor", 1), Map.entry("observatory_mira", 1), Map.entry("observatory_altair", 1),
+            Map.entry("observatory_tycho", 1),
+            Map.entry("tree_scout", 3), Map.entry("tree_hazel", 1), Map.entry("tree_linden", 1), Map.entry("tree_bramble", 1), Map.entry("tree_yarrow", 1), Map.entry("tree_clover", 1),
+            Map.entry("mirror_light", 2), Map.entry("mirror_dark", 2), Map.entry("mirror_aviva", 1), Map.entry("mirror_natan", 1), Map.entry("mirror_hannah", 1), Map.entry("mirror_otto", 1));
 
     private TrainerLooks() {}
 
-    static String kind(boolean gate, Garrison.Rank rank) {
+    static String labKind(Garrison.Rank rank) {
         return switch (rank) {
-            case GRUNT -> gate ? "gate_guard" : "lab_guard";
-            case LIEUTENANT -> gate ? "gate_technician" : "lab_lieutenant";
-            case HEAD -> gate ? "gate_director" : "lab_head";
+            case GRUNT -> "lab_guard";
+            case LIEUTENANT -> "lab_lieutenant";
+            case HEAD -> "lab_head";
         };
     }
 
@@ -37,9 +49,9 @@ public final class TrainerLooks {
     }
 
     /** Dresses a trainer. The same trainer always gets the same skin. A skin that cannot be read leaves a plain Cobblemon trainer. */
-    static void dress(NPCEntity npc, boolean gate, Garrison.Rank rank) {
+    static void dress(NPCEntity npc, String kind) {
         npc.setForcedResourceIdentifier(PERSON);
-        String file = file(kind(gate, rank), npc.getUUID().hashCode());
+        String file = file(kind, npc.getUUID().hashCode());
         try {
             npc.loadTexture(TrainerLooks.class.getResource(file).toURI(), NPCPlayerModelType.DEFAULT);
         } catch (Exception unreadable) {

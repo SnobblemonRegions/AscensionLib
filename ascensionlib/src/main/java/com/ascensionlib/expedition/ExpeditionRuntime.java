@@ -5,7 +5,6 @@ import com.ascensionlib.expedition.Expeditions.Thing;
 import com.ascensionlib.laboratory.GarrisonRuntime;
 import com.ascensionlib.net.RateLimit;
 import com.cobbleascend.domain.v1.Expedition;
-import com.cobbleascend.domain.v1.MeridianGate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +14,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -48,6 +48,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class ExpeditionRuntime {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Expedition");
+    private static final int DRAW_EVERY = 20;                  // looks between two drawings of what only one player sees
     private static final int LOOK_EVERY = 10;                  // ticks between two looks at where the players are
     private static final int CHUNKS_AROUND = 3;                // how far working blocks are searched for (and sparkle) around a player
 
@@ -93,11 +94,21 @@ public final class ExpeditionRuntime {
             if (hand == InteractionHand.MAIN_HAND && RateLimit.allow(user.getUUID(), "expedition.use", 6, 4)) use(user, level, at, thing.get());
             return InteractionResult.SUCCESS;
         });
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            if (!(world instanceof ServerLevel level) || !(player instanceof ServerPlayer user)) return InteractionResult.PASS;
+            var post = GarrisonRuntime.friendlyPost(entity);
+            if (post.isEmpty()) return InteractionResult.PASS;
+            if (hand == InteractionHand.MAIN_HAND && !player.isSpectator() && RateLimit.allow(user.getUUID(), "expedition.use", 6, 4)) {
+                var at = entity.blockPosition();
+                Expeditions.siteAt(level, at).ifPresent(site -> use(user, level, at, new Thing(site.expedition(), "folk_" + post.get())));
+            }
+            return InteractionResult.SUCCESS;                  // never on to Cobblemon, which would offer a battle
+        });
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, block) -> {
             if (world.isClientSide() || player.isCreative()) return true;
             var thing = Expeditions.thingOf(block);
             if (thing.isEmpty() || thing.get().chest().isPresent()) return true;
-            player.displayClientMessage(Component.literal("It is bolted down. Right-click to use it.").withStyle(ChatFormatting.RED), true);
+            player.displayClientMessage(Component.literal("It will not budge. Right-click to use it.").withStyle(ChatFormatting.RED), true);
             return false;
         });
     }
@@ -121,7 +132,10 @@ public final class ExpeditionRuntime {
             GUESTS.put(player.getUUID(), guest);
             welcome(player, site, visit, records);
         }
+        boolean draw = guest.looks % DRAW_EVERY == 0;
         if (guest.looks++ % 4 == 0) guest.sparkling = tend(level, player, site, visit, records);
+        Expeditions.venue(site.expedition()).tick(player, level, site, visit);
+        if (draw) Expeditions.venue(site.expedition()).draw(player, level, site, visit);
         for (var at : guest.sparkling) sparkle(level, player, at);
         guest.idle += LOOK_EVERY;
         hint(player, guest, visit);
@@ -129,7 +143,7 @@ public final class ExpeditionRuntime {
             guest.finale = false;
             finale(player, site, visit);
         }
-        draw(guest, visit);
+        draw(guest, visit, level.getGameTime());
     }
 
     private static void leave(UUID player) {
@@ -153,9 +167,9 @@ public final class ExpeditionRuntime {
         }
     }
 
-    private static void draw(Guest guest, ExpeditionRecords.Visit visit) {
+    private static void draw(Guest guest, ExpeditionRecords.Visit visit, long now) {
         var expedition = guest.site.expedition();
-        guest.tracker.setName(Component.literal(expedition.tracker(visit.progress)));
+        guest.tracker.setName(Component.literal(Expeditions.venue(expedition).tracker(visit, now)));
         guest.tracker.setProgress(expedition.share(visit.progress));
         guest.tracker.setColor(expedition.complete(visit.progress) ? BossEvent.BossBarColor.GREEN : BossEvent.BossBarColor.PURPLE);
     }
@@ -211,12 +225,8 @@ public final class ExpeditionRuntime {
 
     /** Whether using this block would bring the player further now. */
     private static boolean wants(Site site, ExpeditionRecords.Visit visit, Thing thing) {
-        if (thing.id().equals("briefing")) return visit.progress.marks().isEmpty();       // until the first thing is done
-        var mark = thing.mark();
-        if (mark.isEmpty()) return false;
-        var step = site.expedition().step(mark.get()[0]);
-        return !site.expedition().finished(step, visit.progress) && !visit.progress.of(step.id()).contains(mark.get()[1])
-                && site.expedition().missing(step, visit.progress).isEmpty();
+        if (thing.id().equals("briefing")) return visit.progress.marks().isEmpty() && visit.notes.isEmpty();       // until the first thing is done
+        return Expeditions.venue(site.expedition()).wants(visit, thing);
     }
 
     private static void sparkle(ServerLevel level, ServerPlayer player, BlockPos at) {
@@ -235,38 +245,10 @@ public final class ExpeditionRuntime {
             brief(player, site, visit);
             return;
         }
-        var mark = thing.mark().orElse(null);
-        if (mark == null || busy(player)) return;
-        switch (mark[0]) {
-            case MeridianGate.GENERATORS -> {
-                if (visit.progress.of(mark[0]).contains(mark[1])) tell(player, "This generator is already running.", ChatFormatting.GRAY);
-                else if (!visit.beaten.contains(mark[1])) {
-                    GarrisonRuntime.ensurePost(level, site.key(), mark[1]);
-                    refuse(player, "Locked. Beat the technician who guards this generator first.");
-                }
-                else if (report(player, site, mark[0], mark[1])) sound(player, SoundEvents.BEACON_ACTIVATE, 1.0f, 0.8f);
-            }
-            case MeridianGate.SYMBOLS -> {
-                int place = Integer.parseInt(mark[1]);
-                var symbol = MeridianGate.code(site.key(), player.getUUID()).get(place - 1);
-                say(player, site, "Survey post: dial " + place + " is the " + symbol.title() + ".");
-                if (report(player, site, mark[0], mark[1])) sound(player, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 1.2f);
-            }
-            case MeridianGate.LOCK -> {
-                var step = site.expedition().step(mark[0]);
-                var missing = site.expedition().missing(step, visit.progress);
-                if (site.expedition().finished(step, visit.progress)) {
-                    if (!visit.beaten.contains(MeridianGate.LEAD)) GarrisonRuntime.ensurePost(level, site.key(), MeridianGate.LEAD);
-                    tell(player, "The gate is set.", ChatFormatting.GRAY);
-                }
-                else if (missing.isPresent()) refuse(player, "No power. " + progressOf(site, visit, missing.get()) + ".");
-                else GateConsoleMenu.open(player, level, pos, site, visit);
-            }
-            default -> { }
-        }
+        if (!busy(player)) Expeditions.venue(site.expedition()).use(player, level, pos, site, visit, thing);
     }
 
-    private static String progressOf(Site site, ExpeditionRecords.Visit visit, Expedition.Step step) {
+    static String progressOf(Site site, ExpeditionRecords.Visit visit, Expedition.Step step) {
         return step.task() + (step.marks().size() == 1 ? "" : " " + visit.progress.of(step.id()).size() + "/" + step.marks().size());
     }
 
@@ -297,6 +279,15 @@ public final class ExpeditionRuntime {
         return true;
     }
 
+    /** The player got further, if only a little: they need no hint for a while, and what sparkles is looked at again. */
+    static void moved(ServerPlayer player) {
+        var guest = GUESTS.get(player.getUUID());
+        if (guest == null) return;
+        guest.idle = 0;
+        guest.hints = 0;
+        guest.looks = 0;
+    }
+
     /** Reports a mark. True if it counted. Everything a player should hear about it is said here. */
     static boolean report(ServerPlayer player, Site site, String stepId, String mark) {
         var records = ExpeditionRecords.get(player.server);
@@ -307,11 +298,9 @@ public final class ExpeditionRuntime {
         records.setDirty();
         var guest = GUESTS.get(player.getUUID());
         if (guest != null) {
-            guest.idle = 0;
-            guest.hints = 0;
-            guest.looks = 0;
-            draw(guest, visit);
+            draw(guest, visit, player.serverLevel().getGameTime());
         }
+        moved(player);
         if (outcome.finished().isPresent()) {
             var next = site.expedition().current(visit.progress);
             say(player, site, outcome.finished().get().task() + ": done." + next.map(step -> " Next: " + step.task() + ".").orElse(""));
@@ -333,6 +322,11 @@ public final class ExpeditionRuntime {
         var records = ExpeditionRecords.get(level.getServer());
         var visit = records.visit(site.key(), player.getUUID());
         if (thing.secret().isPresent()) {
+            var shut = Expeditions.venue(site.expedition()).shut(visit, thing.secret().get());
+            if (shut.isPresent()) {
+                refuse(player, shut.get());
+                return false;
+            }
             var after = site.expedition().secret(visit.progress, thing.secret().get());
             if (after != visit.progress) {
                 visit.progress = after;
@@ -343,14 +337,14 @@ public final class ExpeditionRuntime {
             return true;
         }
         if (thing.mark().isEmpty()) return true;                 // a chest on the way
-        var step = site.expedition().step(MeridianGate.VAULT);
+        var step = site.expedition().step(Expedition.VAULT);
         var missing = site.expedition().missing(step, visit.progress);
         if (missing.isPresent()) {
             var now = site.expedition().current(visit.progress).orElse(missing.get());
             refuse(player, "The vault is sealed. " + progressOf(site, visit, now) + ".");
             return false;
         }
-        report(player, site, MeridianGate.VAULT, MeridianGate.DONE);
+        report(player, site, Expedition.VAULT, Expedition.DONE);
         return true;
     }
 
@@ -366,22 +360,21 @@ public final class ExpeditionRuntime {
         });
     }
 
-    /** Whether the trainer at {@code post} still wants to battle this player. The Director waits until the gate is set. */
+    /** Whether the trainer at {@code post} still wants to battle this player. Some wait until their turn comes, and a friend never does. */
     public static boolean wouldBattle(MinecraftServer server, String siteKey, UUID player, String post) {
-        var visit = ExpeditionRecords.get(server).visit(siteKey, player);
-        if (visit.beaten.contains(post)) return false;
-        return !post.equals(MeridianGate.LEAD) || MeridianGate.EXPEDITION.finished(MeridianGate.EXPEDITION.step(MeridianGate.LOCK), visit.progress);
+        var venue = Expeditions.venueOf(siteKey);
+        if (venue.isEmpty() || venue.get().person(post).map(Venue.Person::friendly).orElse(true)) return false;
+        return !ExpeditionRecords.get(server).visit(siteKey, player).beaten.contains(post) && !notYet(server, siteKey, player, post);
     }
 
-    /** Whether this player has beaten the Director here: the guards leave them alone from then on. */
-    public static boolean leadBeaten(MinecraftServer server, String siteKey, UUID player) {
-        return ExpeditionRecords.get(server).visit(siteKey, player).beaten.contains(MeridianGate.LEAD);
+    /** Whether the guards here leave this player alone from now on. */
+    public static boolean standDown(MinecraftServer server, String siteKey, UUID player) {
+        return Expeditions.venueOf(siteKey).map(venue -> venue.standsDown(ExpeditionRecords.get(server).visit(siteKey, player))).orElse(false);
     }
 
-    /** Whether {@code post} is the Director, and this player has yet to set the gate. */
-    public static boolean leadWaits(MinecraftServer server, String siteKey, UUID player, String post) {
-        return post.equals(MeridianGate.LEAD)
-                && !MeridianGate.EXPEDITION.finished(MeridianGate.EXPEDITION.step(MeridianGate.LOCK), ExpeditionRecords.get(server).visit(siteKey, player).progress);
+    /** Whether whoever has this post will battle this player later, but not yet: see {@link Venue#notYet}. */
+    public static boolean notYet(MinecraftServer server, String siteKey, UUID player, String post) {
+        return Expeditions.venueOf(siteKey).flatMap(venue -> venue.person(post).map(person -> venue.notYet(ExpeditionRecords.get(server).visit(siteKey, player), person))).orElse(false);
     }
 
     /** A named trainer lost to this player, and it was a battle {@link #wouldBattle} asks for. */
@@ -391,8 +384,11 @@ public final class ExpeditionRuntime {
         var records = ExpeditionRecords.get(player.server);
         if (!records.visit(site.key(), player.getUUID()).beaten.add(post)) return;
         records.setDirty();
-        if (post.equals(MeridianGate.LEAD)) report(player, site, MeridianGate.LEAD, MeridianGate.DONE);
-        else say(player, site, "The generator console is yours. Right-click it to start the generator.");
+        if (post.equals(Expedition.LEAD)) report(player, site, Expedition.LEAD, Expedition.DONE);
+        else {
+            Expeditions.venue(site.expedition()).beaten(player, site, post);
+            moved(player);
+        }
     }
 
     // ------------------------------------------------------------------ small things
@@ -404,12 +400,12 @@ public final class ExpeditionRuntime {
         player.sendSystemMessage(Component.literal("[" + site.expedition().name() + "] ").withStyle(ChatFormatting.LIGHT_PURPLE).append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
     }
 
-    private static void refuse(ServerPlayer player, String text) {
+    static void refuse(ServerPlayer player, String text) {
         tell(player, text, ChatFormatting.RED);
         sound(player, SoundEvents.IRON_DOOR_CLOSE, 0.7f, 0.8f);
     }
 
-    private static void tell(ServerPlayer player, String text, ChatFormatting colour) {
+    static void tell(ServerPlayer player, String text, ChatFormatting colour) {
         player.displayClientMessage(Component.literal(text).withStyle(colour), true);
     }
 
@@ -422,8 +418,9 @@ public final class ExpeditionRuntime {
         var site = Expeditions.siteAt(player.serverLevel(), player.blockPosition()).orElse(null);
         if (site == null) return "not at an expedition";
         var visit = ExpeditionRecords.get(player.server).visit(site.key(), player.getUUID());
-        var code = MeridianGate.code(site.key(), player.getUUID()).stream().map(Enum::name).toList();
-        return site.key() + " | " + site.expedition().tracker(visit.progress) + " | " + site.expedition().secretsLine(visit.progress) + " | beaten " + visit.beaten + " | code " + code
+        var venue = Expeditions.venue(site.expedition());
+        var code = venue.answer(site.key(), player.getUUID());
+        return site.key() + " | " + venue.tracker(visit, player.serverLevel().getGameTime()) + " | " + site.expedition().secretsLine(visit.progress) + " | beaten " + visit.beaten + " | code " + code
                 + " | tracker " + (GUESTS.containsKey(player.getUUID()) ? "shown" : "hidden");
     }
 
@@ -434,7 +431,8 @@ public final class ExpeditionRuntime {
         var records = ExpeditionRecords.get(player.server);
         var lines = new ArrayList<String>();
         for (var fixture : records.fixtures(site.key()).values()) lines.add(at(fixture.table().substring(fixture.table().lastIndexOf('/') + 1), fixture.pos()));
-        for (var post : List.of(MeridianGate.WEST, MeridianGate.EAST, MeridianGate.LEAD)) records.post(site.key(), post).ifPresent(pos -> lines.add(at("post_" + post, pos)));
+        for (var person : Expeditions.venue(site.expedition()).people())
+            if (!person.post().isEmpty()) records.post(site.key(), person.post()).ifPresent(pos -> lines.add(at("post_" + person.post(), pos)));
         return String.join("\n", lines);
     }
 

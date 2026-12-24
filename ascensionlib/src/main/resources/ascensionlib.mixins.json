@@ -13,7 +13,11 @@
     "StarCraftingGridMixin",
     "StarCraftingClickMixin",
     "StarPreviewSlotMixin",
-    "TrainerBattleShelterMixin"
+    "TrainerBattleShelterMixin",
+    "CobblemonHabitatMixin",
+    "SpillingPieceMixin",
+    "RuinousFeatureMixin",
+    "PokemonOutOfSightMixin"
   ],
   "injectors": {
     "defaultRequire": 1

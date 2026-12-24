@@ -37,7 +37,17 @@ public final class CharterDrops {
     public enum PlaceChest { HIDDEN, VAULT }
 
     /** The types of Charter each place may hold: the ones its card packs have (tools/expeditions/loot.py). */
-    public static final Map<String, List<String>> PLACE_TYPES = Map.of("meridian_gate", List.of("electric", "ghost"));
+    public static final Map<String, List<String>> PLACE_TYPES = Map.ofEntries(
+            Map.entry("chorus_worldtree", List.of("bug", "grass", "poison")),
+            Map.entry("cinder_colosseum", List.of("fighting")),
+            Map.entry("dragons_rest", List.of("dragon", "ground", "rock")),
+            Map.entry("emberwing_roost", List.of("fire", "flying")),
+            Map.entry("hanging_foundry", List.of("steel")),
+            Map.entry("hollow_moon", List.of("fairy")),
+            Map.entry("lost_ark", List.of("ice", "water")),
+            Map.entry("meridian_gate", List.of("electric", "ghost")),
+            Map.entry("mirrored_temple", List.of("dark", "normal")),
+            Map.entry("starfall_observatory", List.of("psychic")));
 
     /** What one player finds in one chest: a vault's materials are a small celestial boss's. */
     public static Map<MaterialId, Long> place(PlaceChest chest, RandomGenerator random) {

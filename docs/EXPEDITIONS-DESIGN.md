@@ -1,9 +1,9 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate is built and bot-tested on a private server, not yet seen in a client; the other nine are mocks.** The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory and the Chorus Worldtree are built, played through in a client and merged; the Mirrored Temple, the last of the ten, is built.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
-below: each place has its own pool, and none of the laboratories'. **The amounts, trainer levels and how often the Gate generates are provisional until the owner
-approves them.**
+below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's and the Temple's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -65,7 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
-Only the Gate's pool is in the mod; the others are written when their structures are built.
+All ten pools are in the mod.
 
 ## The Meridian Gate
 
@@ -101,3 +101,265 @@ A ring gate between worlds stands in the Nether. Something came through, the rin
 - A working block that is destroyed comes back within two seconds while a player is there, and a lost named trainer when somebody uses its console.
 - Testing: `-Dascensionlib.testResearch=true` adds `/ascendtestplace show|things|forget|idle`. `/place structure` does not make a working Gate (the game records no
   structure for it): use `/locate structure ascensionlib:meridian_gate` in the Nether.
+
+## The Hollow Moon
+
+A cracked moon lies on its own island in the End highlands, with a town inside it. Raiders came through the crack to dig for moonstones; the townsfolk want
+help, and the Moon Ball's guardian lets friends of the moon in.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Help the townsfolk (0/3) | Talks to Odile, Tobin and Wren, then beats the captain at the camp, beats the captain in the cave, finds three Cleffa in pink baskets, and goes back to each | Whoever wants something sparkles, and the baskets do; they say where to look; the tracker says "Go back to Odile" when a wish is met |
+| 2. Set the four lights of the lake | Sets each light to a moon: new, crescent, half or full | Each of the three tells one light's moon; no two are alike, so the fourth follows. The wall under the balcony shows all four |
+| 3. Face Guardian Selene | Battles her on the balcony behind the Moon Ball | She does not battle before the lights are set, and says so |
+| 4. Open the vault | Crosses the bridge into the Moon Ball | |
+
+- **The lights are personal.** Each player has their own answer, and sees the lights as they set them: the world keeps the dark new moon, and the lit cells are
+  sent to that player alone. Four different moons in the wrong places are called wrong; there is no other penalty.
+- **Order does not matter.** A captain beaten or a Cleffa found before anybody asked counts.
+- **With both captains beaten** the raiders stop challenging that player.
+- **Hidden chests (3):** in a crater outside, in the geode below the town, and on a shard in the air (needs blocks or a flying Pokemon).
+- **Coming from any side:** the island's edge slopes down to lower ground, and a lit path runs round the foot of the moon to the stairs. The End's land may meet
+  the island anywhere, so the stairs themselves can face the void.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 crates, 3 hidden, 1 vault | its own pool, see Loot |
+| Raiders (4) / captains (2) / Guardian Selene | the Gate's levels | the Gate |
+| Spacing | shared by all End places (`structure_set/end_expeditions`): one per 40 x 40 chunks, never closer than 16, none within 6 chunks of an End City. From 60 random places in the outer End half are within 1,060 blocks of a Moon, nine in ten within 2,100 | new |
+| Biome | End highlands | new |
+| Wild Pokemon | cleffa, clefairy, lunatone (common), munna, minior (uncommon), clefable (rare) | new |
+
+## The Cinder Colosseum
+
+A ruined League arena on the lava sea of the soul sand valley, its Poke Ball floor split by lava. The Ember Cup is still fought here, and its four braziers
+have burned cold and blue since the arena broke.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Win the Ember Cup (0/3) | Beats Duelist Kell, then Duelist Amara, then Duelist Rusk | Pip at the sign-up desk names the next round and where they stand; the tracker says "Round 2 of 3: beat Duelist Amara"; a duelist whose round has not come says so |
+| 2. Read the old carvings (0/3) | Reads two tablets in the stands and one at the front of the arena | Each says which flame passes its fire to which, and shows the two colours with an arrow between them |
+| 3. Rekindle the four braziers (0/4) | Lights Ember, Tide, Leaf and Spark in that order | A colour band on every pillar, lit so that it shows through the valley's fog; lit braziers burn orange. All four in a wrong order go cold together and say why; there is no other penalty |
+| 4. Face Champion Vesna | Battles her in her box over the far gate | She does not battle before the cup is won and the flames burn, and says so |
+| 5. Open the vault | Enters the trophy hall behind the box | |
+
+- **The order is personal.** Three hand-offs between four flames give exactly one order. The panes and the lit flames are sent to that player alone; the world keeps
+  grey panes and soul fire.
+- **Lighting them in the right order without the carvings counts**, and settles the carvings too.
+- **Hidden chests (3):** behind a stall under the stands, in an upper arch, and on the roof of the Champion's box (needs blocks or a flying Pokemon).
+- **Lava:** nothing a player has to use may have lava within four blocks. The generator refuses to write the place otherwise.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 crates, 3 hidden, 1 vault | its own pool, see Loot |
+| Fighters (4) / duelists (3) / Champion Vesna | the Gate's levels; one more middle trainer than the Gate, always fought one at a time | the Gate |
+| Spacing | shared by all Nether places (`structure_set/nether_expeditions`), which the owner approved | the Gate |
+| Biomes | soul sand valley and basalt deltas, where the Gate does not stand | new |
+
+## The Lost Ark
+
+An airship aground on an island in the End highlands, under a torn balloon painted like a Poke Ball. Sky pirates threw its crew off and cannot open its strongroom.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Beat the pirates' two mates (0/2) | Gunner Flint in the hold, Boatswain Brine on deck, in either order | First Mate Marin at the camp says who is where; the boarding stairs start beside the camp |
+| 2. Find the pages of the captain's log (0/3) | One at the camp, one in the crew's cabin, one in the cabin at the bow | Each page is a lit console that sparkles until it is read; Marin repeats the pages already read |
+| 3. Find the captain's key in the cargo | Searches one of twelve crates: three colours of cloth, four kinds of cargo | One page names the cloth, the other two say which cargo it is not, so exactly one crate fits. A wrong crate costs nothing |
+| 4. Face Captain Sable | Battles Sable in the wheelhouse | Sable does not battle before both mates are beaten and the key is found, and says so |
+| 5. Open the vault | Takes the wheelhouse stairs down to the strongroom | |
+
+- **The crate is personal**, and so is the cloth: it comes off a searched crate for that player alone (`ArkVenue.uncover`), the world keeps its wool.
+- **The crates do not open before the log is read**; they say so.
+- **Hidden chests (3):** inside the balloon (up the mast), in the bilge under the hold, and in the mooring rock.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 5 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Pirates (6) / mates (2) / Captain Sable | the Gate's levels | the Gate |
+| Spacing | shared by all End places (`structure_set/end_expeditions`), which the owner approved | the Moon |
+| Biomes | End highlands | new |
+
+## The Dragon's Rest
+
+The skeleton of a dragon, 120 blocks from tail to snout, in a cavern of its own. Professor Odell was digging it up until poachers took over and began to sell it.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Beat the poachers' two foremen (0/2) | Trapper Thorne in the camp between the ribs, Digger Gall in the pit, in either order | Professor Odell at the tail says who is where |
+| 2. Read the field notes (0/3) | One at the tail, one in the camp, one on the platform beside the neck | Each note is a lit console that sparkles until it is read; Odell repeats the notes already read |
+| 3. Put the missing ribs back (0/4) | Takes a rib from its crate, carries it to one of four gaps in the left row of ribs, one at a time | The crates wear the rib's colour; Odell says where they stand. The gaps are numbered from the skull. The tracker names the rib in hand |
+| 4. Face Boss Varga | Battles Varga between the jaws | Varga does not battle before both foremen are beaten and the dragon is whole, and says so |
+| 5. Open the vault | Walks through the mouth to the throat | |
+
+- **The order is personal.** Three notes give exactly one of the 24 orders. The ribs in the gaps, the emptied crates and the lit eyes are sent to that player alone; the world keeps its gaps
+  (light blocks of level 10, and 11 for the eyes, mark the cells).
+- **A wrong rib costs nothing**: ribs in the wrong gaps stay there and can be swapped. **The right order counts without the notes**, and settles them too.
+- **Hidden chests (3):** inside the skull (over the cheek and in at the left eye), on the highest vertebra (up the dragon's back from the tip of its tail), and in a burrow off the pit.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 5 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Poachers (6) / foremen (2) / Boss Varga | the Gate's levels | the Gate |
+| Spacing | shared by all Nether places (`structure_set/nether_expeditions`), which the owner approved | the Gate |
+| Biomes | soul sand valley and nether wastes | new |
+
+## The Hanging Foundry
+
+A crucible as wide as a house hangs on four giant chains over the lava sea, and above it, from a crane, the greatest Poke Ball ever cast: bare grey metal, because nobody has dared to finish it.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Win the foremen's valve keys (0/3) | Foreman Bessa at the bellows, Foreman Tarn in the mould shop, Foreman Pike on the crane, in any order | The tracker names one who is left, the chat says where they are, and so does Apprentice Nell in the yard |
+| 2. Read the work logs (0/3) | One in the office by the bridge, one in the crane's cab, one on the tapping floor under the ring | Lit consoles that sparkle until they are read; signs at both towers; Nell repeats the logs already read |
+| 3. Pour the great Poke Ball | Opens four valves round the crucible in the order of the logs, all within 90 seconds | The pipes wear the valves' colours; the tracker counts the open valves and the seconds |
+| 4. Face Forgemaster Hild | Battles Hild in the casting hall | Hild does not battle before the Ball is cast, and says so |
+| 5. Open the vault | Walks through the door behind Hild | |
+
+- **The logs are a schedule.** Each gives the minutes between two valves ("the Red Valve was opened 20 minutes after the Black Valve"). Three of them link all four valves, so they give one
+  order, and any two leave a valve out. They never simply read out first to second to third to fourth. The order and the times are personal.
+- **The pour runs against the clock**: 90 seconds from the first valve, about twice a walk in the longest order. A wrong order or a slow pour empties the mould and costs nothing else. The clock
+  is a game tick in the save, so leaving does not stop it.
+- **The Ball is coloured for its player alone.** It is built of four blocks nothing else near it uses (polished andesite, smooth stone, polished and chiselled deepslate), one for each valve's
+  part, and `FoundryVenue` sends those cells in colour. Its middle is found from the chest inside it, so the structure's rotation does not matter.
+- **Hidden chests (3):** inside the Ball (a hatch in the floor of the crane's cab; it stays shut until the Ball is cast), in a burst casting on the slag bank below the mould shop, and inside one
+  of the two bellows, which is hollow at the back.
+- **Nobody falls by accident.** `rails()` walks the build as a player would and fences every cell from which somebody could step or slip into lava or fall more than seven blocks, corners included.
+- **Lit by blocks nobody sees.** The deltas' fog and dark stone swallowed the place in a client although the preview looked fine, so `glow()` hangs invisible light over every walkway and round the Ball.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Smelters (5) / foremen (3) / Forgemaster Hild | the Gate's levels | the Gate |
+| Spacing | shared by all Nether places, which the owner approved | the Gate |
+| Biomes | basalt deltas and nether wastes | new |
+| Time for the pour | 90 seconds | new |
+
+## The Emberwing Roost
+
+A spire of basalt columns rises from the lava sea, and on its crown sits a bird with wings as wide as the spire. Its three eggs have gone cold, and it sleeps with every feathertip grey.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Beat the wardens of the spire (0/3) | Warden Petra on the first terrace, Warden Corin on the second, Warden Isolde in the Hatchery | One stair winds twice round the spire and passes all three; the tracker names the next, the chat says where they are, and so does Fenn in the camp |
+| 2. Read the keepers' notes (0/3) | One on each terrace, one beside the Hatchery's door | Lit consoles that sparkle until they are read, each beside a warden; Fenn repeats the notes already read |
+| 3. Warm the three eggs | Shares out four streams of lava with a heat of 1, 2, 3 and 4 | Lava runs under the copper grates to the egg a sluice points at; the tracker shows every egg's heat; an egg tells its heat and what was read about it |
+| 4. Face Keeper Solenne | Battles Solenne in the nest | Solenne does not battle before the eggs are warm, and says so |
+| 5. Open the vault | Walks down the steps behind Solenne | |
+
+- **The notes are three small sums.** One gives an egg's heat outright, the other two compare eggs ("the Gold Egg needs 3 less heat than the Pale Egg"). All four streams must run, and only ways to share them
+  out that no other way could be mistaken for are used, so three notes always give one answer and no single note does. Eggs, heats and notes are personal. A wrong try costs nothing.
+- **The bird wakes for its player alone.** Its crest, eyes and feathertips are two kinds of dead coral, the eggs a third, and the beds under the grates a kind of deepslate for each stream. `RoostVenue` finds them by
+  block and sends them alight. Each channel belongs to the egg nearest to it, so the structure's rotation does not matter.
+- **Hidden chests (3):** in a cave behind the lavafall beside the stair (its way in is round the corner), in the warm spring above the Hatchery's window, and in the bird's heart, up the ladder between its tail
+  feathers. The heart stays shut until the bird is awake.
+- **The fog hides the bird from below**, so the gate at the camp is the bird in small with a Ball for its breast: whoever arrives knows at once what this place is about, and the real one comes out of the smoke
+  on the way up.
+- **Side ways in** lead over a bridge to each terrace, so whoever digs in from the side meets a briefing post as well.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Wingguards (6) / wardens (3) / Keeper Solenne | the Gate's levels | the Gate |
+| Spacing | shared by all Nether places, which the owner approved | the Gate |
+| Biomes | crimson forests and nether wastes | new |
+
+## The Starfall Observatory
+
+A domed observatory on its own End island, in the middle of three great orbits whose planets are Poke Balls. The orrery has jammed, and the sun in the open dome has gone out.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Power the dome (0/3) | Beats Astronomer Lyra, Castor and Mira, each at the foot of a pylon | A paved ring leads round the dome past all three; the tracker names the next, the chat says where they are; a pylon and its orbit light up for whoever has beaten its astronomer |
+| 2. Study the star charts (0/3) | One in the hall beside the door, one in the round library behind the dome, one on the gallery | Lit consoles that sparkle until they are read; Tycho by the road repeats the charts already read |
+| 3. Set the planets | Turns three gears on the gallery until the Poke, the Great and the Ultra Planet each stand in their constellation | The planets hang over the hall and move as the gears turn; the stars of every constellation read about shine; every turn says where the planets went and how many are in place |
+| 4. Face Head Astronomer Altair | Battles Altair under the open dome | Altair does not battle before the sun shines, and says so |
+| 5. Open the vault | Walks through the door of the round tower behind Altair, under the telescope | |
+
+- **Every gear drags the next ring inside it along**, so the planets are set from the outside in: the Ultra Planet, the Great Planet, then the Poke Planet. The hints and Tycho both say so, and 21 turns are always
+  enough. Three charts name three different constellations out of eight. Which chart shows which planet, and where it belongs, is personal. A wrong turn costs nothing.
+- **The sun wakes for its player alone.** The world holds no planets, only their rings: `ObservatoryVenue` paints them where each player has set them. The suns are the only yellow terracotta, the constellations
+  two blues in the hall's wall, and each astronomer's lamps a copper bulb of their own weathering, so the mod finds them by block and the structure's rotation does not matter.
+- **The pylons carry the copper orbit.** It leans, so each pylon has its own height. The outermost orbit is broken where it hung over the road, or it would hide the dome from whoever arrives.
+- **Hidden chests (3):** in the Ultra Ball on the outermost orbit, which can be walked from its broken end (steps lead up to it behind the student's camp), behind the telescope on the tower's roof (the ladder is
+  at the back), and in the archive under the library, down a ladder behind the bookcase.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Stargazers (6) / astronomers (3) / Altair | the Gate's levels | the Gate |
+| Spacing | shared by all End places, which the owner approved | the Moon |
+| Wild Pokemon | Minior, Solrock, Elgyem, Staryu, Beheeyem, Metang | new |
+
+## The Chorus Worldtree
+
+One chorus plant the size of a hill on its own End island, with a village of round huts under Poke Ball roofs on its boughs. Its great flowers have forgotten how to bloom.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Beat the rangers of the tree (0/3) | Beats Ranger Hazel, Linden and Bramble, each on a deck of their own | One walkway leads round the trunk past all three to the crown; the tracker names the next, the chat says where they are |
+| 2. Learn the villagers' tune (0/3) | Reads a verse of three notes on the music stand beside each hut | Lit consoles that sparkle until they are read; a verse is written in the chat and played note by note |
+| 3. Ring the flower bells | Rings the red, gold, blue and white bell in the order of verse 1, then 2, then 3, on the bells' deck over the hanging bridge | The tracker shows which verse is next and what has been rung of it; the songbook on the deck and Clover by the road repeat what has been read |
+| 4. Face Elder Yarrow | Battles Yarrow inside the great flower in the crown | Yarrow does not battle before the tree blooms, and says so |
+| 5. Open the vault | Walks into the heart of the flower behind Yarrow | |
+
+- **The tree answers whole verses, never single notes**, or nobody would have to learn the tune. A wrong verse costs that verse only. No two verses are alike and none is one bell three times over, so there are
+  205,320 tunes; each player has their own.
+- **The tree blooms for its player alone, a third with every verse:** first the flowers above the roots, then those half way up, then the crown. The flowers' hearts are three kinds of dead coral, one for each
+  verse, and `WorldtreeVenue` finds them by block, so the structure's rotation does not matter. Nothing else in the plan may be made of them.
+- **Hidden chests (3):** in a cave under the trunk, down a stair beneath the arched root at the back; in a hollow of the trunk, behind the vines beside the walkway between the first and the second deck; and in the
+  flower behind the second deck, out through the vines at the back of Linden's hut and along the bough.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Bough Scouts (8) / rangers (3) / Yarrow | the Gate's levels | the Gate |
+| Spacing | shared by all End places, which the owner approved | the Moon |
+| Wild Pokemon | Oddish, Sewaddle, Combee, Roselia, Heracross, Tropius | new |
+
+## The Mirrored Temple
+
+A white temple stands on an island in the End. Its dark twin hangs upside down beneath it, and people walk on its ceiling. A rift of light joins the two.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Beat the guardians of both temples (0/2) | Beats Guardian Aviva in the white hall and Guardian Natan in the dark one, in any order | The tracker names who is left and where; the road ends at the white hall, and the rift stands in its middle |
+| 2. Light the white lamps as the dark ones burn | Sees which of six lamps burn in the dark hall and lights the same six above, each right over its twin | Named signs under all twelve lamps; the tracker lists what is lit; the altar and Otto give the rule |
+| 3. Face Oracle Hannah | Goes down again, through the gate that has opened | The tracker, a line in the chat, and Otto |
+| 4. Open the vault | Walks past the Oracle to the chest under the great Poke Ball | |
+
+- **Each player has their own pattern:** two to four of the six lamps burn below, which makes 50 patterns. A lamp is never called right or wrong, so the only way to know is to have been down there.
+- **The gate is open air on the server** and only drawn shut for whoever has not solved the lamps: their own game keeps them out. The other way round, the server would push back a player who sees it open.
+  Somebody who gets through anyway finds an Oracle who does not battle before the lamps agree. The gate's cells are the ones with hidden light level 9; nothing else near the vault may use that level.
+- **The lamps' crystals are two kinds of dead coral**, one above and one below, and `TempleVenue` finds them by block round each lamp's console. Nothing else in the plan may be made of them.
+- **The rift carries whoever leaps:** slow falling while they are in it, and a pool at the bottom should that ever fail. A stair winds round it for the way back.
+- **Hidden chests (3): where the two temples do not match.** A doorway in the dark hall whose twin above is a blind arch; a hatch behind the white altar with a ladder down into the island, which the dark altar
+  does not have; and the white temple's torn roof, which is whole below. Otto says that he has counted the stones and that the temples are not alike. Nothing else points at them.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Acolytes (8, 4 of light and 4 of shadow) / guardians (2) / Hannah | the Gate's levels | the Gate |
+| Spacing | shared by all End places, which the owner approved | the Moon |
+| Wild Pokemon | Eevee, Murkrow, Minccino, Girafarig, Inkay, Absol | new |
+
+## Adding the next one
+
+1. `tools/expeditions/<name>.py` builds it with `place.py` (consoles, signs, trainers, road, reachability walk, data files). Run it with Python 3.12.
+2. `domain/.../<Name>.java` holds its steps, puzzle and answer; `ascensionlib/.../expedition/<Name>Venue.java` its people, their words and what its blocks do. Add the
+   venue to `Expeditions.VENUES`.
+3. Skins for new kinds of people in `tools/trainer_skins.py` and `TrainerLooks.SKINS`; `ExpeditionDataTest` gets a line in `BUILT`.
+
+Things that go wrong without a sign: Cobblemon's habitat features (24 blocks across, air included) used to cut through finished structures from the next chunk;
+`worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. Vanilla's nether fossils and ruined portals did the same (`SpillingPieceMixin`), and so do deltas,
+basalt columns and pillars, springs, lakes, geodes, monster rooms, the forests' giant fungi, the End's wild chorus and the Nether's natural fires, which would burn down any camp of wool or wood (`RuinousFeatureMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.
+On a server with Lootr, any barrel or chest with a loot table becomes Lootr's own block. Use a console (`place.py`, `console`) for anything a puzzle depends on, never a barrel.
+The reachability walk also refuses a console whose front is blocked: rising ground had buried one to its sign.
+It checks every cell a player falls through as well: before the Foundry it could drop through a floor, though no finished place had relied on that.
+Nylium with anything on top of it turns into netherrack block by block once the place is loaded; `settle_nylium()` lays it only under open air.
+A chorus plant may branch only at its very top: a stem with a side arm halfway up breaks as soon as the game looks at it.
+A trainer looks along the longest way out and spots nobody behind them, so check in the game which way each one faces and set `backToWay` for whoever would have their back to the players. On open ground several ways out are equally long and the place's rotation decides between them: give those people
+a direction in the plan with `looking(...)` instead.
+Cells a plan leaves to the world count as rock in `walk()` and `rails()`. For a place over open sky, run them on a copy where those cells are air (`aired()` in `chorus_worldtree.py`), or no deck has an edge.
+A bottom slab is half a block high, so a full block beside it one layer up is 1.5 blocks away and nobody can jump it. `walk()` knows; the fence and light passes (`leap=True`) still count it, to be on the safe side.
+On a slope a lone fence keeps nobody in: from half a block higher up a player walks onto it. The Worldtree's walkway has a low wall under its fence (`parapet()`).
+`rails()`, `lights_over()` and `hidden()` in `place.py` fence the edges and light the ways of any place; judge light and distance in a client, because the preview has neither the game's fog nor its darkness.

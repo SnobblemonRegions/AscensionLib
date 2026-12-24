@@ -246,6 +246,17 @@ class Vox:
             self.paint(self.top(m), top, 6, 0.5, 40 + seed)
         return m
 
+    def connect(self, *names):
+        """Joins fences and panes to their neighbours. Templates are placed as they are written, so nothing else would."""
+        base = np.array([p.partition("[")[0] for p in self.pal] + ["air"])
+        mine = np.isin(base, names)[self.a]
+        loose = ("air", "light", "lantern", "chain", "ladder", "end_rod", "campfire", "structure_void")
+        solid = (self.a >= 0) & ~np.isin(base, loose)[self.a] & ~np.array([any(k in b for k in ("_sign", "_slab", "_stairs", "_carpet", "_trapdoor", "_wall", "_banner")) for b in base])[self.a]
+        joins = {"east": self.sh(solid, -1), "north": self.sh(solid, 0, 0, 1), "south": self.sh(solid, 0, 0, -1), "west": self.sh(solid, 1)}
+        for x, y, z in np.argwhere(mine):
+            name = base[self.a[x, y, z]]
+            self.one(x, y, z, name + "[" + ",".join([f"{k}={str(bool(joins[k][x, y, z])).lower()}" for k in ("east", "north", "south")] + ["waterlogged=false", f"west={str(bool(joins['west'][x, y, z])).lower()}"]) + "]")
+
     # ---- output
     def tiles(self, name, start, connector_y, folder):
         """Writes the build as 16-block tiles joined by jigsaw blocks, and their pools. A template's whole block list is walked once for every chunk it
@@ -296,7 +307,7 @@ class Vox:
                 for (x, z), facing, jname, target, pool in joints.get((tx, tz), []):
                     cell = (x - x0, connector_y, z - z0)
                     assert cell not in extra, cell
-                    was = self.get(x, connector_y, z) or "netherrack"
+                    was = self.get(x, connector_y, z) or "structure_void"      # which leaves the world's own block there
                     part[cell] = self.b(f"jigsaw[orientation={facing}_up]")
                     extra[cell] = {"id": "minecraft:jigsaw", "name": jname, "target": target, "pool": pool, "final_state": "minecraft:" + was, "joint": "aligned"}
                 total += write(shapes / f"t{tx}_{tz}.nbt", part, self.pal, extra)
