@@ -1,0 +1,29 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Head Astronomer Altair"
+  ],
+  "skill": 5,
+  "party": {
+    "type": "simple",
+    "pokemon": [
+      "solrock level=58",
+      "lunatone level=58",
+      "alakazam level=60",
+      "starmie level=60",
+      "espeon level=60",
+      "metagross level=62"
+    ]
+  }
+}

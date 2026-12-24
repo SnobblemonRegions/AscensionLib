@@ -12,6 +12,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.levelgen.feature.BasaltColumnsFeature;
 import net.minecraft.world.level.levelgen.feature.BasaltPillarFeature;
+import net.minecraft.world.level.levelgen.feature.ChorusPlantFeature;
 import net.minecraft.world.level.levelgen.feature.DeltaFeature;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.GeodeFeature;
@@ -58,11 +59,13 @@ public final class HabitatGuard {
 
     /**
      * Whether this vanilla feature leaves holes, lava or pillars in what it reaches: deltas, basalt columns and pillars, springs, lakes, geodes and monster rooms, and the
-     * giant fungi of the crimson and warped forests, whose caps lay across the Emberwing Roost's stair. The others (ores, mushrooms, glowstone) only touch natural rock or empty floor and may stay; for fire see {@link #lights}.
+     * giant fungi of the crimson and warped forests, whose caps lay across the Emberwing Roost's stair, and wild chorus, which grew over the way along the Starfall Observatory's ring and left loose ends in its hall. The others (ores, mushrooms,
+     * glowstone) only touch natural rock or empty floor and may stay; for fire see {@link #lights}.
      */
     public static boolean ruins(Feature<?> feature) {
         return feature instanceof DeltaFeature || feature instanceof BasaltColumnsFeature || feature instanceof BasaltPillarFeature || feature instanceof SpringFeature
-                || feature instanceof LakeFeature || feature instanceof GeodeFeature || feature instanceof MonsterRoomFeature || feature instanceof HugeFungusFeature;
+                || feature instanceof LakeFeature || feature instanceof GeodeFeature || feature instanceof MonsterRoomFeature || feature instanceof HugeFungusFeature
+                || feature instanceof ChorusPlantFeature;
     }
 
     /** Whether this is one of the Nether's patches of fire. They burn for ever on netherrack, and our camps are wool and wood. */

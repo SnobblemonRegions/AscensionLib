@@ -30,7 +30,7 @@ class HabitatGuardTest {
     void whatRuinsAStructureIsKeptOut() {
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
-        for (var feature : java.util.List.of(Feature.DELTA_FEATURE, Feature.BASALT_COLUMNS, Feature.BASALT_PILLAR, Feature.SPRING, Feature.LAKE, Feature.GEODE, Feature.MONSTER_ROOM, Feature.HUGE_FUNGUS))
+        for (var feature : java.util.List.of(Feature.DELTA_FEATURE, Feature.BASALT_COLUMNS, Feature.BASALT_PILLAR, Feature.SPRING, Feature.LAKE, Feature.GEODE, Feature.MONSTER_ROOM, Feature.HUGE_FUNGUS, Feature.CHORUS_PLANT))
             assertTrue(HabitatGuard.ruins(feature), feature.getClass().getSimpleName());
         for (var feature : java.util.List.of(Feature.ORE, Feature.GLOWSTONE_BLOB, Feature.REPLACE_BLOBS, Feature.RANDOM_PATCH, Feature.TREE))
             assertFalse(HabitatGuard.ruins(feature), feature.getClass().getSimpleName());

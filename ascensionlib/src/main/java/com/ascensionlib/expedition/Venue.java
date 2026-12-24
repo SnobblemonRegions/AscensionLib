@@ -36,8 +36,16 @@ public abstract class Venue {
      * @param skin     their kind of skin (TrainerLooks)
      * @param friendly never battles; a click on them is a click on their {@code folk_<post>} console
      * @param backToWay stands with their back to the longest way out: they guard it
+     * @param look     which way they look in the plan, before the place was turned, or null to work it out from what is around them. On open ground several ways
+     *                 out are equally long, and which one wins depends on how the place was turned: whoever stands there needs this
      */
-    public record Person(int level, String post, Garrison.Marker marker, String name, String title, String npcClass, String skin, boolean friendly, boolean backToWay) {}
+    public record Person(int level, String post, Garrison.Marker marker, String name, String title, String npcClass, String skin, boolean friendly, boolean backToWay, Direction look) {
+        public Person(int level, String post, Garrison.Marker marker, String name, String title, String npcClass, String skin, boolean friendly, boolean backToWay) {
+            this(level, post, marker, name, title, npcClass, skin, friendly, backToWay, null);
+        }
+
+        public Person looking(Direction look) { return new Person(level, post, marker, name, title, npcClass, skin, friendly, backToWay, look); }
+    }
 
     /** Light blocks brighter than this are never a person's marker. */
     public static final int HIGHEST_MARKER = 8;

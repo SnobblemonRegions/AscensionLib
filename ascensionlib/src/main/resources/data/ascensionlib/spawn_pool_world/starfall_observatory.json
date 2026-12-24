@@ -1,0 +1,91 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "ascensionlib-starfall_observatory-minior",
+      "pokemon": "minior",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "15-32",
+      "weight": 900.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:starfall_observatory"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-starfall_observatory-solrock",
+      "pokemon": "solrock",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "18-35",
+      "weight": 700.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:starfall_observatory"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-starfall_observatory-elgyem",
+      "pokemon": "elgyem",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "15-32",
+      "weight": 700.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:starfall_observatory"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-starfall_observatory-staryu",
+      "pokemon": "staryu",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "uncommon",
+      "level": "15-32",
+      "weight": 300.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:starfall_observatory"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-starfall_observatory-beheeyem",
+      "pokemon": "beheeyem",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "uncommon",
+      "level": "36-42",
+      "weight": 150.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:starfall_observatory"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-starfall_observatory-metang",
+      "pokemon": "metang",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "rare",
+      "level": "36-42",
+      "weight": 40.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:starfall_observatory"
+        ]
+      }
+    }
+  ]
+}

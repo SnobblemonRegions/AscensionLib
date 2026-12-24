@@ -8,6 +8,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -63,7 +64,7 @@ public final class Expeditions {
         }
     }
 
-    private static final List<Venue> VENUES = List.of(new GateVenue(), new MoonVenue(), new ColosseumVenue(), new ArkVenue(), new DragonsRestVenue(), new FoundryVenue(), new RoostVenue());
+    private static final List<Venue> VENUES = List.of(new GateVenue(), new MoonVenue(), new ColosseumVenue(), new ArkVenue(), new DragonsRestVenue(), new FoundryVenue(), new RoostVenue(), new ObservatoryVenue());
     private static final List<Expedition> ALL = VENUES.stream().map(Venue::expedition).toList();
 
     private Expeditions() {}
@@ -97,6 +98,17 @@ public final class Expeditions {
             return Optional.of(new Site(expedition, expedition.id() + "|" + level.dimension().location() + "/" + chunk.x + "," + chunk.z));
         }
         return Optional.empty();
+    }
+
+    /** How the place at {@code pos} was turned when it was built. */
+    public static Rotation turnOf(ServerLevel level, BlockPos pos) {
+        var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        for (var expedition : ALL) {
+            Structure structure = registry.get(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(NAMESPACE, expedition.id())));
+            if (structure == null) continue;
+            for (var piece : level.structureManager().getStructureWithPieceAt(pos, structure).getPieces()) return piece.getRotation();
+        }
+        return Rotation.NONE;
     }
 
     /** What this block is to an expedition, if it still carries a marker. */

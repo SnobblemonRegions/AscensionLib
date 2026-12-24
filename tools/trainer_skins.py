@@ -617,6 +617,104 @@ def roost_fenn():
     return s
 
 
+def stars(s, part, sides, spots, color="#fff2b8"):
+    """Single stars on a dark cloth."""
+    for x, y in spots:
+        for side in sides: s.dot(part, side, x, y, color, True)
+
+
+def robe(s, cloth, trim, long=9):
+    """An open astronomer's coat down to the shins, with a trim along its edges."""
+    s.fill("body", cloth, ("right", "left", "back"), over=True, noise=5)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", cloth, ("front",), cols=cols, over=True, noise=5)
+    for x in (2, 5): s.fill("body", trim, ("front",), cols=slice(x, x + 1), over=True, noise=4)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, cloth, SIDES + ("top",), slice(0, 10), over=True, noise=5)
+        s.fill(arm, trim, SIDES, slice(9, 10), over=True, noise=4)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, cloth, SIDES, slice(0, long), over=True, noise=5)
+        s.fill(leg, trim, SIDES, slice(long - 1, long), over=True, noise=4)
+
+
+def observatory_stargazer(n, skin, hair, eyes, **kw):
+    """The Starfall Observatory's stargazers: a short night-blue cape with stars, copper buttons and a flat cap."""
+    s = person(f"observatory_stargazer_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#d9d3c4", "#3a3560", "#1d1a2c", gloves="#6a5a3a", sleeves="#d9d3c4")
+    s.fill("body", "#2a2752", SIDES + ("top",), slice(0, 6), over=True, noise=6)
+    s.fill("body", "#c77b45", SIDES, slice(6, 7), over=True, noise=4)
+    stars(s, "body", ("front", "back"), ((1, 2), (4, 4), (6, 1)))
+    ball_badge(s, 3, 1, True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#2a2752", SIDES + ("top",), slice(0, 5), over=True, noise=6)
+        s.fill(arm, "#c77b45", SIDES, slice(5, 6), over=True, noise=4)
+    cap(s, "#2a2752", False, "#c77b45")
+    s.dot("head", "front", 3, 1, "#fff2b8", True)
+    return s
+
+
+def observatory_lyra():
+    """Astronomer Lyra: a rose and gold coat like a dawn sky, a star in long fair hair."""
+    s = person("observatory_lyra", "#f0c8a8", "#e8c878", "#6a4fa0", long_hair=True)
+    clothes(s, "#f4e6dc", "#6a3f6a", "#3a2440", gloves="#e0a92c", sleeves="#c0567a")
+    robe(s, "#c0567a", "#f0c040")
+    stars(s, "body", ("back",), ((2, 3), (5, 5), (3, 8)))
+    ball_badge(s, 3, 4, True)
+    for x, y in ((5, 1), (6, 1), (5, 0), (5, 2)): s.dot("head", "front", x, y, "#ffe27a", True)
+    return s
+
+
+def observatory_castor():
+    """Astronomer Castor: a violet coat with a high collar, round spectacles and a grey beard."""
+    s = person("observatory_castor", "#8d5a3b", "#6f6a72", "#3a2a5a", beard="#8a858c")
+    clothes(s, "#2c2440", "#241d34", "#141020", gloves="#241d34", sleeves="#5a3a8a")
+    robe(s, "#5a3a8a", "#b9a0e8", 11)
+    s.fill("body", "#b9a0e8", SIDES, slice(0, 1), over=True, noise=4)
+    stars(s, "body", ("back",), ((1, 4), (4, 2), (6, 7), (3, 9)), "#d8c8ff")
+    ball_badge(s, 3, 5, True)
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 3, "#e0a92c", True)
+    for x in (3, 4): s.dot("head", "front", x, 4, "#e0a92c", True)
+    return s
+
+
+def observatory_mira():
+    """Astronomer Mira: verdigris and copper, a tool belt, goggles on the forehead and short dark hair."""
+    s = person("observatory_mira", "#c99570", "#241f28", "#2f7f6a")
+    clothes(s, "#e0d8c8", "#33504a", "#1c2624", gloves="#8a5a30", sleeves="#3f8f7a")
+    robe(s, "#3f8f7a", "#c77b45", 6)
+    s.fill("body", "#6a4326", SIDES, slice(9, 11), over=True, noise=4)
+    for x, c in ((1, "#9aa3a8"), (6, "#c94b3a")): s.dot("body", "front", x, 11, c, True)
+    ball_badge(s, 3, 9, True)
+    s.fill("head", "#6a4326", SIDES, slice(1, 2), over=True, noise=3)
+    for x, c in ((1, "#7fe0d0"), (2, "#c9fff4"), (5, "#7fe0d0"), (6, "#c9fff4")): s.dot("head", "front", x, 1, c, True)
+    return s
+
+
+def observatory_altair():
+    """Head Astronomer Altair: a white robe under a mantle of night sky, silver hair and the sun on a golden circlet."""
+    s = person("observatory_altair", "#e0ac86", "#d9dde6", "#d08a1f", long_hair=True, beard="#d9dde6")
+    clothes(s, "#efeadc", "#d9d2c0", "#8a6a2a", gloves="#e0a92c", sleeves="#efeadc")
+    robe(s, "#1f1d42", "#e0a92c", 11)
+    s.fill("body", "#1f1d42", SIDES + ("top",), slice(0, 2), over=True, noise=5)
+    s.fill("body", "#e0a92c", SIDES, slice(2, 3), over=True, noise=4)
+    stars(s, "body", ("back",), ((1, 4), (3, 5), (4, 7), (6, 8), (2, 10), (5, 4)))
+    for leg in ("leg_r", "leg_l"): stars(s, leg, ("right", "left", "back"), ((1, 2), (2, 6)))
+    ball_badge(s, 3, 3, True)
+    s.fill("head", "#e0a92c", SIDES, slice(1, 2), over=True, noise=4)
+    for x, y, c in ((3, 0, "#ffb63c"), (4, 0, "#ffd86a"), (3, 1, "#ffe9a0"), (4, 1, "#ffd86a"), (3, 2, "#ffb63c"), (4, 2, "#ffb63c")): s.dot("head", "front", x, y, c, True)
+    return s
+
+
+def observatory_tycho():
+    """Tycho the student: a yellow scarf, a satchel strap, a blue school jumper and untidy red hair."""
+    s = person("observatory_tycho", "#f0c8a8", "#c0522a", "#4f7f5a")
+    clothes(s, "#3f5a8a", "#6a5a4a", "#2c2420", sleeves="#3f5a8a", skin="#f0c8a8")
+    s.fill("body", "#f0c040", SIDES + ("top",), slice(0, 2), over=True, noise=6)
+    s.fill("body", "#f0c040", ("front",), slice(2, 6), slice(5, 7), True, 6)
+    for i in range(8): s.dot("body", "front", min(7, i), 3 + i, "#6a4326", True)
+    stars(s, "body", ("front",), ((2, 8),))
+    return s
+
+
 def foundry_smelter(n, skin, hair, eyes, main, **kw):
     """The Hanging Foundry's smelters: a leather apron over a rolled-up shirt, thick gloves, and a copper helmet with a dark visor pushed up."""
     s = person(f"foundry_smelter_{n}", skin, hair, eyes, **kw)
@@ -868,6 +966,14 @@ def everyone():
     yield roost_isolde()
     yield roost_solenne()
     yield roost_fenn()
+    yield observatory_stargazer(1, "#e0ac86", "#3a2a20", "#4f6f8f")
+    yield observatory_stargazer(2, "#8d5a3b", "#17120f", "#3a2418", long_hair=True)
+    yield observatory_stargazer(3, "#f0d5c0", "#a9adb9", "#5a4632")
+    yield observatory_lyra()
+    yield observatory_castor()
+    yield observatory_mira()
+    yield observatory_altair()
+    yield observatory_tycho()
 
 
 def figure(px, back=False):

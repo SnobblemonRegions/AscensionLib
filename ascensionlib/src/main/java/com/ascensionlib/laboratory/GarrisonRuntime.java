@@ -273,6 +273,7 @@ public final class GarrisonRuntime {
         int[] best = bestLine(level, pos);                           // {direction index, free cells}
         Direction facing = post.isEmpty() ? Direction.from2DDataValue(best[0]) : consoleFront(level, pos).orElse(Direction.from2DDataValue(best[0]));
         if (person != null && person.backToWay()) facing = facing.getOpposite();
+        if (person != null && person.look() != null) facing = Expeditions.turnOf(level, pos).rotate(person.look());
         float yaw = facing.toYRot();
         int length = marker.patrol() ? Math.min(Garrison.PATROL_LENGTH, best[1] - 1) : 0;
         if (length < 2) length = 0;

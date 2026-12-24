@@ -1,9 +1,9 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest and the Hanging Foundry are built, played through in a client and merged; the Emberwing Roost is built; the other three are mocks.** The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry and the Emberwing Roost are built, played through in a client and merged; the Starfall Observatory is built; the other two are mocks.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's and the Roost's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's and the Observatory's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -65,7 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
-The Gate's, the Moon's, the Colosseum's, the Ark's, the Rest's, the Foundry's and the Roost's pools are in the mod; the others are written when their structures are built.
+The Gate's, the Moon's, the Colosseum's, the Ark's, the Rest's, the Foundry's, the Roost's and the Observatory's pools are in the mod; the others are written when their structures are built.
 
 ## The Meridian Gate
 
@@ -263,6 +263,33 @@ A spire of basalt columns rises from the lava sea, and on its crown sits a bird 
 | Spacing | shared by all Nether places, which the owner approved | the Gate |
 | Biomes | crimson forests and nether wastes | new |
 
+## The Starfall Observatory
+
+A domed observatory on its own End island, in the middle of three great orbits whose planets are Poke Balls. The orrery has jammed, and the sun in the open dome has gone out.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Power the dome (0/3) | Beats Astronomer Lyra, Castor and Mira, each at the foot of a pylon | A paved ring leads round the dome past all three; the tracker names the next, the chat says where they are; a pylon and its orbit light up for whoever has beaten its astronomer |
+| 2. Study the star charts (0/3) | One in the hall beside the door, one in the round library behind the dome, one on the gallery | Lit consoles that sparkle until they are read; Tycho by the road repeats the charts already read |
+| 3. Set the planets | Turns three gears on the gallery until the Poke, the Great and the Ultra Planet each stand in their constellation | The planets hang over the hall and move as the gears turn; the stars of every constellation read about shine; every turn says where the planets went and how many are in place |
+| 4. Face Head Astronomer Altair | Battles Altair under the open dome | Altair does not battle before the sun shines, and says so |
+| 5. Open the vault | Walks through the door of the round tower behind Altair, under the telescope | |
+
+- **Every gear drags the next ring inside it along**, so the planets are set from the outside in: the Ultra Planet, the Great Planet, then the Poke Planet. The hints and Tycho both say so, and 21 turns are always
+  enough. Three charts name three different constellations out of eight. Which chart shows which planet, and where it belongs, is personal. A wrong turn costs nothing.
+- **The sun wakes for its player alone.** The world holds no planets, only their rings: `ObservatoryVenue` paints them where each player has set them. The suns are the only yellow terracotta, the constellations
+  two blues in the hall's wall, and each astronomer's lamps a copper bulb of their own weathering, so the mod finds them by block and the structure's rotation does not matter.
+- **The pylons carry the copper orbit.** It leans, so each pylon has its own height. The outermost orbit is broken where it hung over the road, or it would hide the dome from whoever arrives.
+- **Hidden chests (3):** in the Ultra Ball on the outermost orbit, which can be walked from its broken end (steps lead up to it behind the student's camp), behind the telescope on the tower's roof (the ladder is
+  at the back), and in the archive under the library, down a ladder behind the bookcase.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Stargazers (6) / astronomers (3) / Altair | the Gate's levels | the Gate |
+| Spacing | shared by all End places, which the owner approved | the Moon |
+| Wild Pokemon | Minior, Solrock, Elgyem, Staryu, Beheeyem, Metang | new |
+
 ## Adding the next one
 
 1. `tools/expeditions/<name>.py` builds it with `place.py` (consoles, signs, trainers, road, reachability walk, data files). Run it with Python 3.12.
@@ -272,10 +299,12 @@ A spire of basalt columns rises from the lava sea, and on its crown sits a bird 
 
 Things that go wrong without a sign: Cobblemon's habitat features (24 blocks across, air included) used to cut through finished structures from the next chunk;
 `worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. Vanilla's nether fossils and ruined portals did the same (`SpillingPieceMixin`), and so do deltas,
-basalt columns and pillars, springs, lakes, geodes, monster rooms, the forests' giant fungi and the Nether's natural fires, which would burn down any camp of wool or wood (`RuinousFeatureMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.
+basalt columns and pillars, springs, lakes, geodes, monster rooms, the forests' giant fungi, the End's wild chorus and the Nether's natural fires, which would burn down any camp of wool or wood (`RuinousFeatureMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.
 On a server with Lootr, any barrel or chest with a loot table becomes Lootr's own block. Use a console (`place.py`, `console`) for anything a puzzle depends on, never a barrel.
 The reachability walk also refuses a console whose front is blocked: rising ground had buried one to its sign.
 It checks every cell a player falls through as well: before the Foundry it could drop through a floor, though no finished place had relied on that.
 Nylium with anything on top of it turns into netherrack block by block once the place is loaded; `settle_nylium()` lays it only under open air.
-A trainer looks along the longest way out and spots nobody behind them, so check in the game which way each one faces and set `backToWay` for whoever would have their back to the players.
+A chorus plant may branch only at its very top: a stem with a side arm halfway up breaks as soon as the game looks at it.
+A trainer looks along the longest way out and spots nobody behind them, so check in the game which way each one faces and set `backToWay` for whoever would have their back to the players. On open ground several ways out are equally long and the place's rotation decides between them: give those people
+a direction in the plan with `looking(...)` instead.
 `rails()`, `lights_over()` and `hidden()` in `place.py` fence the edges and light the ways of any place; judge light and distance in a client, because the preview has neither the game's fog nor its darkness.
