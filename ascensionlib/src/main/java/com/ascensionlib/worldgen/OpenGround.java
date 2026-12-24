@@ -43,7 +43,7 @@ public final class OpenGround {
 
     private static final String NAMESPACE = "ascensionlib";
     /** The places this is for, by structure name, and what each stands on. */
-    private static final Map<String, On> PLACES = Map.of("midnight_carnival", On.LAND, "tidelight", On.SEA_BED);
+    private static final Map<String, On> PLACES = Map.of("midnight_carnival", On.LAND, "tidelight", On.SEA_BED, "sleeping_colossus", On.LAND);
 
     /** Level land, whose height the place takes; or the bed of a deep sea, where the place's height is set by the water's surface and the bed has to fit. */
     private enum On { LAND, SEA_BED }

@@ -1,0 +1,11 @@
+{
+  "values": [
+    "#minecraft:is_jungle",
+    "#minecraft:is_taiga",
+    "minecraft:windswept_forest",
+    "minecraft:windswept_hills",
+    "minecraft:old_growth_birch_forest",
+    "minecraft:dark_forest",
+    "minecraft:meadow"
+  ]
+}

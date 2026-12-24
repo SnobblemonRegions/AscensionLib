@@ -1,9 +1,9 @@
 # Expeditions: structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory, the Chorus Worldtree and the Mirrored Temple, all ten, are built, played through in a client and merged.** 2026-12-24: the owner made the Nether places rarer and the End places a little more common, and approved three for the overworld: the Midnight Carnival (merged), the Tidelight (built), then the Sleeping Colossus. The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory, the Chorus Worldtree and the Mirrored Temple, all ten, are built, played through in a client and merged.** 2026-12-24: the owner made the Nether places rarer and the End places a little more common, and approved three for the overworld: the Midnight Carnival and the Tidelight (merged) and the Sleeping Colossus (built). The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's, the Temple's and the Tidelight's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's, the Temple's, the Tidelight's and the Colossus's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -66,6 +66,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 | Midnight Carnival | Thunder Stones, Electirizer, Throat Spray, Metronome, Big Malasadas | Thunderbolt, Volt Switch, Explosion, Metronome | generations 2, 5, 9 | Loaded Dice | firework rockets, gunpowder, pumpkin pies, note blocks, redstone lamps, jukeboxes |
 | Tidelight | Ice Stones, Shed Shell, Safety Goggles, Galarica Wreath, Full Restores | Ice Beam, Blizzard, Waterfall, Flip Turn | generations 3, 6, 7 | Clear Amulet | dried kelp blocks, salmon, packed and blue ice, sponges, turtle scutes, tridents |
+| Sleeping Colossus | Eviolites, Protectors, ancient Poke, Great, Ultra, Heavy, Feather, Leaden, Gigaton and Jet Balls | Earthquake, Stone Edge, Body Press, High Horsepower | generations 1, 4, 8 | Ancient Origin Ball | clay, raw copper and iron, moss, copper bulbs, emerald blocks, lodestones |
 
 All of these pools are in the mod.
 
@@ -370,6 +371,35 @@ A fair stands in the open plains, half its lamps dark: a Ferris wheel whose cars
 | Wild Pokemon | Voltorb, Ponyta, Drifloon, Mime Jr., Togedemaru, Rotom | new |
 
 Measured 2026-12-24 from 49 points: half have a Carnival within 3,570 blocks, 90% within 5,320, the worst 6,960.
+
+## The Sleeping Colossus
+
+A stone giant leans against a hillside with moss on its shoulders and a cherry tree on its head. One hand lies open on the ground, the other rests on its knee, and between its feet is a court with a picture that has come apart.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Take back the picture's stones (0/3) | Beats Hunters Brannoc, Tamsin and Hedda, in any order | The tracker names who is next and where; Nesta in the court says the same |
+| 2. Slide the picture together | Stands on a stone beside the gap and crouches | The action bar says of every stone whether it slides, the wall behind shows the picture upright, a drawing over the notes shows how it has to look |
+| 3. Face Chief Dagmar | Takes the stairs beside the court to the open seal | Eyes, seal and crack light up; the tracker |
+| 4. Open the chest behind the heart | Walks round the turning heart | |
+
+- **One way round.** Open hand, steps up the forearm, scaffold, shoulder, neck, shoulder, scaffold, hand on the knee, planks, and back at the stairs over the court. High edges have fences.
+- **The sliding picture.** Three by three with one stone left out; four pictures. Every player starts exactly 12 moves from the end (`SleepingColossus.start`, from a table of every way the stones can lie), so no start is harder than
+  another and none is hopeless. After 15 moves Nesta names the next stone to whoever asks, after 40 it sparkles by itself: nobody is stuck for good.
+- **What is drawn.** The stones are block displays sent to one player (`Props`); all hang on one point, so a pushed one glides. The bulbs that light up are waxed oxidized copper bulbs, unlit in the world, and nothing else in the
+  place may use them. The seal is really open and drawn shut: hidden light level 9.
+- **The ground is y 12 in the generator** and what lies below is cut off when it is written, so the giant's round limbs can reach into the earth in the plan.
+- **Hidden chests (3):** behind its eyes, up a ladder at the nape; in the heel of the stretched leg; and at the end of a tunnel between its back and the hill.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Relic hunters (5) / named hunters (3) / Dagmar | the Gate's levels | the Gate |
+| Picture | 3 by 3, 12 moves away | new |
+| Spacing | the Carnival's set, unchanged | the Carnival |
+| Wild Pokemon | Geodude, Baltoy, Nosepass, Golett, Cranidos, Larvitar | new |
+
+Measured 2026-12-24 from 98 points in two places: half have a Colossus within about 3,650 blocks, 90% within about 6,600, the worst 9,170. More biomes (swamp, cherry grove, wooded badlands) were tried and gave not one more.
 
 ## The Tidelight
 

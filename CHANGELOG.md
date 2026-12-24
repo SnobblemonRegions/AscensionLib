@@ -52,9 +52,13 @@
   falls down through the tower to a hall of glass on the sea bed. There, turn four mirrors so that the light passes through all of them to a sleeping pearl, round the black sails the wreckers have hung. Every player has their
   own mirrors, and exactly one way through. Then the giant shell opens, and Captain Morwen stands between you and the chest. Three chests are hidden. The Tidelight has loot of its own: Ice Stones, Never-Melt Ice, Azure Balls,
   Clear Amulets, card packs of three generations, and the TMs Ice Beam, Blizzard, Waterfall and Flip Turn. New terrain only.
+- **The Sleeping Colossus, an expedition in the hills and jungles.** That is no hill: it is a stone giant, asleep for ages, with a Poke Ball seal in its chest. Relic hunters have broken three stones out of the picture at its
+  feet. Climb from its open hand up the arm, over both shoulders and down to its knee to win them back, then slide the stones until the picture is whole: stand on one beside the gap and crouch. Every player has a picture of their
+  own. Then its eyes light up, the seal opens, and Chief Dagmar stands before its beating heart. Three chests are hidden. The Colossus has loot of its own: ancient Poke Balls, Protectors, Eviolites, card packs of three
+  generations, and the TMs Earthquake, Stone Edge, Body Press and High Horsepower. New terrain only.
 - **Finding an expedition is an event.** The five Nether places together are rarer than fortresses, and the five End places rarer than End Cities. All five of a dimension have the same chance, each in
   its own biomes, and two never stand on top of each other.
-- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (103 skins), where they used to be drawn as Cobblemon's green
+- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (111 skins), where they used to be drawn as Cobblemon's green
   stand-in doll. Players need no resource pack for it, and trainers already standing in a world change too. Two trainers in one place no longer share a name while there are names left.
 - **A breather between trainers.** After a battle with a trainer in a laboratory or an expedition, won or lost, the others leave you alone for ten seconds.
 - **Joining beside a trainer is safe.** A trainer who saw you the moment you joined could start a battle before your game had loaded, which threw you off the server. Trainers now wait until you have been back for ten
