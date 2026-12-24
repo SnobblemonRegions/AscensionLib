@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.cobbleascend.domain.v1.CinderColosseum;
 import com.cobbleascend.domain.v1.DragonsRest;
 import com.cobbleascend.domain.v1.EmberwingRoost;
+import com.cobbleascend.domain.v1.StarfallObservatory;
 import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.HangingFoundry;
 import com.cobbleascend.domain.v1.HollowMoon;
@@ -37,7 +38,8 @@ class ExpeditionDataTest {
             "lost_ark", new Built(8, 7, "end_expeditions", LostArk.Crate.all().stream().map(crate -> "crate_" + crate.id()).collect(java.util.stream.Collectors.toSet())),
             "dragons_rest", new Built(9, 6, "nether_expeditions", Set.of("rib_pale", "rib_burnt", "rib_amber", "rib_red", "gap_1", "gap_2", "gap_3", "gap_4")),
             "hanging_foundry", new Built(7, 8, "nether_expeditions", Set.of("valve_red", "valve_white", "valve_black", "valve_gold")),
-            "emberwing_roost", new Built(7, 7, "nether_expeditions", Set.of("sluice_1", "sluice_2", "sluice_3", "sluice_4")));
+            "emberwing_roost", new Built(7, 7, "nether_expeditions", Set.of("sluice_1", "sluice_2", "sluice_3", "sluice_4")),
+            "starfall_observatory", new Built(7, 7, "end_expeditions", Set.of("gear_inner", "gear_middle", "gear_outer")));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -101,6 +103,7 @@ class ExpeditionDataTest {
             if (expedition == DragonsRest.EXPEDITION) for (var post : List.of(DragonsRest.CAMP, DragonsRest.PIT)) if (venue.person(post).isPresent()) done.add(DragonsRest.GANG + "/" + post);
             if (expedition == HangingFoundry.EXPEDITION) for (var foreman : HangingFoundry.Foreman.values()) if (venue.person(foreman.post()).isPresent()) done.add(HangingFoundry.KEYS + "/" + foreman.post());
             if (expedition == EmberwingRoost.EXPEDITION) for (var warden : EmberwingRoost.Warden.values()) if (venue.person(warden.post()).isPresent()) done.add(EmberwingRoost.CLIMB + "/" + warden.post());
+            if (expedition == StarfallObservatory.EXPEDITION) for (var who : StarfallObservatory.Astronomer.values()) if (venue.person(who.post()).isPresent()) done.add(StarfallObservatory.POWER + "/" + who.post());
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
@@ -250,7 +253,31 @@ class ExpeditionDataTest {
         assertFalse(rest.notYet(visit, rest.person(Expedition.LEAD).orElseThrow()));
     }
 
-    /** The tracker names the next foreman, then counts the pour down; the valves wait for the logs, and the chest in the Ball for the pour. */
+    /** The tracker names the next astronomer; the gears wait for the charts, and only planets the player has read about are counted. */
+    @Test
+    void theObservatorysGearsWaitForTheCharts() {
+        var observatory = Expeditions.venue(StarfallObservatory.EXPEDITION);
+        var gear = new Expeditions.Thing(StarfallObservatory.EXPEDITION, "gear_outer");
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Power the dome: beat Astronomer Lyra 0/3", observatory.tracker(visit));
+        for (var astronomer : StarfallObservatory.Astronomer.values()) {
+            visit.beaten.add(astronomer.post());
+            visit.progress = StarfallObservatory.EXPEDITION.mark(visit.progress, StarfallObservatory.POWER, astronomer.post()).progress();
+        }
+        assertFalse(observatory.standsDown(visit), "the dome is still guarded");
+        assertEquals("Study the star charts 0/3", observatory.tracker(visit));
+        assertFalse(observatory.wants(visit, gear), "the charts first");
+        for (var mark : List.of("1", "2", "3")) visit.progress = StarfallObservatory.EXPEDITION.mark(visit.progress, StarfallObservatory.CHARTS, mark).progress();
+        assertTrue(observatory.wants(visit, gear));
+        assertEquals("Set the planets", observatory.tracker(visit));
+        assertTrue(observatory.notYet(visit, observatory.person(Expedition.LEAD).orElseThrow()));
+        visit.progress = StarfallObservatory.EXPEDITION.mark(visit.progress, StarfallObservatory.PLANETS, Expedition.DONE).progress();
+        assertFalse(observatory.notYet(visit, observatory.person(Expedition.LEAD).orElseThrow()));
+        assertEquals("Face Head Astronomer Altair", observatory.tracker(visit));
+        assertFalse(observatory.wants(visit, gear));
+    }
+
+    /** The tracker names the next warden; the sluices wait for the notes, and the chest in the bird's heart for the bird. */
     @Test
     void theRoostsBirdWakesWhenItsEggsAreWarm() {
         var roost = Expeditions.venue(EmberwingRoost.EXPEDITION);

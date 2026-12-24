@@ -7,6 +7,10 @@
     {
       "structure": "ascensionlib:lost_ark",
       "weight": 1
+    },
+    {
+      "structure": "ascensionlib:starfall_observatory",
+      "weight": 1
     }
   ],
   "placement": {

@@ -26,7 +26,9 @@ public final class TrainerLooks {
             Map.entry("rest_poacher", 3), Map.entry("rest_thorne", 1), Map.entry("rest_gall", 1), Map.entry("rest_varga", 1), Map.entry("rest_professor", 1),
             Map.entry("foundry_smelter", 3), Map.entry("foundry_bessa", 1), Map.entry("foundry_tarn", 1), Map.entry("foundry_pike", 1), Map.entry("foundry_hild", 1),
             Map.entry("foundry_nell", 1),
-            Map.entry("roost_guard", 3), Map.entry("roost_petra", 1), Map.entry("roost_corin", 1), Map.entry("roost_isolde", 1), Map.entry("roost_solenne", 1), Map.entry("roost_fenn", 1));
+            Map.entry("roost_guard", 3), Map.entry("roost_petra", 1), Map.entry("roost_corin", 1), Map.entry("roost_isolde", 1), Map.entry("roost_solenne", 1), Map.entry("roost_fenn", 1),
+            Map.entry("observatory_stargazer", 3), Map.entry("observatory_lyra", 1), Map.entry("observatory_castor", 1), Map.entry("observatory_mira", 1), Map.entry("observatory_altair", 1),
+            Map.entry("observatory_tycho", 1));
 
     private TrainerLooks() {}
 
