@@ -434,7 +434,7 @@ public final class ExpeditionRuntime {
         var visit = ExpeditionRecords.get(player.server).visit(site.key(), player.getUUID());
         var venue = Expeditions.venue(site.expedition());
         var code = venue.answer(site.key(), player.getUUID());
-        return site.key() + " | " + venue.tracker(visit, player.serverLevel().getGameTime()) + " | " + site.expedition().secretsLine(visit.progress) + " | beaten " + visit.beaten + " | code " + code
+        return site.key() + " | " + venue.tracker(visit, player.serverLevel().getGameTime()) + " | " + site.expedition().secretsLine(visit.progress) + " | beaten " + visit.beaten + " | code " + code + " | set " + visit.dials
                 + " | tracker " + (GUESTS.containsKey(player.getUUID()) ? "shown" : "hidden");
     }
 

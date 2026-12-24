@@ -42,8 +42,16 @@ public final class OpenGround {
     private OpenGround() {}
 
     private static final String NAMESPACE = "ascensionlib";
-    /** The places this is for, by structure name. */
-    private static final Set<String> PLACES = Set.of("midnight_carnival");
+    /** The places this is for, by structure name, and what each stands on. */
+    private static final Map<String, On> PLACES = Map.of("midnight_carnival", On.LAND, "tidelight", On.SEA_BED);
+
+    /** Level land, whose height the place takes; or the bed of a deep sea, where the place's height is set by the water's surface and the bed has to fit. */
+    private enum On { LAND, SEA_BED }
+
+    /** How far below the sea's level the lowest layer of a place on the sea bed is, which is its bed: 24 blocks under the topmost water (tools/expeditions/tidelight.py, SEA). */
+    public static final int DEPTH = 25;
+    /** How far the real bed may lie above or below that; a few points may be further off, but not by more than {@code FAR}. */
+    private static final int SHOAL = 10, FAR = 14;
     /** The land is measured every {@code STEP} blocks across a place of seven tiles: {@code ACROSS} points each way. */
     private static final int STEP = 16, ACROSS = 8;
     /** A place may move this many chunks from where the game wanted it to find level land. More, and its far edge is out of the eight chunks the game looks for it in. */
@@ -54,7 +62,7 @@ public final class OpenGround {
     private static final int FILL = 24, EARTH = 3;
     /** How many chunks these keep from ours: what they reach, and what we do. The laboratories lie deep below, so only their way in counts. */
     private static final Map<ResourceKey<net.minecraft.world.level.levelgen.structure.StructureSet>, Integer> NEIGHBOURS = Map.of(
-            set("minecraft", "villages"), 9, set("minecraft", "pillager_outposts"), 6,
+            set("minecraft", "villages"), 9, set("minecraft", "pillager_outposts"), 6, set("minecraft", "ocean_monuments"), 8, set("minecraft", "shipwrecks"), 6,
             set(NAMESPACE, "laboratory"), 7, set(NAMESPACE, "laboratory_guarded"), 7, set(NAMESPACE, "laboratory_complex"), 7);
 
     private static ResourceKey<net.minecraft.world.level.levelgen.structure.StructureSet> set(String namespace, String path) {
@@ -63,18 +71,22 @@ public final class OpenGround {
 
     /** Whether the structure that grows from this pool is one of them. */
     public static boolean standsOn(Holder<StructureTemplatePool> startPool) {
-        return startPool.unwrapKey().map(ResourceKey::location).filter(id -> id.getNamespace().equals(NAMESPACE) && PLACES.contains(id.getPath().split("/")[0])).isPresent();
+        return startPool.unwrapKey().map(ResourceKey::location).filter(id -> id.getNamespace().equals(NAMESPACE) && PLACES.containsKey(id.getPath().split("/")[0])).isPresent();
     }
 
     private static boolean standsOn(ResourceLocation structure) {
-        return structure != null && structure.getNamespace().equals(NAMESPACE) && PLACES.contains(structure.getPath());
+        return structure != null && structure.getNamespace().equals(NAMESPACE) && PLACES.containsKey(structure.getPath());
     }
+
+    private static boolean standsOnLand(ResourceLocation structure) { return standsOn(structure) && PLACES.get(structure.getPath()) == On.LAND; }
 
     /** What is wrong with a spot. */
     public enum Fault { BIOME, CROWDED, WATER, UNEVEN }
 
-    /** Where a place that the game wants in this chunk stands: on the nearest level land, at its height. Empty if there is none, and then it is not built. */
-    public static Optional<BlockPos> spot(Structure.GenerationContext context) { return new Search(context).nearest(); }
+    /** Where the place that grows from this pool stands if the game wants it in this chunk: on the nearest level ground of its kind. Empty if there is none, and then it is not built. */
+    public static Optional<BlockPos> spot(Structure.GenerationContext context, Holder<StructureTemplatePool> startPool) {
+        return new Search(context, startPool.unwrapKey().orElseThrow().location().getPath().split("/")[0]).nearest();
+    }
 
     /** One look round for level land. The spots share their measured points, so looking at all of them costs four times as much as looking at one. */
     public static final class Search {
@@ -82,12 +94,16 @@ public final class OpenGround {
                 .sorted(Comparator.comparingInt(at -> at[0] * at[0] + at[1] * at[1])).toList();
         private static final int WIDE = ACROSS + 2 * STRAY, UNKNOWN = Integer.MIN_VALUE, WET = Integer.MIN_VALUE + 1;
         private final Structure.GenerationContext context;
+        private final On on;
         private final int[] tops = new int[WIDE * WIDE];
         /** What was wrong with the spots looked at so far, the one the game wanted first. */
         public final List<Fault> faults = new ArrayList<>();
+        /** The middle height of the ground at each spot whose ground was measured to the end. */
+        public final List<Integer> middles = new ArrayList<>();
 
-        public Search(Structure.GenerationContext context) {
+        public Search(Structure.GenerationContext context, String place) {
             this.context = context;
+            this.on = PLACES.getOrDefault(place, On.LAND);
             Arrays.fill(tops, UNKNOWN);
         }
 
@@ -106,6 +122,7 @@ public final class OpenGround {
             var biome = context.biomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(context.chunkGenerator().getSeaLevel() + 8), QuartPos.fromBlock(z), context.randomState().sampler());
             if (!context.validBiome().test(biome)) return refuse(Fault.BIOME);
             if (crowded(context, chunk)) return refuse(Fault.CROWDED);
+            if (on == On.SEA_BED) return bed(dx, dz);
             var here = new int[ACROSS * ACROSS];
             int wet = 0, lowest = Integer.MAX_VALUE, highest = Integer.MIN_VALUE;
             for (int i = 0; i < here.length; i++) {
@@ -122,6 +139,21 @@ public final class OpenGround {
             return ground.isEmpty() ? refuse(Fault.UNEVEN) : ground;
         }
 
+        /** The height a place on the sea bed always has, if the bed here is nowhere much too high or too low for it. */
+        private OptionalInt bed(int dx, int dz) {
+            int lowest = context.chunkGenerator().getSeaLevel() - DEPTH, odd = 0;
+            var here = new int[ACROSS * ACROSS];
+            for (int i = 0; i < here.length; i++) here[i] = top(i % ACROSS + STRAY + dx, i / ACROSS + STRAY + dz);
+            var sorted = here.clone();
+            Arrays.sort(sorted);
+            middles.add(sorted[sorted.length / 2]);
+            for (int top : here) {
+                int off = Math.abs(top - lowest);
+                if (off > FAR || off > SHOAL && ++odd > ODD) return refuse(top >= context.chunkGenerator().getSeaLevel() - 1 ? Fault.WATER : Fault.UNEVEN);
+            }
+            return OptionalInt.of(lowest);
+        }
+
         private OptionalInt refuse(Fault fault) {
             faults.add(fault);
             return OptionalInt.empty();
@@ -131,8 +163,8 @@ public final class OpenGround {
             int at = j * WIDE + i;
             if (tops[at] == UNKNOWN) {
                 int x = context.chunkPos().getMinBlockX() + (i - STRAY - ACROSS / 2) * STEP + STEP / 2, z = context.chunkPos().getMinBlockZ() + (j - STRAY - ACROSS / 2) * STEP + STEP / 2;
-                int top = height(x, z, Heightmap.Types.WORLD_SURFACE_WG);
-                tops[at] = top < context.chunkGenerator().getSeaLevel() && height(x, z, Heightmap.Types.OCEAN_FLOOR_WG) != top ? WET : top;
+                int top = height(x, z, on == On.SEA_BED ? Heightmap.Types.OCEAN_FLOOR_WG : Heightmap.Types.WORLD_SURFACE_WG);
+                tops[at] = on == On.SEA_BED ? top : top < context.chunkGenerator().getSeaLevel() && height(x, z, Heightmap.Types.OCEAN_FLOOR_WG) != top ? WET : top;
             }
             return tops[at];
         }
@@ -201,7 +233,7 @@ public final class OpenGround {
         if (here.getAllReferences().isEmpty()) return false;
         var names = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         for (var entry : here.getAllReferences().entrySet()) {
-            if (entry.getValue().isEmpty() || !standsOn(names.getKey(entry.getKey()))) continue;
+            if (entry.getValue().isEmpty() || !standsOnLand(names.getKey(entry.getKey()))) continue;
             int margin = config instanceof RandomPatchConfiguration || config instanceof SimpleBlockConfiguration ? GRASS : TREES;
             for (long key : entry.getValue()) {
                 var start = level.getChunk(ChunkPos.getX(key), ChunkPos.getZ(key), ChunkStatus.STRUCTURE_STARTS).getStartForStructure(entry.getKey());
