@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.cobbleascend.domain.v1.CinderColosseum;
 import com.cobbleascend.domain.v1.DragonsRest;
+import com.cobbleascend.domain.v1.EmberwingRoost;
 import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.HangingFoundry;
 import com.cobbleascend.domain.v1.HollowMoon;
@@ -35,7 +36,8 @@ class ExpeditionDataTest {
             "cinder_colosseum", new Built(7, 8, "nether_expeditions", Set.of("brazier_ember", "brazier_tide", "brazier_leaf", "brazier_spark")),
             "lost_ark", new Built(8, 7, "end_expeditions", LostArk.Crate.all().stream().map(crate -> "crate_" + crate.id()).collect(java.util.stream.Collectors.toSet())),
             "dragons_rest", new Built(9, 6, "nether_expeditions", Set.of("rib_pale", "rib_burnt", "rib_amber", "rib_red", "gap_1", "gap_2", "gap_3", "gap_4")),
-            "hanging_foundry", new Built(7, 8, "nether_expeditions", Set.of("valve_red", "valve_white", "valve_black", "valve_gold")));
+            "hanging_foundry", new Built(7, 8, "nether_expeditions", Set.of("valve_red", "valve_white", "valve_black", "valve_gold")),
+            "emberwing_roost", new Built(7, 7, "nether_expeditions", Set.of("sluice_1", "sluice_2", "sluice_3", "sluice_4")));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -98,6 +100,7 @@ class ExpeditionDataTest {
             if (expedition == LostArk.EXPEDITION) for (var post : List.of(LostArk.DECK, LostArk.HOLD)) if (venue.person(post).isPresent()) done.add(LostArk.CREW + "/" + post);
             if (expedition == DragonsRest.EXPEDITION) for (var post : List.of(DragonsRest.CAMP, DragonsRest.PIT)) if (venue.person(post).isPresent()) done.add(DragonsRest.GANG + "/" + post);
             if (expedition == HangingFoundry.EXPEDITION) for (var foreman : HangingFoundry.Foreman.values()) if (venue.person(foreman.post()).isPresent()) done.add(HangingFoundry.KEYS + "/" + foreman.post());
+            if (expedition == EmberwingRoost.EXPEDITION) for (var warden : EmberwingRoost.Warden.values()) if (venue.person(warden.post()).isPresent()) done.add(EmberwingRoost.CLIMB + "/" + warden.post());
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
@@ -248,6 +251,31 @@ class ExpeditionDataTest {
     }
 
     /** The tracker names the next foreman, then counts the pour down; the valves wait for the logs, and the chest in the Ball for the pour. */
+    @Test
+    void theRoostsBirdWakesWhenItsEggsAreWarm() {
+        var roost = Expeditions.venue(EmberwingRoost.EXPEDITION);
+        var sluice = new Expeditions.Thing(EmberwingRoost.EXPEDITION, "sluice_2");
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Climb the spire: beat Warden Petra 0/3", roost.tracker(visit));
+        for (var warden : EmberwingRoost.Warden.values()) {
+            visit.beaten.add(warden.post());
+            visit.progress = EmberwingRoost.EXPEDITION.mark(visit.progress, EmberwingRoost.CLIMB, warden.post()).progress();
+        }
+        assertFalse(roost.standsDown(visit), "the stair to the nest is still guarded");
+        assertFalse(roost.wants(visit, sluice), "the notes first");
+        for (var mark : List.of("1", "2", "3")) visit.progress = EmberwingRoost.EXPEDITION.mark(visit.progress, EmberwingRoost.NOTES, mark).progress();
+        assertTrue(roost.wants(visit, sluice));
+        assertEquals("Warm the three eggs", roost.tracker(visit));
+        visit.dials = new java.util.ArrayList<>(EmberwingRoost.Flow.NONE.turn(2).turn(4).save());
+        assertEquals("Warm the eggs: Red 6, Gold 0, Pale 0", roost.tracker(visit));
+        assertTrue(roost.shut(visit, "heart").isPresent());
+        assertTrue(roost.shut(visit, "falls").isEmpty());
+        visit.progress = EmberwingRoost.EXPEDITION.mark(visit.progress, EmberwingRoost.EGGS, Expedition.DONE).progress();
+        assertTrue(roost.shut(visit, "heart").isEmpty());
+        assertEquals("Face Keeper Solenne", roost.tracker(visit));
+        assertFalse(roost.wants(visit, sluice));
+    }
+
     @Test
     void theFoundrysMetalRunsAgainstTheClock() {
         var foundry = Expeditions.venue(HangingFoundry.EXPEDITION);

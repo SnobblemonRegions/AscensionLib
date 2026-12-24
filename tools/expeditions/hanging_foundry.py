@@ -1,7 +1,6 @@
 """The Hanging Foundry (docs/EXPEDITIONS-DESIGN.md): templates, pools, structure, marker tables and people. Run: python tools/expeditions/hanging_foundry.py
 The way in is z = 0; the crucible hangs in the middle and the Forgemaster's hall is at the far end. Local y 11 is the Nether's lava sea.
 [--grid FILE] also saves the build for the picture tool."""
-import copy
 import json
 import pathlib
 import sys
@@ -9,7 +8,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from place import RES, Place, npc, pol, pool, ramp, road, structure, tables, walk, write_json      # noqa: E402
+from place import RES, Place, hidden, lights_over, npc, pol, pool, rails, ramp, road, structure, tables, tall, walk, write_json      # noqa: E402
 from shapes import Vox                                                 # noqa: E402
 
 NAME = "hanging_foundry"
@@ -350,16 +349,6 @@ def things(v):
 OPEN = ("air", "light", "crimson_sign", "red_carpet")
 
 
-def tall(v):
-    """The build with nothing free on top of a fence or a wall: they are half a block too high to climb."""
-    w = copy.copy(v)
-    w.a = v.a.copy()
-    w.ix, w.pal = dict(v.ix), list(v.pal)
-    high = np.array([p.startswith(RAIL) or p.partition("[")[0].endswith("_wall") for p in v.pal] + [False])[v.a]
-    w.a[v.sh(high, dy=1) & (v.a == v.b("air"))] = w.b("barrier")
-    return w
-
-
 def details(v):
     """What makes it a Poke Ball foundry. It comes before the working blocks and the people, who clear or claim their own cells."""
     lit = "shroomlight"
@@ -425,61 +414,16 @@ def details(v):
         v.one(CX + s * 2, G + 1, 124, LAMP)
 
 
-def rails(v):
-    """A fence wherever somebody on foot could step or slip off into the lava, or fall far. Diagonal gaps count: a player fits between two posts."""
-    placed = 0
-    for _ in range(6):
-        w = tall(v)
-        seen, _ = walk(w, START, {}, OPEN, ("ladder",))
-        kinds = [p.partition("[")[0] for p in w.pal]
-        free = np.array([k in OPEN for k in kinds] + [False])[w.a]
-        safe = np.array([k == "ladder" for k in kinds] + [False])[w.a]
-        lava = np.array([k == "lava" for k in kinds] + [False])[w.a]
-        edges = set()
-        for x, y, z in seen:
-            if safe[x, y, z] or safe[x, y - 1, z]:
-                continue
-            for dx in (-1, 0, 1):
-                for dz in (-1, 0, 1):
-                    X, Z = x + dx, z + dz
-                    if not (dx or dz) or not (0 <= X < SX and 0 <= Z < SZ) or not (free[X, y, Z] and free[X, y + 1, Z]):
-                        continue
-                    b = y - 1
-                    while b > 0 and free[X, b, Z]:
-                        b -= 1
-                    if lava[X, b, Z] or y - 1 - b > 7:
-                        edges.add((x, y, z))
-        if not edges:
-            return placed
-        for x, y, z in edges:
-            if v.get(x, y, z) != "air":
-                sys.exit(f"An open edge at {(x, y, z)}, where {v.get(x, y, z)} stands")
-            v.one(x, y, z, FENCE if y > SLAG + 2 else "blackstone_wall")
-        placed += len(edges)
-    sys.exit(f"{len(edges)} open edges are left, one at {next(iter(edges))}")
-
-
 def glow(v):
     """Light nobody sees the source of: over every walkway, round the great Ball, and on the hall's Ball. Without it the deltas' fog swallows the place."""
-    put = 0
-    def light(x, y, z, level):
-        nonlocal put
-        if 0 <= x < SX and 0 <= y < SY and 0 <= z < SZ and v.get(x, y, z) == "air":
-            v.one(x, y, z, f"light[level={level},waterlogged=false]")
-            put += 1
-            return True
-        return False
-    seen, _ = walk(tall(v), START, {}, OPEN, ("ladder",))
-    for x, y, z in sorted(seen):
-        if x % 5 == 1 and z % 5 == 0:
-            light(x, y + 3, z, 13) or light(x, y + 2, z, 13)
+    put = lights_over(v, START, OPEN, 13)
     for up in range(-2, 3):
         for a in range(0, 360, 30):
             high = up * 32
             x, z = pol(CX, CZ, 10.5 * np.cos(np.radians(high)), a + 15 * (up % 2))
-            light(int(round(x)), int(round(BALL + 10.5 * np.sin(np.radians(high)))), int(round(z)), 15)
+            put += hidden(v, int(round(x)), int(round(BALL + 10.5 * np.sin(np.radians(high)))), int(round(z)), 15)
     for a in range(0, 360, 45):
-        light(int(round(CX + 5 * np.cos(np.radians(a)))), int(round(F + 9 + 5 * np.sin(np.radians(a)))), 116, 14)
+        put += hidden(v, int(round(CX + 5 * np.cos(np.radians(a)))), int(round(F + 9 + 5 * np.sin(np.radians(a)))), 116, 14)
     return put
 
 
@@ -499,7 +443,7 @@ def build():
     spiral(v, CX + 22, CZ - 22, TAP, F, 4, ((1, 0, TAP), (0, 1, F)))
     details(v)
     things(v)
-    print("fences set along the edges:", rails(v))
+    print("fences set along the edges:", rails(v, START, OPEN, lambda x, y, z: FENCE if y > SLAG + 2 else "blackstone_wall"))
     print("hidden lights:", glow(v))
     v.connect(RAIL, "iron_bars")
     return v

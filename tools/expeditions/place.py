@@ -1,5 +1,6 @@
 """What every expedition's generator needs (docs/EXPEDITIONS-DESIGN.md): working blocks, signs, walkable roads, trainers' data, and the walk that proves a
 player on foot can reach everything. Used by every place in this folder."""
+import copy
 import json
 import pathlib
 import sys
@@ -134,6 +135,75 @@ def walk(v, start, used, open_kinds, climb, hot=("lava",), sky=None):
                 if (x + dx, y, z + dz) not in seen or not f[x + 2 * dx, y, z + 2 * dz] or not f[x + 2 * dx, y + 1, z + 2 * dz]:
                     out.append((k + " (its front is blocked)", (x, y, z)))
     return seen, out
+
+
+def tall(v):
+    """The build with nothing free on top of a fence or a wall: they are half a block too high to climb."""
+    w = copy.copy(v)
+    w.a = v.a.copy()
+    w.ix, w.pal = dict(v.ix), list(v.pal)
+    high = np.array([p.partition("[")[0].endswith(("_fence", "_wall")) for p in v.pal] + [False])[v.a]
+    w.a[v.sh(high, dy=1) & (v.a == v.b("air"))] = w.b("barrier")
+    return w
+
+
+def rails(v, start, open_kinds, fence, climb=("ladder",), fall=7):
+    """A fence wherever somebody on foot could step or slip off into the lava, or fall far. Diagonal gaps count: a player fits between two posts.
+    fence: (x, y, z) -> the block to put there. Returns how many it took."""
+    sx, _, sz = v.s
+    placed = 0
+    for _ in range(6):
+        w = tall(v)
+        seen, _ = walk(w, start, {}, open_kinds, climb)
+        kinds = [p.partition("[")[0] for p in w.pal]
+        free = np.array([k in open_kinds for k in kinds] + [False])[w.a]
+        safe = np.array([k in climb for k in kinds] + [False])[w.a]
+        lava = np.array([k == "lava" for k in kinds] + [False])[w.a]
+        edges = set()
+        for x, y, z in seen:
+            if safe[x, y, z] or safe[x, y - 1, z]:
+                continue
+            for dx in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    X, Z = x + dx, z + dz
+                    if not (dx or dz) or not (0 <= X < sx and 0 <= Z < sz) or not (free[X, y, Z] and free[X, y + 1, Z]):
+                        continue
+                    b = y - 1
+                    while b > 0 and free[X, b, Z]:
+                        b -= 1
+                    if lava[X, b, Z] or y - 1 - b > fall:
+                        edges.add((x, y, z))
+        if not edges:
+            return placed
+        for x, y, z in edges:
+            if v.get(x, y, z) != "air":
+                sys.exit(f"An open edge at {(x, y, z)}, where {v.get(x, y, z)} stands")
+            v.one(x, y, z, fence(x, y, z))
+        placed += len(edges)
+    sys.exit(f"{len(edges)} open edges are left, one at {next(iter(edges))}")
+
+
+def hidden(v, x, y, z, level):
+    """A light nobody sees the source of, if the cell is free."""
+    sx, sy, sz = v.s
+    if not (0 <= x < sx and 0 <= y < sy and 0 <= z < sz) or v.get(x, y, z) != "air":
+        return False
+    v.one(x, y, z, f"light[level={level},waterlogged=false]")
+    return True
+
+
+def lights_over(v, start, open_kinds, level, climb=("ladder",)):
+    """Hidden lights three up over everywhere a player walks: the preview is kinder than the game's own fog and dark stone. Run it last. Returns how many."""
+    seen, _ = walk(tall(v), start, {}, open_kinds, climb)
+    return sum(hidden(v, x, y + 3, z, level) or hidden(v, x, y + 2, z, level) for x, y, z in sorted(seen) if x % 5 == 1 and z % 5 == 0)
+
+
+def settle_nylium(v):
+    """Nylium only where the air is right above it: anywhere else the game itself turns it into netherrack, block by block, once the place is loaded."""
+    kinds = [p.partition("[")[0] for p in v.pal]
+    nylium = np.array([k.endswith("_nylium") for k in kinds] + [False])[v.a]
+    free = np.array([k in ("air", "light") for k in kinds] + [False])[v.a]
+    v.put(nylium & ~v.sh(free, dy=-1), "netherrack")
 
 
 # ---- data files

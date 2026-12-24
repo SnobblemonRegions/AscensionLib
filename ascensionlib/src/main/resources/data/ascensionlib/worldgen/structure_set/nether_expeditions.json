@@ -15,6 +15,10 @@
     {
       "structure": "ascensionlib:hanging_foundry",
       "weight": 1
+    },
+    {
+      "structure": "ascensionlib:emberwing_roost",
+      "weight": 1
     }
   ],
   "placement": {

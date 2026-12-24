@@ -28,7 +28,11 @@
   as you pour. Then face Forgemaster Hild for the vault. The order is your own, and so are
   the colours you see. Three chests are hidden. The Foundry has loot of its own: Metal Alloy, Magmarizers, Auspicious and Malicious Armor, Cherish Balls, steel card packs, and the TMs Flash
   Cannon, Iron Head, Heavy Slam and Steel Beam. New terrain only.
-- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (55 skins), where they used to be drawn as Cobblemon's green
+- **The Emberwing Roost, the fifth Nether expedition.** A spire of basalt rises from the lava sea in the crimson forests and nether wastes, with a giant bird asleep on its crown. Climb the stair past
+  its three wardens, read the keepers' notes, and share out four streams of lava so that each of the bird's three eggs gets exactly the heat it needs. The eggs light up, the bird wakes, and Keeper
+  Solenne waits in the nest above the vault. The heats are your own, and so is the light you see. Three chests are hidden. The Roost has loot of its own: Fire Stones, Flame Orbs, Heavy-Duty Boots,
+  Razor Claws, fire and flying card packs, and the TMs Brave Bird, Flare Blitz, Heat Wave and Roost. New terrain only.
+- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (63 skins), where they used to be drawn as Cobblemon's green
   stand-in doll. Players need no resource pack for it, and trainers already standing in a world change too. Two trainers in one place no longer share a name while there are names left.
 - **A breather between trainers.** After a battle with a trainer in a laboratory or an expedition, won or lost, the others leave you alone for ten seconds.
 - **Joining beside a trainer is safe.** A trainer who saw you the moment you joined could start a battle before your game had loaded, which threw you off the server. Trainers now wait until you have been back for ten

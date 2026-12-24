@@ -1,0 +1,24 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": false,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Pilgrim"
+  ],
+  "skill": 1,
+  "party": {
+    "type": "simple",
+    "pokemon": [
+      "torchic level=5"
+    ]
+  }
+}

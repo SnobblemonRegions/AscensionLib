@@ -6,16 +6,23 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.levelgen.feature.BasaltColumnsFeature;
 import net.minecraft.world.level.levelgen.feature.BasaltPillarFeature;
 import net.minecraft.world.level.levelgen.feature.DeltaFeature;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.GeodeFeature;
+import net.minecraft.world.level.levelgen.feature.HugeFungusFeature;
 import net.minecraft.world.level.levelgen.feature.LakeFeature;
 import net.minecraft.world.level.levelgen.feature.MonsterRoomFeature;
 import net.minecraft.world.level.levelgen.feature.SpringFeature;
+import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
+import net.minecraft.world.level.levelgen.feature.configurations.RandomPatchConfiguration;
+import net.minecraft.world.level.levelgen.feature.configurations.SimpleBlockConfiguration;
+import net.minecraft.world.level.levelgen.feature.stateproviders.SimpleStateProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,12 +57,18 @@ public final class HabitatGuard {
     }
 
     /**
-     * Whether this vanilla feature leaves holes, lava or pillars in what it reaches: deltas, basalt columns and pillars, springs, lakes, geodes and monster rooms. The
-     * others (ores, mushrooms, fire, glowstone) only touch natural rock or empty floor and may stay.
+     * Whether this vanilla feature leaves holes, lava or pillars in what it reaches: deltas, basalt columns and pillars, springs, lakes, geodes and monster rooms, and the
+     * giant fungi of the crimson and warped forests, whose caps lay across the Emberwing Roost's stair. The others (ores, mushrooms, glowstone) only touch natural rock or empty floor and may stay; for fire see {@link #lights}.
      */
     public static boolean ruins(Feature<?> feature) {
         return feature instanceof DeltaFeature || feature instanceof BasaltColumnsFeature || feature instanceof BasaltPillarFeature || feature instanceof SpringFeature
-                || feature instanceof LakeFeature || feature instanceof GeodeFeature || feature instanceof MonsterRoomFeature;
+                || feature instanceof LakeFeature || feature instanceof GeodeFeature || feature instanceof MonsterRoomFeature || feature instanceof HugeFungusFeature;
+    }
+
+    /** Whether this is one of the Nether's patches of fire. They burn for ever on netherrack, and our camps are wool and wood. */
+    public static boolean lights(FeatureConfiguration config) {
+        return config instanceof RandomPatchConfiguration patch && patch.feature().value().feature().value().config() instanceof SimpleBlockConfiguration block
+                && block.toPlace() instanceof SimpleStateProvider provider && provider.getState(RandomSource.create(0), BlockPos.ZERO).getBlock() instanceof BaseFireBlock;
     }
 
     static <S> boolean holdsOurs(Map<S, ? extends java.util.Collection<Long>> references, Function<S, ResourceLocation> names) {

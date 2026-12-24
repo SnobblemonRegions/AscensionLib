@@ -1,9 +1,9 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark and the Dragon's Rest are built, played through in a client and merged; the Hanging Foundry is built and played through; the other four are mocks.** The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest and the Hanging Foundry are built, played through in a client and merged; the Emberwing Roost is built; the other three are mocks.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's and the Foundry's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's and the Roost's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -65,7 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
-The Gate's, the Moon's, the Colosseum's, the Ark's, the Rest's and the Foundry's pools are in the mod; the others are written when their structures are built.
+The Gate's, the Moon's, the Colosseum's, the Ark's, the Rest's, the Foundry's and the Roost's pools are in the mod; the others are written when their structures are built.
 
 ## The Meridian Gate
 
@@ -234,6 +234,35 @@ A crucible as wide as a house hangs on four giant chains over the lava sea, and 
 | Biomes | basalt deltas and nether wastes | new |
 | Time for the pour | 90 seconds | new |
 
+## The Emberwing Roost
+
+A spire of basalt columns rises from the lava sea, and on its crown sits a bird with wings as wide as the spire. Its three eggs have gone cold, and it sleeps with every feathertip grey.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Beat the wardens of the spire (0/3) | Warden Petra on the first terrace, Warden Corin on the second, Warden Isolde in the Hatchery | One stair winds twice round the spire and passes all three; the tracker names the next, the chat says where they are, and so does Fenn in the camp |
+| 2. Read the keepers' notes (0/3) | One on each terrace, one beside the Hatchery's door | Lit consoles that sparkle until they are read, each beside a warden; Fenn repeats the notes already read |
+| 3. Warm the three eggs | Shares out four streams of lava with a heat of 1, 2, 3 and 4 | Lava runs under the copper grates to the egg a sluice points at; the tracker shows every egg's heat; an egg tells its heat and what was read about it |
+| 4. Face Keeper Solenne | Battles Solenne in the nest | Solenne does not battle before the eggs are warm, and says so |
+| 5. Open the vault | Walks down the steps behind Solenne | |
+
+- **The notes are three small sums.** One gives an egg's heat outright, the other two compare eggs ("the Gold Egg needs 3 less heat than the Pale Egg"). All four streams must run, and only ways to share them
+  out that no other way could be mistaken for are used, so three notes always give one answer and no single note does. Eggs, heats and notes are personal. A wrong try costs nothing.
+- **The bird wakes for its player alone.** Its crest, eyes and feathertips are two kinds of dead coral, the eggs a third, and the beds under the grates a kind of deepslate for each stream. `RoostVenue` finds them by
+  block and sends them alight. Each channel belongs to the egg nearest to it, so the structure's rotation does not matter.
+- **Hidden chests (3):** in a cave behind the lavafall beside the stair (its way in is round the corner), in the warm spring above the Hatchery's window, and in the bird's heart, up the ladder between its tail
+  feathers. The heart stays shut until the bird is awake.
+- **The fog hides the bird from below**, so the gate at the camp is the bird in small with a Ball for its breast: whoever arrives knows at once what this place is about, and the real one comes out of the smoke
+  on the way up.
+- **Side ways in** lead over a bridge to each terrace, so whoever digs in from the side meets a briefing post as well.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Wingguards (6) / wardens (3) / Keeper Solenne | the Gate's levels | the Gate |
+| Spacing | shared by all Nether places, which the owner approved | the Gate |
+| Biomes | crimson forests and nether wastes | new |
+
 ## Adding the next one
 
 1. `tools/expeditions/<name>.py` builds it with `place.py` (consoles, signs, trainers, road, reachability walk, data files). Run it with Python 3.12.
@@ -242,8 +271,11 @@ A crucible as wide as a house hangs on four giant chains over the lava sea, and 
 3. Skins for new kinds of people in `tools/trainer_skins.py` and `TrainerLooks.SKINS`; `ExpeditionDataTest` gets a line in `BUILT`.
 
 Things that go wrong without a sign: Cobblemon's habitat features (24 blocks across, air included) used to cut through finished structures from the next chunk;
-`worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. Vanilla's nether fossils did the same (`NetherFossilMixin`), and so do deltas,
-basalt columns and pillars, springs, lakes, geodes and monster rooms (`RuinousFeatureMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.
+`worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. Vanilla's nether fossils and ruined portals did the same (`SpillingPieceMixin`), and so do deltas,
+basalt columns and pillars, springs, lakes, geodes, monster rooms, the forests' giant fungi and the Nether's natural fires, which would burn down any camp of wool or wood (`RuinousFeatureMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.
 On a server with Lootr, any barrel or chest with a loot table becomes Lootr's own block. Use a console (`place.py`, `console`) for anything a puzzle depends on, never a barrel.
 The reachability walk also refuses a console whose front is blocked: rising ground had buried one to its sign.
 It checks every cell a player falls through as well: before the Foundry it could drop through a floor, though no finished place had relied on that.
+Nylium with anything on top of it turns into netherrack block by block once the place is loaded; `settle_nylium()` lays it only under open air.
+A trainer looks along the longest way out and spots nobody behind them, so check in the game which way each one faces and set `backToWay` for whoever would have their back to the players.
+`rails()`, `lights_over()` and `hidden()` in `place.py` fence the edges and light the ways of any place; judge light and distance in a client, because the preview has neither the game's fog nor its darkness.
