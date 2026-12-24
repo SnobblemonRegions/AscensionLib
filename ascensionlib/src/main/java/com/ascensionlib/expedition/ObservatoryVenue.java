@@ -25,10 +25,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
-import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -44,8 +40,6 @@ final class ObservatoryVenue extends Venue {
     private static final int MIDDLE = 14;
     /** How far the constellations' wall, the sun and the great orbits reach from there. */
     private static final int WALL = 20, WALL_FROM = 17, SUN = 6, SUN_UP = 24, ORBIT = 56, ORBIT_DOWN = 12, ORBIT_UP = 46;
-    /** Bundles hold at most 4096 packets. */
-    private static final int BUNDLE = 4000;
 
     ObservatoryVenue() {
         super(StarfallObservatory.EXPEDITION, List.of(
@@ -292,12 +286,6 @@ final class ObservatoryVenue extends Venue {
             if (dx * dx + dy * dy + dz * dz <= size * size)
                 cells.put(middle.cell(x + dx, dy, z + dz), dy > 0 ? top : dy < 0 ? Blocks.WHITE_CONCRETE : planet == Planet.OUTER ? Blocks.YELLOW_CONCRETE : Blocks.GRAY_CONCRETE);
         return cells;
-    }
-
-    private static void send(ServerPlayer player, Map<BlockPos, BlockState> seen) {
-        var packets = new ArrayList<Packet<? super ClientGamePacketListener>>();
-        seen.forEach((cell, state) -> packets.add(new ClientboundBlockUpdatePacket(cell, state)));
-        for (int from = 0; from < packets.size(); from += BUNDLE) player.connection.send(new ClientboundBundlePacket(packets.subList(from, Math.min(packets.size(), from + BUNDLE))));
     }
 
     @Override

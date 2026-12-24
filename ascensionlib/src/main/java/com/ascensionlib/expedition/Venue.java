@@ -7,11 +7,15 @@ import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.Garrison;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,6 +53,9 @@ public abstract class Venue {
 
     /** Light blocks brighter than this are never a person's marker. */
     public static final int HIGHEST_MARKER = 8;
+
+    /** Bundles hold at most 4096 packets. */
+    private static final int BUNDLE = 4000;
 
     private final Expedition expedition;
     private final List<Person> people;
@@ -164,6 +171,13 @@ public abstract class Venue {
             }
         }
         return out;
+    }
+
+    /** Many blocks as this player should see them, all at once. */
+    static void send(ServerPlayer player, Map<BlockPos, BlockState> seen) {
+        var packets = new ArrayList<Packet<? super ClientGamePacketListener>>();
+        seen.forEach((cell, state) -> packets.add(new ClientboundBlockUpdatePacket(cell, state)));
+        for (int from = 0; from < packets.size(); from += BUNDLE) player.connection.send(new ClientboundBundlePacket(packets.subList(from, Math.min(packets.size(), from + BUNDLE))));
     }
 
     /** One block as this player should see it; {@code null} for what is really there. */

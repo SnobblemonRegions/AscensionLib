@@ -715,6 +715,107 @@ def observatory_tycho():
     return s
 
 
+def leaves(s, part, color, sides=SIDES, row=0, long=2):
+    """A hem of leaves: every other column hangs lower."""
+    s.fill(part, color, sides, slice(row, row + long), over=True, noise=9)
+    for side in sides:
+        for x in range(s.face(part, side, True).shape[1]):
+            if x % 3 != 1: s.dot(part, side, x, row + long, rgb(color) * (0.85 if x % 3 else 0.95), True)
+
+
+def blossom(s, part, side, x, y, color, heart="#fff2b8"):
+    """A small flower, three across."""
+    for dx, dy in ((1, 0), (0, 1), (2, 1), (1, 2)): s.dot(part, side, x + dx, y + dy, color, True)
+    s.dot(part, side, x + 1, y + 1, heart, True)
+
+
+def tree_scout(n, skin, hair, eyes, **kw):
+    """The Worldtree's scouts: a plum tunic, a collar of leaves, bark-brown leggings and a pointed purple hood."""
+    s = person(f"tree_scout_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#8a4f8f", "#5d4a3c", "#3a2a22", gloves="#6b4c34", sleeves="#c9b98f")
+    leaves(s, "body", "#6f9a45", row=0, long=2)
+    ball_badge(s, 3, 5, True)
+    for i in range(7): s.dot("body", "front", 7 - i, 3 + i, "#4a3324", True)
+    for arm in ("arm_r", "arm_l"): leaves(s, arm, "#6f9a45", row=0, long=2)
+    s.fill("head", "#7a4384", ("top", "back"), over=True, noise=7)
+    s.fill("head", "#7a4384", ("right", "left"), slice(0, 6), over=True, noise=7)
+    s.fill("head", "#7a4384", ("front",), slice(0, 1), over=True, noise=5)
+    for x in (0, 7): s.fill("head", "#7a4384", ("front",), slice(1, 5), slice(x, x + 1), True, 5)
+    return s
+
+
+def tree_hazel():
+    """Ranger Hazel: moss green and brown, a leaf mantle, freckles and long chestnut hair with a pink blossom."""
+    s = person("tree_hazel", "#d9a27c", "#6e3f22", "#5a7a2f", long_hair=True)
+    clothes(s, "#5f7d3a", "#6b5236", "#3f2c1e", gloves="#7a5a3a", sleeves="#e3d6b4")
+    leaves(s, "body", "#86b34d", row=0, long=3)
+    leaves(s, "body", "#4f6b30", row=8, long=2)
+    ball_badge(s, 3, 5, True)
+    for arm in ("arm_r", "arm_l"): leaves(s, arm, "#86b34d", row=0, long=3)
+    for x in (1, 6): s.dot("head", "front", x, 5, "#b87a55")
+    blossom(s, "head", "front", 5, 0, "#f29ac0")
+    return s
+
+
+def tree_linden():
+    """Ranger Linden: a beekeeper's cream coat, honey and black stripes, short black hair and a broad straw hat."""
+    s = person("tree_linden", "#6e4630", "#1b1512", "#c98a1f", beard="#1b1512")
+    clothes(s, "#efe4c4", "#5a4a38", "#2c2119", gloves="#d99a26", sleeves="#efe4c4")
+    for y in (5, 7, 9): s.fill("body", "#e0a92c", SIDES, slice(y, y + 1), over=True, noise=4)
+    for y in (6, 8): s.fill("body", "#2a2320", SIDES, slice(y, y + 1), over=True, noise=3)
+    ball_badge(s, 3, 2, True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#e0a92c", SIDES, slice(8, 9), over=True, noise=4)
+    s.fill("head", "#dcb65a", ("top",), over=True, noise=9)
+    s.fill("head", "#dcb65a", SIDES, slice(0, 2), over=True, noise=9)
+    s.fill("head", "#2a2320", SIDES, slice(2, 3), over=True, noise=3)
+    return s
+
+
+def tree_bramble():
+    """Ranger Bramble: a dark violet coat with thorns down the arms, red berries, and a shock of white hair."""
+    s = person("tree_bramble", "#f0d5c0", "#ece8ee", "#a02a4a")
+    clothes(s, "#3a2446", "#2a1f30", "#17111a", gloves="#2a1f30", sleeves="#3a2446")
+    robe(s, "#4b2c5e", "#7f9a3a", 6)
+    for i in range(10):
+        s.dot("body", "back", 1 + (i * 3) % 6, 1 + i, "#7f9a3a", True)
+    for arm in ("arm_r", "arm_l"):
+        for side in SIDES:
+            for x, y in ((0, 2), (2, 4), (1, 6), (3, 8)): s.dot(arm, side, x, y, "#cfe08a", True)
+    ball_badge(s, 3, 3, True)
+    for x, y in ((3, 7), (4, 8), (3, 9)): s.dot("body", "front", x, y, "#d3324a", True)
+    for x, y in ((2, 0), (5, 0), (1, 1), (6, 1)): s.dot("head", "front", x, y, "#d3324a" if x in (2, 5) else "#7f9a3a", True)
+    return s
+
+
+def tree_yarrow():
+    """Elder Yarrow: a long robe in the tree's pink and purple, a mantle of petals, white braids and a crown of blossoms."""
+    s = person("tree_yarrow", "#b98060", "#f1eef2", "#7a3f9a", long_hair=True)
+    clothes(s, "#f3e6f0", "#b06ab3", "#5d3a66", gloves="#e7a0d0", sleeves="#c77fd0")
+    robe(s, "#a04fa8", "#ffc0e4", 11)
+    leaves(s, "body", "#e67fc4", row=0, long=2)
+    leaves(s, "body", "#ffc0e4", row=2, long=1)
+    for x, y in ((1, 5), (4, 8)): blossom(s, "body", "back", x, y, "#ffc0e4")
+    for arm in ("arm_r", "arm_l"): leaves(s, arm, "#e67fc4", row=0, long=2)
+    ball_badge(s, 3, 6, True)
+    for side in ("right", "left"): s.fill("body", "#f1eef2", (side,), slice(0, 6), slice(1, 2), True, 5)
+    for side in SIDES:
+        s.fill("head", "#7f9a3a", (side,), slice(1, 2), over=True, noise=6)
+        for x, c in ((0, "#ff9ad0"), (2, "#fff2b8"), (4, "#d56be0"), (6, "#ffc0e4")): s.dot("head", side, x, 1, c, True); s.dot("head", side, x, 0, c, True)
+    return s
+
+
+def tree_clover():
+    """Clover: a child of the village in a yellow pinafore, green stockings and a four-leafed clover in red-brown bunches."""
+    s = person("tree_clover", "#f0c8a8", "#9a4f2c", "#3f7f4a", long_hair=True)
+    clothes(s, "#f2cf5a", "#6f9a45", "#6b4c34", sleeves="#fbf3df", skin="#f0c8a8")
+    s.fill("body", "#fbf3df", ("front",), slice(0, 3), slice(2, 6), True, 4)
+    for x in (1, 6): s.fill("body", "#e0a92c", ("front", "back"), slice(0, 6), slice(x, x + 1), True, 4)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#f2cf5a", SIDES, slice(0, 4), over=True, noise=6)
+    blossom(s, "body", "front", 2, 6, "#6fbf4a", "#dff0a0")
+    blossom(s, "head", "front", 0, 0, "#6fbf4a", "#dff0a0")
+    return s
+
+
 def foundry_smelter(n, skin, hair, eyes, main, **kw):
     """The Hanging Foundry's smelters: a leather apron over a rolled-up shirt, thick gloves, and a copper helmet with a dark visor pushed up."""
     s = person(f"foundry_smelter_{n}", skin, hair, eyes, **kw)
@@ -974,6 +1075,14 @@ def everyone():
     yield observatory_mira()
     yield observatory_altair()
     yield observatory_tycho()
+    yield tree_scout(1, "#e0ac86", "#6e3f22", "#4f7f5a")
+    yield tree_scout(2, "#8d5a3b", "#17120f", "#5a3a8a", long_hair=True)
+    yield tree_scout(3, "#f0d5c0", "#c9a24a", "#4f6f8f")
+    yield tree_hazel()
+    yield tree_linden()
+    yield tree_bramble()
+    yield tree_yarrow()
+    yield tree_clover()
 
 
 def figure(px, back=False):

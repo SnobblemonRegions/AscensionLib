@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.cobbleascend.domain.v1.CinderColosseum;
 import com.cobbleascend.domain.v1.DragonsRest;
 import com.cobbleascend.domain.v1.EmberwingRoost;
+import com.cobbleascend.domain.v1.ChorusWorldtree;
 import com.cobbleascend.domain.v1.StarfallObservatory;
 import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.HangingFoundry;
@@ -39,7 +40,8 @@ class ExpeditionDataTest {
             "dragons_rest", new Built(9, 6, "nether_expeditions", Set.of("rib_pale", "rib_burnt", "rib_amber", "rib_red", "gap_1", "gap_2", "gap_3", "gap_4")),
             "hanging_foundry", new Built(7, 8, "nether_expeditions", Set.of("valve_red", "valve_white", "valve_black", "valve_gold")),
             "emberwing_roost", new Built(7, 7, "nether_expeditions", Set.of("sluice_1", "sluice_2", "sluice_3", "sluice_4")),
-            "starfall_observatory", new Built(7, 7, "end_expeditions", Set.of("gear_inner", "gear_middle", "gear_outer")));
+            "starfall_observatory", new Built(7, 7, "end_expeditions", Set.of("gear_inner", "gear_middle", "gear_outer")),
+            "chorus_worldtree", new Built(7, 7, "end_expeditions", Set.of("bell_red", "bell_gold", "bell_blue", "bell_white")));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -104,6 +106,7 @@ class ExpeditionDataTest {
             if (expedition == HangingFoundry.EXPEDITION) for (var foreman : HangingFoundry.Foreman.values()) if (venue.person(foreman.post()).isPresent()) done.add(HangingFoundry.KEYS + "/" + foreman.post());
             if (expedition == EmberwingRoost.EXPEDITION) for (var warden : EmberwingRoost.Warden.values()) if (venue.person(warden.post()).isPresent()) done.add(EmberwingRoost.CLIMB + "/" + warden.post());
             if (expedition == StarfallObservatory.EXPEDITION) for (var who : StarfallObservatory.Astronomer.values()) if (venue.person(who.post()).isPresent()) done.add(StarfallObservatory.POWER + "/" + who.post());
+            if (expedition == ChorusWorldtree.EXPEDITION) for (var who : ChorusWorldtree.Ranger.values()) if (venue.person(who.post()).isPresent()) done.add(ChorusWorldtree.CLIMB + "/" + who.post());
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
@@ -275,6 +278,31 @@ class ExpeditionDataTest {
         assertFalse(observatory.notYet(visit, observatory.person(Expedition.LEAD).orElseThrow()));
         assertEquals("Face Head Astronomer Altair", observatory.tracker(visit));
         assertFalse(observatory.wants(visit, gear));
+    }
+
+    /** The tracker names the next ranger, then the verse to ring and what has been rung of it; the bells wait for the verses. */
+    @Test
+    void theWorldtreesBellsWaitForTheVerses() {
+        var tree = Expeditions.venue(ChorusWorldtree.EXPEDITION);
+        var bell = new Expeditions.Thing(ChorusWorldtree.EXPEDITION, "bell_red");
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Climb the tree: beat Ranger Hazel 0/3", tree.tracker(visit));
+        for (var ranger : ChorusWorldtree.Ranger.values()) {
+            visit.beaten.add(ranger.post());
+            visit.progress = ChorusWorldtree.EXPEDITION.mark(visit.progress, ChorusWorldtree.CLIMB, ranger.post()).progress();
+        }
+        assertEquals("Learn the villagers' tune 0/3", tree.tracker(visit));
+        assertFalse(tree.wants(visit, bell), "the verses first");
+        for (var mark : List.of("1", "2", "3")) visit.progress = ChorusWorldtree.EXPEDITION.mark(visit.progress, ChorusWorldtree.VERSES, mark).progress();
+        assertTrue(tree.wants(visit, bell));
+        assertEquals("Ring the flower bells: verse 1 of 3", tree.tracker(visit));
+        visit.dials = List.of("1", "red", "gold");
+        assertEquals("Ring the flower bells: verse 2 of 3 (Red, Gold)", tree.tracker(visit));
+        assertTrue(tree.notYet(visit, tree.person(Expedition.LEAD).orElseThrow()));
+        visit.progress = ChorusWorldtree.EXPEDITION.mark(visit.progress, ChorusWorldtree.BELLS, Expedition.DONE).progress();
+        assertFalse(tree.notYet(visit, tree.person(Expedition.LEAD).orElseThrow()));
+        assertEquals("Face Elder Yarrow", tree.tracker(visit));
+        assertFalse(tree.wants(visit, bell));
     }
 
     /** The tracker names the next warden; the sluices wait for the notes, and the chest in the bird's heart for the bird. */

@@ -8,7 +8,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from place import RES, Place, hidden, lights_over, npc, pol, pool, ramp, road, skirt, structure, tables, tall, walk, write_json      # noqa: E402
+from place import RES, Place, chorus, hidden, lights_over, npc, pol, pool, ramp, road, skirt, structure, tables, tall, walk, write_json      # noqa: E402
 from shapes import Vox                                                 # noqa: E402
 
 NAME = "starfall_observatory"
@@ -329,24 +329,6 @@ def path(v, stops, half=1.5):
     foot = line.any(axis=1)[:, None, :]
     v.put(foot & (v.Y > LAND) & (v.Y <= LAND + 4) & (v.rad(C, C) > 27.5) & (v.rad(*LIB) > 7.6), "air")
     v.paint(foot & (v.Y <= LAND) & (v.Y >= LAND - 2) & (v.rad(C, C) > 27.5), EB, 4, 0.4, 50)
-
-
-def chorus(v, x, y, z, h, r):
-    """A small chorus plant. It only branches at the very top: anywhere else the game itself would break it. Its joints are written out, because a template does not connect them."""
-    arms = {(1, 0): ("east", "west"), (-1, 0): ("west", "east"), (0, 1): ("south", "north"), (0, -1): ("north", "south")}
-
-    def plant(*on):
-        return "chorus_plant[" + ",".join(f"{d}={'true' if d in on else 'false'}" for d in ("down", "east", "north", "south", "up", "west")) + "]"
-
-    use = [list(arms)[i] for i in r.permutation(4)[:int(r.integers(1, 4))]]
-    for i in range(h - 1):
-        v.one(x, y + i, z, plant("down", "up"))
-    v.one(x, y + h - 1, z, plant("down", *(arms[a][0] for a in use)))
-    for i, (dx, dz) in enumerate(use):
-        v.one(x + dx, y + h - 1, z + dz, plant(arms[dx, dz][1], "up"))
-        if i == 0:
-            v.one(x + dx, y + h, z + dz, plant("down", "up"))
-        v.one(x + dx, y + h + (i == 0), z + dz, "chorus_flower[age=5]")
 
 
 def garden(v):
