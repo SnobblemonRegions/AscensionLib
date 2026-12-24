@@ -377,7 +377,7 @@ def data():
     path, mine = RES / "worldgen/structure_set/end_expeditions.json", {"structure": f"ascensionlib:{NAME}", "weight": 1}
     others = [s for s in json.loads(path.read_text(encoding="utf-8"))["structures"] if s["structure"] != mine["structure"]] if path.exists() else []
     write_json(path, {"structures": [mine] + others,
-               "placement": {"type": "minecraft:random_spread", "spacing": 40, "separation": 16, "salt": 1207716,
+               "placement": {"type": "minecraft:random_spread", "spacing": 32, "separation": 12, "salt": 1207716,
                              "exclusion_zone": {"other_set": "minecraft:end_cities", "chunk_count": 6}}})
     write_json(RES / "npcs/moon_grunt.json", npc(["Raider Ferro", "Raider Nix", "Raider Sorrel", "Raider Quill", "Raider Bram"], 3, pool(2, 3, [
         ("murkrow", 10), ("golbat", 8), ("sneasel", 8), ("scraggy", 8), ("mightyena", 8), ("liepard", 6), ("sableye", 4)])))

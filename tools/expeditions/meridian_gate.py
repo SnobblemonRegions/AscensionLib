@@ -271,7 +271,7 @@ def data():
     path, mine = RES / "worldgen/structure_set/nether_expeditions.json", {"structure": f"ascensionlib:{NAME}", "weight": 1}
     others = [s for s in json.loads(path.read_text(encoding="utf-8"))["structures"] if s["structure"] != mine["structure"]] if path.exists() else []
     write_json(path, {"structures": [mine] + others,
-               "placement": {"type": "minecraft:random_spread", "spacing": 40, "separation": 16, "salt": 1207715}})
+               "placement": {"type": "minecraft:random_spread", "spacing": 64, "separation": 24, "salt": 1207715}})
     write_json(RES / "npcs/gate_grunt.json", npc(["Guard Osei", "Guard Halloran", "Guard Petrov", "Guard Nakai", "Guard Dunmore"], 3, pool(2, 3, [
         ("houndour", 10), ("magmar", 8), ("magneton", 8), ("lampent", 8), ("numel", 6), ("heatmor", 6), ("sableye", 5)])))
     write_json(RES / "npcs/gate_lieutenant.json", npc(["Technician Imber", "Technician Solano", "Technician Wray"], 4, pool(3, 4, [

@@ -134,6 +134,21 @@ class ExpeditionDataTest {
         }
     }
 
+    /** How rare the owner wants them (2026-12-24): a find, yet not one most players never make. Measured walks are in docs/EXPEDITIONS-DESIGN.md. */
+    @Test
+    void thePlacesAreAsRareAsAgreedAndNeverOverlap() {
+        var agreed = Map.of("nether_expeditions", List.of(64, 24), "end_expeditions", List.of(32, 12));
+        for (var entry : agreed.entrySet()) {
+            var set = json("worldgen/structure_set/" + entry.getKey() + ".json");
+            var placement = set.getAsJsonObject("placement");
+            assertEquals(entry.getValue(), List.of(placement.get("spacing").getAsInt(), placement.get("separation").getAsInt()), entry.getKey());
+            for (var structure : set.getAsJsonArray("structures")) assertEquals(1, structure.getAsJsonObject().get("weight").getAsInt(), "no place is favoured");
+            // a place grows from its fourth tile, turned any way: two of them reach at most this many chunks towards each other
+            int widest = BUILT.values().stream().filter(built -> built.set().equals(entry.getKey())).mapToInt(built -> Math.max(built.tilesX(), built.tilesZ())).max().orElseThrow();
+            assertTrue(2 * (widest - 3) + 1 <= placement.get("separation").getAsInt(), entry.getKey() + " could overlap");
+        }
+    }
+
     @Test
     void everyoneHasTheirClassAndTheirWords() {
         for (var expedition : Expeditions.all()) {
