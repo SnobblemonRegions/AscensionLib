@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
@@ -16,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
@@ -133,6 +135,25 @@ public abstract class Venue {
             if (!level.isLoaded(at)) continue;
             var state = level.getBlockState(at);
             if (state.is(Blocks.LIGHT) && state.getValue(BlockStateProperties.LEVEL) == light) out.add(at.immutable());
+        }
+        return out;
+    }
+
+    /** Every block like this in a big box. Chunks that are not loaded are skipped, and so is every section that holds none. */
+    static List<BlockPos> cells(ServerLevel level, BlockPos from, BlockPos to, Predicate<BlockState> like) {
+        var out = new ArrayList<BlockPos>();
+        for (int cx = from.getX() >> 4; cx <= to.getX() >> 4; cx++) for (int cz = from.getZ() >> 4; cz <= to.getZ() >> 4; cz++) {
+            var chunk = level.getChunkSource().getChunkNow(cx, cz);
+            if (chunk == null) continue;
+            for (int cy = Math.max(from.getY() >> 4, chunk.getMinSection()); cy <= Math.min(to.getY() >> 4, chunk.getMaxSection() - 1); cy++) {
+                var section = chunk.getSection(chunk.getSectionIndexFromSectionY(cy));
+                if (section.hasOnlyAir() || !section.maybeHas(like)) continue;
+                for (int i = 0; i < 4096; i++) {
+                    int x = (cx << 4) + (i & 15), y = (cy << 4) + (i >> 8), z = (cz << 4) + (i >> 4 & 15);
+                    if (x < from.getX() || x > to.getX() || y < from.getY() || y > to.getY() || z < from.getZ() || z > to.getZ()) continue;
+                    if (like.test(section.getBlockState(x & 15, y & 15, z & 15))) out.add(new BlockPos(x, y, z));
+                }
+            }
         }
         return out;
     }

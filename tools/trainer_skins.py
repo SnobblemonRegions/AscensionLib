@@ -519,6 +519,104 @@ def rest_professor():
     return s
 
 
+def feathers(s, part, colours, first=0, last=12, sides=SIDES):
+    """Rows of overlapping feathers, the colours from the top down."""
+    for y in range(first, last):
+        colour = colours[(y - first) * len(colours) // (last - first)]
+        shade = "#" + "".join(f"{int(int(colour[i:i + 2], 16) * 0.74):02x}" for i in (1, 3, 5))
+        s.fill(part, colour, sides, slice(y, y + 1), over=True, noise=7)
+        if (y - first) % 2:
+            for side in sides:
+                for x in range(y // 2 % 2, 8 if part == "body" and side in ("front", "back") else 4, 2): s.dot(part, side, x, y, shade, True)
+
+
+def roost_guard(n, skin, hair, eyes, **kw):
+    """The Emberwing Roost's wingguards: dark leather under a short cape of red feathers, and a beaked hood pushed back."""
+    s = person(f"roost_guard_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#4a2f28", "#33262a", "#1e1816", gloves="#5a3a24")
+    s.fill("body", "#2a1a16", SIDES, slice(9, 11), over=True, noise=3)
+    ball_badge(s, 3, 9, True)
+    for part in ("body", "arm_r", "arm_l"): feathers(s, part, ["#a92e29", "#c8501f", "#e08a2a"], 0, 5)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#e08a2a", SIDES, slice(6, 7), over=True, noise=5)
+    s.fill("head", "#a92e29", ("top",), over=True, noise=7)
+    s.fill("head", "#a92e29", SIDES, slice(0, 2), over=True, noise=7)
+    for x in (3, 4): s.dot("head", "front", x, 1, "#e0a92c", True); s.dot("head", "front", x, 2, "#e0a92c", True)
+    return s
+
+
+def roost_petra():
+    """Warden Petra: slate-blue and white feathers, a short dark crop, an orange headband and a falconer's glove."""
+    s = person("roost_petra", "#8d5a3b", "#241a16", "#c47a1f")
+    clothes(s, "#3f5a78", "#2f3a4a", "#1f1c1a", gloves="#c5ccd0", sleeves="#3f5a78")
+    feathers(s, "body", ["#dfe5e8", "#8fa6b8", "#4f6f90"], 0, 7)
+    s.fill("body", "#6a3f22", SIDES, slice(9, 11), over=True, noise=4)
+    s.dot("body", "front", 3, 9, "#e0a92c", True); s.dot("body", "front", 4, 9, "#e0a92c", True)
+    for arm in ("arm_r", "arm_l"): feathers(s, arm, ["#dfe5e8", "#8fa6b8", "#4f6f90"], 0, 5)
+    s.fill("arm_r", "#6a3f22", SIDES, slice(6, 11), over=True, noise=7)
+    s.fill("head", "#c8501f", SIDES, slice(1, 2), over=True, noise=5)
+    return s
+
+
+def roost_corin():
+    """Warden Corin: gold and orange like a mane, a full copper beard, bare forearms and bracers."""
+    s = person("roost_corin", "#e0ac86", "#c8702a", "#5a4632", long_hair=True, beard="#d9812f")
+    clothes(s, "#d9641f", "#5a2a1e", "#241814", gloves="#e0a92c", sleeves="#e0ac86")
+    feathers(s, "body", ["#f0c040", "#e08a2a", "#c8401f"], 0, 6)
+    s.fill("body", "#5a2a1e", SIDES, slice(9, 11), over=True, noise=4)
+    ball_badge(s, 3, 9, True)
+    for arm in ("arm_r", "arm_l"):
+        feathers(s, arm, ["#f0c040", "#e08a2a"], 0, 3)
+        s.fill(arm, "#e0a92c", SIDES, slice(7, 9), over=True, noise=5)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#c8401f", SIDES, slice(0, 3), over=True, noise=6)
+    return s
+
+
+def roost_isolde():
+    """Warden Isolde: near-black feathers with ember tips, a pale face and long black hair."""
+    s = person("roost_isolde", "#f0d5c0", "#1c1820", "#b8401f", long_hair=True)
+    clothes(s, "#2a2430", "#221d28", "#141216", gloves="#141216", sleeves="#2a2430")
+    feathers(s, "body", ["#3a3240", "#2a2430", "#2a2430", "#c8401f"], 0, 9)
+    for leg in ("leg_r", "leg_l"): feathers(s, leg, ["#2a2430", "#c8401f"], 0, 5)
+    for arm in ("arm_r", "arm_l"): feathers(s, arm, ["#3a3240", "#2a2430", "#c8401f"], 0, 6)
+    s.fill("body", "#e08a2a", ("front",), slice(9, 10), over=True, noise=4)
+    s.dot("body", "front", 3, 1, "#ff9a3c", True); s.dot("body", "front", 4, 1, "#ff9a3c", True)
+    s.fill("head", "#c8401f", SIDES, slice(1, 2), over=True, noise=5)
+    return s
+
+
+def roost_solenne():
+    """Keeper Solenne: a white and gold robe under a mantle of burning feathers, silver hair, and the bird's crest as a crown."""
+    fire = ["#f0c040", "#e88a2a", "#d9501f", "#a92e29"]
+    s = person("roost_solenne", "#a8704a", "#dcd6cc", "#e08a2a", long_hair=True)
+    clothes(s, "#efe6d2", "#d9cfb8", "#8a5a30", gloves="#e0a92c", sleeves="#efe6d2")
+    feathers(s, "body", fire, 0, 12, ("back", "left", "right"))
+    feathers(s, "body", fire[:2], 0, 3, ("front",))
+    s.fill("body", "#e0a92c", ("front",), slice(3, 12), slice(3, 5), True, 5)
+    ball_badge(s, 3, 4, True)
+    for arm in ("arm_r", "arm_l"): feathers(s, arm, fire, 0, 7)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#efe6d2", SIDES, slice(0, 8), over=True, noise=4)
+        s.fill(leg, "#e0a92c", SIDES, slice(8, 9), over=True, noise=4)
+    s.fill("head", "#e0a92c", SIDES, slice(1, 2), over=True, noise=4)
+    for x, c in ((1, "#d9501f"), (3, "#f0c040"), (4, "#f0c040"), (6, "#d9501f")): s.dot("head", "front", x, 0, c, True)
+    return s
+
+
+def roost_fenn():
+    """Fenn the pilgrim: a patched brown travelling cloak, a white beard, a straw hat and one red feather."""
+    s = person("roost_fenn", "#e0ac86", "#d9d5cc", "#4f6f8f", beard="#d9d5cc")
+    clothes(s, "#8a7a5a", "#5a4a3a", "#3a2a20", sleeves="#7a5a3a", skin="#e0ac86")
+    s.fill("body", "#7a5a3a", ("right", "left", "back"), over=True, noise=8)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#7a5a3a", ("front",), cols=cols, over=True, noise=8)
+    for x, y in ((1, 6), (6, 9)): s.dot("body", "front", x, y, "#a98a5a", True)
+    s.dot("body", "front", 5, 2, "#c8401f", True); s.dot("body", "front", 5, 3, "#e08a2a", True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#7a5a3a", SIDES + ("top",), slice(0, 8), over=True, noise=8)
+    s.fill("head", "#d9b86a", ("top",), over=True, noise=9)
+    s.fill("head", "#d9b86a", SIDES, slice(0, 2), over=True, noise=9)
+    s.fill("head", "#8a4a2a", SIDES, slice(2, 3), over=True, noise=4)
+    return s
+
+
 def foundry_smelter(n, skin, hair, eyes, main, **kw):
     """The Hanging Foundry's smelters: a leather apron over a rolled-up shirt, thick gloves, and a copper helmet with a dark visor pushed up."""
     s = person(f"foundry_smelter_{n}", skin, hair, eyes, **kw)
@@ -762,6 +860,14 @@ def everyone():
     yield foundry_pike()
     yield foundry_hild()
     yield foundry_nell()
+    yield roost_guard(1, "#c99570", "#2b211b", "#6a4a2a")
+    yield roost_guard(2, "#f0c8a8", "#c8702a", "#4f7f5a", long_hair=True)
+    yield roost_guard(3, "#7a4a30", "#17120f", "#3a2418")
+    yield roost_petra()
+    yield roost_corin()
+    yield roost_isolde()
+    yield roost_solenne()
+    yield roost_fenn()
 
 
 def figure(px, back=False):

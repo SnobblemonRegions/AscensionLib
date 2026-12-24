@@ -289,7 +289,7 @@ public final class GarrisonRuntime {
         }
         // Cobblemon adds an entry's levelVariation to this level, and only where the entry names no level of its own.
         npc.initialize(marker.rank().level());
-        npc.setYHeadRot(yaw);
+        turn(npc, yaw);
         TrainerLooks.dress(npc, person == null ? TrainerLooks.labKind(marker.rank()) : person.skin());
         npc.addTag(TAG);
         npc.addTag(RANK_PREFIX + marker.rank().id());
@@ -597,9 +597,14 @@ public final class GarrisonRuntime {
         t.state = State.IDLE;
         t.legs = 0;
         t.waitUntil = 0;
-        npc.setYRot(t.homeYaw);
-        npc.setYHeadRot(t.homeYaw);
-        npc.setYBodyRot(t.homeYaw);
+        turn(npc, t.homeYaw);
+    }
+
+    /** Turns all of a trainer. The three are separate: a body left behind stays up to 75 degrees off, and the head then settles back towards it. */
+    private static void turn(NPCEntity npc, float yaw) {
+        npc.setYRot(yaw);
+        npc.setYHeadRot(yaw);
+        npc.setYBodyRot(yaw);
     }
 
     private static void holdPost(Trainer t) {
@@ -610,9 +615,7 @@ public final class GarrisonRuntime {
             return;
         }
         if (npc.getNavigation().isDone() && Math.abs(Math.floorMod((int) (npc.getYRot() - t.homeYaw) + 180, 360) - 180) > 8) {
-            npc.setYRot(t.homeYaw);
-            npc.setYHeadRot(t.homeYaw);
-            npc.setYBodyRot(t.homeYaw);
+            turn(npc, t.homeYaw);
         }
     }
 
@@ -627,9 +630,7 @@ public final class GarrisonRuntime {
 
     private static void face(NPCEntity npc, ServerPlayer player) {
         float yaw = Garrison.yawToward(player.getX() - npc.getX(), player.getZ() - npc.getZ());
-        npc.setYRot(yaw);
-        npc.setYHeadRot(yaw);
-        npc.setYBodyRot(yaw);
+        turn(npc, yaw);
         npc.getLookControl().setLookAt(player, 30.0f, 30.0f);
     }
 
@@ -700,7 +701,7 @@ public final class GarrisonRuntime {
         for (var t : TRAINERS.values()) {
             var n = t.npc;
             lines.add((t.friendly() ? "folk" : t.rank.id()) + (t.post.isEmpty() ? "" : ":" + t.post) + (t.patrols() ? " patrol" : " post") + " " + t.state + " at " + n.blockPosition().toShortString() + " home " + (int) t.homeX + "," + (int) t.homeY + ","
-                    + (int) t.homeZ + " yaw " + (int) n.getYRot() + " lab " + t.lab + " party " + partySize(n));
+                    + (int) t.homeZ + " yaw " + (int) n.getYRot() + " lab " + t.lab + " party " + partySize(n) + " body " + Math.round(net.minecraft.util.Mth.wrapDegrees(n.yBodyRot)));
         }
         return lines;
     }
