@@ -40,7 +40,11 @@
   bloom. Climb the walkway round its trunk past Rangers Hazel, Linden and Bramble, one on each deck, and read a verse of the villagers' tune beside each of their huts. Ring it on the four flower bells
   over the hanging bridge, and the tree blooms verse by verse, up to the crown, where Elder Yarrow waits inside the greatest flower of all. The tune is your own, and so is the glow you see. Three chests
   are hidden. The Worldtree has loot of its own: Leaf Stones, nature Mints, Bright Powder, grass, bug and poison card packs, and the TMs Leaf Storm, Giga Drain, U-turn and Solar Beam. New terrain only.
-- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (79 skins), where they used to be drawn as Cobblemon's green
+- **The Mirrored Temple, the fifth End expedition.** A white temple stands on an island in the End highlands, and its dark twin hangs upside down beneath it. Leap into the rift between them, beat a guardian
+  on each side, and make the six lamps of the white hall burn like the six in the dark: every player's lamps are their own. Then a gate opens below, and Oracle Hannah waits behind it with the vault. Three
+  chests are hidden where the two temples do not match. The Temple has loot of its own: the Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knots, Link Cables, dark and normal card packs, and
+  the TMs Dark Pulse, Foul Play, Role Play and Double Team. New terrain only.
+- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (87 skins), where they used to be drawn as Cobblemon's green
   stand-in doll. Players need no resource pack for it, and trainers already standing in a world change too. Two trainers in one place no longer share a name while there are names left.
 - **A breather between trainers.** After a battle with a trainer in a laboratory or an expedition, won or lost, the others leave you alone for ten seconds.
 - **Joining beside a trainer is safe.** A trainer who saw you the moment you joined could start a battle before your game had loaded, which threw you off the server. Trainers now wait until you have been back for ten

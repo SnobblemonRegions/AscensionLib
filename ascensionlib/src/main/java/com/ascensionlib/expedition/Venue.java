@@ -77,9 +77,10 @@ public abstract class Venue {
         return people.stream().filter(person -> !post.isEmpty() && person.post().equals(post)).findFirst();
     }
 
-    /** Whoever has this post, or a guard of this rank: someone is always found for a trainer that stands here. */
-    public final Person personFor(String post, Garrison.Rank rank) {
-        return person(post).or(() -> people.stream().filter(person -> person.post().isEmpty() && person.marker().rank() == rank).findFirst()).orElse(people.getFirst());
+    /** Whoever has this post, or a guard of this rank, of this NPC class where a place has several kinds: someone is always found for a trainer that stands here. */
+    public final Person personFor(String post, Garrison.Rank rank, String npcClass) {
+        var guards = people.stream().filter(person -> person.post().isEmpty() && person.marker().rank() == rank).toList();
+        return person(post).or(() -> guards.stream().filter(person -> person.npcClass().equals(npcClass)).findFirst()).or(() -> guards.stream().findFirst()).orElse(people.getFirst());
     }
 
     // ---- what the people say

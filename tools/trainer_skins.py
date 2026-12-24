@@ -729,6 +729,91 @@ def blossom(s, part, side, x, y, color, heart="#fff2b8"):
     s.dot(part, side, x + 1, y + 1, heart, True)
 
 
+def mirror_acolyte(side, n, skin, hair, eyes, **kw):
+    """The Mirrored Temple's acolytes: the same hooded robe, white and gold above, black and green copper below."""
+    cloth, trim, under, hood = ("#eeeae0", "#e0b23c", "#cfc7b6", "#e2dccd") if side == "light" else ("#2b2a33", "#4f9a86", "#1b1a21", "#35333f")
+    s = person(f"mirror_{side}_{n}", skin, hair, eyes, **kw)
+    clothes(s, under, under, "#8a6a4a" if side == "light" else "#15141a", gloves=trim, sleeves=cloth)
+    robe(s, cloth, trim, 10)
+    ball_badge(s, 3, 3, True)
+    s.fill("body", trim, SIDES, slice(8, 9), over=True, noise=4)
+    s.fill("head", hood, ("top", "back"), over=True, noise=6)
+    s.fill("head", hood, ("right", "left"), slice(0, 7), over=True, noise=6)
+    s.fill("head", hood, ("front",), slice(0, 1), over=True, noise=5)
+    for x in (0, 7): s.fill("head", hood, ("front",), slice(1, 6), slice(x, x + 1), True, 5)
+    for x in (1, 6): s.dot("head", "front", x, 0, trim, True)
+    return s
+
+
+def mirror_aviva():
+    """Guardian Aviva: white and gold plate over a cream robe, auburn hair and a golden sun on the brow."""
+    s = person("mirror_aviva", "#c98f6a", "#8a3f22", "#c98a1f", long_hair=True)
+    clothes(s, "#f4f0e6", "#e6dfcc", "#d9a93a", gloves="#d9a93a", sleeves="#f4f0e6")
+    robe(s, "#f7f4ec", "#e0b23c", 10)
+    s.fill("body", "#e0b23c", ("front",), slice(1, 6), slice(2, 6), True, 6)
+    s.fill("body", "#f6d87a", ("front",), slice(2, 5), slice(3, 5), True, 5)
+    ball_badge(s, 3, 7, True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#e0b23c", SIDES + ("top",), slice(0, 3), over=True, noise=6)
+    s.fill("head", "#e0b23c", SIDES, slice(1, 2), over=True, noise=5)
+    for x, y in ((3, 0), (4, 0), (3, 1), (4, 1), (2, 1), (5, 1)): s.dot("head", "front", x, y, "#ffe9a0", True)
+    return s
+
+
+def mirror_natan():
+    """Guardian Natan: black plate with green copper on it, a violet robe, silver hair and a dark half moon on the brow."""
+    s = person("mirror_natan", "#7a4e36", "#c9cede", "#8f5fd0", beard="#c9cede")
+    clothes(s, "#24222b", "#1d1b23", "#3f7a6b", gloves="#3f7a6b", sleeves="#24222b")
+    robe(s, "#33263f", "#4f9a86", 10)
+    s.fill("body", "#3f7a6b", ("front",), slice(1, 6), slice(2, 6), True, 6)
+    s.fill("body", "#6fc2ac", ("front",), slice(2, 5), slice(3, 5), True, 5)
+    ball_badge(s, 3, 7, True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#3f7a6b", SIDES + ("top",), slice(0, 3), over=True, noise=6)
+    s.fill("head", "#3f7a6b", SIDES, slice(1, 2), over=True, noise=5)
+    for x, y in ((3, 0), (2, 1), (3, 1), (3, 2)): s.dot("head", "front", x, y, "#b9a0e8", True)
+    return s
+
+
+def mirror_hannah():
+    """Oracle Hannah: one half white and gold, the other black and copper, down to the hair and the eyes."""
+    s = person("mirror_hannah", "#e0b493", "#f1eef2", "#e0a92c", long_hair=True)
+    clothes(s, "#f4f0e6", "#f4f0e6", "#d9a93a", gloves="#d9a93a", sleeves="#f4f0e6")
+    robe(s, "#f7f4ec", "#e0b23c", 11)
+    dark, trim = "#26242e", "#4f9a86"
+    half = {"front": slice(4, 8), "back": slice(0, 4)}
+    for part in ("body", "head"):                                      # the left half of the Oracle, seen from the front on the right
+        for side, cols in half.items():
+            if part == "body": s.fill(part, dark, (side,), cols=cols, over=True, noise=5)
+            elif side == "back": s.fill(part, dark, (side,), cols=cols, over=True, noise=6)
+        s.fill(part, dark, ("left",), over=True, noise=5) if part == "body" else s.fill(part, dark, ("left",), slice(0, 6), over=True, noise=6)
+    s.fill("head", dark, ("top",), cols=slice(4, 8), over=True, noise=6)
+    s.fill("head", dark, ("front",), slice(0, 2), slice(4, 8), True, 6)
+    s.fill("head", dark, ("front",), slice(2, 7), slice(7, 8), True, 6)
+    s.fill("body", trim, ("front",), cols=slice(5, 6), over=True, noise=4)
+    for part in ("arm_l", "leg_l"):
+        s.fill(part, dark, SIDES + ("top",), slice(0, 11), over=True, noise=5)
+        s.fill(part, trim, SIDES, slice(9, 10), over=True, noise=4)
+    ball_badge(s, 3, 4, True)
+    s.dot("head", "front", 5, 4, "#8f5fd0")
+    s.fill("head", "#e0b23c", ("front",), slice(1, 2), slice(0, 4), True, 4)
+    s.fill("head", trim, ("front",), slice(1, 2), slice(4, 8), True, 4)
+    for x, c in ((3, "#ffe9a0"), (4, "#b9a0e8")): s.dot("head", "front", x, 0, c, True); s.dot("head", "front", x, 1, c, True)
+    return s
+
+
+def mirror_otto():
+    """Otto, the scholar at the road: a brown travelling coat, a green scarf, round spectacles and a full notebook on the belt."""
+    s = person("mirror_otto", "#d9a27c", "#7a4a2a", "#3f5a3a", beard="#7a4a2a")
+    clothes(s, "#e3d6b4", "#5a5348", "#3f2c1e", gloves="#d9a27c", sleeves="#8a6440")
+    robe(s, "#8a6440", "#5f4428", 6)
+    s.fill("body", "#5f8a4a", SIDES, slice(0, 2), over=True, noise=6)
+    s.fill("body", "#5f8a4a", ("front",), slice(2, 5), slice(4, 5), True, 6)
+    s.fill("body", "#f3ecd8", ("left",), slice(8, 11), slice(1, 3), True, 3)
+    ball_badge(s, 2, 6, True)
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 3, "#d9b45a", True)
+    for x in (0, 3, 4, 7): s.dot("head", "front", x, 4, "#d9b45a", True)
+    return s
+
+
 def tree_scout(n, skin, hair, eyes, **kw):
     """The Worldtree's scouts: a plum tunic, a collar of leaves, bark-brown leggings and a pointed purple hood."""
     s = person(f"tree_scout_{n}", skin, hair, eyes, **kw)
@@ -1083,6 +1168,14 @@ def everyone():
     yield tree_bramble()
     yield tree_yarrow()
     yield tree_clover()
+    yield mirror_acolyte("light", 1, "#e0ac86", "#c9a24a", "#4f6f8f")
+    yield mirror_acolyte("light", 2, "#8d5a3b", "#17120f", "#7a5a2f", long_hair=True)
+    yield mirror_acolyte("dark", 1, "#d9a27c", "#2b2230", "#7a3f9a", long_hair=True)
+    yield mirror_acolyte("dark", 2, "#6e4630", "#d9dde6", "#4f9a86")
+    yield mirror_aviva()
+    yield mirror_natan()
+    yield mirror_hannah()
+    yield mirror_otto()
 
 
 def figure(px, back=False):

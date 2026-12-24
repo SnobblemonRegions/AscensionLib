@@ -154,7 +154,7 @@ public final class GarrisonRuntime {
             this.lab = lab;
             this.post = post;
             this.venue = Expeditions.venueOf(lab).orElse(null);
-            this.person = venue == null ? null : venue.personFor(post, rank);
+            this.person = venue == null ? null : venue.personFor(post, rank, npc.getNpc().getId().getPath());
         }
 
         boolean atExpedition() { return venue != null; }

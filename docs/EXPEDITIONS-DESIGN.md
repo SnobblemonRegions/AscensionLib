@@ -1,9 +1,9 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost and the Starfall Observatory are built, played through in a client and merged; the Chorus Worldtree is built; the Mirrored Temple is a mock.** The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory and the Chorus Worldtree are built, played through in a client and merged; the Mirrored Temple, the last of the ten, is built.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's and the Worldtree's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's and the Temple's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -65,7 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
-The Gate's, the Moon's, the Colosseum's, the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's and the Worldtree's pools are in the mod; the Temple's is written when it is built.
+All ten pools are in the mod.
 
 ## The Meridian Gate
 
@@ -315,6 +315,32 @@ One chorus plant the size of a hill on its own End island, with a village of rou
 | Bough Scouts (8) / rangers (3) / Yarrow | the Gate's levels | the Gate |
 | Spacing | shared by all End places, which the owner approved | the Moon |
 | Wild Pokemon | Oddish, Sewaddle, Combee, Roselia, Heracross, Tropius | new |
+
+## The Mirrored Temple
+
+A white temple stands on an island in the End. Its dark twin hangs upside down beneath it, and people walk on its ceiling. A rift of light joins the two.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Beat the guardians of both temples (0/2) | Beats Guardian Aviva in the white hall and Guardian Natan in the dark one, in any order | The tracker names who is left and where; the road ends at the white hall, and the rift stands in its middle |
+| 2. Light the white lamps as the dark ones burn | Sees which of six lamps burn in the dark hall and lights the same six above, each right over its twin | Named signs under all twelve lamps; the tracker lists what is lit; the altar and Otto give the rule |
+| 3. Face Oracle Hannah | Goes down again, through the gate that has opened | The tracker, a line in the chat, and Otto |
+| 4. Open the vault | Walks past the Oracle to the chest under the great Poke Ball | |
+
+- **Each player has their own pattern:** two to four of the six lamps burn below, which makes 50 patterns. A lamp is never called right or wrong, so the only way to know is to have been down there.
+- **The gate is open air on the server** and only drawn shut for whoever has not solved the lamps: their own game keeps them out. The other way round, the server would push back a player who sees it open.
+  Somebody who gets through anyway finds an Oracle who does not battle before the lamps agree. The gate's cells are the ones with hidden light level 9; nothing else near the vault may use that level.
+- **The lamps' crystals are two kinds of dead coral**, one above and one below, and `TempleVenue` finds them by block round each lamp's console. Nothing else in the plan may be made of them.
+- **The rift carries whoever leaps:** slow falling while they are in it, and a pool at the bottom should that ever fail. A stair winds round it for the way back.
+- **Hidden chests (3): where the two temples do not match.** A doorway in the dark hall whose twin above is a blind arch; a hatch behind the white altar with a ladder down into the island, which the dark altar
+  does not have; and the white temple's torn roof, which is whole below. Otto says that he has counted the stones and that the temples are not alike. Nothing else points at them.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Acolytes (8, 4 of light and 4 of shadow) / guardians (2) / Hannah | the Gate's levels | the Gate |
+| Spacing | shared by all End places, which the owner approved | the Moon |
+| Wild Pokemon | Eevee, Murkrow, Minccino, Girafarig, Inkay, Absol | new |
 
 ## Adding the next one
 

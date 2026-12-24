@@ -1,0 +1,14 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "projection": "rigid",
+        "location": "ascensionlib:mirrored_temple/t6_5",
+        "processors": "minecraft:empty"
+      }
+    }
+  ]
+}
