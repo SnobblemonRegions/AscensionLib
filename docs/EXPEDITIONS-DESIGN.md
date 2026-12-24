@@ -1,6 +1,6 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory and the Chorus Worldtree are built, played through in a client and merged; the Mirrored Temple, the last of the ten, is built.** The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory, the Chorus Worldtree and the Mirrored Temple, all ten, are built, played through in a client and merged.** 2026-12-24: the owner made the Nether places rarer and the End places a little more common. The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
 spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's and the Temple's own numbers are provisional.**
@@ -89,7 +89,7 @@ A ring gate between worlds stands in the Nether. Something came through, the rin
 |---|---|---|
 | Chests | 6 crates, 3 hidden, 1 vault | its own pool, see Loot |
 | Guards (4) / technicians (2) / Director Voss | level 36-44 / 48-56 / 58-62, six Pokemon | the Security Lab's |
-| Spacing (approved 2026-12-23) | shared by all five Nether places (`structure_set/nether_expeditions`), so together they are as common as the Gate alone is now: one per 40 x 40 chunks, never closer than 16; measured from 225 random places: half are within 420 blocks of a Gate, nine in ten within 1,060 | new |
+| Spacing (approved 2026-12-24) | shared by all five Nether places (`structure_set/nether_expeditions`): one per 64 x 64 chunks, never closer than 24. Measured with all five in, in new land: half of all random places are within 460 blocks of one of the five, nine in ten within 750; walking straight on, half of all players meet one within 2,800 blocks (a fortress: 1,600). At the first setting, 40 and 16, it was 1,000 blocks, more common than a fortress | new |
 | Biomes | nether wastes, crimson forest, warped forest | new |
 
 ### How it is made
@@ -126,7 +126,7 @@ help, and the Moon Ball's guardian lets friends of the moon in.
 |---|---|---|
 | Chests | 6 crates, 3 hidden, 1 vault | its own pool, see Loot |
 | Raiders (4) / captains (2) / Guardian Selene | the Gate's levels | the Gate |
-| Spacing | shared by all End places (`structure_set/end_expeditions`): one per 40 x 40 chunks, never closer than 16, none within 6 chunks of an End City. From 60 random places in the outer End half are within 1,060 blocks of a Moon, nine in ten within 2,100 | new |
+| Spacing (approved 2026-12-24) | shared by all End places (`structure_set/end_expeditions`): one per 32 x 32 chunks, never closer than 12, none within 6 chunks of an End City. Measured with all five in, in new land: half of all random places in the outer End are within 780 blocks of one of the five, nine in ten within 1,450; travelling straight on, half of all players meet one within 4,400 blocks (an End City: 1,600). At the first setting, 40 and 16, it was 8,200 blocks | new |
 | Biome | End highlands | new |
 | Wild Pokemon | cleffa, clefairy, lunatone (common), munna, minior (uncommon), clefable (rare) | new |
 
