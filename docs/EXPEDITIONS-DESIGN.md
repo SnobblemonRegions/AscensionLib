@@ -271,7 +271,7 @@ A spire of basalt columns rises from the lava sea, and on its crown sits a bird 
 3. Skins for new kinds of people in `tools/trainer_skins.py` and `TrainerLooks.SKINS`; `ExpeditionDataTest` gets a line in `BUILT`.
 
 Things that go wrong without a sign: Cobblemon's habitat features (24 blocks across, air included) used to cut through finished structures from the next chunk;
-`worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. Vanilla's nether fossils did the same (`NetherFossilMixin`), and so do deltas,
+`worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. Vanilla's nether fossils and ruined portals did the same (`SpillingPieceMixin`), and so do deltas,
 basalt columns and pillars, springs, lakes, geodes, monster rooms, the forests' giant fungi and the Nether's natural fires, which would burn down any camp of wool or wood (`RuinousFeatureMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.
 On a server with Lootr, any barrel or chest with a loot table becomes Lootr's own block. Use a console (`place.py`, `console`) for anything a puzzle depends on, never a barrel.
 The reachability walk also refuses a console whose front is blocked: rising ground had buried one to its sign.

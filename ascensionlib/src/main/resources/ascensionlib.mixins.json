@@ -10,7 +10,7 @@
     "ProjectFusionCollectMixin",
     "TrainerBattleShelterMixin",
     "CobblemonHabitatMixin",
-    "NetherFossilMixin",
+    "SpillingPieceMixin",
     "RuinousFeatureMixin",
     "PokemonOutOfSightMixin"
   ],
