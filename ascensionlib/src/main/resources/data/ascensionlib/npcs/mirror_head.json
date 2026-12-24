@@ -1,0 +1,29 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Oracle Hannah"
+  ],
+  "skill": 5,
+  "party": {
+    "type": "simple",
+    "pokemon": [
+      "espeon level=58",
+      "umbreon level=58",
+      "porygonz level=60",
+      "zoroark level=60",
+      "ursaring level=60",
+      "hydreigon level=62"
+    ]
+  }
+}

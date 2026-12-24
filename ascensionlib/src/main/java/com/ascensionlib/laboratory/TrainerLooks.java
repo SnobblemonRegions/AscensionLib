@@ -29,7 +29,8 @@ public final class TrainerLooks {
             Map.entry("roost_guard", 3), Map.entry("roost_petra", 1), Map.entry("roost_corin", 1), Map.entry("roost_isolde", 1), Map.entry("roost_solenne", 1), Map.entry("roost_fenn", 1),
             Map.entry("observatory_stargazer", 3), Map.entry("observatory_lyra", 1), Map.entry("observatory_castor", 1), Map.entry("observatory_mira", 1), Map.entry("observatory_altair", 1),
             Map.entry("observatory_tycho", 1),
-            Map.entry("tree_scout", 3), Map.entry("tree_hazel", 1), Map.entry("tree_linden", 1), Map.entry("tree_bramble", 1), Map.entry("tree_yarrow", 1), Map.entry("tree_clover", 1));
+            Map.entry("tree_scout", 3), Map.entry("tree_hazel", 1), Map.entry("tree_linden", 1), Map.entry("tree_bramble", 1), Map.entry("tree_yarrow", 1), Map.entry("tree_clover", 1),
+            Map.entry("mirror_light", 2), Map.entry("mirror_dark", 2), Map.entry("mirror_aviva", 1), Map.entry("mirror_natan", 1), Map.entry("mirror_hannah", 1), Map.entry("mirror_otto", 1));
 
     private TrainerLooks() {}
 

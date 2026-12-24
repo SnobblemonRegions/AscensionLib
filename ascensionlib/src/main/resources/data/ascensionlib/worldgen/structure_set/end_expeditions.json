@@ -15,6 +15,10 @@
     {
       "structure": "ascensionlib:chorus_worldtree",
       "weight": 1
+    },
+    {
+      "structure": "ascensionlib:mirrored_temple",
+      "weight": 1
     }
   ],
   "placement": {

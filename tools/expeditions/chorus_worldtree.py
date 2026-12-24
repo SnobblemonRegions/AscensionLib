@@ -1,7 +1,6 @@
 """The Chorus Worldtree (docs/EXPEDITIONS-DESIGN.md): templates, pools, structure, marker tables and people. Run: python tools/expeditions/chorus_worldtree.py
 A chorus plant the size of a hill on its own End island, with a village on its boughs and one walkway round the trunk to its crown. Front is z = 0. Angles run
 clockwise seen from above: 270 is the front, 90 the back, 0 a visitor's left. [--grid FILE] also saves the build for the picture tool."""
-import copy
 import json
 import pathlib
 import sys
@@ -9,7 +8,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from place import RES, Place, chorus, hidden, lights_over, npc, pol, pool, road, skirt, structure, tables, tall, walk, write_json      # noqa: E402
+from place import RES, Place, aired, chorus, edges, fences, hidden, lights_over, npc, pol, pool, road, skirt, structure, tables, tall, walk, write_json      # noqa: E402
 from shapes import Vox                                                 # noqa: E402
 
 NAME = "chorus_worldtree"
@@ -18,6 +17,7 @@ LAND = 24                                                              # the isl
 C = 56                                                                 # the middle, both ways
 CROWN = 80
 START = (56, LAND + 1, 3)
+SKY = LAND - 5                                                         # whatever the build leaves to the world above this is open air
 
 ES = ["end_stone", "end_stone", "end_stone", "end_stone_bricks", "end_stone"]
 EB = ["end_stone_bricks", "end_stone_bricks", "end_stone", "end_stone_bricks"]
@@ -83,13 +83,6 @@ def deck_at(name):
     return int(round(x)), int(round(z)), int(round(hx)), int(round(hz)), int(rise(t))
 
 
-def aired(v):
-    """The build with the open sky round it as air: cells nobody wrote would count as rock, and no edge of a deck as an edge."""
-    u = copy.copy(v)
-    u.a = np.where((v.a < 0) & (v.Y > LAND - 5), v.b("air"), v.a)
-    return u
-
-
 def keep(v, u, before):
     """Takes over what was changed in such a copy."""
     v.a[u.a != before] = u.a[u.a != before]
@@ -99,38 +92,6 @@ def floor(v, mask):
     """These blocks are walked on."""
     global floors
     floors |= v.sh(mask, dy=1) | v.sh(mask, dy=2)
-
-
-def edges(u, seen):
-    """Where somebody on our floors could step off, or slip off between two posts, and fall far."""
-    kinds = [p.partition("[")[0] for p in u.pal]
-    free = np.array([k in OPEN for k in kinds] + [False])[u.a]
-    for x, y, z in seen:
-        if not floors[x, y, z] or y < LAND + 9 or (u.get(x, y - 1, z) or "").startswith(FENCE):
-            continue
-        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
-            if 0 <= x + dx < SX and 0 <= z + dz < SZ and free[x + dx, y - 8:y + 2, z + dz].all():
-                yield x, y, z
-                break
-
-
-def fences(v):
-    """A fence at every such edge that has none. Returns how many it took."""
-    placed = 0
-    for _ in range(6):
-        u = aired(v)
-        seen, _ = walk(tall(u), START, {}, OPEN, ("ladder",), leap=True)
-        cells = set(edges(u, seen))
-        for x, y, z in cells:
-            if u.get(x, y, z) != "air":
-                sys.exit(f"An open edge at {(x, y, z)}, where {u.get(x, y, z)} stands")
-            v.one(x, y, z, FENCE)
-            if (v.get(x, y - 2, z) or "").startswith(FENCE):           # on a slope a second one goes on top of the first
-                v.one(x, y - 1, z, FENCE)
-        placed += len(cells)
-        if not cells:
-            break
-    return placed
 
 
 # ---------------------------------------------------------------- the plant
@@ -545,11 +506,11 @@ def build():
     things(v, room, flower)
     lamps(v)
     garden(v)
-    print("fences set along the edges:", fences(v))
-    u = aired(v)
+    print("fences set along the edges:", fences(v, START, floors, OPEN, lambda x, y, z: FENCE, SKY, LAND + 9))
+    u = aired(v, SKY)
     seen, _ = walk(tall(u), START, {}, OPEN, ("ladder",))
     drape(v, seen)
-    u = aired(v)
+    u = aired(v, SKY)
     before = u.a.copy()
     print("hidden lights:", lights_over(u, START, OPEN, 11))
     for x, y, z, q in blooms:                                          # in the great flowers, or they would be black until they glow
@@ -610,7 +571,7 @@ def faults(v, u, seen):
         if not len(cells) or far[:, [0, 2]].max() > 62 or (cells[:, 1] - vault[1]).min() < -46 or (cells[:, 1] - vault[1]).max() > 26:
             wrong.append((f"flowers of verse {verse} out of the mod's reach", vault))
         print(f"verse {verse} lights {len(cells)} blocks")
-    return wrong + [("open edge", c) for c in edges(u, seen)]
+    return wrong + [("open edge", c) for c in edges(u, seen, floors, OPEN, LAND + 9)]
 
 
 if __name__ == "__main__":
@@ -618,7 +579,7 @@ if __name__ == "__main__":
     if "--grid" in sys.argv:
         pal = ["air" if p.startswith(("light[", "birch_sign")) else p for p in v.pal]
         np.savez_compressed(sys.argv[sys.argv.index("--grid") + 1], a=v.a, pal=np.array(pal))
-    u = aired(v)
+    u = aired(v, SKY)
     seen, lost = walk(tall(u), START, at.used, OPEN, ("ladder",))
     lost += faults(v, u, seen)
     print("cells a player can walk:", len(seen), "| wrong:", len(lost), lost[:12] or "nothing")

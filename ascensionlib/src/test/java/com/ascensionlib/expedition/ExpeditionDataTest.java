@@ -11,6 +11,7 @@ import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.HangingFoundry;
 import com.cobbleascend.domain.v1.HollowMoon;
 import com.cobbleascend.domain.v1.LostArk;
+import com.cobbleascend.domain.v1.MirroredTemple;
 import com.cobbleascend.domain.v1.MeridianGate;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -41,7 +42,8 @@ class ExpeditionDataTest {
             "hanging_foundry", new Built(7, 8, "nether_expeditions", Set.of("valve_red", "valve_white", "valve_black", "valve_gold")),
             "emberwing_roost", new Built(7, 7, "nether_expeditions", Set.of("sluice_1", "sluice_2", "sluice_3", "sluice_4")),
             "starfall_observatory", new Built(7, 7, "end_expeditions", Set.of("gear_inner", "gear_middle", "gear_outer")),
-            "chorus_worldtree", new Built(7, 7, "end_expeditions", Set.of("bell_red", "bell_gold", "bell_blue", "bell_white")));
+            "chorus_worldtree", new Built(7, 7, "end_expeditions", Set.of("bell_red", "bell_gold", "bell_blue", "bell_white")),
+            "mirrored_temple", new Built(7, 7, "end_expeditions", Set.of("lamp_sun", "lamp_flame", "lamp_leaf", "lamp_moon", "lamp_wave", "lamp_star")));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -107,6 +109,7 @@ class ExpeditionDataTest {
             if (expedition == EmberwingRoost.EXPEDITION) for (var warden : EmberwingRoost.Warden.values()) if (venue.person(warden.post()).isPresent()) done.add(EmberwingRoost.CLIMB + "/" + warden.post());
             if (expedition == StarfallObservatory.EXPEDITION) for (var who : StarfallObservatory.Astronomer.values()) if (venue.person(who.post()).isPresent()) done.add(StarfallObservatory.POWER + "/" + who.post());
             if (expedition == ChorusWorldtree.EXPEDITION) for (var who : ChorusWorldtree.Ranger.values()) if (venue.person(who.post()).isPresent()) done.add(ChorusWorldtree.CLIMB + "/" + who.post());
+            if (expedition == MirroredTemple.EXPEDITION) for (var who : MirroredTemple.Guardian.values()) if (venue.person(who.post()).isPresent()) done.add(MirroredTemple.GUARDIANS + "/" + who.post());
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
@@ -281,6 +284,41 @@ class ExpeditionDataTest {
     }
 
     /** The tracker names the next ranger, then the verse to ring and what has been rung of it; the bells wait for the verses. */
+    /** A trainer is dressed again whenever it is loaded, and then only its post, its rank and its NPC class are known. */
+    @Test
+    void everyGuardIsKnownAgainByTheirClass() {
+        for (var expedition : Expeditions.all()) {
+            var venue = Expeditions.venue(expedition);
+            for (var person : venue.people()) {
+                var again = venue.personFor(person.post(), person.marker().rank(), person.npcClass());
+                assertEquals(person.skin(), again.skin(), expedition.id());
+                assertEquals(person.title(), again.title(), expedition.id());
+            }
+        }
+    }
+
+    @Test
+    void theTemplesLampsWaitForBothGuardians() {
+        var temple = Expeditions.venue(MirroredTemple.EXPEDITION);
+        var lamp = new Expeditions.Thing(MirroredTemple.EXPEDITION, "lamp_sun");
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Beat both guardians: Guardian Aviva, in the white hall 0/2", temple.tracker(visit));
+        assertFalse(temple.wants(visit, lamp));
+        for (var guardian : MirroredTemple.Guardian.values()) {
+            visit.beaten.add(guardian.post());
+            visit.progress = MirroredTemple.EXPEDITION.mark(visit.progress, MirroredTemple.GUARDIANS, guardian.post()).progress();
+        }
+        assertTrue(temple.wants(visit, lamp));
+        assertEquals("Light the white lamps as the dark ones burn (lit: none)", temple.tracker(visit));
+        visit.dials = List.of("star", "sun");
+        assertEquals("Light the white lamps as the dark ones burn (lit: Sun, Star)", temple.tracker(visit));
+        assertTrue(temple.notYet(visit, temple.person(Expedition.LEAD).orElseThrow()));
+        visit.progress = MirroredTemple.EXPEDITION.mark(visit.progress, MirroredTemple.LAMPS, Expedition.DONE).progress();
+        assertFalse(temple.notYet(visit, temple.person(Expedition.LEAD).orElseThrow()));
+        assertEquals("Face Oracle Hannah", temple.tracker(visit));
+        assertFalse(temple.wants(visit, lamp));
+    }
+
     @Test
     void theWorldtreesBellsWaitForTheVerses() {
         var tree = Expeditions.venue(ChorusWorldtree.EXPEDITION);

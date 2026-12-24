@@ -187,6 +187,47 @@ def rails(v, start, open_kinds, fence, climb=("ladder",), fall=7):
     sys.exit(f"{len(edges)} open edges are left, one at {next(iter(edges))}")
 
 
+def aired(v, above):
+    """The build with the open sky round it (whatever it leaves to the world above this height) as air: such cells count as rock, and no edge of a deck as an edge."""
+    u = copy.copy(v)
+    u.a = np.where((v.a < 0) & (v.Y > above), v.b("air"), v.a)
+    return u
+
+
+def edges(u, seen, floors, open_kinds, lowest=0):
+    """Where somebody on these floors could step off, or slip off between two posts, and fall far. floors: every cell somebody is meant to stand in; only
+    these need fences, nobody is kept from climbing a root or a roof."""
+    sx, _, sz = u.s
+    kinds = [p.partition("[")[0] for p in u.pal]
+    free = np.array([k in open_kinds for k in kinds] + [False])[u.a]
+    for x, y, z in seen:
+        if not floors[x, y, z] or y < lowest or (u.get(x, y - 1, z) or "").partition("[")[0].endswith("_fence"):
+            continue
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            if 0 <= x + dx < sx and 0 <= z + dz < sz and free[x + dx, y - 8:y + 2, z + dz].all():
+                yield x, y, z
+                break
+
+
+def fences(v, start, floors, open_kinds, fence, above, lowest=0):
+    """A fence at every such edge that has none. fence: (x, y, z) -> the block. Returns how many it took."""
+    placed = 0
+    for _ in range(6):
+        u = aired(v, above)
+        seen, _ = walk(tall(u), start, {}, open_kinds, ("ladder",), leap=True)
+        cells = set(edges(u, seen, floors, open_kinds, lowest))
+        for x, y, z in cells:
+            if u.get(x, y, z) != "air":
+                sys.exit(f"An open edge at {(x, y, z)}, where {u.get(x, y, z)} stands")
+            v.one(x, y, z, fence(x, y, z))
+            if (v.get(x, y - 2, z) or "").partition("[")[0].endswith("_fence"):     # on a slope a second one goes on top of the first
+                v.one(x, y - 1, z, fence(x, y - 1, z))
+        placed += len(cells)
+        if not cells:
+            break
+    return placed
+
+
 def hidden(v, x, y, z, level):
     """A light nobody sees the source of, if the cell is free."""
     sx, sy, sz = v.s
