@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import org.junit.jupiter.api.Test;
 
 class HabitatGuardTest {
@@ -16,5 +17,16 @@ class HabitatGuardTest {
         assertFalse(holds(Map.of("minecraft:end_city", Set.of(1L), "cobblemon:ruins/x", Set.of(3L))));
         assertFalse(holds(Map.of("ascensionlib:hollow_moon", Set.of())), "a chunk may keep the name of a structure that does not touch it");
         assertFalse(HabitatGuard.holdsOurs(Map.of("unknown", Set.of(1L)), name -> null));
+    }
+
+    /** Lava pools, pillars, springs and holes stay out of finished structures; ores and glowstone may stay. */
+    @Test
+    void whatRuinsAStructureIsKeptOut() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+        for (var feature : java.util.List.of(Feature.DELTA_FEATURE, Feature.BASALT_COLUMNS, Feature.BASALT_PILLAR, Feature.SPRING, Feature.LAKE, Feature.GEODE, Feature.MONSTER_ROOM))
+            assertTrue(HabitatGuard.ruins(feature), feature.getClass().getSimpleName());
+        for (var feature : java.util.List.of(Feature.ORE, Feature.GLOWSTONE_BLOB, Feature.REPLACE_BLOBS, Feature.RANDOM_PATCH, Feature.TREE))
+            assertFalse(HabitatGuard.ruins(feature), feature.getClass().getSimpleName());
     }
 }

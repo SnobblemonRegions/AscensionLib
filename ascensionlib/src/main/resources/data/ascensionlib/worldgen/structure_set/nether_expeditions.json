@@ -5,6 +5,10 @@
       "weight": 1
     },
     {
+      "structure": "ascensionlib:dragons_rest",
+      "weight": 1
+    },
+    {
       "structure": "ascensionlib:cinder_colosseum",
       "weight": 1
     }

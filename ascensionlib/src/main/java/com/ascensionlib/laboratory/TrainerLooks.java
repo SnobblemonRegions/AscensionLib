@@ -22,7 +22,8 @@ public final class TrainerLooks {
             Map.entry("lab_guard", 4), Map.entry("lab_lieutenant", 3), Map.entry("lab_head", 1), Map.entry("moon_raider", 3), Map.entry("moon_captain", 2), Map.entry("moon_guardian", 1),
             Map.entry("moon_baker", 1), Map.entry("moon_lamplighter", 1), Map.entry("moon_child", 1),
             Map.entry("cup_fighter", 3), Map.entry("cup_kell", 1), Map.entry("cup_amara", 1), Map.entry("cup_rusk", 1), Map.entry("cup_champion", 1), Map.entry("cup_herald", 1),
-            Map.entry("ark_pirate", 3), Map.entry("ark_brine", 1), Map.entry("ark_flint", 1), Map.entry("ark_captain", 1), Map.entry("ark_mate", 1));
+            Map.entry("ark_pirate", 3), Map.entry("ark_brine", 1), Map.entry("ark_flint", 1), Map.entry("ark_captain", 1), Map.entry("ark_mate", 1),
+            Map.entry("rest_poacher", 3), Map.entry("rest_thorne", 1), Map.entry("rest_gall", 1), Map.entry("rest_varga", 1), Map.entry("rest_professor", 1));
 
     private TrainerLooks() {}
 

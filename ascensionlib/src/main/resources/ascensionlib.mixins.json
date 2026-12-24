@@ -10,7 +10,9 @@
     "ProjectFusionCollectMixin",
     "TrainerBattleShelterMixin",
     "CobblemonHabitatMixin",
-    "NetherFossilMixin"
+    "NetherFossilMixin",
+    "RuinousFeatureMixin",
+    "PokemonOutOfSightMixin"
   ],
   "injectors": {
     "defaultRequire": 1

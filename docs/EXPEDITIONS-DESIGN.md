@@ -1,9 +1,9 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon and the Cinder Colosseum are built, played through in a client and merged; the Lost Ark is built and tested; the other six are mocks.** The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum and the Lost Ark are built, played through in a client and merged; the Dragon's Rest is built and tested; the other five are mocks.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's and the Rest's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -65,7 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
-The Gate's, the Moon's, the Colosseum's and the Ark's pools are in the mod; the others are written when their structures are built.
+The Gate's, the Moon's, the Colosseum's, the Ark's and the Rest's pools are in the mod; the others are written when their structures are built.
 
 ## The Meridian Gate
 
@@ -179,6 +179,30 @@ An airship aground on an island in the End highlands, under a torn balloon paint
 | Spacing | shared by all End places (`structure_set/end_expeditions`), which the owner approved | the Moon |
 | Biomes | End highlands | new |
 
+## The Dragon's Rest
+
+The skeleton of a dragon, 120 blocks from tail to snout, in a cavern of its own. Professor Odell was digging it up until poachers took over and began to sell it.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Beat the poachers' two foremen (0/2) | Trapper Thorne in the camp between the ribs, Digger Gall in the pit, in either order | Professor Odell at the tail says who is where |
+| 2. Read the field notes (0/3) | One at the tail, one in the camp, one on the platform beside the neck | Each note is a lit console that sparkles until it is read; Odell repeats the notes already read |
+| 3. Put the missing ribs back (0/4) | Takes a rib from its crate, carries it to one of four gaps in the left row of ribs, one at a time | The crates wear the rib's colour; Odell says where they stand. The gaps are numbered from the skull. The tracker names the rib in hand |
+| 4. Face Boss Varga | Battles Varga between the jaws | Varga does not battle before both foremen are beaten and the dragon is whole, and says so |
+| 5. Open the vault | Walks through the mouth to the throat | |
+
+- **The order is personal.** Three notes give exactly one of the 24 orders. The ribs in the gaps, the emptied crates and the lit eyes are sent to that player alone; the world keeps its gaps
+  (light blocks of level 10, and 11 for the eyes, mark the cells).
+- **A wrong rib costs nothing**: ribs in the wrong gaps stay there and can be swapped. **The right order counts without the notes**, and settles them too.
+- **Hidden chests (3):** inside the skull (over the cheek and in at the left eye), on the highest vertebra (up the dragon's back from the tip of its tail), and in a burrow off the pit.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 5 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Poachers (6) / foremen (2) / Boss Varga | the Gate's levels | the Gate |
+| Spacing | shared by all Nether places (`structure_set/nether_expeditions`), which the owner approved | the Gate |
+| Biomes | soul sand valley and nether wastes | new |
+
 ## Adding the next one
 
 1. `tools/expeditions/<name>.py` builds it with `place.py` (consoles, signs, trainers, road, reachability walk, data files). Run it with Python 3.12.
@@ -187,5 +211,7 @@ An airship aground on an island in the End highlands, under a torn balloon paint
 3. Skins for new kinds of people in `tools/trainer_skins.py` and `TrainerLooks.SKINS`; `ExpeditionDataTest` gets a line in `BUILT`.
 
 Things that go wrong without a sign: Cobblemon's habitat features (24 blocks across, air included) used to cut through finished structures from the next chunk;
-`worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. Vanilla's nether fossils did the same (`NetherFossilMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.
+`worldgen/HabitatGuard` keeps them out of every `ascensionlib` structure. Vanilla's nether fossils did the same (`NetherFossilMixin`), and so do deltas,
+basalt columns and pillars, springs, lakes, geodes and monster rooms (`RuinousFeatureMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.
 On a server with Lootr, any barrel or chest with a loot table becomes Lootr's own block. Use a console (`place.py`, `console`) for anything a puzzle depends on, never a barrel.
+The reachability walk also refuses a console whose front is blocked: rising ground had buried one to its sign.
