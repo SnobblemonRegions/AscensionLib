@@ -96,6 +96,15 @@ public abstract class Venue {
     /** What the tracker reads. */
     String tracker(Visit visit) { return expedition.tracker(visit.progress); }
 
+    /** What the tracker reads at this game tick, for a place with something that runs against the clock. */
+    String tracker(Visit visit, long now) { return tracker(visit); }
+
+    /** Called twice a second while the player is here. */
+    void tick(ServerPlayer player, ServerLevel level, Site site, Visit visit) {}
+
+    /** Why a hidden chest will not open to this player yet; empty when it does. */
+    Optional<String> shut(Visit visit, String secret) { return Optional.empty(); }
+
     /** Whether using this block would bring the player further now: it sparkles. */
     boolean wants(Visit visit, Thing thing) {
         var mark = mark(thing.id());

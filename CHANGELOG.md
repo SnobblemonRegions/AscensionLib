@@ -23,7 +23,12 @@
   foremen, Trapper Thorne and Digger Gall, read Professor Odell's three field notes, and put the four missing ribs back in the right gaps. Then the dragon's eyes light up, and you face Boss Varga in its jaws for
   the vault. You see your own ribs, and the order is your own. Three chests are hidden. The Rest has loot of its own: Dragon Scales, Old Amber, Jaw and Sail Fossils, fossilized Drakes and Dinos, dragon, rock and ground
   card packs, and the TMs Draco Meteor, Outrage, Dragon Dance and Earth Power. New terrain only.
-- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (47 skins), where they used to be drawn as Cobblemon's green
+- **The Hanging Foundry, the fourth Nether expedition.** A crucible hangs on giant chains over the lava sea in the basalt deltas and nether wastes, with the greatest Poke Ball ever cast
+  hanging above it unfinished. Win three valve keys from its foremen, work out the order of the valves from the old work logs, and open all four before the metal sets: the Ball takes on its colours
+  as you pour. Then face Forgemaster Hild for the vault. The order is your own, and so are
+  the colours you see. Three chests are hidden. The Foundry has loot of its own: Metal Alloy, Magmarizers, Auspicious and Malicious Armor, Cherish Balls, steel card packs, and the TMs Flash
+  Cannon, Iron Head, Heavy Slam and Steel Beam. New terrain only.
+- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (55 skins), where they used to be drawn as Cobblemon's green
   stand-in doll. Players need no resource pack for it, and trainers already standing in a world change too. Two trainers in one place no longer share a name while there are names left.
 - **A breather between trainers.** After a battle with a trainer in a laboratory or an expedition, won or lost, the others leave you alone for ten seconds.
 - **Joining beside a trainer is safe.** A trainer who saw you the moment you joined could start a battle before your game had loaded, which threw you off the server. Trainers now wait until you have been back for ten

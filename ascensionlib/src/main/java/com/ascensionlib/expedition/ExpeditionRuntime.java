@@ -134,6 +134,7 @@ public final class ExpeditionRuntime {
         }
         boolean draw = guest.looks % DRAW_EVERY == 0;
         if (guest.looks++ % 4 == 0) guest.sparkling = tend(level, player, site, visit, records);
+        Expeditions.venue(site.expedition()).tick(player, level, site, visit);
         if (draw) Expeditions.venue(site.expedition()).draw(player, level, site, visit);
         for (var at : guest.sparkling) sparkle(level, player, at);
         guest.idle += LOOK_EVERY;
@@ -142,7 +143,7 @@ public final class ExpeditionRuntime {
             guest.finale = false;
             finale(player, site, visit);
         }
-        draw(guest, visit);
+        draw(guest, visit, level.getGameTime());
     }
 
     private static void leave(UUID player) {
@@ -166,9 +167,9 @@ public final class ExpeditionRuntime {
         }
     }
 
-    private static void draw(Guest guest, ExpeditionRecords.Visit visit) {
+    private static void draw(Guest guest, ExpeditionRecords.Visit visit, long now) {
         var expedition = guest.site.expedition();
-        guest.tracker.setName(Component.literal(Expeditions.venue(expedition).tracker(visit)));
+        guest.tracker.setName(Component.literal(Expeditions.venue(expedition).tracker(visit, now)));
         guest.tracker.setProgress(expedition.share(visit.progress));
         guest.tracker.setColor(expedition.complete(visit.progress) ? BossEvent.BossBarColor.GREEN : BossEvent.BossBarColor.PURPLE);
     }
@@ -297,7 +298,7 @@ public final class ExpeditionRuntime {
         records.setDirty();
         var guest = GUESTS.get(player.getUUID());
         if (guest != null) {
-            draw(guest, visit);
+            draw(guest, visit, player.serverLevel().getGameTime());
         }
         moved(player);
         if (outcome.finished().isPresent()) {
@@ -321,6 +322,11 @@ public final class ExpeditionRuntime {
         var records = ExpeditionRecords.get(level.getServer());
         var visit = records.visit(site.key(), player.getUUID());
         if (thing.secret().isPresent()) {
+            var shut = Expeditions.venue(site.expedition()).shut(visit, thing.secret().get());
+            if (shut.isPresent()) {
+                refuse(player, shut.get());
+                return false;
+            }
             var after = site.expedition().secret(visit.progress, thing.secret().get());
             if (after != visit.progress) {
                 visit.progress = after;
@@ -414,7 +420,7 @@ public final class ExpeditionRuntime {
         var visit = ExpeditionRecords.get(player.server).visit(site.key(), player.getUUID());
         var venue = Expeditions.venue(site.expedition());
         var code = venue.answer(site.key(), player.getUUID());
-        return site.key() + " | " + venue.tracker(visit) + " | " + site.expedition().secretsLine(visit.progress) + " | beaten " + visit.beaten + " | code " + code
+        return site.key() + " | " + venue.tracker(visit, player.serverLevel().getGameTime()) + " | " + site.expedition().secretsLine(visit.progress) + " | beaten " + visit.beaten + " | code " + code
                 + " | tracker " + (GUESTS.containsKey(player.getUUID()) ? "shown" : "hidden");
     }
 
