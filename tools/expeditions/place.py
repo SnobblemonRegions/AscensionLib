@@ -100,9 +100,10 @@ def skirt(v, land):
     v.put(lone & (v.a < 0), "end_stone")
 
 
-def walk(v, start, used, open_kinds, climb, hot=("lava",), sky=None):
+def walk(v, start, used, open_kinds, climb, hot=("lava",), sky=None, leap=False):
     """Walks the place as a player on foot would (one block up, three down). Returns the cells they reach and the working blocks and people they cannot.
-    sky: cells the build leaves to the world count as open air above this height."""
+    sky: cells the build leaves to the world count as open air above this height.
+    leap: also up from a bottom slab onto a full block, which is too high to jump. For fences and lights, where one too many does no harm."""
     sx, sy, sz = v.s
     kinds = [p.partition("[")[0] for p in v.pal]
     free = np.array([k in open_kinds for k in kinds] + [False])
@@ -112,6 +113,7 @@ def walk(v, start, used, open_kinds, climb, hot=("lava",), sky=None):
     if sky is not None:
         f = f | (v.a < 0) & (v.Y > sky)
     ground = ~f & ~burns[v.a] & (v.a >= 0)
+    low = np.array(["_slab[" in p and "type=bottom" in p for p in v.pal] + [False])[v.a]    # half a block high: a full block beside it is a step too high to jump
     ok = lambda x, y, z: f[x, y, z] and f[x, y + 1, z] and (ground[x, y - 1, z] or lad[x, y, z] or lad[x, y - 1, z])
     assert ok(*start), "the way in is blocked"
     seen, todo = {start}, deque([start])
@@ -120,6 +122,8 @@ def walk(v, start, used, open_kinds, climb, hot=("lava",), sky=None):
         steps = [(x + a, y + b, z + c) for a, c in ((1, 0), (-1, 0), (0, 1), (0, -1)) for b in (1, 0, -1, -2, -3)] + ([(x, y + 1, z), (x, y - 1, z)] if lad[x, y, z] or lad[x, y - 1, z] else [])
         for n in steps:
             if n in seen or not (0 <= n[0] < sx and 1 <= n[1] < sy - 1 and 0 <= n[2] < sz) or not ok(*n):
+                continue
+            if not leap and n[1] > y and low[x, y - 1, z] and not low[n[0], y, n[2]] and not (lad[x, y, z] or lad[n]):
                 continue
             if n[1] > y and not f[x, y + 2, z] or n[1] < y and (n[0], n[2]) != (x, z) and not f[n[0], n[1]:y + 2, n[2]].all():
                 continue
@@ -154,7 +158,7 @@ def rails(v, start, open_kinds, fence, climb=("ladder",), fall=7):
     placed = 0
     for _ in range(6):
         w = tall(v)
-        seen, _ = walk(w, start, {}, open_kinds, climb)
+        seen, _ = walk(w, start, {}, open_kinds, climb, leap=True)
         kinds = [p.partition("[")[0] for p in w.pal]
         free = np.array([k in open_kinds for k in kinds] + [False])[w.a]
         safe = np.array([k in climb for k in kinds] + [False])[w.a]
@@ -194,8 +198,26 @@ def hidden(v, x, y, z, level):
 
 def lights_over(v, start, open_kinds, level, climb=("ladder",)):
     """Hidden lights three up over everywhere a player walks: the preview is kinder than the game's own fog and dark stone. Run it last. Returns how many."""
-    seen, _ = walk(tall(v), start, {}, open_kinds, climb)
+    seen, _ = walk(tall(v), start, {}, open_kinds, climb, leap=True)
     return sum(hidden(v, x, y + 3, z, level) or hidden(v, x, y + 2, z, level) for x, y, z in sorted(seen) if x % 5 == 1 and z % 5 == 0)
+
+
+def chorus(v, x, y, z, h, r):
+    """A small chorus plant. It only branches at the very top: anywhere else the game itself would break it. Its joints are written out, because a template does not connect them."""
+    arms = {(1, 0): ("east", "west"), (-1, 0): ("west", "east"), (0, 1): ("south", "north"), (0, -1): ("north", "south")}
+
+    def plant(*on):
+        return "chorus_plant[" + ",".join(f"{d}={'true' if d in on else 'false'}" for d in ("down", "east", "north", "south", "up", "west")) + "]"
+
+    use = [list(arms)[i] for i in r.permutation(4)[:int(r.integers(1, 4))]]
+    for i in range(h - 1):
+        v.one(x, y + i, z, plant("down", "up"))
+    v.one(x, y + h - 1, z, plant("down", *(arms[a][0] for a in use)))
+    for i, (dx, dz) in enumerate(use):
+        v.one(x + dx, y + h - 1, z + dz, plant(arms[dx, dz][1], "up"))
+        if i == 0:
+            v.one(x + dx, y + h, z + dz, plant("down", "up"))
+        v.one(x + dx, y + h + (i == 0), z + dz, "chorus_flower[age=5]")
 
 
 def settle_nylium(v):

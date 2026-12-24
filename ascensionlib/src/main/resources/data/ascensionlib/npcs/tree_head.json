@@ -1,0 +1,29 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Elder Yarrow"
+  ],
+  "skill": 5,
+  "party": {
+    "type": "simple",
+    "pokemon": [
+      "leavanny level=58",
+      "volcarona level=60",
+      "roserade level=60",
+      "breloom level=58",
+      "scizor level=60",
+      "venusaur level=62"
+    ]
+  }
+}

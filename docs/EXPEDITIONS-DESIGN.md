@@ -1,9 +1,9 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry and the Emberwing Roost are built, played through in a client and merged; the Starfall Observatory is built; the other two are mocks.** The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost and the Starfall Observatory are built, played through in a client and merged; the Chorus Worldtree is built; the Mirrored Temple is a mock.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's and the Observatory's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's and the Worldtree's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -65,7 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
-The Gate's, the Moon's, the Colosseum's, the Ark's, the Rest's, the Foundry's, the Roost's and the Observatory's pools are in the mod; the others are written when their structures are built.
+The Gate's, the Moon's, the Colosseum's, the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's and the Worldtree's pools are in the mod; the Temple's is written when it is built.
 
 ## The Meridian Gate
 
@@ -290,6 +290,32 @@ A domed observatory on its own End island, in the middle of three great orbits w
 | Spacing | shared by all End places, which the owner approved | the Moon |
 | Wild Pokemon | Minior, Solrock, Elgyem, Staryu, Beheeyem, Metang | new |
 
+## The Chorus Worldtree
+
+One chorus plant the size of a hill on its own End island, with a village of round huts under Poke Ball roofs on its boughs. Its great flowers have forgotten how to bloom.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Beat the rangers of the tree (0/3) | Beats Ranger Hazel, Linden and Bramble, each on a deck of their own | One walkway leads round the trunk past all three to the crown; the tracker names the next, the chat says where they are |
+| 2. Learn the villagers' tune (0/3) | Reads a verse of three notes on the music stand beside each hut | Lit consoles that sparkle until they are read; a verse is written in the chat and played note by note |
+| 3. Ring the flower bells | Rings the red, gold, blue and white bell in the order of verse 1, then 2, then 3, on the bells' deck over the hanging bridge | The tracker shows which verse is next and what has been rung of it; the songbook on the deck and Clover by the road repeat what has been read |
+| 4. Face Elder Yarrow | Battles Yarrow inside the great flower in the crown | Yarrow does not battle before the tree blooms, and says so |
+| 5. Open the vault | Walks into the heart of the flower behind Yarrow | |
+
+- **The tree answers whole verses, never single notes**, or nobody would have to learn the tune. A wrong verse costs that verse only. No two verses are alike and none is one bell three times over, so there are
+  205,320 tunes; each player has their own.
+- **The tree blooms for its player alone, a third with every verse:** first the flowers above the roots, then those half way up, then the crown. The flowers' hearts are three kinds of dead coral, one for each
+  verse, and `WorldtreeVenue` finds them by block, so the structure's rotation does not matter. Nothing else in the plan may be made of them.
+- **Hidden chests (3):** in a cave under the trunk, down a stair beneath the arched root at the back; in a hollow of the trunk, behind the vines beside the walkway between the first and the second deck; and in the
+  flower behind the second deck, out through the vines at the back of Linden's hut and along the bough.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Bough Scouts (8) / rangers (3) / Yarrow | the Gate's levels | the Gate |
+| Spacing | shared by all End places, which the owner approved | the Moon |
+| Wild Pokemon | Oddish, Sewaddle, Combee, Roselia, Heracross, Tropius | new |
+
 ## Adding the next one
 
 1. `tools/expeditions/<name>.py` builds it with `place.py` (consoles, signs, trainers, road, reachability walk, data files). Run it with Python 3.12.
@@ -307,4 +333,7 @@ Nylium with anything on top of it turns into netherrack block by block once the 
 A chorus plant may branch only at its very top: a stem with a side arm halfway up breaks as soon as the game looks at it.
 A trainer looks along the longest way out and spots nobody behind them, so check in the game which way each one faces and set `backToWay` for whoever would have their back to the players. On open ground several ways out are equally long and the place's rotation decides between them: give those people
 a direction in the plan with `looking(...)` instead.
+Cells a plan leaves to the world count as rock in `walk()` and `rails()`. For a place over open sky, run them on a copy where those cells are air (`aired()` in `chorus_worldtree.py`), or no deck has an edge.
+A bottom slab is half a block high, so a full block beside it one layer up is 1.5 blocks away and nobody can jump it. `walk()` knows; the fence and light passes (`leap=True`) still count it, to be on the safe side.
+On a slope a lone fence keeps nobody in: from half a block higher up a player walks onto it. The Worldtree's walkway has a low wall under its fence (`parapet()`).
 `rails()`, `lights_over()` and `hidden()` in `place.py` fence the edges and light the ways of any place; judge light and distance in a client, because the preview has neither the game's fog nor its darkness.

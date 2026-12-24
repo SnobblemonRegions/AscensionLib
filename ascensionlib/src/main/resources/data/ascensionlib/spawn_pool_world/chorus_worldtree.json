@@ -1,0 +1,91 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "ascensionlib-chorus_worldtree-oddish",
+      "pokemon": "oddish",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "15-32",
+      "weight": 900.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:chorus_worldtree"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-chorus_worldtree-sewaddle",
+      "pokemon": "sewaddle",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "15-32",
+      "weight": 700.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:chorus_worldtree"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-chorus_worldtree-combee",
+      "pokemon": "combee",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "15-32",
+      "weight": 700.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:chorus_worldtree"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-chorus_worldtree-roselia",
+      "pokemon": "roselia",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "uncommon",
+      "level": "18-35",
+      "weight": 300.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:chorus_worldtree"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-chorus_worldtree-heracross",
+      "pokemon": "heracross",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "uncommon",
+      "level": "30-42",
+      "weight": 150.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:chorus_worldtree"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-chorus_worldtree-tropius",
+      "pokemon": "tropius",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "rare",
+      "level": "36-42",
+      "weight": 40.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:chorus_worldtree"
+        ]
+      }
+    }
+  ]
+}

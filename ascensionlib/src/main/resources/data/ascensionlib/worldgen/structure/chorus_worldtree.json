@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:jigsaw",
+  "biomes": "#ascensionlib:has_structure/chorus_worldtree",
+  "step": "top_layer_modification",
+  "liquid_settings": "ignore_waterlogging",
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "piece",
+      "spawns": []
+    }
+  },
+  "terrain_adaptation": "none",
+  "start_pool": "ascensionlib:chorus_worldtree/t3_3",
+  "size": 8,
+  "start_height": {
+    "absolute": -24
+  },
+  "max_distance_from_center": 128,
+  "use_expansion_hack": false,
+  "project_start_to_heightmap": "WORLD_SURFACE_WG"
+}

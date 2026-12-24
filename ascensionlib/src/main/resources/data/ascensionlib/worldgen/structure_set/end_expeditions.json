@@ -11,6 +11,10 @@
     {
       "structure": "ascensionlib:starfall_observatory",
       "weight": 1
+    },
+    {
+      "structure": "ascensionlib:chorus_worldtree",
+      "weight": 1
     }
   ],
   "placement": {
