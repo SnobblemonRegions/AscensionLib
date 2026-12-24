@@ -1,0 +1,61 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Hunter Hedda"
+  ],
+  "skill": 4,
+  "party": {
+    "type": "pool",
+    "minPokemon": 3,
+    "maxPokemon": 4,
+    "isStatic": true,
+    "pool": [
+      {
+        "pokemon": "kabutops",
+        "weight": 10,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "omastar",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "aerodactyl",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "cradily",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "armaldo",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      }
+    ]
+  }
+}

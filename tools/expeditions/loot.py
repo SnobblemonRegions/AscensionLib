@@ -89,6 +89,12 @@ POOLS = {
         "rare": [c("never_melt_ice"), c("ice_gem", 4, 1, 2), c("icy_rock", 4), c("absorb_bulb", 4), c("luminous_moss", 4), c("utility_umbrella", 3), c("float_stone", 3)],
         "prize": [c("ice_stone", 5, 1, 2), c("shed_shell", 4), c("safety_goggles", 4), c("galarica_wreath", 4), c("full_restore", 3, 2, 3)],
         "tms": ["icebeam", "blizzard", "waterfall", "flipturn"], "packs": ["gen3", "gen6", "gen7"], "jackpot": c("clear_amulet")},
+    "sleeping_colossus": {
+        "vanilla": [m("clay_ball", 7, 6, 14), m("raw_copper", 7, 4, 12), m("raw_iron", 7, 4, 10), m("moss_block", 6, 4, 10), m("waxed_copper_bulb", 4, 1, 3), m("emerald_block", 2), m("lodestone", 1)],
+        "crate": [c("ancient_poke_ball", 7, 2, 4), c("ancient_great_ball", 5, 1, 3), c("ancient_heavy_ball", 4, 1, 3), c("ancient_feather_ball", 4, 1, 3), c("charti_berry", 4, 1, 3), c("shuca_berry", 4, 1, 3), c("tumblestone", 3, 2, 5)],
+        "rare": [c("rock_gem", 5, 1, 2), c("ground_gem", 5, 1, 2), c("smooth_rock"), c("ancient_ultra_ball", 4, 1, 3), c("ancient_leaden_ball", 3, 1, 2), c("everstone", 4), c("grip_claw", 4)],
+        "prize": [c("eviolite", 5), c("protector", 5), c("ancient_gigaton_ball", 4, 2, 3), c("ancient_jet_ball", 4, 2, 3), c("automaton_armor_trim_smithing_template", 3)],
+        "tms": ["earthquake", "stoneedge", "bodypress", "highhorsepower"], "packs": ["gen1", "gen4", "gen8"], "jackpot": c("ancient_origin_ball")},
 }
 # What wallet currency looks like (design/currency-items.json): never here, or a player would take one for the other.
 WALLET_LOOKS = {M + n for n in ("glowstone_dust", "amethyst_shard", "heart_of_the_sea", "echo_shard", "nether_star", "prismarine_crystals", "nautilus_shell", "ghast_tear", "prismarine_shard", "disc_fragment_5", "knowledge_book")}

@@ -1,0 +1,91 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "ascensionlib-sleeping_colossus-geodude",
+      "pokemon": "geodude",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "12-28",
+      "weight": 800.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:sleeping_colossus"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-sleeping_colossus-baltoy",
+      "pokemon": "baltoy",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "14-28",
+      "weight": 700.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:sleeping_colossus"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-sleeping_colossus-nosepass",
+      "pokemon": "nosepass",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "14-28",
+      "weight": 600.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:sleeping_colossus"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-sleeping_colossus-golett",
+      "pokemon": "golett",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "uncommon",
+      "level": "18-32",
+      "weight": 350.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:sleeping_colossus"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-sleeping_colossus-cranidos",
+      "pokemon": "cranidos",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "uncommon",
+      "level": "16-28",
+      "weight": 200.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:sleeping_colossus"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-sleeping_colossus-larvitar",
+      "pokemon": "larvitar",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "rare",
+      "level": "22-34",
+      "weight": 40.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:sleeping_colossus"
+        ]
+      }
+    }
+  ]
+}

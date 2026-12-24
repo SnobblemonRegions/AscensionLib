@@ -6,6 +6,7 @@ import com.cobbleascend.domain.v1.CinderColosseum;
 import com.cobbleascend.domain.v1.DragonsRest;
 import com.cobbleascend.domain.v1.EmberwingRoost;
 import com.cobbleascend.domain.v1.ChorusWorldtree;
+import com.cobbleascend.domain.v1.SleepingColossus;
 import com.cobbleascend.domain.v1.StarfallObservatory;
 import com.cobbleascend.domain.v1.Tidelight;
 import com.cobbleascend.domain.v1.Expedition;
@@ -47,7 +48,8 @@ class ExpeditionDataTest {
             Map.entry("chorus_worldtree", new Built(7, 7, "end_expeditions", Set.of("bell_red", "bell_gold", "bell_blue", "bell_white"))),
             Map.entry("mirrored_temple", new Built(7, 7, "end_expeditions", Set.of("lamp_sun", "lamp_flame", "lamp_leaf", "lamp_moon", "lamp_wave", "lamp_star"))),
             Map.entry("midnight_carnival", new Built(7, 7, "overworld_expeditions", Set.of())),
-            Map.entry("tidelight", new Built(7, 7, "ocean_expeditions", Set.of("mirror_coral", "mirror_amber", "mirror_kelp", "mirror_tide"))));
+            Map.entry("tidelight", new Built(7, 7, "ocean_expeditions", Set.of("mirror_coral", "mirror_amber", "mirror_kelp", "mirror_tide"))),
+            Map.entry("sleeping_colossus", new Built(7, 7, "overworld_expeditions", Set.of())));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -116,6 +118,7 @@ class ExpeditionDataTest {
             if (expedition == MirroredTemple.EXPEDITION) for (var who : MirroredTemple.Guardian.values()) if (venue.person(who.post()).isPresent()) done.add(MirroredTemple.GUARDIANS + "/" + who.post());
             if (expedition == MidnightCarnival.EXPEDITION) for (var who : MidnightCarnival.Keeper.values()) if (venue.person(who.post()).isPresent()) done.add(MidnightCarnival.STALLS + "/" + who.post());
             if (expedition == Tidelight.EXPEDITION) for (var who : Tidelight.Mate.values()) if (venue.person(who.post()).isPresent()) done.add(Tidelight.LENSES + "/" + who.post());
+            if (expedition == SleepingColossus.EXPEDITION) for (var who : SleepingColossus.Finder.values()) if (venue.person(who.post()).isPresent()) done.add(SleepingColossus.STONES + "/" + who.post());
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
@@ -367,6 +370,28 @@ class ExpeditionDataTest {
         visit.progress = Tidelight.EXPEDITION.mark(visit.progress, Tidelight.PEARL, Expedition.DONE).progress();
         assertFalse(tide.notYet(visit, tide.person(Expedition.LEAD).orElseThrow()));
         assertEquals("Face Captain Morwen", tide.tracker(visit));
+    }
+
+    /** The tracker names the next stone, then how to slide them; the notes sparkle until the first one is pushed, and the chief waits for the giant to wake. */
+    @Test
+    void theColossusPictureWaitsForThreeStones() {
+        var giant = Expeditions.venue(SleepingColossus.EXPEDITION);
+        var rules = new Expeditions.Thing(SleepingColossus.EXPEDITION, "rules");
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Get the stone from Hunter Brannoc, at the camp in the giant's open hand 0/3", giant.tracker(visit));
+        assertFalse(giant.wants(visit, rules));
+        for (var finder : SleepingColossus.Finder.values()) {
+            visit.beaten.add(finder.post());
+            visit.progress = SleepingColossus.EXPEDITION.mark(visit.progress, SleepingColossus.STONES, finder.post()).progress();
+        }
+        assertTrue(giant.wants(visit, rules));
+        assertEquals("Slide the picture together: crouch on a stone beside the gap", giant.tracker(visit));
+        visit.dials = new SleepingColossus.Game(SleepingColossus.Stones.WHOLE.slide(5), 1).save();
+        assertFalse(giant.wants(visit, rules));
+        assertTrue(giant.notYet(visit, giant.person(Expedition.LEAD).orElseThrow()));
+        visit.progress = SleepingColossus.EXPEDITION.mark(visit.progress, SleepingColossus.PICTURE, Expedition.DONE).progress();
+        assertFalse(giant.notYet(visit, giant.person(Expedition.LEAD).orElseThrow()));
+        assertEquals("Face Chief Dagmar", giant.tracker(visit));
     }
 
     /** What a place in the open stands on: the middle height of its land, and nowhere at all if any of it is too far from that. */

@@ -3,6 +3,10 @@
     {
       "structure": "ascensionlib:midnight_carnival",
       "weight": 1
+    },
+    {
+      "structure": "ascensionlib:sleeping_colossus",
+      "weight": 1
     }
   ],
   "placement": {
