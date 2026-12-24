@@ -12,6 +12,8 @@
     "CobblemonHabitatMixin",
     "SpillingPieceMixin",
     "RuinousFeatureMixin",
+    "OpenGroundMixin",
+    "UnderpinMixin",
     "PokemonOutOfSightMixin"
   ],
   "injectors": {

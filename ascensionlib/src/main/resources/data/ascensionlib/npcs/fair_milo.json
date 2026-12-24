@@ -1,0 +1,61 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Keeper Milo"
+  ],
+  "skill": 4,
+  "party": {
+    "type": "pool",
+    "minPokemon": 3,
+    "maxPokemon": 4,
+    "isStatic": true,
+    "pool": [
+      {
+        "pokemon": "cinccino",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "ambipom",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "electrode",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "passimian",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "blastoise",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      }
+    ]
+  }
+}

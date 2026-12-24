@@ -73,6 +73,7 @@ public final class ExpeditionRuntime {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (var id : List.copyOf(GUESTS.keySet())) step(server.getPlayerList().getPlayer(id));
             if (server.getTickCount() % LOOK_EVERY != 0) return;
             for (var player : server.getPlayerList().getPlayers()) {
                 try {
@@ -146,9 +147,22 @@ public final class ExpeditionRuntime {
         draw(guest, visit, level.getGameTime());
     }
 
+    /** What a place does every tick for a player inside it. Whether they are still inside is only looked at in {@link #look}. */
+    private static void step(ServerPlayer player) {
+        var guest = player == null ? null : GUESTS.get(player.getUUID());
+        if (guest == null || !player.isAlive()) return;
+        try {
+            Expeditions.venue(guest.site.expedition()).step(player, player.serverLevel(), guest.site, ExpeditionRecords.get(player.server).visit(guest.site.key(), player.getUUID()));
+        } catch (RuntimeException failure) {
+            LOG.warn("Could not follow {} at an expedition", player.getGameProfile().getName(), failure);
+        }
+    }
+
     private static void leave(UUID player) {
         var guest = GUESTS.remove(player);
-        if (guest != null) guest.tracker.removeAllPlayers();
+        if (guest == null) return;
+        guest.tracker.removeAllPlayers();
+        Expeditions.venue(guest.site.expedition()).left(player);
     }
 
     private static void welcome(ServerPlayer player, Site site, ExpeditionRecords.Visit visit, ExpeditionRecords records) {
