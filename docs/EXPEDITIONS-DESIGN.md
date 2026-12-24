@@ -1,9 +1,9 @@
 # Expeditions: Nether and End structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum and the Lost Ark are built, played through in a client and merged; the Dragon's Rest is built and tested; the other five are mocks.** The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark and the Dragon's Rest are built, played through in a client and merged; the Hanging Foundry is built; the other four are mocks.** The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's and the Rest's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's and the Foundry's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -65,7 +65,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
 
-The Gate's, the Moon's, the Colosseum's, the Ark's and the Rest's pools are in the mod; the others are written when their structures are built.
+The Gate's, the Moon's, the Colosseum's, the Ark's, the Rest's and the Foundry's pools are in the mod; the others are written when their structures are built.
 
 ## The Meridian Gate
 
@@ -203,6 +203,36 @@ The skeleton of a dragon, 120 blocks from tail to snout, in a cavern of its own.
 | Spacing | shared by all Nether places (`structure_set/nether_expeditions`), which the owner approved | the Gate |
 | Biomes | soul sand valley and nether wastes | new |
 
+## The Hanging Foundry
+
+A crucible as wide as a house hangs on four giant chains over the lava sea, and above it, from a crane, the greatest Poke Ball ever cast: bare grey metal, because nobody has dared to finish it.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Win the foremen's valve keys (0/3) | Foreman Bessa at the bellows, Foreman Tarn in the mould shop, Foreman Pike on the crane, in any order | The tracker names one who is left, the chat says where they are, and so does Apprentice Nell in the yard |
+| 2. Read the work logs (0/3) | One in the office by the bridge, one in the crane's cab, one on the tapping floor under the ring | Lit consoles that sparkle until they are read; signs at both towers; Nell repeats the logs already read |
+| 3. Pour the great Poke Ball | Opens four valves round the crucible in the order of the logs, all within 90 seconds | The pipes wear the valves' colours; the tracker counts the open valves and the seconds |
+| 4. Face Forgemaster Hild | Battles Hild in the casting hall | Hild does not battle before the Ball is cast, and says so |
+| 5. Open the vault | Walks through the door behind Hild | |
+
+- **The logs are a schedule.** Each gives the minutes between two valves ("the Red Valve was opened 20 minutes after the Black Valve"). Three of them link all four valves, so they give one
+  order, and any two leave a valve out. They never simply read out first to second to third to fourth. The order and the times are personal.
+- **The pour runs against the clock**: 90 seconds from the first valve, about twice a walk in the longest order. A wrong order or a slow pour empties the mould and costs nothing else. The clock
+  is a game tick in the save, so leaving does not stop it.
+- **The Ball is coloured for its player alone.** It is built of four blocks nothing else near it uses (polished andesite, smooth stone, polished and chiselled deepslate), one for each valve's
+  part, and `FoundryVenue` sends those cells in colour. Its middle is found from the chest inside it, so the structure's rotation does not matter.
+- **Hidden chests (3):** inside the Ball (a hatch in the floor of the crane's cab; it stays shut until the Ball is cast), in a burst casting on the slag bank below the mould shop, and inside one
+  of the two bellows, which is hollow at the back.
+- **Nobody falls by accident.** `rails()` walks the build as a player would and fences every cell from which somebody could step or slip into lava or fall more than seven blocks, corners included.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Smelters (5) / foremen (3) / Forgemaster Hild | the Gate's levels | the Gate |
+| Spacing | shared by all Nether places, which the owner approved | the Gate |
+| Biomes | basalt deltas and nether wastes | new |
+| Time for the pour | 90 seconds | new |
+
 ## Adding the next one
 
 1. `tools/expeditions/<name>.py` builds it with `place.py` (consoles, signs, trainers, road, reachability walk, data files). Run it with Python 3.12.
@@ -215,3 +245,4 @@ Things that go wrong without a sign: Cobblemon's habitat features (24 blocks acr
 basalt columns and pillars, springs, lakes, geodes and monster rooms (`RuinousFeatureMixin`). After building a place, compare a few generated ones with the plan block by block, not only by eye.
 On a server with Lootr, any barrel or chest with a loot table becomes Lootr's own block. Use a console (`place.py`, `console`) for anything a puzzle depends on, never a barrel.
 The reachability walk also refuses a console whose front is blocked: rising ground had buried one to its sign.
+It checks every cell a player falls through as well: before the Foundry it could drop through a floor, though no finished place had relied on that.

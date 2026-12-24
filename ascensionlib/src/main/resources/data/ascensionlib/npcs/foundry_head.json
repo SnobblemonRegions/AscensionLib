@@ -1,0 +1,29 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Forgemaster Hild"
+  ],
+  "skill": 5,
+  "party": {
+    "type": "simple",
+    "pokemon": [
+      "tinkaton level=60",
+      "corviknight level=60",
+      "heatmor level=58",
+      "magnezone level=58",
+      "aggron level=60",
+      "metagross level=62"
+    ]
+  }
+}

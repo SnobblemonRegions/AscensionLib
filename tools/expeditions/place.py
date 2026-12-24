@@ -120,7 +120,7 @@ def walk(v, start, used, open_kinds, climb, hot=("lava",), sky=None):
         for n in steps:
             if n in seen or not (0 <= n[0] < sx and 1 <= n[1] < sy - 1 and 0 <= n[2] < sz) or not ok(*n):
                 continue
-            if n[1] > y and not f[x, y + 2, z] or n[1] < y and not f[n[0], y + 1, n[2]] and (n[0], n[2]) != (x, z):
+            if n[1] > y and not f[x, y + 2, z] or n[1] < y and (n[0], n[2]) != (x, z) and not f[n[0], n[1]:y + 2, n[2]].all():
                 continue
             seen.add(n)
             todo.append(n)

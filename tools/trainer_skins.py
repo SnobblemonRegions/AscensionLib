@@ -519,6 +519,109 @@ def rest_professor():
     return s
 
 
+def foundry_smelter(n, skin, hair, eyes, main, **kw):
+    """The Hanging Foundry's smelters: a leather apron over a rolled-up shirt, thick gloves, and a copper helmet with a dark visor pushed up."""
+    s = person(f"foundry_smelter_{n}", skin, hair, eyes, **kw)
+    clothes(s, main, "#3b3f4a", "#241f1d", gloves="#8a5a30")
+    s.fill("body", "#7a4a2a", ("front",), slice(2, 12), slice(1, 7), True, 8)
+    s.fill("body", "#5a351d", ("front",), slice(0, 2), slice(1, 2), True); s.fill("body", "#5a351d", ("front",), slice(0, 2), slice(6, 7), True)
+    s.fill("body", "#5a351d", SIDES, slice(8, 9), over=True, noise=4)
+    for x, y in ((2, 5), (5, 10), (4, 6)): s.dot("body", "front", x, y, "#2a1a12", True)              # burns
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#7a4a2a", ("front",), slice(0, 4), over=True, noise=8)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#8a5a30", SIDES, slice(7, 9), over=True, noise=5)
+    s.fill("head", "#c56f45", ("top",), over=True, noise=7)
+    s.fill("head", "#c56f45", SIDES, slice(0, 2), over=True, noise=7)
+    s.fill("head", "#8f4a2c", SIDES, slice(2, 3), over=True, noise=3)
+    for x in range(1, 7): s.dot("head", "front", x, 1, "#2a2f38" if x not in (2, 5) else "#ff9a3c", True)
+    return s
+
+
+def foundry_bessa():
+    """Foreman Bessa: a singed crimson vest, bare arms, bellows straps across the back and flame-red hair tied up."""
+    s = person("foundry_bessa", "#8d5a3b", "#c8401f", "#c47a1f", long_hair=True)
+    clothes(s, "#8f2a20", "#3a2a26", "#1e1816", gloves="#6a3f22", skin="#8d5a3b", sleeves="#8d5a3b")
+    s.fill("body", "#8f2a20", SIDES, slice(0, 10), over=True, noise=6)
+    s.fill("body", "#e08a2a", ("front",), slice(0, 10), slice(3, 5), True, 5)
+    for i in range(8): s.dot("body", "back", i, i, "#5a351d", True); s.dot("body", "back", 7 - i, i, "#5a351d", True)
+    s.fill("body", "#5a351d", SIDES, slice(10, 12), over=True, noise=4)
+    s.dot("body", "front", 3, 10, "#f0c040", True); s.dot("body", "front", 4, 10, "#f0c040", True)  # her key
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#e08a2a", SIDES, slice(7, 8), over=True, noise=5)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#8f2a20", SIDES + ("top",), slice(0, 2), over=True, noise=5)
+    s.fill("head", "#e08a2a", SIDES, slice(1, 2), over=True, noise=4)
+    return s
+
+
+def foundry_tarn():
+    """Foreman Tarn: a heavy grey smock full of plaster, a wide grey beard and a flat cap."""
+    s = person("foundry_tarn", "#f0c8a8", "#8b8f98", "#3f5a78", beard="#a7abb2")
+    clothes(s, "#6f7680", "#4a4f58", "#2a2c30", gloves="#d9d6cc")
+    s.fill("body", "#7f8790", SIDES, over=True, noise=9)
+    for x, y in ((1, 4), (6, 7), (2, 9), (5, 3), (4, 10)): s.dot("body", "front", x, y, "#e8e5dc", True)
+    s.fill("body", "#4f3a28", SIDES, slice(8, 9), over=True, noise=4)
+    s.dot("body", "front", 5, 8, "#f0c040", True); s.dot("body", "front", 5, 9, "#f0c040", True)
+    ball_badge(s, 2, 4, True)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#7f8790", SIDES, slice(0, 4), over=True, noise=9)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#7f8790", SIDES + ("top",), slice(0, 8), over=True, noise=9)
+    s.fill("head", "#3d4148", ("top",), over=True, noise=6)
+    s.fill("head", "#3d4148", SIDES, slice(0, 2), over=True, noise=6)
+    s.fill("head", "#2a2c30", ("front",), slice(2, 3), over=True, noise=3)
+    return s
+
+
+def foundry_pike():
+    """Foreman Pike: a yellow safety jacket with pale stripes, ear protectors and a harness."""
+    s = person("foundry_pike", "#c99570", "#2b211b", "#4f7f5a")
+    clothes(s, "#e0a92c", "#2f3a52", "#1f1c1a", gloves="#2a2c30", sleeves="#e0a92c")
+    s.fill("body", "#e0a92c", SIDES, over=True, noise=6)
+    for y in (4, 8): s.fill("body", "#efe9cf", SIDES, slice(y, y + 1), over=True, noise=3)
+    for x in (2, 5): s.fill("body", "#3a3f48", ("front", "back"), slice(0, 10), slice(x, x + 1), True, 3)
+    s.fill("body", "#3a3f48", SIDES, slice(10, 11), over=True, noise=3)
+    s.dot("body", "front", 3, 10, "#f0c040", True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#efe9cf", SIDES, slice(5, 6), over=True, noise=3)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#efe9cf", SIDES, slice(6, 7), over=True, noise=3)
+    s.fill("head", "#e0a92c", ("top",), over=True, noise=5)
+    s.fill("head", "#e0a92c", SIDES, slice(0, 2), over=True, noise=5)
+    s.fill("head", "#a8322c", ("right", "left"), slice(3, 6), slice(3, 6), True, 4)
+    return s
+
+
+def foundry_hild():
+    """Forgemaster Hild: a long black coat edged in glowing copper, a steel collar, one burnt glove, and white hair in a braid."""
+    s = person("foundry_hild", "#e0ac86", "#e6e2da", "#d9641f", long_hair=True)
+    clothes(s, "#2b2624", "#26282e", "#141212", gloves="#6a2a18", sleeves="#1f1d20")
+    s.fill("body", "#1f1d20", SIDES, over=True, noise=5)
+    s.fill("body", "#5a2f22", ("front",), slice(2, 12), slice(3, 5), True, 6)
+    for x in (2, 5): s.fill("body", "#e07a34", ("front",), slice(1, 12), slice(x, x + 1), True, 8)
+    s.fill("body", "#9aa3ad", SIDES + ("top",), slice(0, 1), over=True, noise=8)
+    s.fill("body", "#e07a34", SIDES, slice(11, 12), over=True, noise=8)
+    ball_badge(s, 6, 4, True)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#1f1d20", ("right", "left", "back"), slice(0, 8), over=True, noise=5)
+        s.fill(leg, "#e07a34", ("right", "left", "back"), slice(7, 8), over=True, noise=8)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#9aa3ad", SIDES + ("top",), slice(0, 2), over=True, noise=8)
+        s.fill(arm, "#e07a34", SIDES, slice(7, 8), over=True, noise=8)
+    for y in range(6): s.dot("body", "back", 3 + y % 2, y, "#e6e2da", True)                            # the braid
+    s.fill("head", "#e07a34", SIDES, slice(1, 2), over=True, noise=6)
+    return s
+
+
+def foundry_nell():
+    """Apprentice Nell: overalls that are too big, a soot-smudged face, goggles in a mop of ginger hair, and a cap with the ball on it."""
+    s = person("foundry_nell", "#f0c8a8", "#d0702a", "#4f8a5a", long_hair=True)
+    clothes(s, "#efe6cf", "#4d6f9f", "#6a4a30", skin="#f0c8a8", sleeves="#efe6cf")
+    s.fill("body", "#4d6f9f", ("front",), slice(4, 12), slice(1, 7), True, 5)
+    s.fill("body", "#4d6f9f", ("right", "left", "back"), slice(7, 12), over=True, noise=5)
+    for x in (1, 6): s.fill("body", "#3d5a84", ("front", "back"), slice(0, 5), slice(x, x + 1), True, 3)
+    s.dot("body", "front", 3, 6, "#e0b02c", True); s.dot("body", "front", 4, 6, "#c9c4b8", True)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#3d5a84", SIDES, slice(7, 9), over=True, noise=5)
+    for x, y in ((1, 6), (6, 5)): s.dot("head", "front", x, y, "#5a4a44")
+    s.fill("head", "#b8322c", ("top",), over=True, noise=5)
+    s.fill("head", "#b8322c", SIDES, slice(0, 2), over=True, noise=5)
+    ball_badge(s, 3, 0, True, part="head")
+    return s
+
+
 def ark_pirate(n, skin, hair, eyes, main, **kw):
     """The sky pirates: a striped shirt under an open vest, a bandana, and flying goggles pushed up on it."""
     s = person(f"ark_pirate_{n}", skin, hair, eyes, **kw)
@@ -651,6 +754,14 @@ def everyone():
     yield rest_gall()
     yield rest_varga()
     yield rest_professor()
+    yield foundry_smelter(1, "#c99570", "#3a2a1e", "#5a4632", "#8f8a7c")
+    yield foundry_smelter(2, "#f0c8a8", "#8f4a26", "#3f6f8a", "#6f7f8f", long_hair=True)
+    yield foundry_smelter(3, "#7a4a30", "#17120f", "#2e2018", "#9a5a3a", beard="#1f1814")
+    yield foundry_bessa()
+    yield foundry_tarn()
+    yield foundry_pike()
+    yield foundry_hild()
+    yield foundry_nell()
 
 
 def figure(px, back=False):

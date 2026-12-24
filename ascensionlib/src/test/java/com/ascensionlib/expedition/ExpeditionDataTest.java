@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.cobbleascend.domain.v1.CinderColosseum;
 import com.cobbleascend.domain.v1.DragonsRest;
 import com.cobbleascend.domain.v1.Expedition;
+import com.cobbleascend.domain.v1.HangingFoundry;
 import com.cobbleascend.domain.v1.HollowMoon;
 import com.cobbleascend.domain.v1.LostArk;
 import com.cobbleascend.domain.v1.MeridianGate;
@@ -33,7 +34,8 @@ class ExpeditionDataTest {
             "hollow_moon", new Built(7, 7, "end_expeditions", Set.of("light_rose", "light_mint", "light_gold", "light_sky")),
             "cinder_colosseum", new Built(7, 8, "nether_expeditions", Set.of("brazier_ember", "brazier_tide", "brazier_leaf", "brazier_spark")),
             "lost_ark", new Built(8, 7, "end_expeditions", LostArk.Crate.all().stream().map(crate -> "crate_" + crate.id()).collect(java.util.stream.Collectors.toSet())),
-            "dragons_rest", new Built(9, 6, "nether_expeditions", Set.of("rib_pale", "rib_burnt", "rib_amber", "rib_red", "gap_1", "gap_2", "gap_3", "gap_4")));
+            "dragons_rest", new Built(9, 6, "nether_expeditions", Set.of("rib_pale", "rib_burnt", "rib_amber", "rib_red", "gap_1", "gap_2", "gap_3", "gap_4")),
+            "hanging_foundry", new Built(7, 8, "nether_expeditions", Set.of("valve_red", "valve_white", "valve_black", "valve_gold")));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -95,6 +97,7 @@ class ExpeditionDataTest {
             if (expedition == CinderColosseum.EXPEDITION) for (var round : CinderColosseum.Round.values()) if (venue.person(round.post()).isPresent()) done.add(CinderColosseum.ROUNDS + "/" + round.mark());
             if (expedition == LostArk.EXPEDITION) for (var post : List.of(LostArk.DECK, LostArk.HOLD)) if (venue.person(post).isPresent()) done.add(LostArk.CREW + "/" + post);
             if (expedition == DragonsRest.EXPEDITION) for (var post : List.of(DragonsRest.CAMP, DragonsRest.PIT)) if (venue.person(post).isPresent()) done.add(DragonsRest.GANG + "/" + post);
+            if (expedition == HangingFoundry.EXPEDITION) for (var foreman : HangingFoundry.Foreman.values()) if (venue.person(foreman.post()).isPresent()) done.add(HangingFoundry.KEYS + "/" + foreman.post());
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
@@ -242,6 +245,37 @@ class ExpeditionDataTest {
         assertEquals("Face Boss Varga", rest.tracker(visit));
         assertEquals(List.of(), shown.apply(visit));
         assertFalse(rest.notYet(visit, rest.person(Expedition.LEAD).orElseThrow()));
+    }
+
+    /** The tracker names the next foreman, then counts the pour down; the valves wait for the logs, and the chest in the Ball for the pour. */
+    @Test
+    void theFoundrysMetalRunsAgainstTheClock() {
+        var foundry = Expeditions.venue(HangingFoundry.EXPEDITION);
+        var red = new Expeditions.Thing(HangingFoundry.EXPEDITION, "valve_red");
+        var gold = new Expeditions.Thing(HangingFoundry.EXPEDITION, "valve_gold");
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Beat Foreman Bessa for a valve key 0/3", foundry.tracker(visit, 5));
+        for (var foreman : HangingFoundry.Foreman.values()) {
+            assertFalse(foundry.standsDown(visit));
+            visit.beaten.add(foreman.post());
+            visit.progress = HangingFoundry.EXPEDITION.mark(visit.progress, HangingFoundry.KEYS, foreman.post()).progress();
+        }
+        assertTrue(foundry.standsDown(visit));
+        assertEquals("Read the work logs 0/3", foundry.tracker(visit, 5));
+        assertFalse(foundry.wants(visit, red), "the logs first");
+        for (var mark : List.of("1", "2", "3")) visit.progress = HangingFoundry.EXPEDITION.mark(visit.progress, HangingFoundry.LOGS, mark).progress();
+        assertTrue(foundry.wants(visit, red));
+        visit.dials = new java.util.ArrayList<>(List.of("since:1000", "red"));
+        assertFalse(foundry.wants(visit, red));
+        assertTrue(foundry.wants(visit, gold));
+        assertEquals("Valves open 1/4: the metal sets in 80 s", foundry.tracker(visit, 1200));
+        assertEquals("Pour the great Poke Ball", foundry.tracker(visit, 1000 + 20 * 90));
+        assertTrue(foundry.shut(visit, "ball").isPresent());
+        assertTrue(foundry.shut(visit, "slag").isEmpty());
+        visit.progress = HangingFoundry.EXPEDITION.mark(visit.progress, HangingFoundry.CAST, Expedition.DONE).progress();
+        assertTrue(foundry.shut(visit, "ball").isEmpty());
+        assertEquals("Face Forgemaster Hild", foundry.tracker(visit, 1200));
+        assertFalse(foundry.wants(visit, gold));
     }
 
     /** Every place has its own loot, and none of the laboratories': no currency, and an emptied chest is remembered rather than filled again. */
