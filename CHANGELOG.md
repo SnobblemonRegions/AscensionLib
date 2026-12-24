@@ -44,6 +44,8 @@
   on each side, and make the six lamps of the white hall burn like the six in the dark: every player's lamps are their own. Then a gate opens below, and Oracle Hannah waits behind it with the vault. Three
   chests are hidden where the two temples do not match. The Temple has loot of its own: the Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knots, Link Cables, dark and normal card packs, and
   the TMs Dark Pulse, Foul Play, Role Play and Double Team. New terrain only.
+- **Finding an expedition is an event.** The five Nether places together are rarer than fortresses, and the five End places rarer than End Cities. All five of a dimension have the same chance, each in
+  its own biomes, and two never stand on top of each other.
 - **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (87 skins), where they used to be drawn as Cobblemon's green
   stand-in doll. Players need no resource pack for it, and trainers already standing in a world change too. Two trainers in one place no longer share a name while there are names left.
 - **A breather between trainers.** After a battle with a trainer in a laboratory or an expedition, won or lost, the others leave you alone for ten seconds.

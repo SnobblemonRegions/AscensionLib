@@ -23,8 +23,8 @@
   ],
   "placement": {
     "type": "minecraft:random_spread",
-    "spacing": 40,
-    "separation": 16,
+    "spacing": 32,
+    "separation": 12,
     "salt": 1207716,
     "exclusion_zone": {
       "other_set": "minecraft:end_cities",
