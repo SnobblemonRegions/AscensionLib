@@ -18,7 +18,8 @@
     "EngineGuardMixin",
     "OwnBossMixin",
     "UnseenBossKeeperMixin",
-    "BossChallengeMixin"
+    "BossChallengeMixin",
+    "PlayerListSaver"
   ],
   "injectors": {
     "defaultRequire": 1

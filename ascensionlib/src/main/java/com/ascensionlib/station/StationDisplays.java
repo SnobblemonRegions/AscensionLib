@@ -59,7 +59,7 @@ final class StationDisplays {
         for (var e : parts(level, pos)) e.discard();
     }
 
-    /** Makes the station at {@code pos} look as its kind does, with {@code label} above it. */
+    /** Makes the station at {@code pos} look as its kind does, with {@code label} above it (none when null). */
     static void sync(ServerLevel level, BlockPos pos, float yaw, Station kind, Component label, long gameTime) {
         var byPart = new HashMap<String, Display>();
         for (var e : parts(level, pos)) {
@@ -70,7 +70,11 @@ final class StationDisplays {
         var known = new java.util.HashSet<String>();
         if (modelled(kind)) {
             known.add(MODEL);
-            if (!byPart.containsKey(MODEL)) spawnModel(level, pos, yaw, kind);
+            if (!byPart.containsKey(MODEL)) spawnModel(level, pos, yaw, kind, MODEL, kind.spec().model(), false);
+            if (kind.glowModel() != 0) {
+                known.add(GLOW);
+                if (!byPart.containsKey(GLOW)) spawnModel(level, pos, yaw, kind, GLOW, kind.glowModel(), true);
+            }
         } else {
             for (var part : kind.parts) {
                 known.add(part.name());
@@ -84,8 +88,13 @@ final class StationDisplays {
             if (spin == null) spawnSpin(level, pos, yaw, kind.spin, angle);
             else turn(spin, kind.spin, angle);
         }
+        if (label != null) label(level, pos, kind, label, byPart.get("label"), known);
+        // a part this kind no longer has (an older build's): remove it
+        byPart.forEach((name, e) -> { if (!known.contains(name)) e.discard(); });
+    }
+
+    private static void label(ServerLevel level, BlockPos pos, Station kind, Component label, Display text, java.util.Set<String> known) {
         known.add("label");
-        var text = byPart.get("label");
         String json = Component.Serializer.toJson(label, level.registryAccess());
         float labelY = modelled(kind) ? kind.modelLabelY : kind.labelY;
         if (text == null) spawnLabel(level, pos, json, labelY);
@@ -93,8 +102,6 @@ final class StationDisplays {
             if (!saved(text).getString("text").equals(json)) setText(text, json);
             if (Math.abs(text.getY() - (pos.getY() + labelY)) > 1e-3) text.setPos(pos.getX() + 0.5, pos.getY() + labelY, pos.getZ() + 0.5);
         }
-        // a part this kind no longer has (an older build's): remove it
-        byPart.forEach((name, e) -> { if (!known.contains(name)) e.discard(); });
     }
 
     // ---- making parts from their saved form, so nothing here depends on private setters -------------------------------------------------------
@@ -154,24 +161,27 @@ final class StationDisplays {
 
     /** The name of the single part that draws a modelled station. */
     static final String MODEL = "model";
+    /** The part that draws {@link Station#glowModel()}. */
+    private static final String GLOW = "glow";
 
     /**
      * The station's own item, shown with no display transform: the model's 16 texels fill the block from its floor. Item displays draw their
      * item turned half a turn (DisplayRenderer.ItemDisplayRenderer), so the transformation turns it back, and the model's front (south) faces
      * the way the station does, like the block parts.
      */
-    private static void spawnModel(ServerLevel level, BlockPos pos, float yaw, Station kind) {
+    private static void spawnModel(ServerLevel level, BlockPos pos, float yaw, Station kind, String part, int model, boolean bright) {
         var spec = kind.spec();
-        var tag = base(pos, yaw, 0, MODEL);
+        var tag = base(pos, yaw, 0, part);
         var item = new CompoundTag();
         item.putString("id", spec.baseItem());
         item.putInt("count", 1);
         var components = new CompoundTag();
-        components.putInt("minecraft:custom_model_data", spec.model());
+        components.putInt("minecraft:custom_model_data", model);
         item.put("components", components);
         tag.put("item", item);
         tag.putString("item_display", "none");
         tag.put("transformation", transformation(0f, 0.5f, 0f, 1f, 1f, 1f, (float) Math.PI));
+        if (bright) tag.put("brightness", fullBright());
         add(level, EntityType.ITEM_DISPLAY, tag);
     }
 

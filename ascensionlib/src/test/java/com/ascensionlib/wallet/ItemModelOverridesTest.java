@@ -41,16 +41,17 @@ class ItemModelOverridesTest {
         var numbers = new HashSet<Integer>();
         required.values().forEach(list -> list.forEach(e -> assertTrue(numbers.add(e.getAsJsonObject().getAsJsonObject("predicate").get("custom_model_data").getAsInt()),
                 "a custom model number is used twice")));
-        // the Dex, the Research Journal, the Research Bench, the Reclaimer, the Wager Altar, the Jirachi statue's four poses, its wish tags and the capture tickets, the dome panels, and every
+        // the Dex, the Research Journal, the Research Bench, the Reclaimer, the Wager Altar, the Jirachi statue's four poses, its wish tags, the Regigigas trophy and its lit eyes, the capture tickets, the dome panels, and every
         // material with its voucher, and the placed Bench's state models
         int tags = ItemModelOverrides.WISH_TAG_PAPERS.size() * ItemModelOverrides.WISH_TAG_FACES.size();
-        int expected = 9 + tags + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + ItemModelOverrides.BENCH_STATES.size() + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
+        int expected = 11 + tags + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + ItemModelOverrides.BENCH_STATES.size() + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
         assertEquals(expected, numbers.size());
         assertTrue(numbers.contains(CurrencyItems.dex().model()));
         assertTrue(numbers.contains(CurrencyItems.journal().model()));
         assertTrue(numbers.contains(CurrencyItems.bench().model()));
         assertTrue(numbers.contains(CurrencyItems.reclaimer().model()));
         assertTrue(numbers.contains(CurrencyItems.altar().model()));
+        assertTrue(numbers.contains(CurrencyItems.trophy().model()) && numbers.contains(ItemModelOverrides.TROPHY_EYES_MODEL));
         assertTrue(numbers.contains(ItemModelOverrides.STATUE_MODEL));
         assertTrue(numbers.contains(ItemModelOverrides.STATUE_HAPPY_MODEL));
         assertTrue(numbers.contains(ItemModelOverrides.STATUE_PRESENT_MODEL) && numbers.contains(ItemModelOverrides.STATUE_CHEER_MODEL));

@@ -65,7 +65,7 @@ public final class Stations {
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (world.isClientSide() || !(player instanceof ServerPlayer serverPlayer) || !(world instanceof ServerLevel level)) return InteractionResult.PASS;
             var site = StationSites.of(level.getServer()).at(level.dimension(), hit.getBlockPos());
-            if (site != null) {
+            if (site != null && !site.kind().personal()) {
                 if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;          // one action per click, not one per hand
                 if (player.isSpectator()) return InteractionResult.FAIL;
                 if (!RateLimit.allow(serverPlayer.getUUID(), "station.use", 3, 2)) return InteractionResult.SUCCESS;
@@ -75,7 +75,7 @@ public final class Stations {
             }
             var stack = player.getItemInHand(hand);
             var kind = kindOf(stack);
-            if (kind == null) return InteractionResult.PASS;
+            if (site != null || kind == null || kind.personal()) return InteractionResult.PASS;          // a trophy waits for Trophies' turn
             place(serverPlayer, level, kind, stack, hit.getBlockPos(), hit.getDirection());
             resync(serverPlayer);
             return InteractionResult.SUCCESS;
@@ -88,7 +88,9 @@ public final class Stations {
             if (site == null) return;
             StationDisplays.remove(level, pos);
             sites.remove(site);
+            if (site.kind().personal()) Trophies.sendHome(level.getServer(), site);
         });
+        Trophies.register();
         ServerTickEvents.END_SERVER_TICK.register(s -> {
             if (++ticks % REFRESH_TICKS != 0) return;
             try {
@@ -103,6 +105,7 @@ public final class Stations {
         switch (site.kind()) {
             case RECLAIMER -> ReclaimerWeb.open(player, site);
             case ALTAR -> AltarWeb.open(player, site);
+            case TROPHY -> {}                                       // Trophies answers its clicks
         }
     }
 
@@ -146,7 +149,7 @@ public final class Stations {
     }
 
     /** The client may have predicted a vanilla use of the book: send the real inventory next tick. */
-    private static void resync(ServerPlayer player) {
+    static void resync(ServerPlayer player) {
         var s = player.getServer();
         if (s == null) return;
         s.execute(() -> {
@@ -158,7 +161,7 @@ public final class Stations {
 
     // ---- placing and picking up -------------------------------------------------------------------------------------------------------------
 
-    private static void place(ServerPlayer player, ServerLevel level, Station kind, ItemStack stack, BlockPos clicked, Direction face) {
+    static void place(ServerPlayer player, ServerLevel level, Station kind, ItemStack stack, BlockPos clicked, Direction face) {
         var target = level.getBlockState(clicked).canBeReplaced() ? clicked : clicked.relative(face);
         String refusal = refusal(player, level, kind, stack, target, face);
         if (refusal != null) {
@@ -169,7 +172,8 @@ public final class Stations {
             player.displayClientMessage(Component.literal("The " + kind.title + " cannot go there.").withStyle(ChatFormatting.RED), true);
             return;
         }
-        float yaw = Math.round((player.getYRot() + 180f) / 90f) * 90f;                       // face the placer, square to the grid
+        float turn = kind.personal() ? 45f : 90f;
+        float yaw = Math.round((player.getYRot() + 180f) / turn) * turn;                     // face the placer, square to the grid (a trophy may stand across it)
         var site = StationSites.of(level.getServer()).add(kind, level.dimension(), target, player.getUUID(), player.getGameProfile().getName(), yaw);
         if (!player.isCreative()) stack.shrink(1);
         StationDisplays.sync(level, target, site.yaw(), kind, label(site), level.getGameTime());
@@ -181,7 +185,10 @@ public final class Stations {
     /** Why a station cannot be placed at {@code target}, or null. */
     private static String refusal(ServerPlayer player, ServerLevel level, Station kind, ItemStack stack, BlockPos target, Direction face) {
         String the = "The " + kind.title;
-        if (!player.hasPermissions(2)) return the + " stands only at its own landmark now, placed by an operator.";
+        if (kind.personal()) {
+            String others = Trophies.refusal(player, stack);
+            if (others != null) return others;
+        } else if (!player.hasPermissions(2)) return the + " stands only at its own landmark now, placed by an operator.";
         if (!level.isInWorldBounds(target)) return the + " cannot go there.";
         var state = level.getBlockState(target);
         if (!state.canBeReplaced() || !level.getFluidState(target).isEmpty()) return the + " needs an empty, dry space.";
@@ -189,6 +196,7 @@ public final class Stations {
         if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) return the + " needs solid ground under it.";
         if (!player.mayUseItemAt(target, face, stack) || !level.mayInteract(player, target)) return "You cannot build here.";
         if (!level.isUnobstructed(Blocks.BARRIER.defaultBlockState(), target, CollisionContext.of(player))) return "Something is in the way.";
+        if (kind.personal() && StationSites.of(level.getServer()).ownedBy(player.getUUID(), kind) > 0) return "Your " + kind.title + " stands somewhere already. Pick it up first.";
         if (StationSites.of(level.getServer()).ownedBy(player.getUUID(), kind) >= MAX_PER_PLAYER)
             return "You already have " + MAX_PER_PLAYER + " " + kind.title + "s placed. Pick one up first.";
         return null;
@@ -208,7 +216,9 @@ public final class Stations {
         player.displayClientMessage(Component.literal(site.kind().title + " picked up.").withStyle(ChatFormatting.AQUA), true);
     }
 
+    /** The name above it, or null for a trophy, which has none. */
     static Component label(StationSites.Site site) {
+        if (site.kind().personal()) return null;
         if (site.landmark()) return Component.literal(site.kind().title).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(site.kind().color)).withBold(true));
         return Component.literal(site.kind().title).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(site.kind().color)).withBold(true))
                 .append(Component.literal("\n" + site.ownerName() + "'s").withStyle(Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false)));
@@ -223,7 +233,8 @@ public final class Stations {
                 // the barrier went (a command, a world edit): the station goes with it, and its item drops where it stood
                 StationDisplays.remove(level, site.pos());
                 sites.remove(site);
-                net.minecraft.world.level.block.Block.popResource(level, site.pos(), create(site.kind()));
+                if (site.kind().personal()) Trophies.sendHome(s, site);
+                else net.minecraft.world.level.block.Block.popResource(level, site.pos(), create(site.kind()));
                 LOG.info("A {} at {} {} lost its block: removed and dropped", site.kind().title, site.dimension().location(), site.pos().toShortString());
                 continue;
             }

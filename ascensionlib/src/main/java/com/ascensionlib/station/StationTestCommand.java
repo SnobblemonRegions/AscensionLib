@@ -95,6 +95,8 @@ public final class StationTestCommand {
         switch (what.toLowerCase(Locale.ROOT)) {
             case "reclaimer" -> Stations.give(player, Station.RECLAIMER);
             case "altar" -> Stations.give(player, Station.ALTAR);
+            case "trophy" -> Trophies.owe(player.getUUID());
+            case "won_trophy" -> Trophies.won(player);
             case "rare", "epic", "legendary" -> CaptureTickets.give(player, Rarity.valueOf(what.toUpperCase(Locale.ROOT)), count);
             default -> {
                 source.sendFailure(Component.literal("Nothing called " + what));

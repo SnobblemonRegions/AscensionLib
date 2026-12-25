@@ -398,6 +398,10 @@ A stone giant leans against a hillside with moss on its shoulders and a cherry t
   - One gift per player and Colossus (the gift's id is the place and the player, so a crash cannot give it twice), and one chosen Pokemon per player: accepting at another Colossus moves the power, and the offer warns which Pokemon loses
     it, and which Unique would be replaced. A Transcendent keeps it for good, so a later win may choose a new Pokemon.
   - It works only for the player who was chosen. Traded away it sleeps (also inside a Transcendent): no effect in battle, no fusing; the Dex says so. A Prism cannot change it.
+  - **The first win ever also gives a trophy** (owner, 2026-12-24): Regigigas on one knee, a block tall, its seven eyes lit in the dark. The item names its owner and only they can place it, one at a time; it is not tradable in
+    effect, and a stranger who picks one up can do nothing with it. The store owes the item until it is in the player's saved inventory (`station/Trophies`), so a crash or a full inventory loses nothing. A placed one is a barrier,
+    which nobody can break, so anyone who may build there can take it down (sneak and right-click with an empty hand), and it then goes home to its owner. Claims decide first. If a player loses the item itself, an operator replaces it with
+    `/loot give <player> loot ascensionlib:regigigas_trophy`; it becomes theirs when they place it. The model is `art/blockbench/regigigas_trophy.bbmodel` (`tools/trophy_art.py`, `tools/trophy_bake.py`).
   - It kneels in a pose Cobblemon ships but never uses; `resourcepack/assets/ascensionlib/bedrock/pokemon` turns it on. Without the pack it simply stands.
 - **The ground is y 12 in the generator** and what lies below is cut off when it is written, so the giant's round limbs can reach into the earth in the plan.
 - **Hidden chests (3):** behind its eyes, up a ladder at the nape; in the heel of the stretched leg; and at the end of a tunnel between its back and the hill.

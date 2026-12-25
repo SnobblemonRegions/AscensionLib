@@ -255,6 +255,7 @@ public final class ProgressionStore implements AutoCloseable {
             createProfessorTables();
             // Whom Regigigas has chosen: an extra table with no version bump, like the ones above.
             createChosenTable();
+            createTrophiesTable();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -424,6 +425,18 @@ public final class ProgressionStore implements AutoCloseable {
                         chosen_at INTEGER NOT NULL) STRICT""");
             statement.execute("CREATE INDEX IF NOT EXISTS chosen_by_player ON chosen_pokemon(player_id)");
             statement.execute("CREATE INDEX IF NOT EXISTS chosen_by_pokemon ON chosen_pokemon(pokemon_id)");
+        }
+    }
+
+    private void createTrophiesTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS trophies(
+                        player_id TEXT NOT NULL,
+                        trophy TEXT NOT NULL,
+                        owed INTEGER NOT NULL CHECK(owed IN (0, 1)),
+                        won_at INTEGER NOT NULL,
+                        PRIMARY KEY(player_id, trophy)) STRICT""");
         }
     }
 
@@ -980,6 +993,50 @@ public final class ProgressionStore implements AutoCloseable {
             statement.setString(1, pokemonId.toString());
             try (var rows = statement.executeQuery()) { return rows.next(); }
         }
+    }
+
+    // ---- trophies: an item a player wins once, and that is owed until it is safely in their inventory ---------------------------
+
+    /** Records that the player won this trophy and is owed its item. True only the first time: every later call changes nothing. */
+    public synchronized boolean winTrophy(UUID playerId, String trophy) { return saveTrophy(playerId, trophy, "DO NOTHING"); }
+
+    /** Owes the player this trophy's item (again): a placed one that somebody took down goes home this way. */
+    public synchronized void oweTrophy(UUID playerId, String trophy) { saveTrophy(playerId, trophy, "DO UPDATE SET owed = 1"); }
+
+    private boolean saveTrophy(UUID playerId, String trophy, String conflict) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(trophy);
+        return read(() -> {
+            try (var statement = db.prepareStatement("INSERT INTO trophies(player_id, trophy, owed, won_at) VALUES(?, ?, 1, ?) ON CONFLICT(player_id, trophy) " + conflict)) {
+                statement.setString(1, playerId.toString());
+                statement.setString(2, trophy);
+                statement.setLong(3, options.clock().millis());
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    /** The trophies whose item this player has not received yet. */
+    public synchronized List<String> owedTrophies(UUID playerId) {
+        return read(() -> {
+            var out = new ArrayList<String>();
+            try (var statement = db.prepareStatement("SELECT trophy FROM trophies WHERE player_id = ? AND owed = 1 ORDER BY trophy")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) { while (rows.next()) out.add(rows.getString(1)); }
+            }
+            return List.copyOf(out);
+        });
+    }
+
+    /** The item is in the player's saved inventory: nothing is owed any more. */
+    public synchronized void trophyDelivered(UUID playerId, String trophy) {
+        read(() -> {
+            try (var statement = db.prepareStatement("UPDATE trophies SET owed = 0 WHERE player_id = ? AND trophy = ?")) {
+                statement.setString(1, playerId.toString());
+                statement.setString(2, trophy);
+                return statement.executeUpdate();
+            }
+        });
     }
 
     // ---- vouchers: wallet currency as tradable items -------------------------------------------------------
