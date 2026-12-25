@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
  * somebody switches it on. A file that cannot be read means off, never a guess. {@code off} names single parts that should stay away.
  */
 public record SeasonConfig(boolean enabled, LocalDate firstDay, double share, List<Spot> marks, List<Spot> baskets, List<Spot> lanterns, Map<String, Integer> welcome,
-                           Map<Integer, String> cosmetics, String title, Set<String> off) {
+                           Map<Integer, String> cosmetics, String title, String finaleGift, Set<String> off) {
     /** A place the season uses, by a name of its own. */
     public record Spot(String id, String dimension, double x, double y, double z) {}
 
@@ -40,7 +40,7 @@ public record SeasonConfig(boolean enabled, LocalDate firstDay, double share, Li
     /** {@code firstDay} is null until it is set. */
     public static final SeasonConfig DEFAULT = new SeasonConfig(false, null, SeasonRules.SHARE, List.of(), List.of(), List.of(),
             ordered("cobblemon:poke_ball", 20, "cobblemon:potion", 5, "cobblemon:revive", 2), Map.of(10, "little_lamp", 40, "comet_cloak"),
-            "e2027:title_star_friend", Set.of());
+            "e2027:title_star_friend", "hand_of_the_star", Set.of());
 
     private static volatile SeasonConfig current = DEFAULT;
 
@@ -119,7 +119,7 @@ public record SeasonConfig(boolean enabled, LocalDate firstDay, double share, Li
             for (var part : root.getAsJsonArray("off")) if (part.isJsonPrimitive()) off.add(part.getAsString());
         boolean enabled = root.has("enabled") && root.get("enabled").isJsonPrimitive() && root.get("enabled").getAsBoolean();
         return new SeasonConfig(enabled, first, share, spots(root, "marks", problems), spots(root, "baskets", problems), spots(root, "lanterns", problems),
-                java.util.Collections.unmodifiableMap(welcome), Map.copyOf(cosmetics), text(root, "title", DEFAULT.title), Set.copyOf(off));
+                java.util.Collections.unmodifiableMap(welcome), Map.copyOf(cosmetics), text(root, "title", DEFAULT.title), text(root, "finaleGift", DEFAULT.finaleGift), Set.copyOf(off));
     }
 
     private static List<Spot> spots(JsonObject root, String name, List<String> problems) {
@@ -171,6 +171,7 @@ public record SeasonConfig(boolean enabled, LocalDate firstDay, double share, Li
         cosmetics.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> looks.addProperty(Integer.toString(e.getKey()), e.getValue()));
         root.add("cosmetics", looks);
         root.addProperty("title", title);
+        root.addProperty("finaleGift", finaleGift);
         var parts = new JsonArray();
         off.stream().sorted().forEach(parts::add);
         root.add("off", parts);

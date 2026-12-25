@@ -4698,6 +4698,43 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    // the finale
+
+    /** The gift of the finale in {@link #seasonGifts}: a look, so it has no item. */
+    public static final String FINALE_GIFT = "finale";
+
+    /** These players took part in the finale; it stays so. */
+    public synchronized void joinFinale(java.util.Collection<UUID> players) {
+        transaction(() -> { for (var player : players) season.mark(player, FINALE_GIFT, "part"); return null; });
+    }
+
+    /** Everybody who took part in a show of the finale. */
+    public synchronized List<UUID> finalePlayers() { return read(() -> season.marked(FINALE_GIFT, "part")); }
+
+    /**
+     * Gives the finale's gift to these players, all in one commit, and returns those who did not have it yet: once for each player, whichever way they
+     * saw the finale. Nobody gets it before an ending is written.
+     */
+    public synchronized List<UUID> payFinale(java.util.Collection<UUID> players) {
+        var operations = new LinkedHashMap<UUID, UUID>();       // before the transaction: each needs a read of its own
+        for (var player : players) operations.put(player, seasonOperation(player, "season-finale-gift"));
+        return transaction(() -> {
+            var paid = new ArrayList<UUID>();
+            if (season.state("ending").isEmpty()) return paid;
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            long now = options.clock().millis();
+            for (var player : operations.keySet()) {
+                if (!season.giftOnce(player, FINALE_GIFT, now)) continue;
+                season.note(operations.get(player), Kind.SEASON_GIFT, now);
+                paid.add(player);
+            }
+            return paid;
+        });
+    }
+
+    /** As {@link #seasonState(String, String)} for something saved often: a crash of the game loses nothing, a power cut can lose the last ones. */
+    public synchronized void seasonStateSmall(String name, String value) { withoutWaiting(() -> { season.state(name, value); return null; }); }
+
     // staff
 
     public synchronized String seasonState(String name) { return read(() -> season.state(name)); }

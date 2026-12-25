@@ -49,6 +49,14 @@ public record SeasonDates(ZonedDateTime start) {
     public Instant lastMeteor() { return start.plusDays(LAST_METEOR_DAY).minusHours(1).toInstant(); }
     /** The lamps stop counting and the ending is written. */
     public Instant finale() { return start.plusDays(FINALE_DAY).toInstant(); }
+    /** Midnight after the finale: from now on it can be seen again. */
+    public Instant replay() { return sunday(0); }
+    /** The finale's second show, with the same ending. */
+    public Instant secondShow() { return sunday(14); }
+    /** The first look at what comes after the season. */
+    public Instant hook() { return sunday(20); }
+
+    private Instant sunday(int hour) { return start.toLocalDate().plusDays(FINALE_DAY + 1).atTime(hour, 0).atZone(start.getZone()).toInstant(); }
 
     public Phase phase(Instant now) {
         if (now.isBefore(opening())) return Phase.BEFORE;

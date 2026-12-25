@@ -57,6 +57,12 @@ final class SeasonCommand {
                 .then(Commands.literal("finale")
                         .then(Commands.literal("day").executes(c -> date(c.getSource(), LocalDate.now(SeasonDates.ZONE).minusDays(SeasonDates.FINALE_DAY))))
                         .then(Commands.literal("close").executes(c -> live(c.getSource(), () -> "The lamps are closed. The ending is " + SeasonCalendar.close() + ".")))
+                        .then(show(Commands.literal("show")).then(show(Commands.literal("fast"))))
+                        .then(Commands.literal("resume").executes(c -> live(c.getSource(), () -> Finale.resume(SeasonCalendar.store(), now(), false))))
+                        .then(Commands.literal("restart").executes(c -> live(c.getSource(), () -> Finale.resume(SeasonCalendar.store(), now(), true))))
+                        .then(Commands.literal("stop").executes(c -> live(c.getSource(), () -> Finale.stop(SeasonCalendar.store(), now()))))
+                        .then(Commands.literal("move").then(Commands.argument("minutes", IntegerArgumentType.integer(-1440, 1440))
+                                .executes(c -> live(c.getSource(), () -> Finale.move(SeasonCalendar.store(), SeasonCalendar.dates(), number(c, "minutes"), now())))))
                         .then(Commands.literal("clear").executes(c -> live(c.getSource(), SeasonCommand::clear))))
                 .then(Commands.literal("count").then(Commands.argument("player", EntityArgument.player()).then(Commands.argument("amount", IntegerArgumentType.integer(1, 1000))
                         .then(Commands.argument("what", StringArgumentType.greedyString())
@@ -66,6 +72,21 @@ final class SeasonCommand {
                 .then(Commands.literal("reset").then(Commands.argument("player", EntityArgument.player())
                         .executes(c -> player(c.getSource(), EntityArgument.getPlayer(c, "player"), SeasonCommand::reset))));
     }
+
+    /** The word before ({@code show} or {@code fast}) opens a real show; an ending after it makes it a test. */
+    private static LiteralArgumentBuilder<CommandSourceStack> show(LiteralArgumentBuilder<CommandSourceStack> word) {
+        boolean fast = word.getLiteral().equals("fast");
+        word.executes(c -> show(c.getSource(), fast, null));
+        for (var ending : SeasonRules.Ending.values()) word.then(Commands.literal(ending.id()).executes(c -> show(c.getSource(), fast, ending.id())));
+        return word;
+    }
+
+    private static int show(CommandSourceStack source, boolean fast, String ending) {
+        return live(source, () -> Finale.open(SeasonCalendar.store(), SeasonCalendar.dates(), fast, ending, now()));
+    }
+
+    private static long now() { return System.currentTimeMillis(); }
+    static String time(long at) { return TIME.format(Instant.ofEpochMilli(at)); }
 
     private static int number(com.mojang.brigadier.context.CommandContext<CommandSourceStack> context, String name) { return IntegerArgumentType.getInteger(context, name); }
 
@@ -124,6 +145,7 @@ final class SeasonCommand {
         return answer(source, () -> {
             SeasonCalendar.staffDay(store(), first);
             store().seasonState("finaleTold", "");
+            Finale.forget(store());
             SeasonCalendar.begin(source.getServer());
             String said = first == null ? "The date of the config file counts again." : "For a test, the season now began on " + first + ". /season week real undoes it.";
             if (!SeasonCalendar.isRunning()) return said + " The season is switched off.";
@@ -151,6 +173,7 @@ final class SeasonCommand {
         }
         out.append("\nLight waiting: ").append(world.pool()).append("\nChapters open: ").append(String.join(", ", world.openChapters()));
         if (!world.ending().isEmpty()) out.append("\nEnding: ").append(world.ending());
+        out.append("\nFinale: ").append(Finale.status(SeasonCalendar.store(), dates, now()));
         if (!SeasonSpots.missing().isEmpty()) out.append("\nPlaces missing (goals are made smaller to fit):\n").append(String.join("\n", SeasonSpots.missing()));
         return out.toString();
     }
@@ -176,6 +199,7 @@ final class SeasonCommand {
     private static String clear() {
         SeasonCalendar.store().seasonState("ending", "");
         SeasonCalendar.store().seasonState("finaleTold", "");
+        Finale.forget(SeasonCalendar.store());
         SeasonCalendar.look();
         return "The ending is forgotten. The lamps count again until the finale begins.";
     }

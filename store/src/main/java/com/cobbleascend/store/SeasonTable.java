@@ -118,6 +118,11 @@ final class SeasonTable {
         return new LinkedHashSet<>(texts("SELECT mark FROM season_marks WHERE player_id = ? AND challenge = ? ORDER BY mark", player, target));
     }
 
+    /** Everybody with this mark. */
+    List<UUID> marked(String target, String mark) throws SQLException {
+        return texts("SELECT player_id FROM season_marks WHERE challenge = ? AND mark = ? ORDER BY player_id", target, mark).stream().map(UUID::fromString).toList();
+    }
+
     boolean done(UUID player, String challenge) throws SQLException {
         return number("SELECT COUNT(*) FROM season_done WHERE player_id = ? AND challenge = ?", player, challenge) > 0;
     }
@@ -203,6 +208,11 @@ final class SeasonTable {
     void gift(UUID player, String gift, String item, int amount, long now, boolean claimed) throws SQLException {
         update("INSERT OR IGNORE INTO season_gifts(player_id, gift, item, amount, earned_at, claimed_at) VALUES(?, ?, ?, ?, ?, ?)",
                 player, gift, item, amount, now, claimed ? now : null);
+    }
+
+    /** Whether the gift is new. */
+    boolean giftOnce(UUID player, String gift, long now) throws SQLException {
+        return update("INSERT OR IGNORE INTO season_gifts(player_id, gift, item, amount, earned_at, claimed_at) VALUES(?, ?, '', 0, ?, ?)", player, gift, now, now) == 1;
     }
 
     List<Gift> gifts(UUID player) throws SQLException {

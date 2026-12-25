@@ -60,7 +60,7 @@ public final class AscensionSeason {
         });
     }
 
-    public static String calendar() { return safely("calendar", "{}", () -> SeasonJson.calendar(SeasonCalendar.dates(), Instant.now()).toString()); }
+    public static String calendar() { return safely("calendar", "{}", () -> SeasonJson.calendar(SeasonCalendar.dates(), Instant.now(), !SeasonCalendar.world().ending().isEmpty()).toString()); }
 
     /** The whole Saturday of week 12 in New York: no other World Boss that day. */
     public static boolean isFinaleDay() { return safely("isFinaleDay", false, () -> SeasonCalendar.dates().finaleDay(Instant.now())); }

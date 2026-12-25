@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 final class SeasonCalendar {
     private static final Logger LOG = LoggerFactory.getLogger(AscensionLib.MOD_ID);
     private static final int EVERY_TICKS = 100;
+    private static final int FINALE_TICKS = 5;
     /** The name in the store of a first day set by staff; it wins over the file's. */
     private static final String STAFF_DAY = "firstDay";
     /** The first day the season last ran with. */
@@ -48,6 +49,7 @@ final class SeasonCalendar {
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % EVERY_TICKS == 37) guarded("the calendar", () -> tick(server));
+            if (server.getTickCount() % FINALE_TICKS == 3) guarded("the finale", () -> finale(server));
             if (server.getTickCount() % EVERY_TICKS == 71) guarded("handing over gifts", () -> SeasonGifts.tick(server));
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> guarded("the start", () -> begin(server)));
@@ -95,6 +97,7 @@ final class SeasonCalendar {
         store.forgetSmallSeasonCounts();
         places(server, next);
         SeasonCounters.start(server, store);
+        guarded("going on with the finale", () -> Finale.begin(store, System.currentTimeMillis()));
         for (var player : server.getPlayerList().getPlayers()) guarded("a player's arrival", () -> meet(player));
         tick(server);
     }
@@ -102,6 +105,7 @@ final class SeasonCalendar {
     private static void end() {
         var was = running;
         if (was == null) return;
+        guarded("keeping the finale", () -> Finale.end(was.store, System.currentTimeMillis()));
         try {
             SeasonCounters.stop();                              // saves what is still in memory, so the season must still be there
         } finally {
@@ -121,7 +125,7 @@ final class SeasonCalendar {
         now.store.seasonTick();
         world = now.store.seasonWorld();
         var moment = moment();
-        if (endingDue(moment, world)) close();
+        if (endingDue(moment, world) && !Finale.lampsWait(now.store, System.currentTimeMillis())) close();
         if (!moment.counting()) return;
         if (places(server, now)) CHAPTERS.clear();                // so everybody online is met again, with the new goals
         for (var player : server.getPlayerList().getPlayers()) if (!CHAPTERS.containsKey(player.getUUID())) meet(player);
@@ -129,6 +133,13 @@ final class SeasonCalendar {
             now.store.seasonState("finaleTold", "day");
             AscensionSeason.tell("finale", "{\"state\":\"day\"}");
         }
+    }
+
+    private static void finale(MinecraftServer server) {
+        var now = running;
+        if (now == null) return;
+        Finale.tick(now.store, now.dates, System.currentTimeMillis(), () -> { close(); return Finale.written(now.store); },
+                () -> server.getPlayerList().getPlayers().stream().map(ServerPlayer::getUUID).toList());
     }
 
     private static boolean places(MinecraftServer server, Running now) {

@@ -564,4 +564,33 @@ class SeasonStoreTest {
             }
         }
     }
+
+    @Test void theFinalesGiftIsPaidOnceAndACrashPaysAllOrNobody() {
+        var store = open();
+        store.joinFinale(List.of(ANN, BEN));
+        store.joinFinale(List.of(ANN));
+        assertEquals(List.of(ANN, BEN), store.finalePlayers());
+        assertEquals(List.of(), store.payFinale(store.finalePlayers()), "no ending, no gift");
+        store.seasonState("ending", "caught");
+        for (var point : List.of(Faults.Point.AFTER_VALIDATION, Faults.Point.BEFORE_COMMIT)) {
+            faults = at -> { if (at == point) throw new IllegalStateException("crash"); };
+            assertThrows(RuntimeException.class, () -> store.payFinale(List.of(ANN, BEN)));
+            faults = Faults.NONE;
+            assertEquals(List.of(), store.seasonGifts(ANN));
+            assertEquals(List.of(), store.seasonGifts(BEN));
+        }
+        faults = at -> { if (at == Faults.Point.AFTER_COMMIT) throw new IllegalStateException("crash"); };
+        assertThrows(RuntimeException.class, () -> store.payFinale(List.of(ANN)));
+        faults = Faults.NONE;
+        assertEquals(List.of(BEN), store.payFinale(List.of(ANN, BEN)), "Ann has it already");
+        var gift = store.seasonGifts(ANN).get(0);
+        assertEquals("finale", gift.gift());
+        assertTrue(gift.claimed());
+        assertFalse(gift.handed());
+        store.seasonGiftHanded(ANN, "finale");
+        assertTrue(open().seasonGifts(ANN).get(0).handed());
+        store.resetSeasonPlayer(ANN);
+        assertEquals(List.of(BEN), store.finalePlayers());
+        assertEquals(List.of(ANN), store.payFinale(List.of(ANN)), "a player reset by staff can earn it again");
+    }
 }

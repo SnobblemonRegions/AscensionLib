@@ -1,15 +1,291 @@
 package com.ascensionlib.season;
 
+import com.ascensionlib.AscensionLib;
+import com.ascensionlib.season.FinaleClock.Beat;
+import com.ascensionlib.season.FinaleClock.Kind;
+import com.ascensionlib.season.FinaleClock.Outcome;
+import com.cobbleascend.domain.v1.SeasonDates;
+import com.cobbleascend.store.ProgressionStore;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-/** The finale show on the server. Its beats are not built yet: nothing runs. */
+/**
+ * The finale's show on this server: opens it when it is due, saves it, tells its beats, remembers who took part and pays the gift. The beats themselves
+ * are {@link FinaleClock}'s. Everything is called on the server thread. A test show (its ending was given) never touches the store.
+ */
 final class Finale {
+    private static final Logger LOG = LoggerFactory.getLogger(AscensionLib.MOD_ID);
+    /** Names in the store: the running show, the shows that began, and the starts staff chose. */
+    private static final String SAVED = "finaleShow", PLAYED = "finalePlayed", MOVED = "finaleMoved:";
+    private static final long SAVE_MILLIS = 5000, LIST_MILLIS = 30_000, LOOK_MILLIS = 2000;
+    /** How many battle at once: the World Boss's own limit, which its load test stopped at. */
+    private static final int PLACES = 40;
+
+    private static volatile FinaleClock clock;
+    private static long savedAt, listAt, lookedAt;
+    private static boolean paid;
+
     private Finale() {}
 
-    static String show() { return "{}"; }
-    static void present(Collection<UUID> inHub) {}
-    static void hit(UUID player, double weighted) {}
-    static boolean spark(UUID player) { return false; }
-    static boolean gift(UUID player) { return false; }
+    // --- with the season ------------------------------------------------------------------------------
+
+    /** The season begins: a show that broke off goes on, or waits for staff. */
+    static void begin(ProgressionStore store, long now) {
+        clock = null;
+        listAt = now;
+        lookedAt = 0;
+        var saved = saved(store);
+        if (saved == null) return;
+        if (FinaleClock.goesOn(saved, now)) use(FinaleClock.resume(saved, PLACES, now));
+        else LOG.warn("The finale broke off in '{}' and waits. /season finale resume goes on, restart begins again, stop ends it", saved.get("beat").getAsString());
+    }
+
+    /** The season ends or the server stops: the show is kept as it is now. */
+    static void end(ProgressionStore store, long now) {
+        var show = clock;
+        clock = null;
+        if (show == null || show.kind().test() || show.beat() == Beat.DONE) return;
+        join(store, show);
+        store.seasonState(SAVED, show.save(now).toString());
+    }
+
+    /** Another date, or the ending forgotten: every show is still to come. */
+    static void forget(ProgressionStore store) {
+        clock = null;
+        for (var name : List.of(SAVED, PLAYED, MOVED + FinaleClock.SATURDAY, MOVED + FinaleClock.SUNDAY)) store.seasonState(name, "");
+    }
+
+    /** Whether the lamps still count although the finale's hour has come: staff moved the first show and it has not begun. */
+    static boolean lampsWait(ProgressionStore store, long now) {
+        var at = moved(store).get(FinaleClock.SATURDAY);
+        return at != null && now < at + FinaleClock.LATE_MILLIS;
+    }
+
+    /** {@code close} ends the count of the lamps, or gives the ending that is written. {@code online} stands in when nobody says who is in the hub. */
+    static void tick(ProgressionStore store, SeasonDates dates, long now, Supplier<Outcome> close, Supplier<Collection<UUID>> online) {
+        var show = clock;
+        if (show != null && show.over(now)) show = clock = null;
+        if ((show == null || show.kind().test()) && now - lookedAt >= LOOK_MILLIS) {
+            lookedAt = now;
+            var due = FinaleClock.due(dates, played(store), moved(store), now);
+            if (due != null && show != null) show.stop(now);           // the real one needs the stage
+            else if (due != null) show = open(store, due.name(), false, null, now, due.start().toEpochMilli());
+        }
+        if (show == null) return;
+        if (now - listAt > LIST_MILLIS) show.present(online.get(), now);
+        show.tick(now, () -> {
+            var outcome = close.get();
+            store.seasonState(MOVED + FinaleClock.SATURDAY, "");
+            return outcome;
+        });
+        boolean real = !show.kind().test();
+        var news = show.takeNews();
+        if (real) {
+            join(store, show);
+            if (show.beat() == Beat.DONE) { if (!news.isEmpty()) store.seasonState(SAVED, show.stopped() ? kept(store) : ""); }
+            else if (!news.isEmpty()) save(store, show, now, true);
+            else if (now - savedAt >= SAVE_MILLIS) save(store, show, now, false);
+            if (show.beat() == Beat.PARTY && !paid) pay(store);
+        }
+        for (var json : news) AscensionSeason.tell("finale", json);
+    }
+
+    /** A stopped show can still be resumed or restarted, so what was saved last stays, marked as stopped. */
+    private static String kept(ProgressionStore store) {
+        var saved = saved(store);
+        if (saved == null) return "";
+        saved.addProperty("savedAt", 0);
+        saved.addProperty("stopped", true);
+        return saved.toString();
+    }
+
+    private static void save(ProgressionStore store, FinaleClock show, long now, boolean surely) {
+        savedAt = now;
+        var json = show.save(now).toString();
+        SeasonCalendar.guarded("saving the finale", () -> { if (surely) store.seasonState(SAVED, json); else store.seasonStateSmall(SAVED, json); });
+    }
+
+    private static void join(ProgressionStore store, FinaleClock show) {
+        var joined = show.takeJoined();
+        if (joined.isEmpty() || show.kind().test()) return;
+        try {
+            store.joinFinale(joined);
+        } catch (RuntimeException failure) {
+            show.joinedAgain(joined);
+            SeasonCalendar.say("saving who takes part in the finale", failure);
+        }
+    }
+
+    private static void pay(ProgressionStore store) {
+        SeasonCalendar.guarded("the finale's gift", () -> {
+            var now = store.payFinale(store.finalePlayers());
+            paid = true;
+            now.forEach(SeasonGifts::look);
+            LOG.info("The finale's gift goes to {} players", now.size());
+        });
+    }
+
+    private static FinaleClock open(ProgressionStore store, String name, boolean fast, Outcome given, long now, long start) {
+        boolean again = given == null && !name.equals(FinaleClock.SATURDAY);
+        var known = given != null ? given : again ? written(store) : null;
+        if (given == null) {
+            var began = new LinkedHashSet<>(played(store));
+            began.add(name);
+            store.seasonState(PLAYED, String.join(",", began));
+        }
+        var show = new FinaleClock(new Kind(name, again, fast, given != null), known, PLACES, now, start);
+        use(show);
+        LOG.info("The finale's doors are open ({}{}{})", name, fast ? ", fast" : "", given != null ? ", a test: nothing is written" : "");
+        return show;
+    }
+
+    private static void use(FinaleClock show) {
+        paid = false;
+        savedAt = 0;
+        clock = show;
+    }
+
+    // --- what the store holds -------------------------------------------------------------------------
+
+    /** The ending with its lamps, or null while none is written. */
+    static Outcome written(ProgressionStore store) {
+        var world = store.seasonWorld();
+        return world.ending().isEmpty() ? null : new Outcome(world.ending(), java.util.stream.IntStream.rangeClosed(1, 6).filter(world::lit).boxed().toList());
+    }
+
+    private static JsonObject saved(ProgressionStore store) {
+        String json = store.seasonState(SAVED);
+        if (json.isEmpty()) return null;
+        try {
+            return JsonParser.parseString(json).getAsJsonObject();
+        } catch (RuntimeException unreadable) {
+            LOG.error("The saved finale cannot be read and is left out", unreadable);
+            store.seasonState(SAVED, "");
+            return null;
+        }
+    }
+
+    private static Set<String> played(ProgressionStore store) {
+        String names = store.seasonState(PLAYED);
+        return names.isEmpty() ? Set.of() : Set.of(names.split(","));
+    }
+
+    private static Map<String, Long> moved(ProgressionStore store) {
+        var out = new HashMap<String, Long>();
+        for (var name : List.of(FinaleClock.SATURDAY, FinaleClock.SUNDAY)) {
+            String at = store.seasonState(MOVED + name);
+            if (!at.isEmpty()) out.put(name, Long.parseLong(at));
+        }
+        return out;
+    }
+
+    // --- staff ----------------------------------------------------------------------------------------
+
+    /** Opens a show now: a real one starts in half an hour ({@code fast}: in ten seconds), one with a given ending is only a test. */
+    static String open(ProgressionStore store, SeasonDates dates, boolean fast, String ending, long now) {
+        if (clock != null && clock.beat() != Beat.DONE) return "A show is running. /season finale stop ends it.";
+        long start = now + (fast ? Beat.DOORS.fastMillis : Beat.DOORS.millis);
+        if (ending != null) {
+            var world = store.seasonWorld();
+            var lit = java.util.stream.IntStream.rangeClosed(1, 6).filter(n -> ending.equals("caught") || world.lit(n)).boxed().toList();
+            if (ending.equals("shattered") && (lit.isEmpty() || lit.size() == 6)) lit = List.of(1, 2, 4);
+            open(store, "test", fast, new Outcome(ending, lit), now, start);
+            return "A test show with the ending '" + ending + "' runs. It writes nothing and pays nothing.";
+        }
+        if (now < dates.replay().minusSeconds(86_400).toEpochMilli() && written(store) == null)
+            return "The finale is not today, and a real show would end the count of the lamps for good. For a test, add caught or shattered.";
+        var played = played(store);
+        String name = !played.contains(FinaleClock.SATURDAY) ? FinaleClock.SATURDAY
+                : now >= dates.replay().toEpochMilli() && !played.contains(FinaleClock.SUNDAY) ? FinaleClock.SUNDAY : "extra";
+        open(store, name, fast, null, now, start);
+        return "The doors are open (" + name + "). This is a real show: it writes the ending if there is none, and pays the gift.";
+    }
+
+    static String resume(ProgressionStore store, long now, boolean fromTheStart) {
+        var show = clock;
+        if (show != null && show.kind().test()) return "A test show runs. Stop it first.";
+        boolean running = show != null && show.beat() != Beat.DONE;
+        if (running && !fromTheStart) return "The show is running.";
+        var saved = running ? show.save(now) : saved(store);
+        if (saved == null) return "No show broke off.";
+        if (running) join(store, show);
+        use(fromTheStart ? FinaleClock.restart(saved, PLACES, now) : FinaleClock.resume(saved, PLACES, now));
+        return fromTheStart ? "The show begins again, with a full bar." : "The show goes on: " + status(store, null, now);
+    }
+
+    static String stop(ProgressionStore store, long now) {
+        var show = clock;
+        if (show != null && show.beat() != Beat.DONE) {
+            show.stop(now);
+            return show.kind().test() ? "The test show is over." : "The show is over. /season finale resume or restart brings it back. Nobody loses a gift: whoever took part gets it at the next party.";
+        }
+        if (store.seasonState(SAVED).isEmpty()) return "No show runs.";
+        store.seasonState(SAVED, "");
+        return "The show that broke off is forgotten.";
+    }
+
+    static String move(ProgressionStore store, SeasonDates dates, int minutes, long now) {
+        var show = clock;
+        long at;
+        if (show != null && show.beat() != Beat.DONE) {
+            at = show.move(minutes * 60_000L, now);
+            if (at < 0) return "The show has begun and cannot be moved.";
+            if (show.kind().test()) return "The test show starts at " + SeasonCommand.time(at) + ".";
+            if (show.kind().name().equals(FinaleClock.SATURDAY)) store.seasonState(MOVED + FinaleClock.SATURDAY, Long.toString(at));
+        } else {
+            var next = FinaleClock.next(dates, played(store), moved(store), now);
+            if (next == null) return "No show is to come.";
+            at = Math.max(now, next.start().toEpochMilli() + minutes * 60_000L);
+            store.seasonState(MOVED + next.name(), Long.toString(at));
+        }
+        return "The show starts at " + SeasonCommand.time(at) + ". The lamps count until then if no ending is written.";
+    }
+
+    /** One line for staff. */
+    static String status(ProgressionStore store, SeasonDates dates, long now) {
+        var show = clock;
+        if (show != null) {
+            var json = show.show();
+            return json.get("beat").getAsString() + (json.get("round").getAsInt() > 0 ? " " + json.get("round") : "") + " until " + SeasonCommand.time(show.endsAt())
+                    + ", bar " + Math.round(json.get("bar").getAsDouble() * 100) + "%, " + json.get("fighters") + " fought and " + json.get("carriers") + " carried"
+                    + (show.kind().test() ? ", a test" : "");
+        }
+        var saved = saved(store);
+        if (saved != null) return "broke off or was stopped in " + saved.get("beat").getAsString() + ", waits for /season finale resume, restart or stop";
+        var next = dates == null ? null : FinaleClock.next(dates, played(store), moved(store), now);
+        return next == null ? "none to come" : "next show " + next.name() + " at " + SeasonCommand.time(next.start().toEpochMilli());
+    }
+
+    // --- the facade's part ----------------------------------------------------------------------------
+
+    static String show() { var show = clock; return show == null ? "{}" : show.show().toString(); }
+
+    static void present(Collection<UUID> inHub) {
+        listAt = System.currentTimeMillis();
+        var show = clock;
+        if (show != null) show.present(inHub, listAt);
+    }
+
+    static void hit(UUID player, double weighted) { var show = clock; if (show != null) show.hit(player, weighted, System.currentTimeMillis()); }
+
+    static boolean spark(UUID player) { var show = clock; return show != null && show.spark(player, System.currentTimeMillis()); }
+
+    static boolean gift(UUID player) { return SeasonCalendar.isRunning() && gift(SeasonCalendar.store(), SeasonCalendar.dates(), player, System.currentTimeMillis()); }
+
+    /** The telescope shows the finale from the Sunday on. */
+    static boolean gift(ProgressionStore store, SeasonDates dates, UUID player, long now) {
+        if (now < dates.replay().toEpochMilli() || store.payFinale(List.of(player)).isEmpty()) return false;
+        SeasonGifts.look(player);
+        return true;
+    }
 }

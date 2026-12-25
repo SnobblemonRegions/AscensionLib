@@ -22,7 +22,8 @@ final class SeasonJson {
 
     private SeasonJson() {}
 
-    static JsonObject calendar(SeasonDates dates, Instant now) {
+    /** {@code ended}: the ending is written, so it can be seen again from the finale's Sunday on. */
+    static JsonObject calendar(SeasonDates dates, Instant now, boolean ended) {
         var out = new JsonObject();
         int day = dates.day(now);
         out.addProperty("season", SEASON);
@@ -33,13 +34,15 @@ final class SeasonJson {
         out.addProperty("endsAt", dates.end().toEpochMilli());
         out.addProperty("lastMeteorAt", dates.lastMeteor().toEpochMilli());
         out.addProperty("finaleAt", dates.finale().toEpochMilli());
+        out.addProperty("replayAt", ended ? dates.replay().toEpochMilli() : 0);
+        out.addProperty("hookAt", dates.hook().toEpochMilli());
         return out;
     }
 
     static JsonObject view(SeasonDates dates, Moment moment, Instant now, SeasonView player, Extras extras) {
         var world = player.world();
         var out = new JsonObject();
-        out.add("calendar", calendar(dates, now));
+        out.add("calendar", calendar(dates, now, !world.ending().isEmpty()));
         out.addProperty("cap", extras.cap());
         out.addProperty("badges", player.counts().getOrDefault(SeasonRules.BADGE_CHALLENGE, 0));
         out.addProperty("joinedWeek", player.joinedWeek());

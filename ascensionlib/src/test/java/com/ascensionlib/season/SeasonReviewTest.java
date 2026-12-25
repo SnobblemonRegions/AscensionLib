@@ -95,7 +95,7 @@ class SeasonReviewTest {
         var gone = String.join("\n", SeasonSpots.look(config(6, 4), spot -> !spot.id().equals("m2")).missing());
         assertTrue(gone.contains("marks: 5 of 6") && gone.contains("m2") && gone.contains("2 64 0") && !gone.contains("lanterns"), gone);
         var base = config(0, 4);
-        var twice = new SeasonConfig(true, null, 1.31, List.of(new Spot("a", "d", 0, 0, 0), new Spot("a", "d", 1, 0, 0)), List.of(), base.lanterns(), Map.of(), Map.of(), "", Set.of());
+        var twice = new SeasonConfig(true, null, 1.31, List.of(new Spot("a", "d", 0, 0, 0), new Spot("a", "d", 1, 0, 0)), List.of(), base.lanterns(), Map.of(), Map.of(), "", "", Set.of());
         assertEquals(1, SeasonSpots.look(twice, THERE).places().marks(), "one id is one mark");
         assertTrue(String.join("\n", SeasonSpots.look(twice, THERE).missing()).contains("twice"));
     }

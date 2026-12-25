@@ -1,0 +1,190 @@
+package com.ascensionlib.season;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.cobbleascend.domain.v1.RankedRules;
+import com.cobbleascend.domain.v1.SeasonDates;
+import com.cobbleascend.domain.v1.SeasonRules;
+import com.cobbleascend.store.ProgressionStore;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** A show with a real store: what is written, what survives a break, and a gift that comes once. */
+class FinaleTest {
+    private static final SeasonDates DATES = SeasonDates.of(LocalDate.of(2027, 1, 4));
+    private static final UUID ANN = new UUID(1, 1), BEN = new UUID(1, 2), CAT = new UUID(1, 3);
+
+    @TempDir Path dir;
+    private ProgressionStore store;
+    private long now = DATES.finale().toEpochMilli() - 40 * 60_000;
+
+    @BeforeEach void open() {
+        store = ProgressionStore.open(dir.resolve("progression.db"), RankedRules.defaults(), new UUID(5, 5));
+        store.seasonClock(() -> DATES.at(Instant.ofEpochMilli(now), SeasonRules.SHARE));
+        Finale.begin(store, now);
+    }
+
+    @AfterEach void close() { Finale.forget(store); store.close(); }
+
+    private void restartServer(boolean crash, long away) {
+        if (!crash) Finale.end(store, now);
+        store.close();
+        now += away;
+        open();
+    }
+
+    private void tick() {
+        Finale.tick(store, DATES, now, () -> { store.closeSeason(); return Finale.written(store); }, () -> List.of(ANN));
+    }
+
+    private static JsonObject show() { return JsonParser.parseString(Finale.show()).getAsJsonObject(); }
+    private static String beat() { var show = show(); return show.has("beat") ? show.get("beat").getAsString() + show.get("round").getAsInt() : ""; }
+
+    private void until(String beat) {
+        for (int i = 0; i < 100_000; i++) {
+            tick();
+            if (beat().equals(beat)) return;
+            now += 1000;
+        }
+        fail("never came to '" + beat + "'");
+    }
+
+    private long gifts(UUID player) { return store.seasonGifts(player).stream().filter(gift -> gift.gift().equals("finale")).count(); }
+    private void hit(UUID player) { clockHit(player, 1); }
+    private void clockHit(UUID player, double weighted) { Finale.hit(player, weighted); tick(); }
+
+    @Test void theGiftComesOnceAcrossBothShowsAndTheTelescope() {
+        until("doors0");
+        assertEquals("", store.seasonState("ending"), "the lamps still count");
+        until("gather0");
+        assertEquals("shattered", store.seasonState("ending"));
+        until("round1");
+        hit(ANN);
+        assertTrue(Finale.spark(BEN));
+        tick();
+        assertEquals(List.of(ANN, BEN), store.finalePlayers());
+        assertEquals(0, gifts(ANN));
+        assertFalse(Finale.gift(store, DATES, CAT, now), "the telescope opens on Sunday");
+        until("party0");
+        assertEquals(1, gifts(ANN));
+        assertEquals(1, gifts(BEN), "also for somebody who left");
+        assertEquals(0, gifts(CAT));
+        until("");
+        assertEquals("", store.seasonState("finaleShow"));
+
+        until("doors0");
+        assertTrue(show().get("again").getAsBoolean());
+        assertEquals("shattered", show().get("ending").getAsString());
+        assertEquals(DATES.secondShow().toEpochMilli(), show().get("endsAt").getAsLong());
+        until("round1");
+        hit(ANN);
+        until("party0");
+        assertEquals(1, gifts(ANN));
+        until("");
+        assertFalse(Finale.gift(store, DATES, ANN, now));
+        assertTrue(Finale.gift(store, DATES, CAT, now));
+        assertFalse(Finale.gift(store, DATES, CAT, now));
+        assertEquals(1, gifts(CAT));
+        now += 90L * 86_400_000;
+        assertTrue(Finale.gift(store, DATES, new UUID(1, 4), now), "after the season too");
+        tick();
+        assertEquals("", beat(), "no third show");
+    }
+
+    @Test void aCrashInARoundKeepsTheBarThePeopleAndTheEnding() {
+        until("round2");
+        clockHit(ANN, show().get("size").getAsDouble() * 0.4);
+        for (int i = 0; i < 6; i++) { now += 1000; tick(); }
+        double bar = show().get("bar").getAsDouble();
+        restartServer(true, 5 * 60_000);
+        assertEquals("round2", beat());
+        assertEquals(bar, show().get("bar").getAsDouble(), 1e-6);
+        assertEquals(List.of(ANN), store.finalePlayers());
+        until("party0");
+        restartServer(true, 60_000);
+        assertEquals("party0", beat());
+        tick();
+        assertEquals(1, gifts(ANN));
+    }
+
+    @Test void afterMoreThanTwentyMinutesStaffDecide() {
+        until("round2");
+        hit(ANN);
+        restartServer(false, 21 * 60_000);
+        assertEquals("", beat());
+        for (int i = 0; i < 100; i++) { now += 1000; tick(); }
+        assertEquals("", beat(), "it waits, and no other show begins");
+        assertTrue(Finale.status(store, DATES, now).contains("round"));
+        assertTrue(Finale.resume(store, now, false).startsWith("The show goes on"));
+        assertEquals("round2", beat());
+        Finale.stop(store, now);
+        tick();
+        restartServer(true, 1000);
+        assertEquals("", beat(), "stopped stays stopped");
+        Finale.resume(store, now, true);
+        assertEquals("gather0", beat());
+        until("party0");
+        assertEquals(1, gifts(ANN));
+    }
+
+    @Test void aServerThatWasDownAtSevenBeginsTenMinutesAfterItIsBack() {
+        restartServer(true, 90 * 60_000);
+        until("doors0");
+        assertEquals(now + 10 * 60_000, show().get("endsAt").getAsLong());
+        until("gather0");
+        assertEquals("shattered", store.seasonState("ending"));
+    }
+
+    @Test void aTestShowWritesNothingAndPaysNothing() {
+        now = DATES.opening().toEpochMilli() + 3 * 86_400_000L;
+        var before = java.util.stream.Stream.of("ending", "finaleShow", "finalePlayed", "finaleMoved:saturday").map(store::seasonState).toList();
+        for (var ending : List.of("caught", "shattered")) {
+            Finale.open(store, DATES, true, ending, now);
+            assertTrue(show().get("test").getAsBoolean());
+            until("round1");
+            assertEquals(ending, show().get("ending").getAsString());
+            assertEquals(ending.equals("caught") ? 6 : 3, show().getAsJsonArray("lit").size());
+            hit(ANN);
+            for (int i = 0; i < 8; i++) { now += 1000; tick(); }
+            until("party0");
+            until("");
+        }
+        assertEquals(before, java.util.stream.Stream.of("ending", "finaleShow", "finalePlayed", "finaleMoved:saturday").map(store::seasonState).toList());
+        assertEquals(List.of(), store.finalePlayers());
+        assertEquals(List.of(), store.seasonGifts(ANN));
+        assertTrue(Finale.open(store, DATES, true, null, now).startsWith("The finale is not today"), "a real one would end the lamps for good");
+        assertEquals("", beat());
+    }
+
+    @Test void theRealShowTakesTheStageFromATest() {
+        Finale.open(store, DATES, false, "caught", now);
+        until("doors0");
+        now = DATES.finale().toEpochMilli() - 10 * 60_000;
+        for (int i = 0; i < 12; i++) { now += 1000; tick(); }
+        assertEquals("doors0", beat());
+        assertFalse(show().get("test").getAsBoolean());
+        assertEquals(DATES.finale().toEpochMilli(), show().get("endsAt").getAsLong());
+    }
+
+    @Test void movingTheStartKeepsTheLampsCounting() {
+        assertFalse(Finale.lampsWait(store, now));
+        Finale.move(store, DATES, 60, now);
+        assertTrue(Finale.lampsWait(store, DATES.finale().toEpochMilli() + 1));
+        until("doors0");
+        assertEquals(DATES.finale().toEpochMilli() + 60 * 60_000, show().get("endsAt").getAsLong());
+        Finale.move(store, DATES, -20, now);
+        assertEquals(DATES.finale().toEpochMilli() + 40 * 60_000, show().get("endsAt").getAsLong());
+        until("gather0");
+        assertFalse(Finale.lampsWait(store, now));
+        assertTrue(Finale.move(store, DATES, 5, now).contains("cannot be moved"));
+    }
+}

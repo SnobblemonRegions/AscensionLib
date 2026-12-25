@@ -4,6 +4,7 @@ import com.ascensionlib.AscensionApi;
 import com.ascensionlib.AscensionLib;
 import com.ascensionlib.mixin.PlayerListAccessor;
 import com.cobbleascend.domain.v1.SeasonDates;
+import com.cobbleascend.store.ProgressionStore;
 import com.cobbleascend.store.SeasonView.Gift;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -105,8 +106,10 @@ final class SeasonGifts {
     // --- the board's rewards --------------------------------------------------------------------------
 
     private static boolean step(ServerPlayer player, Gift gift) {
-        int step = Integer.parseInt(gift.gift().substring("step:".length()));
         var config = SeasonConfig.current();
+        // a glow for the lamp of step 10, so whoever has no lamp gets one with it
+        if (gift.gift().equals(ProgressionStore.FINALE_GIFT)) return cosmetic(player, config.cosmetics().get(10)) & cosmetic(player, config.finaleGift());
+        int step = Integer.parseInt(gift.gift().substring("step:".length()));
         if (step == 20) return title(player, config.title());
         if (step == 30) return true;                            // a look for the player's Pip: whoever draws Pip reads it from the view
         return cosmetic(player, config.cosmetics().get(step));

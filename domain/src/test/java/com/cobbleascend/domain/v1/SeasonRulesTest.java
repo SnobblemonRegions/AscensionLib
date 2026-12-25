@@ -94,6 +94,9 @@ class SeasonRulesTest {
         assertFalse(DATES.finaleDay(ny(3, 26, 20, 30)));                                         // already Saturday in UTC
         assertFalse(DATES.at(ny(3, 27, 18, 59), 1.31).lampsClosed());
         assertTrue(DATES.at(ny(3, 27, 19, 0), 1.31).lampsClosed());
+        assertEquals(ny(3, 28, 0, 0), DATES.replay());
+        assertEquals(ny(3, 28, 14, 0), DATES.secondShow());
+        assertEquals(ny(3, 28, 20, 0), DATES.hook());
         assertEquals(Phase.AFTER, DATES.phase(ny(3, 29, 19, 0)));
         assertEquals(13, DATES.week(ny(3, 29, 19, 0)));
     }
