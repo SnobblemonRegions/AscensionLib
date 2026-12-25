@@ -42,7 +42,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The standing portals. A portal is opened by setting a Charter in a star: the store marks the Charter used and records the portal before
- * anything appears. Only its owner can step through, within {@link #OPEN_TICKS}; if nobody does (time, logout, the Atlas picked up, a
+ * anything appears. Only its owner can step through, within {@link #OPEN_TICKS} from when the
+ * islands behind it are whole; if nobody does (time, logout, the Atlas picked up, a
  * restart), the Charter is held again and handed back, the next time there is room in the owner's inventory. One Atlas serves everyone, so only
  * its owner sees a portal, and any number stand in the same place at once.
  *
@@ -53,6 +54,10 @@ import org.slf4j.LoggerFactory;
 public final class AtlasPortals {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
     static final int OPEN_TICKS = 2 * 60 * 20;
+    /** The longest a portal waits for its islands before the Charter goes back. */
+    private static final int FORMING_TICKS = 10 * 60 * 20;
+    /** From how near the owner is told how the islands are coming on. */
+    private static final int HEARS = 16;
 
     private static final class Standing {
         final UUID owner;
@@ -64,7 +69,10 @@ public final class AtlasPortals {
         final BlockPos spot;
         final Direction facing;
         final String siteKey;
-        final int closesAt;
+        /** The ground behind it; null when it could not even be asked for. */
+        AtlasIsland.Island where;
+        /** The server tick it closes on, or 0 while the islands behind it are still forming. */
+        int closesAt;
         /** The server tick the portal was raised on, for its movement. */
         int raisedAt;
         /** Set once the owner has been outside the portal: one opened around them does not swallow them. */
@@ -73,7 +81,7 @@ public final class AtlasPortals {
         private AtlasDirector.Plan plan;
 
         Standing(UUID owner, String ownerName, UUID charterId, String type, String starId, ResourceKey<Level> dimension, Spot spot,
-                 String siteKey, int closesAt) {
+                 String siteKey) {
             this.owner = owner;
             this.ownerName = ownerName;
             this.charterId = charterId;
@@ -83,10 +91,13 @@ public final class AtlasPortals {
             this.spot = spot.pos();
             this.facing = spot.facing();
             this.siteKey = siteKey;
-            this.closesAt = closesAt;
         }
 
         String id() { return charterId.toString(); }
+
+        boolean ready() { return where != null && (!where.expedition() || AtlasExpedition.ready(where.slot(), plan())); }
+
+        int ahead() { return AtlasExpedition.ahead(where.slot(), plan()); }
 
         /** Worked out once, and the same however often the portal is closed and opened: the seed is the Charter's id. */
         AtlasDirector.Plan plan() {
@@ -106,21 +117,33 @@ public final class AtlasPortals {
     private static final Set<UUID> TOLD = new HashSet<>();
     private static boolean recovered;
     private static int ticks;
+    /** When this tick began, and what the islands' work usually takes. */
+    private static long tickStarted;
+    private static final RaiseBudget.Pace PACE = new RaiseBudget.Pace();
+    /** What has failed in a tick, and in which tick that was last written down. */
+    private static final Map<String, Integer> FAILED = new HashMap<>();
 
     private AtlasPortals() {}
+
+    /** Runs one part of the tick: one that fails stops none of the others, and is written down at most once a minute. */
+    private static void guard(String part, Runnable work) {
+        try {
+            work.run();
+        } catch (RuntimeException failure) {
+            var last = FAILED.get(part);
+            if (last != null && ticks - last < 1200) return;
+            FAILED.put(part, ticks);
+            LOG.error("A part of the atlas tick failed ({}); it is not written down again for a minute", part, failure);
+        }
+    }
 
     public static void register() {
         AtlasIsland.register();
         ExpeditionWilds.register();
         LegendRuns.register();
         com.ascensionlib.battle.ShutdownGuard.register();
-        ServerTickEvents.END_SERVER_TICK.register(server -> {
-            try {
-                tick(server);
-            } catch (RuntimeException failure) {
-                LOG.error("The atlas tick failed", failure);
-            }
-        });
+        ServerTickEvents.START_SERVER_TICK.register(server -> tickStarted = System.nanoTime());
+        ServerTickEvents.END_SERVER_TICK.register(server -> guard("the whole of it", () -> tick(server)));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
             UUID id = handler.getPlayer().getUUID();
             AscensionApi.store().ifPresent(store -> {
@@ -130,12 +153,13 @@ public final class AtlasPortals {
             AtlasIsland.cutOff(handler.getPlayer());
             SeasonRecords.changed(id);
         }));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            var standing = PORTALS.get(handler.getPlayer().getUUID());
+        com.ascensionlib.Departures.onLeave((server, player) -> {
+            var id = player.getUUID();
+            TOLD.remove(id);
+            SeasonRecords.forget(id);
+            TornCharters.forget(id);
+            var standing = PORTALS.get(id);
             if (standing != null) close(server, standing, null);
-            TOLD.remove(handler.getPlayer().getUUID());
-            SeasonRecords.forget(handler.getPlayer().getUUID());
-            TornCharters.forget(handler.getPlayer().getUUID());
         });
         // a part of a portal that no longer stands (a crash, a chunk saved with one up) goes as soon as it loads
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
@@ -145,6 +169,7 @@ public final class AtlasPortals {
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             PORTALS.clear();
+            FAILED.clear();
             AtlasExpedition.forget();
             TornCharters.forget();
             ExpeditionWilds.forget();
@@ -159,7 +184,7 @@ public final class AtlasPortals {
     static AtlasWeb.PortalView standing(ServerPlayer player) {
         var standing = PORTALS.get(player.getUUID());
         return standing == null ? null : new AtlasWeb.PortalView(standing.starId, standing.type,
-                Math.max(0, (standing.closesAt - player.getServer().getTickCount()) / 20));
+                standing.closesAt == 0 ? OPEN_TICKS / 20 : Math.max(0, (standing.closesAt - player.getServer().getTickCount()) / 20));
     }
 
     /**
@@ -198,26 +223,40 @@ public final class AtlasPortals {
                       AtlasDirector.Dials dials) {
         var server = player.getServer();
         var standing = new Standing(player.getUUID(), player.getGameProfile().getName(), charterId, type, starId, level.dimension(), spot,
-                site.key(), server.getTickCount() + OPEN_TICKS);
+                site.key());
         standing.dials = dials;
         standing.raisedAt = server.getTickCount();
         PORTALS.put(standing.owner, standing);
         try {
-            draw(level, standing, OPEN_TICKS / 20);
+            draw(level, standing);
         } catch (RuntimeException failure) {
             LOG.error("Raising an atlas portal for {} failed", standing.ownerName, failure);
             close(server, standing, "The portal could not form.");
             return;
         }
-        prepare(player, standing);
+        try {
+            prepare(player, standing);
+        } catch (RuntimeException failure) {
+            LOG.error("The islands of {} could not be asked for", standing.ownerName, failure);
+            close(server, standing, "The islands could not form. Your Charter is back.");
+            return;
+        }
         note(standing.owner, CharterItems.GATE);
-        var told = SeasonLink.with("endsAt", System.currentTimeMillis() + OPEN_TICKS * 50L);
-        SeasonLink.and(told, "world", level.dimension().location());
-        SeasonLink.and(SeasonLink.and(SeasonLink.and(told, "x", spot.pos().getX()), "y", spot.pos().getY()), "z", spot.pos().getZ());
-        SeasonLink.post(player, "gate.open", told);
         player.playNotifySound(SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.2f, 0.7f);
-        player.displayClientMessage(Component.literal("Your portal is open. Step through within 2 minutes.").withStyle(ChatFormatting.AQUA), true);
+        if (standing.ready()) opened(server, standing, player);
+        else player.displayClientMessage(Component.literal(AtlasExpedition.waiting(standing.ahead())).withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} opened an atlas portal at {} ({} on star {}, charter {})", standing.ownerName, spot.pos().toShortString(), type, starId, charterId);
+    }
+
+    /** The islands are whole: from now on the portal can be stepped through, and its time runs. */
+    private static void opened(MinecraftServer server, Standing standing, ServerPlayer player) {
+        standing.closesAt = server.getTickCount() + OPEN_TICKS;
+        var told = SeasonLink.with("endsAt", System.currentTimeMillis() + OPEN_TICKS * 50L);
+        SeasonLink.and(told, "world", standing.dimension.location());
+        SeasonLink.and(SeasonLink.and(SeasonLink.and(told, "x", standing.spot.getX()), "y", standing.spot.getY()), "z", standing.spot.getZ());
+        SeasonLink.post(player, "gate.open", told);
+        player.playNotifySound(SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.7f, 1.3f);
+        player.displayClientMessage(Component.literal("Your portal is open. Step through within 2 minutes.").withStyle(ChatFormatting.AQUA), true);
     }
 
     /** A note only the page and the tooltips look at: one that cannot be made is logged, and stops nothing. */
@@ -229,8 +268,8 @@ public final class AtlasPortals {
         }
     }
 
-    private static void draw(ServerLevel level, Standing standing, int seconds) {
-        AtlasDisplays.portal(level, standing.spot, standing.facing, AtlasDisplays.look(standing.type), label(standing, seconds), standing.id(), standing.owner);
+    private static void draw(ServerLevel level, Standing standing) {
+        AtlasDisplays.portal(level, standing.spot, standing.facing, AtlasDisplays.look(standing.type), label(level.getServer(), standing), standing.id(), standing.owner);
     }
 
     /** An expedition starts forming as soon as its portal opens. */
@@ -238,8 +277,8 @@ public final class AtlasPortals {
         AscensionApi.store().ifPresent(store -> {
             var mine = store.atlasIsland(standing.owner, player.level().dimension().location().toString(),
                     player.getX(), player.getY(), player.getZ(), player.getYRot());
-            var island = AtlasIsland.Island.of(mine.slot(), standing.type);
-            if (island.expedition()) AtlasExpedition.prepare(island, standing.plan(), null);
+            standing.where = AtlasIsland.Island.of(mine.slot(), standing.type);
+            if (standing.where.expedition()) AtlasExpedition.prepare(standing.where, standing.plan(), null);
         });
     }
 
@@ -251,16 +290,19 @@ public final class AtlasPortals {
         return true;
     }
 
-    private static Component label(Standing standing, int seconds) {
+    private static Component label(MinecraftServer server, Standing standing) {
         var look = AtlasDisplays.look(standing.type);
         String type = Character.toUpperCase(standing.type.charAt(0)) + standing.type.substring(1);
+        int seconds = Math.max(0, (standing.closesAt - server.getTickCount()) / 20), ahead = standing.closesAt > 0 || standing.where == null ? 0 : standing.ahead();
+        String state = standing.closesAt > 0 ? seconds / 60 + ":" + String.format("%02d", seconds % 60) : ahead > 0 ? "forming, " + ahead + " ahead" : "forming";
         return Component.literal(type + " portal").withColor(AtlasModels.dye(AtlasModels.dye(look.rgb())))      // lifted twice: the dark types read too
-                .append(Component.literal("\n" + standing.ownerName + " · " + seconds / 60 + ":" + String.format("%02d", seconds % 60))
+                .append(Component.literal("\n" + standing.ownerName + " · " + state)
                         .withStyle(ChatFormatting.GRAY));
     }
 
     private static void close(MinecraftServer server, Standing standing, String message) {
-        if (PORTALS.remove(standing.owner) == null) return;
+        if (!PORTALS.remove(standing.owner, standing)) return;
+        if (standing.where != null && standing.where.expedition()) AtlasExpedition.drop(standing.where.slot(), standing.plan());
         var level = server.getLevel(standing.dimension);
         if (level != null) AtlasDisplays.remove(level, standing.spot, standing.id());
         AscensionApi.store().ifPresent(store -> {
@@ -308,46 +350,61 @@ public final class AtlasPortals {
                 }
             }
         }
-        AtlasExpedition.tick(server);
-        TornCharters.tick(server);
-        ExpeditionWilds.tick(server);
-        LegendRuns.tick(server);
-        for (var standing : new ArrayList<>(PORTALS.values())) step(server, standing);
+        // whose turn it is first changes from tick to tick, so that neither kind of island waits for all of the other
+        var budget = new RaiseBudget(System.nanoTime() - tickStarted, PACE);
+        if (ticks % 2 == 0) guard("raising legends' islands", () -> LegendIsland.tick(server, budget));
+        guard("raising expeditions", () -> AtlasExpedition.tick(server, budget));
+        if (ticks % 2 != 0) guard("raising legends' islands", () -> LegendIsland.tick(server, budget));
+        guard("torn Charters", () -> TornCharters.tick(server));
+        guard("the runs", () -> ExpeditionWilds.tick(server));
+        guard("the legends", () -> LegendRuns.tick(server));
+        for (var standing : new ArrayList<>(PORTALS.values()))
+            try {
+                step(server, standing);
+            } catch (RuntimeException failure) {
+                LOG.error("The atlas portal of {} broke and was closed", standing.ownerName, failure);
+                guard("closing a broken portal", () -> close(server, standing, "The portal broke. Your Charter is back."));
+            }
         for (var sky : AtlasIsland.Sky.values()) {
             var atlas = server.getLevel(sky.dimension);
             if (atlas == null) continue;
             for (var player : List.copyOf(atlas.players()))
-                if (!player.isSpectator()) AtlasIsland.tick(player);
+                if (!player.isSpectator()) guard("a player on the islands", () -> AtlasIsland.tick(player));
         }
-        if (ticks % 20 == 0) SeasonRecords.tick(server);
-        if (ticks % 20 == 0)
-            for (var id : List.copyOf(WAITING)) {
-                var player = server.getPlayerList().getPlayer(id);
-                if (player != null) deliver(player, store);
-            }
+        if (ticks % 20 != 0) return;
+        guard("the records", () -> SeasonRecords.tick(server));
+        for (var id : List.copyOf(WAITING)) {
+            var player = server.getPlayerList().getPlayer(id);
+            if (player != null) guard("handing a Charter over", () -> deliver(player, store));
+        }
     }
 
     private static void step(MinecraftServer server, Standing standing) {
         var player = server.getPlayerList().getPlayer(standing.owner);
         var level = server.getLevel(standing.dimension);
         if (player == null || level == null) { close(server, standing, null); return; }
-        int left = standing.closesAt - server.getTickCount();
-        if (left <= 0) { close(server, standing, "The portal closed. Your Charter is back."); return; }
+        int age = server.getTickCount() - standing.raisedAt;
+        if (standing.closesAt == 0) {
+            if (standing.ready()) opened(server, standing, player);
+            else if (standing.where == null || standing.ahead() < 0) { close(server, standing, "The islands could not form. Your Charter is back."); return; }
+            else if (age > FORMING_TICKS) { close(server, standing, "The islands took too long to form. Your Charter is back."); return; }
+            else if (age % 40 == 0 && player.level() == level && standing.spot.closerToCenterThan(player.position(), HEARS))
+                player.displayClientMessage(Component.literal(AtlasExpedition.waiting(standing.ahead())).withStyle(ChatFormatting.AQUA), true);
+        } else if (standing.closesAt <= server.getTickCount()) { close(server, standing, "The portal closed. Your Charter is back."); return; }
         if (ticks % 20 == 0) {
             var site = StationSites.of(server).byKey(standing.siteKey);
             if (site == null || site.kind() != Station.ATLAS) { close(server, standing, "The Atlas is gone. Your Charter is back."); return; }
-            if (level.isPositionEntityTicking(standing.spot) && AtlasDisplays.missing(level, standing.spot, standing.id())) draw(level, standing, left / 20);
-            else if (level.isLoaded(standing.spot)) AtlasDisplays.relabel(level, standing.spot, standing.id(), label(standing, left / 20));
+            if (level.isPositionEntityTicking(standing.spot) && AtlasDisplays.missing(level, standing.spot, standing.id())) draw(level, standing);
+            else if (level.isLoaded(standing.spot)) AtlasDisplays.relabel(level, standing.spot, standing.id(), label(server, standing));
         }
         if (ticks % 3 == 0 && level.isLoaded(standing.spot)) sparks(level, standing, player);
         // from a few ticks old, so that clients have the gate before it is told to move
-        int age = server.getTickCount() - standing.raisedAt;
         if (age >= 3 && (age - 3) % 10 == 0 && level.isLoaded(standing.spot)) AtlasDisplays.animate(level, standing.spot, standing.id(), 10);
         boolean inside = player.level() == level && Math.abs(player.getX() - (standing.spot.getX() + 0.5)) < 0.45
                 && Math.abs(player.getZ() - (standing.spot.getZ() + 0.5)) < 0.45
                 && player.getY() >= standing.spot.getY() - 0.2 && player.getY() < standing.spot.getY() + 1;
         if (!inside) { standing.armed = true; return; }
-        if (!standing.armed || player.isSpectator() || player.isPassenger() || !player.isAlive()
+        if (standing.closesAt == 0 || !standing.armed || player.isSpectator() || player.isPassenger() || !player.isAlive()
                 || BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) return;
         enter(player, standing);
     }
@@ -367,32 +424,54 @@ public final class AtlasPortals {
             LOG.error("The dimension {} is not loaded: atlas portals cannot be used", dimension.location());
             return;
         }
-        // where the way home leads: here, turned to face away from where the portal stood
-        var island = store.atlasIsland(standing.owner, level.dimension().location().toString(),
-                player.getX(), player.getY(), player.getZ(), player.getYRot());
-        var there = AtlasIsland.Island.of(island.slot(), standing.type);
-        if (there.expedition() && !AtlasExpedition.ready(island.slot(), standing.plan())) {
-            AtlasExpedition.prepare(there, standing.plan(), null);
-            player.displayClientMessage(Component.literal("The islands are still forming...").withStyle(ChatFormatting.AQUA), true);
-            return;
-        }
+        var there = standing.where;
+        // where the way home leads: here, turned to face away from where the portal stood. Written down only now that they really go
+        store.atlasIsland(standing.owner, level.dimension().location().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot());
         // an expedition's star lights when its Quarry is caught or beaten, not on the way in; the rest light at the door
         if (there.expedition()) store.enterAtlasPortalForHunt(UUID.randomUUID(), standing.owner, standing.charterId);
         else store.enterAtlasPortal(UUID.randomUUID(), standing.owner, standing.charterId);
         PORTALS.remove(standing.owner);
-        AtlasDisplays.remove(level, standing.spot, standing.id());
-        level.playSound(null, standing.spot, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.2f);
-        SeasonLink.post(player, "gate.used");
-        if (!AtlasIsland.arrive(player, island.slot(), standing.type)) {
-            player.displayClientMessage(Component.literal("The island could not be raised.").withStyle(ChatFormatting.RED), true);
+        try {
+            AtlasDisplays.remove(level, standing.spot, standing.id());
+            level.playSound(null, standing.spot, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.2f);
+            SeasonLink.post(player, "gate.used");
+            if (AtlasIsland.arrive(player, there.slot(), standing.type)) begin(server, store, player, standing);
+        } catch (RuntimeException failure) {
+            LOG.error("The run of {} on charter {} could not begin", standing.ownerName, standing.charterId, failure);
+        }
+        if (there.expedition() && ExpeditionWilds.of(standing.owner) == null) {
+            turnBack(store, player, standing);
             return;
         }
+        String way = AtlasIsland.DESIGNED.containsKey(standing.type) ? "The gold gate behind you leads home." : "Walk into the gold gate to go home.";
+        player.displayClientMessage(Component.literal((there.expedition() ? "" : "A new star is charted. ") + way)
+                .withStyle(ChatFormatting.AQUA), true);
+        LOG.info("{} stepped through to island {} (star {}, charter {})", standing.ownerName, there.slot(), standing.starId, standing.charterId);
+    }
+
+    /** The store has the run, but there is none: it is taken back there as after a restart, and the owner goes home. */
+    private static void turnBack(ProgressionStore store, ServerPlayer player, Standing standing) {
+        String told = "The islands could not be reached. Your Charter is back.";
+        try {
+            store.returnAtlasRun(UUID.randomUUID(), standing.owner, standing.charterId);
+            WAITING.add(standing.owner);
+        } catch (RuntimeException failure) {                                            // the row stays, and the next start gives the Charter back
+            LOG.error("Could not give back Charter {} of {}", standing.charterId, standing.ownerName, failure);
+            told = "The islands could not be reached. Your Charter comes back after the next restart.";
+        }
+        if (AtlasIsland.isAtlas(player.level())) AtlasIsland.home(player);
+        player.sendSystemMessage(Component.literal(told).withStyle(ChatFormatting.YELLOW));
+    }
+
+    /** Sets the hunt going on the ground raised for this Charter. */
+    private static void begin(MinecraftServer server, ProgressionStore store, ServerPlayer player, Standing standing) {
+        var there = standing.where;
         if (there.expedition()) store.charter(standing.charterId).ifPresent(record -> {
             // one operation per Charter: however many times the callback runs, the star lights once
             var chart = UUID.nameUUIDFromBytes(("chart|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             var spoils = UUID.nameUUIDFromBytes(("boss|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             var map = UUID.nameUUIDFromBytes(("map|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            ExpeditionWilds.start(player, there, AtlasExpedition.ground(there.slot()), store.charterRules().run(record.charter()), record.charter().tier(),
+            ExpeditionWilds.start(player, there, AtlasExpedition.take(there.slot()), store.charterRules().run(record.charter()), record.charter().tier(),
                     () -> {
                         try {
                             boolean open = store.legends(standing.owner).open();
@@ -407,10 +486,6 @@ public final class AtlasPortals {
                     beaten -> payWild(server, store, UUID.nameUUIDFromBytes(("shard|" + standing.charterId + "|" + beaten).getBytes(java.nio.charset.StandardCharsets.UTF_8)), standing.owner),
                     () -> store.settleAtlasRun(standing.charterId));
         });
-        String way = AtlasIsland.DESIGNED.containsKey(standing.type) ? "The gold gate behind you leads home." : "Walk into the gold gate to go home.";
-        player.displayClientMessage(Component.literal((there.expedition() ? "" : "A new star is charted. ") + way)
-                .withStyle(ChatFormatting.AQUA), true);
-        LOG.info("{} stepped through to island {} (star {}, charter {})", standing.ownerName, island.slot(), standing.starId, standing.charterId);
     }
 
     /** What finishing a map pays: a Charter of its own tier, so the next trip never depends on a boss. Recorded first, then handed over. */
@@ -524,7 +599,7 @@ public final class AtlasPortals {
 
     private static void celestial(MinecraftServer server, ProgressionStore store, UUID owner, String message) {
         SeasonRecords.changed(owner);
-        server.execute(() -> {
+        com.ascensionlib.wallet.HandOvers.soon(owner, () -> {                 // after what is paid now is on the disk
             WAITING.add(owner);
             var player = server.getPlayerList().getPlayer(owner);
             if (player == null) return;                                       // it waits in the store, and is handed over when they join

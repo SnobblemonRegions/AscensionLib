@@ -71,8 +71,8 @@ final class ExpeditionUniques {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
             if (!handler.getPlayer().hasDisconnected()) giveBack(handler.getPlayer());
         }));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            var run = ExpeditionWilds.of(handler.getPlayer().getUUID());
+        com.ascensionlib.Departures.onLeave((server, player) -> {
+            var run = ExpeditionWilds.of(player.getUUID());
             if (run != null && part(run) instanceof Staked staked && staked.fighting != null) run.over = "";
         });
     }

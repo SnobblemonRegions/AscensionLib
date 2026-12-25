@@ -104,6 +104,13 @@ public final class AuctionGuard {
         }
     }
 
+    /** Writes one player's party and PC in the background now, rather than at Cobblemon's next timer: something was just put there that cannot be had again. */
+    public static void saveSoon(net.minecraft.server.level.ServerPlayer player) {
+        var storage = Cobblemon.INSTANCE.getStorage();
+        flush(player.getServer(), storage.getParty(player));
+        flush(player.getServer(), storage.getPC(player));
+    }
+
     private static void flush(MinecraftServer server, PokemonStore<?> store) {
         try {
             for (FileBackedPokemonStoreFactory<?> factory : factories()) {

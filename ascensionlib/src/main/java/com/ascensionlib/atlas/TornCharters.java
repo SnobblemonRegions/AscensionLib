@@ -172,10 +172,10 @@ public final class TornCharters {
     }
 
     private static void step(UUID owner, Waiting waiting, ServerPlayer player) {
-        if (player == null) { WAITING.remove(owner); return; }
+        if (player == null) { forget(owner); return; }
         waiting.ticks++;
         if (!player.level().dimension().equals(waiting.world) || player.position().distanceToSqr(waiting.from) > NEAR * NEAR) {
-            WAITING.remove(owner);
+            forget(owner);
             tell(player, "You walked away, so the trip was called off. You can ask again any time.", ChatFormatting.YELLOW);
             return;
         }
@@ -186,7 +186,7 @@ public final class TornCharters {
                 tell(player, "The islands could not form. Ask again in a moment.", ChatFormatting.RED);
                 return;
             }
-            if (waiting.ticks % 40 == 0) player.displayClientMessage(Component.literal("The islands are forming." + (ahead == 0 ? "" : " " + ahead + " ahead of you.")).withStyle(ChatFormatting.AQUA), true);
+            if (waiting.ticks % 40 == 0) player.displayClientMessage(Component.literal(AtlasExpedition.waiting(ahead)).withStyle(ChatFormatting.AQUA), true);
             if (waiting.ticks == 200) SeasonLink.post(player, "torn.wait", SeasonLink.and(SeasonLink.with("n", waiting.number), "ahead", ahead));
             return;
         }
@@ -197,12 +197,25 @@ public final class TornCharters {
             tell(player, "The islands could not form. Ask again in a moment.", ChatFormatting.RED);
             return;
         }
-        ExpeditionWilds.start(player, waiting.where, AtlasExpedition.ground(waiting.where.slot()), terms(waiting.trip.kind), waiting.trip);
+        try {
+            ExpeditionWilds.start(player, waiting.where, AtlasExpedition.take(waiting.where.slot()), terms(waiting.trip.kind), waiting.trip);
+        } catch (RuntimeException failure) {
+            LOG.error("Torn Charter {} of {} could not begin", waiting.number, owner, failure);
+        }
         var run = ExpeditionWilds.of(owner);
-        if (run != null) TornIsles.told(run, waiting.trip, "torn.arrive", player.position());
+        if (run == null) {                                                                      // nothing of it was used: they can ask again
+            AtlasIsland.home(player);
+            tell(player, "The islands could not form. Ask again in a moment.", ChatFormatting.RED);
+            return;
+        }
+        TornIsles.told(run, waiting.trip, "torn.arrive", player.position());
     }
 
-    static void forget(UUID player) { WAITING.remove(player); }
+    /** Whoever waited does not any more, and islands nobody has begun to raise for them are not raised. */
+    static void forget(UUID player) {
+        var waiting = WAITING.remove(player);
+        if (waiting != null) AtlasExpedition.drop(waiting.where.slot(), waiting.plan);
+    }
 
     static void forget() {
         WAITING.clear();
@@ -245,6 +258,9 @@ public final class TornCharters {
                 var store = AscensionApi.store().orElseThrow();
                 store.mark(owner, kept(pokemon));
                 store.tornCaught(owner, number, CATCHES);
+                // it is in their party or PC by now, but on the disk only at Cobblemon's next save: a crash before that would take the one catch there is
+                var player = com.ascensionlib.AscensionApi.server().getPlayerList().getPlayer(owner);
+                if (player != null) com.ascensionlib.auction.AuctionGuard.saveSoon(player);
             } catch (RuntimeException failure) {
                 UNSAVED.add(owner);
                 LOG.error("The catch of {} on torn Charter {} could not be saved", owner, number, failure);

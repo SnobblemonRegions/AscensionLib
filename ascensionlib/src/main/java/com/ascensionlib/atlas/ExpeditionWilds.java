@@ -156,16 +156,30 @@ final class ExpeditionWilds {
             return;
         }
         var run = new ExpeditionRun(player.getUUID(), where, ground, habitats, terms, charterTier, onCharted, starId, onSpoils, onBeaten, onSpent, trip);
-        run.begin();
+        try {
+            run.begin();
+        } catch (RuntimeException failure) {                                           // nothing was hunted yet: whoever asked for it gives the Charter back
+            run.scrap(player.getServer());
+            throw failure;
+        }
         RUNS.put(run.owner, run);
-        run.greet(player);
+        try {
+            run.greet(player);
+        } catch (RuntimeException failure) {
+            LOG.error("The words of welcome of slot {} failed; the hunt goes on", where.slot(), failure);
+        }
         LOG.info("Expedition hunt for slot {}: {}, {}", where.slot(), run.state(), run.terms);
     }
 
     /** Ends the player's run, if any: its wilds go, and nothing more of it can be caught. */
     static void end(MinecraftServer server, UUID owner) {
         var run = RUNS.remove(owner);
-        if (run != null) run.end(server);
+        if (run == null) return;
+        try {
+            run.end(server);
+        } catch (RuntimeException failure) {                                           // it is over all the same, and must not hold up what comes after
+            LOG.error("The end of the expedition of slot {} was not clean", run.where.slot(), failure);
+        }
     }
 
     /** Ends whatever run is on this slot's ground, which is about to be rebuilt. */

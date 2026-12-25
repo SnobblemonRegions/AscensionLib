@@ -201,10 +201,12 @@ public final class LegendRuns {
             });
             if (TRY_BACK.remove(player.getUUID())) say(player, "The server restarted during your fight, so that try was not used.", ChatFormatting.YELLOW);
         }));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            var id = handler.getPlayer().getUUID();
-            end(id);
-            leaving(server, id);
+        com.ascensionlib.Departures.onLeave((server, player) -> {
+            try {
+                end(player.getUUID());
+            } finally {
+                leaving(server, player.getUUID());
+            }
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             // before anybody is disconnected: a stop is nobody's loss
@@ -369,7 +371,6 @@ public final class LegendRuns {
                 if (!cut.calling()) TRY_BACK.add(cut.playerId());
             }
         }
-        LegendIsland.tick(server);
         for (var run : List.copyOf(RUNS.values())) {
             try {
                 step(server, store, run);
@@ -420,6 +421,11 @@ public final class LegendRuns {
         if (!player.isAlive() || !player.level().dimension().location().toString().equals(run.leftWorld) || player.position().distanceTo(run.left) > WAITS) {
             RUNS.remove(run.owner);
             player.displayClientMessage(Component.literal("You walked away, so the trip was called off.").withStyle(ChatFormatting.YELLOW), true);
+            return;
+        }
+        if (LegendIsland.broke(run.copy) && run.ticks > 1) {
+            RUNS.remove(run.owner);
+            player.displayClientMessage(Component.literal("The island could not form. Nothing was used. Tell an admin: this is logged.").withStyle(ChatFormatting.RED), true);
             return;
         }
         if (run.ticks == 1 || !LegendIsland.queued(run.copy)) {

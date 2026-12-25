@@ -1023,6 +1023,24 @@ final class ExpeditionRun {
         }
     }
 
+    /** It never began: whatever part of it is there goes, without a word, and its Charter is not spent. */
+    void scrap(MinecraftServer server) {
+        onSpent = null;
+        var level = server.getLevel(dimension);
+        var clean = new ArrayList<Runnable>();
+        clean.add(rides::stop);
+        clean.add(() -> gate.close(level));
+        for (var part : parts) clean.add(() -> part.end(this, server.getPlayerList().getPlayer(owner)));
+        if (level != null) for (var wild : List.copyOf(out.values())) clean.add(() -> dismiss(level, wild, true));
+        for (var each : clean) {
+            try {
+                each.run();
+            } catch (RuntimeException failure) {
+                LOG.warn("Part of a run that never began was not taken away", failure);
+            }
+        }
+    }
+
     /** The run is over: its wilds go, and nothing more of it can be caught. */
     void end(MinecraftServer server) {
         var leaver = server.getPlayerList().getPlayer(owner);
