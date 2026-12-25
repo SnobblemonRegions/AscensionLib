@@ -106,7 +106,14 @@ public final class SeasonCounters {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(SeasonCounters::tick);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, left) -> left(handler.getPlayer()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            // Fabric calls this on a network thread when the client closed the connection. If the server stops first, stop() saves these counts.
+            server.execute(() -> safely("logout", () -> {
+                var id = handler.getPlayer().getUUID();
+                var now = server.getPlayerList().getPlayer(id);
+                left(id, now != null && now.connection != handler);
+            }));
+        });
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> on() ? click(player, level, hand, hit.getBlockPos()) : InteractionResult.PASS);
         CobblemonEvents.POKEMON_CAPTURED.subscribe((Consumer<PokemonCapturedEvent>) event -> {
             if (on()) guard("catch", event.getPlayer(), () -> caught(event));
@@ -210,11 +217,12 @@ public final class SeasonCounters {
         }
     }
 
-    private static void left(ServerPlayer player) {
+    private static void left(UUID player, boolean back) {
         if (store == null) return;
-        if (gatherer.waitingFor(player.getUUID())) flushNow();
-        gatherer.forget(player.getUUID());
-        WATCHES.remove(player.getUUID());
+        if (gatherer.waitingFor(player)) flushNow();
+        if (back) return;                                                     // on a new connection already: what is remembered is still in use
+        gatherer.forget(player);
+        WATCHES.remove(player);
     }
 
     private static void tick(MinecraftServer running) {
