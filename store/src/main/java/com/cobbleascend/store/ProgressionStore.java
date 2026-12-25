@@ -4703,9 +4703,9 @@ public final class ProgressionStore implements AutoCloseable {
     /** The gift of the finale in {@link #seasonGifts}: a look, so it has no item. */
     public static final String FINALE_GIFT = "finale";
 
-    /** These players took part in the finale; it stays so. */
+    /** These players took part in the finale; it stays so. Many come in the same moment, so it does not wait for the disk, as {@link #seasonStateSmall}. */
     public synchronized void joinFinale(java.util.Collection<UUID> players) {
-        transaction(() -> { for (var player : players) season.mark(player, FINALE_GIFT, "part"); return null; });
+        withoutWaiting(() -> { for (var player : players) season.mark(player, FINALE_GIFT, "part"); return null; });
     }
 
     /** Everybody who took part in a show of the finale. */

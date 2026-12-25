@@ -34,6 +34,10 @@ final class Finale {
     private static volatile FinaleClock clock;
     private static long savedAt, listAt, lookedAt;
     private static boolean paid;
+    /** Whether the end of the running show is saved. */
+    private static boolean ended;
+    /** The second show begins at least this long after the first, so that its doors open when the first is over. */
+    private static final long APART_MILLIS = 7_200_000;
     /** Whether a show has told the ending; until then no other mod hears it outside a show. */
     private static volatile boolean told;
 
@@ -57,8 +61,9 @@ final class Finale {
     static void end(ProgressionStore store, long now) {
         var show = clock;
         clock = null;
-        if (show == null || show.kind().test() || show.beat() == Beat.DONE) return;
+        if (show == null || show.kind().test()) return;
         join(store, show);
+        if (show.beat() == Beat.DONE) { if (!ended) finish(store, show); return; }
         store.seasonState(SAVED, show.save(now).toString());
     }
 
@@ -69,16 +74,18 @@ final class Finale {
         for (var name : List.of(SAVED, PLAYED, TOLD, MOVED + FinaleClock.SATURDAY, MOVED + FinaleClock.SUNDAY)) store.seasonState(name, "");
     }
 
-    /** Whether the lamps still count although the finale's hour has come: staff moved the first show and it has not begun. */
-    static boolean lampsWait(ProgressionStore store, long now) {
-        var at = moved(store).get(FinaleClock.SATURDAY);
-        return at != null && now < at + FinaleClock.LATE_MILLIS;
+    /** Whether the lamps still count although the finale's hour has come: a real show has its doors open, or the first one is still to come. */
+    static boolean lampsWait(ProgressionStore store, SeasonDates dates, long now) {
+        var show = clock;
+        if (show != null && !show.kind().test() && show.beat() == Beat.DOORS) return true;
+        var next = FinaleClock.next(dates, played(store), moved(store), now);
+        return next != null && next.name().equals(FinaleClock.SATURDAY);
     }
 
     /** {@code close} ends the count of the lamps, or gives the ending that is written. {@code online} stands in when nobody says who is in the hub. */
     static void tick(ProgressionStore store, SeasonDates dates, long now, Supplier<Outcome> close, Supplier<Collection<UUID>> online) {
         var show = clock;
-        if (show != null && show.over(now)) show = clock = null;
+        if (show != null && show.over(now) && (show.kind().test() || ended)) show = clock = null;
         if ((show == null || show.kind().test()) && now - lookedAt >= LOOK_MILLIS) {
             lookedAt = now;
             var due = FinaleClock.due(dates, played(store), moved(store), now);
@@ -87,22 +94,25 @@ final class Finale {
         }
         if (show == null) return;
         if (now - listAt > LIST_MILLIS) show.present(online.get(), now);
-        show.tick(now, () -> {
-            var outcome = close.get();
-            store.seasonState(MOVED + FinaleClock.SATURDAY, "");
-            return outcome;
-        });
+        show.tick(now, close);
         boolean real = !show.kind().test();
         var news = show.takeNews();
         if (real) {
             join(store, show);
-            if (show.beat() == Beat.DONE) { if (!news.isEmpty()) store.seasonState(SAVED, show.stopped() ? kept(store) : ""); }
+            var last = show;
+            if (show.beat() == Beat.DONE) { if (!ended) SeasonCalendar.guarded("saving the finale's end", () -> finish(store, last)); }
             else if (!news.isEmpty()) save(store, show, now, true);
             else if (now - savedAt >= SAVE_MILLIS) save(store, show, now, false);
             if (show.beat() == Beat.PARTY && !told) SeasonCalendar.guarded("noting that the ending is told", () -> tell(store));
             if (show.beat() == Beat.PARTY && !paid) pay(store);
         }
         for (var json : news) AscensionSeason.tell("finale", json);
+    }
+
+    /** Until this is saved the show stays in its last beat, so that a restart cannot bring back one that is over. */
+    private static void finish(ProgressionStore store, FinaleClock show) {
+        store.seasonState(SAVED, show.stopped() ? kept(store) : "");
+        ended = true;
     }
 
     /** A stopped show can still be resumed or restarted, so what was saved last stays, marked as stopped. */
@@ -164,7 +174,7 @@ final class Finale {
     }
 
     private static void use(FinaleClock show) {
-        paid = false;
+        paid = ended = false;
         savedAt = 0;
         clock = show;
     }
@@ -239,6 +249,7 @@ final class Finale {
         if (saved == null) return "No show broke off.";
         if (running) join(store, show);
         use(fromTheStart ? FinaleClock.restart(saved, PLACES, now) : FinaleClock.resume(saved, PLACES, now));
+        if (clock.beat() == Beat.DOORS) return "The doors are open. The show starts at " + SeasonCommand.time(clock.endsAt()) + ".";
         return fromTheStart ? "The show begins again, with a full bar." : "The show goes on: " + status(store, null, now);
     }
 
@@ -258,26 +269,45 @@ final class Finale {
             show.stop(now);
             return show.kind().test() ? "The test show is over." : "The show is over. /season finale resume or restart brings it back. Nobody loses a gift: whoever took part gets it at the next party.";
         }
-        if (store.seasonState(SAVED).isEmpty()) return "No show runs.";
+        if (saved(store) != null) return "The show is stopped already. /season finale resume or restart brings it back, stop forget erases it.";
+        return show != null ? "The show is over already." : "No show runs.";
+    }
+
+    /** Erases a show that was stopped or broke off. */
+    static String stopForGood(ProgressionStore store) {
+        var show = clock;
+        if (show != null && !show.kind().test() && show.beat() != Beat.DONE) return "A show is running. /season finale stop first.";
+        if (saved(store) == null) return "No show is kept.";
         store.seasonState(SAVED, "");
-        return "The show that broke off is forgotten.";
+        ended = true;
+        return "The show is erased. Whoever took part still gets the gift at the next party.";
     }
 
     static String move(ProgressionStore store, SeasonDates dates, int minutes, long now) {
         var show = clock;
         long at;
+        String second = "";
         if (show != null && show.beat() != Beat.DONE) {
             at = show.move(minutes * 60_000L, now);
             if (at < 0) return "The show has begun and cannot be moved.";
             if (show.kind().test()) return "The test show starts at " + SeasonCommand.time(at) + ".";
-            if (show.kind().name().equals(FinaleClock.SATURDAY)) store.seasonState(MOVED + FinaleClock.SATURDAY, Long.toString(at));
+            if (show.kind().name().equals(FinaleClock.SATURDAY)) second = second(store, dates, at);
         } else {
             var next = FinaleClock.next(dates, played(store), moved(store), now);
             if (next == null) return "No show is to come.";
             at = Math.max(now, next.start().toEpochMilli() + minutes * 60_000L);
             store.seasonState(MOVED + next.name(), Long.toString(at));
+            if (next.name().equals(FinaleClock.SATURDAY)) second = second(store, dates, at);
         }
-        return "The show starts at " + SeasonCommand.time(at) + ". The lamps count until then if no ending is written.";
+        return "The show starts at " + SeasonCommand.time(at) + ". The lamps count until then if no ending is written." + second;
+    }
+
+    /** Keeps the second show clear of the first, whose new start is {@code first}, and says when it is. */
+    private static String second(ProgressionStore store, SeasonDates dates, long first) {
+        if (played(store).contains(FinaleClock.SUNDAY)) return "";
+        long usual = dates.secondShow().toEpochMilli(), at = Math.max(usual, first + APART_MILLIS);
+        store.seasonState(MOVED + FinaleClock.SUNDAY, at == usual ? "" : Long.toString(at));
+        return at == usual ? " The second show stays at " + SeasonCommand.time(at) + "." : " The second show would be in the way, so it moves to " + SeasonCommand.time(at) + ".";
     }
 
     /** One line for staff. */

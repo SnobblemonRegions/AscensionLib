@@ -299,17 +299,15 @@ final class FinaleClock {
         return out;
     }
 
-    /** The same show from the moment the doors close, with a full bar. Who took part stays so. */
+    /** The same show from the moment the doors close, with a full bar; one whose doors are still open keeps them open. Who took part stays so. */
     static FinaleClock restart(JsonObject saved, int places, long now) {
         var out = resume(saved, places, now);
+        if (out.beat == Beat.DOORS) return out;                // the lamps may still count: never close them early
         out.size = out.left = 0;
         out.pushed = false;
         out.told = 0;
         out.news.clear();
-        if (out.outcome == null) {                             // the lamps were never closed: the next tick does it
-            out.beat = Beat.DOORS;
-            out.since = out.endsAt = now;
-        } else out.enter(Beat.GATHER, 0, now);
+        out.enter(Beat.GATHER, 0, now);
         return out;
     }
 

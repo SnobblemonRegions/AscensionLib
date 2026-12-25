@@ -32,7 +32,7 @@ The file is read when the server starts and by `/season enable`.
 | Midnight UTC | The daily Starlight limit begins again |
 | Week 5 | The ten challenges of the Second Wave begin to count |
 | Monday of week 11, 6 pm | The last meteor. The calendar's phase becomes `quiet` |
-| Saturday of week 12 | Finale day: no other World Boss. At 7 pm the lamps stop counting and the ending is written. A server that was off writes it when it comes back, from the lamps as they stood |
+| Saturday of week 12 | Finale day: no other World Boss. At 7 pm the show begins, the lamps stop counting and the ending is written. A server that was off then does it when it is back: with the late show, or at once when it is too late for one |
 
 Phases: `before`, `running`, `quiet`, `finale`, `after`. Nothing counts in `before` and `after`.
 
@@ -76,7 +76,7 @@ AscensionLib runs one clock and one bar; the other mods play what it says. It be
 - A spark is worth 350. The server takes one from a player every 8 seconds.
 - The first hit or spark is saved at the server's next tick. Everybody with one gets the gift at the party, also when they are away. It comes once for each player, whether from the first show, the second or the replay, and nobody gets it before an ending is written.
 - The party of a real show tells the ending. Until then no other mod can read it outside a show: `view().ending` is empty and `calendar().replayAt` is 0. A second show that is the first to reach its party has `again: false`. If no show can ever run, staff use `/season finale tell`; `/season status` says when it is still untold.
-- The show is saved at every beat and every 5 seconds. After a crash it goes on at the start of the same beat with the bar as saved, up to 20 minutes later. After that it waits for `/season finale resume`, `restart` or `stop`; `/season status` says so. A server that was down at the start opens the doors when it is back and begins 10 minutes later, up to 5 hours late.
+- The show is saved at every beat and every 5 seconds. After a crash it goes on at the start of the same beat with the bar as saved, up to 20 minutes later. After that it waits for `/season finale resume`, `restart` or `stop`; `/season status` says so. The lamps count as long as the doors of a first show are open or it can still come, also after 7 pm. A server that was down at the start opens the doors when it is back and begins 10 minutes later, up to 5 hours late.
 
 ## What keeps it honest
 
@@ -105,8 +105,8 @@ Permission level 2.
 | `/season finale show caught`, `show shattered`, `show fast caught`, `show fast shattered` | A test show with that ending. It writes nothing and pays nothing. While players who are not staff are on the server it needs `anyway` at the end, because it shows a whole ending |
 | `/season finale tell` | Lets the players know a written ending when no show can ever run |
 | `/season finale resume`, `restart` | Goes on with a show that broke off or was stopped, or begins it again with a full bar. The ending stays |
-| `/season finale stop` | Ends the show now |
-| `/season finale move <minutes>` | Moves the start of the open or the next show, also back with a minus. The lamps count until then |
+| `/season finale stop`, `stop forget` | Ends the show now; it can still be resumed. `forget` erases a stopped show |
+| `/season finale move <minutes>` | Moves the start of the open or the next show, also back with a minus. The lamps count until then. If the first show comes too near to the second, the second moves to two hours after it, and the answer says so |
 | `/season count <player> <amount> <challenge>` | Adds to a challenge. `light:catch` and the like give Starlight |
 | `/season reset <player>` | That player starts anew, the Torn Charters included. Light already given stays, and items owed stay owed |
 

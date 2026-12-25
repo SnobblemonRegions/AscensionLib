@@ -249,6 +249,19 @@ class FinaleClockTest {
         assertEquals(1, closed);
     }
 
+    @Test void restartAtTheDoorsNeverClosesTheLampsEarly() {
+        var clock = show(false);
+        long start = clock.endsAt();
+        var next = FinaleClock.restart(clock.save(now), 40, now + MINUTE);
+        assertEquals(Beat.DOORS, next.beat());
+        assertEquals(start, next.endsAt());
+        now = start + MINUTE;
+        next = FinaleClock.restart(clock.save(now), 40, now);
+        assertEquals(now + 10 * MINUTE, next.endsAt());
+        step(next);
+        assertEquals(0, closed);
+    }
+
     @Test void lampsThatCannotBeClosedKeepTheDoorsOpen() {
         var clock = show(true);
         now += 10_000;

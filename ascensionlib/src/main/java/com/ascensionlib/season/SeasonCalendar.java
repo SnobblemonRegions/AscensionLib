@@ -125,7 +125,7 @@ final class SeasonCalendar {
         now.store.seasonTick();
         world = now.store.seasonWorld();
         var moment = moment();
-        if (endingDue(moment, world) && !Finale.lampsWait(now.store, System.currentTimeMillis())) close();
+        if (endingDue(moment, world) && !Finale.lampsWait(now.store, now.dates, System.currentTimeMillis())) close();
         if (!moment.counting()) return;
         if (places(server, now)) CHAPTERS.clear();                // so everybody online is met again, with the new goals
         for (var player : server.getPlayerList().getPlayers()) if (!CHAPTERS.containsKey(player.getUUID())) meet(player);

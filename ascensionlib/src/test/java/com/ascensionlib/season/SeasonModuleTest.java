@@ -209,7 +209,7 @@ class SeasonModuleTest {
                 new HashSet<>(commands.getChildren().stream().map(node -> node.getName()).toList()));
         for (var line : List.of("enable on", "enable off", "status", "week 3", "week 3 2", "week real", "lamp 2 light", "lamp 2 dark", "lamp 2 goal 100", "chapter 1 open",
                 "finale day", "finale close", "finale clear", "finale show", "finale show fast", "finale show caught", "finale show fast shattered",
-                "finale resume", "finale restart", "finale stop", "finale tell", "finale show fast caught anyway", "finale move 15")) {
+                "finale resume", "finale restart", "finale stop", "finale stop forget", "finale tell", "finale show fast caught anyway", "finale move 15")) {
             var node = commands;
             for (var word : line.split(" ")) {
                 var named = node.getChild(word);

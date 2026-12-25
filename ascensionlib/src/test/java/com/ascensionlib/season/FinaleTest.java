@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.cobbleascend.domain.v1.RankedRules;
 import com.cobbleascend.domain.v1.SeasonDates;
 import com.cobbleascend.domain.v1.SeasonRules;
+import com.cobbleascend.store.Faults;
 import com.cobbleascend.store.ProgressionStore;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -27,8 +28,11 @@ class FinaleTest {
     private ProgressionStore store;
     private long now = DATES.finale().toEpochMilli() - 40 * 60_000;
 
+    private boolean full;
+
     @BeforeEach void open() {
-        store = ProgressionStore.open(dir.resolve("progression.db"), RankedRules.defaults(), new UUID(5, 5));
+        store = ProgressionStore.open(dir.resolve("progression.db"), RankedRules.defaults(), new UUID(5, 5),
+                ProgressionStore.Options.defaults().withFaults(point -> { if (full && point == Faults.Point.BEFORE_COMMIT) throw new IllegalStateException("disk full"); }));
         store.seasonClock(() -> DATES.at(Instant.ofEpochMilli(now), SeasonRules.SHARE));
         Finale.begin(store, now);
     }
@@ -207,6 +211,82 @@ class FinaleTest {
         assertEquals("doors0", beat());
     }
 
+    @Test void theLampsWaitForEveryFirstShowWithOpenDoors() {
+        now = DATES.finale().toEpochMilli() - 15 * 60_000;
+        Finale.stop(store, now);
+        Finale.open(store, DATES, false, null, 0, false, now);                 // staff at 18:45: it starts at 19:15
+        assertTrue(Finale.lampsWait(store, DATES, DATES.finale().toEpochMilli() + 5000));
+        until("gather0");
+        assertFalse(Finale.lampsWait(store, DATES, now));
+
+        Finale.forget(store);
+        store.seasonState("ending", "");
+        now = DATES.finale().toEpochMilli() + 3_600_000;                        // back at eight
+        assertTrue(Finale.lampsWait(store, DATES, now), "before its doors open too");
+        until("doors0");
+        assertTrue(Finale.lampsWait(store, DATES, now));
+        Finale.stop(store, now);
+        assertFalse(Finale.lampsWait(store, DATES, now), "a stopped show holds nothing");
+        Finale.forget(store);
+        assertFalse(Finale.lampsWait(store, DATES, DATES.finale().toEpochMilli() + FinaleClock.LATE_MILLIS), "nor one that can no longer come");
+    }
+
+    @Test void aSecondStopErasesNothing() {
+        until("round2");
+        Finale.stop(store, now);
+        assertTrue(Finale.stop(store, now).contains("already"));
+        tick();
+        assertTrue(Finale.stop(store, now).contains("already"));
+        until("");
+        assertTrue(Finale.stop(store, now).contains("already"));
+        Finale.open(store, DATES, true, "caught", 0, false, now);
+        Finale.stop(store, now);
+        until("");
+        Finale.stop(store, now);
+        Finale.resume(store, now, false);
+        assertEquals("round2", beat());
+        assertTrue(Finale.stopForGood(store).contains("running"));
+        Finale.stop(store, now);
+        tick();
+        assertTrue(Finale.stopForGood(store).contains("erased"));
+        until("");
+        assertEquals("No show broke off.", Finale.resume(store, now, false));
+        assertEquals("No show runs.", Finale.stop(store, now));
+    }
+
+    @Test void theSecondShowMovesOutOfTheWayAndBack() {
+        long sunday = DATES.secondShow().toEpochMilli();
+        int far = (int) ((sunday - DATES.finale().toEpochMilli()) / 60_000);
+        assertTrue(Finale.move(store, DATES, 60, now).contains("stays at"));
+        assertTrue(Finale.move(store, DATES, far, now).contains("moves to"));
+        until("doors0");
+        assertEquals(sunday + 3_600_000, show().get("endsAt").getAsLong());
+        assertFalse(show().get("again").getAsBoolean());
+        until("");
+        until("doors0");
+        assertEquals(sunday + 3 * 3_600_000, show().get("endsAt").getAsLong());
+        assertTrue(show().get("again").getAsBoolean());
+        until("");
+
+        Finale.forget(store);
+        now = DATES.finale().toEpochMilli() - 3_600_000;
+        Finale.move(store, DATES, far, now);
+        assertTrue(Finale.move(store, DATES, -far, now).contains("stays at"));
+        assertEquals("", store.seasonState("finaleMoved:sunday"));
+    }
+
+    @Test void anEndThatCannotBeSavedIsTriedAgain() {
+        until("party0");
+        now += 600_000;
+        full = true;
+        for (int i = 0; i < 10; i++) { tick(); now += 1000; }
+        assertEquals("done0", beat(), "it waits in its last beat");
+        full = false;
+        tick();
+        assertEquals("", store.seasonState("finaleShow"));
+        until("");
+    }
+
     @Test void theRealShowTakesTheStageFromATest() {
         Finale.open(store, DATES, false, "caught", 0, false, now);
         until("doors0");
@@ -229,15 +309,14 @@ class FinaleTest {
     }
 
     @Test void movingTheStartKeepsTheLampsCounting() {
-        assertFalse(Finale.lampsWait(store, now));
         Finale.move(store, DATES, 60, now);
-        assertTrue(Finale.lampsWait(store, DATES.finale().toEpochMilli() + 1));
+        assertTrue(Finale.lampsWait(store, DATES, DATES.finale().toEpochMilli() + 1));
         until("doors0");
         assertEquals(DATES.finale().toEpochMilli() + 60 * 60_000, show().get("endsAt").getAsLong());
         Finale.move(store, DATES, -20, now);
         assertEquals(DATES.finale().toEpochMilli() + 40 * 60_000, show().get("endsAt").getAsLong());
         until("gather0");
-        assertFalse(Finale.lampsWait(store, now));
+        assertFalse(Finale.lampsWait(store, DATES, now));
         assertTrue(Finale.move(store, DATES, 5, now).contains("cannot be moved"));
     }
 }
