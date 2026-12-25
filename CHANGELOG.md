@@ -3,6 +3,12 @@
 ## 1.23.0+fabric (unreleased)
 
 ### Added
+- **Signature Moves.** `/ascend signature` lets you design a move of your own for a fully evolved Pokémon of level 70 or higher. Spend 100 points on power, effects and speed, and win points back with weaknesses.
+  Then animate it: start from one of eight templates, turn its colours, sizes and sounds, or write the Lua yourself on the page, in a Book and Quill, or from chat. Watch it privately before you teach it. In battles
+  against players the move it replaced is used instead. Staff can take a move down with `/ascend signature off <name>`.
+- **Smart Box.** `/ascend box` shows every Pokémon in your party and PC in one searchable list, by modifiers, themes, rarity, IVs and more. It tells you what is worth keeping, locks what you never want to lose, and
+  clears out spares in two presses. Released Pokémon can be taken back for 7 days.
+- **Welcome Back.** After some time away, a short note tells you what happened meanwhile. `/ascend welcome` shows it again; `/ascend welcome off` turns it off.
 - **The Meridian Gate, the first Nether expedition.** A burst ring gate between worlds stands in a cavern on the lava sea, held by its guards. A title tells you the goal as you arrive, and a
   tracker at the top of the screen always shows the next step: restart the two generators, find the gate's four symbols, set the gate, defeat Director Voss and open the vault. Whatever you can use has a glowing sign and
   sparkles while you need it, a briefing post at the entrance repeats the goal, and a hint comes if you are stuck. Progress, the symbol code and every chest are your own. Three chests are hidden. The Gate has loot of its own:

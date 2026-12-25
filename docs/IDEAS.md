@@ -12,17 +12,17 @@ In order of the owner's preference. New ideas sit below the favourites until ran
 | 6 | Deep Bench | A weekly team war where every Pokemon you own can matter, and each one fights once | Not chosen by the owner |
 | 7 | Heist | Show your rarest Pokemon in a museum that rivals can break into, without anyone losing a real Pokemon | Not chosen by the owner |
 | 8 | Rewind | Every battle on the server can be reopened at any turn and played from there, so each loss becomes a puzzle | Core tested. Not chosen by the owner |
-| 9 | Signature Moves | Craft one personal move for a Pokemon from parts, within a budget | New, waiting for the owner |
+| 9 | Signature Moves | Craft one personal move for a Pokemon from parts, within a budget, and animate it yourself in Lua | Built, see SIGNATURE-MOVES.md |
 
 **Quality of life**, in recommended order. Details are at the end.
 
 | # | Improvement | In one line | Status |
 |---|---|---|---|
-| Q1 | Smart Box | Find, sort, lock and clear Pokemon by their modifiers | New, recommended first |
+| Q1 | Smart Box | Find, sort, lock and clear Pokemon by their modifiers | Built, see SMART-BOX.md |
 | Q2 | Lineups | Save teams and swap to one with a click | New |
 | Q3 | Right Now | One page showing everything live and what you have left today | New |
 | Q4 | One Party | One group that works for raids, towers and dungeons, with a "looking for players" board | New |
-| Q5 | Welcome Back | A short summary of what happened while you were away | New |
+| Q5 | Welcome Back | A short summary of what happened while you were away | Built, see WELCOME-BACK.md |
 
 ## 1. Wildcard
 

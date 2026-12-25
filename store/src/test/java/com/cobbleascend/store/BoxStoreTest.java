@@ -92,4 +92,20 @@ class BoxStoreTest {
         assertEquals(Map.of(mon, now), store.recordedAt(List.of(mon, friend)));
         assertEquals(Map.of(), store.recordedAt(List.of()));
     }
+
+    @Test void aSignatureMoveIsOnePerPokemonAndItsNameIsUnique() {
+        var other = UUID.randomUUID();
+        var made = store.saveSignature(mon, player, "Ember Nova", "{}", "wait(1)", "tackle").orElseThrow();
+        assertEquals(ProgressionStore.FIRST_SIGNATURE_NUM, made.num());
+        assertTrue(store.saveSignature(other, friend, "Ember Nova", "{}", "", "").isEmpty(), "the name is taken");
+        assertEquals(ProgressionStore.FIRST_SIGNATURE_NUM + 1, store.saveSignature(other, friend, "Iron Waltz", "{}", "", "").orElseThrow().num());
+        store.disableSignature(mon, true);
+        var changed = store.saveSignature(mon, friend, "Ember Dirge", "{1}", "wait(2)", "tackle").orElseThrow();
+        assertEquals(made.num(), changed.num());
+        assertEquals("Ember Dirge", changed.name());
+        assertTrue(changed.disabled(), "a takedown stays when the move is changed");
+        assertEquals(2, store.signatureMoves().size());
+        store.deleteSignature(mon);
+        assertEquals(List.of("Iron Waltz"), store.signatureMoves().stream().map(ProgressionStore.SignatureMove::name).toList());
+    }
 }

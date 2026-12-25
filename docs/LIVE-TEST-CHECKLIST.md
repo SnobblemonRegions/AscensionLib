@@ -61,6 +61,16 @@ These rely on two things never yet checked on a real server. Do them first; if e
 - [ ] A dungeon (when ascensionDungeons is wired) opens its dimension at its tier and the captures and wild fights there are rated at it.
 - [ ] Battle speed: a trainer battle and a wild battle start without a noticeable pause.
 
-## 7. Both Cobblemon versions
+## 7. Smart Box, Welcome Back and Signature Moves (not yet run live)
+
+- [ ] `/ascend box`: search `rare or better`, lock a Pokémon, try to release it at the PC (refused), bulk clear spares, take one back from Released.
+- [ ] Come back after 4 hours or more: the card opens after about 8 seconds and its lines are true. Check an auction line for the right name and price.
+- [ ] `/ascend signature`: build a move, press **Watch it** for each of the eight templates. They read well at your size of Pokémon, and only you see them.
+- [ ] Teach it. The move's **name and description** show properly in the battle menu and the summary (they come from the server resource pack), and still do after `/reload` and after relogging.
+- [ ] Use it on a wild Pokémon with a second player near: both see and hear it, the damage follows the hit, and the battle goes on normally. Use a 70% accurate one until it misses.
+- [ ] Battle another player: the old move is there instead, and the signature is back afterwards.
+- [ ] Write the script to a book, edit it there, read it back.
+
+## 8. Both Cobblemon versions
 
 Repeat sections 1 to 4 and 6 on **1.8.1** and on **1.8.2**. Record the result, the date and the versions in `docs/BUILD-STATUS.md`.

@@ -65,6 +65,9 @@ dependencies {
     // in the jar; Fabric Loader keeps one copy, the newest, when several mods carry it.
     implementation 'com.snobble:snobble-stats:1.0.0'
     include 'com.snobble:snobble-stats:1.0.0'
+    // Signature Moves: players' animation scripts (docs/SIGNATURE-MOVES.md). Pure Java, MIT; only our sandbox (signature/lua) touches it.
+    implementation 'org.luaj:luaj-jse:3.0.1'
+    include 'org.luaj:luaj-jse:3.0.1'
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

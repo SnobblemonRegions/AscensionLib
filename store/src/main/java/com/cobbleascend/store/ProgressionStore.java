@@ -461,6 +461,17 @@ public final class ProgressionStore implements AutoCloseable {
                         released_at INTEGER NOT NULL) STRICT""");
             statement.execute("CREATE INDEX IF NOT EXISTS released_by_player ON released_pokemon(player_id, released_at)");
             statement.execute("""
+                    CREATE TABLE IF NOT EXISTS signature_moves(
+                        pokemon_id TEXT PRIMARY KEY,
+                        author_id TEXT NOT NULL,
+                        name TEXT NOT NULL UNIQUE,
+                        num INTEGER NOT NULL UNIQUE,
+                        spec TEXT NOT NULL,
+                        script TEXT NOT NULL,
+                        replaced TEXT NOT NULL,
+                        disabled INTEGER NOT NULL DEFAULT 0,
+                        updated_at INTEGER NOT NULL) STRICT""");
+            statement.execute("""
                     CREATE TABLE IF NOT EXISTS last_seen(
                         player_id TEXT PRIMARY KEY,
                         seen_at INTEGER NOT NULL,
@@ -1049,6 +1060,71 @@ public final class ProgressionStore implements AutoCloseable {
 
     /** How long a Pokemon released through the Smart Box can be taken back. */
     public static final long RELEASE_KEEP_MILLIS = 7L * 86_400_000L;
+
+    /**
+     * A signature move (docs/SIGNATURE-MOVES.md): it belongs to one Pokemon and goes where it goes. {@code num} never changes; {@code replaced} is the move
+     * whose place it took, which stands in for it where signatures are not allowed; {@code disabled} means staff took it down.
+     */
+    public record SignatureMove(UUID pokemonId, UUID authorId, String name, int num, String spec, String script, String replaced, boolean disabled) {}
+
+    public static final int FIRST_SIGNATURE_NUM = 20_001;
+
+    public synchronized List<SignatureMove> signatureMoves() {
+        return read(() -> {
+            var out = new ArrayList<SignatureMove>();
+            try (var statement = db.prepareStatement("SELECT pokemon_id, author_id, name, num, spec, script, replaced, disabled FROM signature_moves ORDER BY num"); var rows = statement.executeQuery()) {
+                while (rows.next()) out.add(new SignatureMove(UUID.fromString(rows.getString(1)), UUID.fromString(rows.getString(2)), rows.getString(3), rows.getInt(4), rows.getString(5), rows.getString(6),
+                        rows.getString(7), rows.getInt(8) != 0));
+            }
+            return out;
+        });
+    }
+
+    /** Writes a Pokemon's signature move, new or changed, and returns it with its number; empty when another Pokemon has the name. A takedown by staff stays. */
+    public synchronized Optional<SignatureMove> saveSignature(UUID pokemonId, UUID authorId, String name, String spec, String script, String replaced) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT 1 FROM signature_moves WHERE name = ? AND pokemon_id <> ?")) {
+                statement.setString(1, name);
+                statement.setString(2, pokemonId.toString());
+                try (var rows = statement.executeQuery()) { if (rows.next()) return Optional.<SignatureMove>empty(); }
+            }
+            try (var statement = db.prepareStatement("""
+                    INSERT INTO signature_moves(pokemon_id, author_id, name, num, spec, script, replaced, updated_at)
+                    VALUES(?, ?, ?, (SELECT COALESCE(MAX(num) + 1, %d) FROM signature_moves), ?, ?, ?, ?)
+                    ON CONFLICT(pokemon_id) DO UPDATE SET author_id = excluded.author_id, name = excluded.name, spec = excluded.spec, script = excluded.script,
+                        replaced = excluded.replaced, updated_at = excluded.updated_at""".formatted(FIRST_SIGNATURE_NUM))) {
+                statement.setString(1, pokemonId.toString());
+                statement.setString(2, authorId.toString());
+                statement.setString(3, name);
+                statement.setString(4, spec);
+                statement.setString(5, script);
+                statement.setString(6, replaced);
+                statement.setLong(7, options.clock().millis());
+                statement.executeUpdate();
+            }
+            return signatureMoves().stream().filter(m -> m.pokemonId().equals(pokemonId)).findFirst();
+        });
+    }
+
+    public synchronized void deleteSignature(UUID pokemonId) {
+        read(() -> {
+            try (var statement = db.prepareStatement("DELETE FROM signature_moves WHERE pokemon_id = ?")) {
+                statement.setString(1, pokemonId.toString());
+                return statement.executeUpdate();
+            }
+        });
+    }
+
+    /** Takes a signature move down or puts it back (staff). */
+    public synchronized void disableSignature(UUID pokemonId, boolean disabled) {
+        read(() -> {
+            try (var statement = db.prepareStatement("UPDATE signature_moves SET disabled = ? WHERE pokemon_id = ?")) {
+                statement.setInt(1, disabled ? 1 : 0);
+                statement.setString(2, pokemonId.toString());
+                return statement.executeUpdate();
+            }
+        });
+    }
 
     /** Every locked Pokemon and who locked it, for the in-memory mirror the event checks read. */
     public synchronized Map<UUID, UUID> keptPokemon() {

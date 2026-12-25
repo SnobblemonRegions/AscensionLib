@@ -80,6 +80,15 @@ _Avoid_: Map (which also means a Minecraft item or world).
 
 **Wild rating**: The rarity and slots of a wild Pokémon, derived from a server secret and the Pokémon's UUID so a preview equals the capture result and fleeing cannot reroll it.
 
+**Signature move**: A move a player designed for one Pokémon from a budget of points, with an animation of its own. It belongs to that Pokémon and goes where it goes.
+_Avoid_: Custom move, spell.
+
+**Stand-in**: The move a signature move replaced, used in its place in battles between players and when staff took the signature down.
+
+**Animation script**: The Lua text of a signature move's animation. Run ahead of time, it becomes a **timeline**: the list of particles, sounds and poses that plays.
+
+**Spare**: In the Smart Box, a Pokémon with nothing special about it whose species has a better one. Only spares are offered for the bulk clear.
+
 ## Storage and integration
 
 **Wallet**: A player's account-bound balance of the crafting materials and the Scouter. There are no physical items.

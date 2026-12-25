@@ -41,6 +41,7 @@ public final class PolymerPack {
             var merged = mergeOrKeep(entry.getKey(), builder.getData(path), entry.getValue());
             if (merged != null) builder.addData(path, merged);
         }
+        builder.addData("assets/ascensionlib_signature/lang/en_us.json", signatureNames());
         // Polymer writes files in its own order, and a pack added after this point could replace a model file whole. Merge again at write
         // time into whatever the file holds then (merging is idempotent), so the order of packs no longer matters.
         builder.addWriteConverter((path, data) -> {
@@ -49,6 +50,19 @@ public final class PolymerPack {
             return wanted == null ? data : mergeOrKeep(base, data, wanted);
         });
         LOG.info("AscensionLib item art added to the Polymer pack ({} base items merged).", required.size());
+    }
+
+    /**
+     * Every name a signature move can have, as Cobblemon's own move keys: a client shows a move by the key made from its id, and these are not in Cobblemon. The
+     * game merges the language files of all namespaces, so the file sits in one of our own and never touches Cobblemon's.
+     */
+    static byte[] signatureNames() {
+        var lang = new com.google.gson.JsonObject();
+        for (var name : new java.util.TreeMap<>(com.cobbleascend.domain.v1.SignatureNames.all()).entrySet()) {
+            lang.addProperty("cobblemon.move." + name.getKey(), name.getValue());
+            lang.addProperty("cobblemon.move." + name.getKey() + ".desc", "A signature move, made by a Trainer for this Pokémon alone.");
+        }
+        return lang.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private static byte[] mergeOrKeep(String base, byte[] existing, com.google.gson.JsonArray ours) {
