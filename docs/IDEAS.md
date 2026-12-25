@@ -6,9 +6,10 @@ In order of the owner's preference. New ideas sit below the favourites until ran
 |---|---|---|---|
 | 1 | Wildcard | Gameplay rules as cards that work in PvP, dungeons, crafting and events | Owner's favourite. Prompt written, demo made, not built |
 | 2 | One of One | Any catch can be the only one like it, with a public record of who found it and a weekly show to prove whose is coolest | Owner's second favourite |
-| 3 | Heist | Show your rarest Pokemon in a museum that rivals can break into, without anyone losing a real Pokemon | New, waiting for the owner |
+| 3 | Rewind | Every battle on the server can be reopened at any turn and played from there, so each loss becomes a puzzle | New, core tested, waiting for the owner |
 | 4 | Living Wilds | Wild Pokemon become a real, shared population with a history players can change | Idea, needs a rework: see its known problem |
 | 5 | Deep Bench | A weekly team war where every Pokemon you own can matter, and each one fights once | Not chosen by the owner |
+| 6 | Heist | Show your rarest Pokemon in a museum that rivals can break into, without anyone losing a real Pokemon | Not chosen by the owner |
 
 ## 1. Wildcard
 
@@ -74,72 +75,64 @@ A weekly contest with a theme, such as "Haunted", "Tiny but terrifying" or "Best
 
 **With Wildcard:** finishes, themes and show rules can be cards, so staff can run a new season without new code.
 
-## 3. Heist
+## 3. Rewind
 
-Show off your best Pokemon in your own museum. Rivals try to break in and steal the glory. **Nobody ever loses a real Pokemon.**
+Every battle on the server is remembered. Open any of them, slide back to any turn, take over and play it differently.
 
-**The problem it solves.** The coolest things on a server sit in a PC box where nobody sees them. Showing off needs a place, an audience and some danger.
+**The insight.** Players already create thousands of tense, one-off situations every week, and all of them are thrown away when the battle ends. Keep them, and the server makes its own content for as long as people play.
 
-### How it plays
+### What players get
 
-**Build your museum.** Each player gets a gallery with pedestals. Put your rarest Pokemon on them, and copies stand there for visitors to admire. Rarer exhibits and more visitors raise the museum's Fame.
+**1. "I should have won that."** After a loss, slide back to turn 6 and try the other move. The real result never changes, but you find out whether you were right.
 
-**Set your guards.** Pick a few of your Pokemon and draw their patrol routes. Each notices intruders its own way:
-- Growlithe follows a scent trail.
-- Noctowl sees in the dark.
-- Magnemite trips an alarm when metal passes.
-- Snorlax sleeps in a doorway and wakes if you run.
+**2. "Leo lost this. Can you win it?"** Share any moment. Friends take over Leo's team at that exact turn, with the same health and the same opponent. Everyone sees how many people have solved it.
 
-**Break in.** Take three Pokemon and five minutes. This is sneaking and puzzles, not a battle, and what each Pokemon *is* matters more than its level:
-- Electric types cut the lights.
-- Diglett opens a way under a wall.
-- Ghosts look into the next room.
-- Something tiny fits through a vent.
-- A Psychic type pulls a key off a hook.
+**3. The Daily Rewind.** Overnight the server searches the day's battles for turning points, where one choice wins and the obvious ones lose. The best becomes the same two-minute challenge for everybody. The team is lent to you, so someone who joined today can beat a veteran.
 
-**Get out.** Grabbing the exhibit sets off the alarm, the exits change and every guard comes. Carrying a big Pokemon slows you down.
+**4. Brilliant moves.** When someone escapes a nearly lost position, the server can tell and announces it: "Maya had an 8% chance and found the only way out." Anyone can click it and try.
 
-**If the owner is online,** they get one message: "Someone is in your museum." They can jump in and hunt the thief in person. If they are offline, the guards handle it.
+**5. Sit in the champion's seat.** Replay the deciding turn of a tournament final, from either side.
 
-### What gets stolen
+### Why it is worth building
+- Losing usually makes people quit. Here a loss is the start of something, and may become the puzzle everyone plays tomorrow.
+- It needs no weekly work from staff, no big crowd online, and no rare Pokemon.
+- It teaches people to battle without a tutorial.
+- Chess shows the pattern works: Lichess has more than five million puzzles taken from real games.
 
-The thief takes a **golden cast**, a trophy statue of that Pokemon. It stands in their museum with a plaque: "Stolen from Maya by Leo, 4 minutes 12 seconds, unseen." Maya's pedestal shows an empty outline.
+### What was tested (2026-12-25)
+Run on the battle engine shipped in Cobblemon 1.8.2, outside Minecraft, with small three-against-three battles (`docs/proofs/rewind.js`):
 
-Maya still has the real Pokemon and can watch how it happened. She can steal the cast back at any time. After three days it comes home anyway, but the theft stays in both museums' history.
+| Question | Result |
+|---|---|
+| Can a battle be reopened at any turn, exactly? | Yes. 173 of 173 saved turns replayed to an identical ending. |
+| How big is a saved turn? | About 25 KB before compression. |
+| Can the server find turning points itself? | Yes. It found one in 2 of 9 lost battles, taking about 5 seconds per battle. |
+| Are they real? | Both held up over 400 fresh tries per move. |
 
-So the most famous Pokemon on the server become the ones everyone has tried to steal.
+One it found: Swampert faces a Gyarados on turn 4. The move played, Ice Beam, wins 14% of the time. Waterfall wins 11%. Switching to Gengar wins 70%.
 
-### Why people would care
-- Rare Pokemon finally have an audience, and being robbed proves yours is worth stealing.
-- Common Pokemon become useful, because a Diglett can crack a museum full of legendaries.
-- Every theft creates a rival, a story and a reason to log in.
-- New players cannot win a battle against a veteran, but they can rob one.
-- Once a month, the server's museum holds one enormous vault, and crews of four race to crack it.
+The percentages assume both sides play like a simple computer player. A stronger one is needed before calling a move "the best".
+
+### Not tested yet
+- **Showing a battle that starts halfway through on a player's normal Cobblemon screen.** This is the biggest unknown, and the first thing to build.
+- Full teams of six, held items, and raids, which use their own rules.
 
 ### Rules it must keep
-- Real Pokemon and items are never taken, locked or risked.
-- Joining is a choice. A museum can be open to visitors with theft turned off.
-- Owners must complete their own break-in before a museum opens, so none is impossible.
-- Each museum can be robbed only a few times a day, and never by the same player twice in a row.
-- Thieves are matched with museums of similar Fame. Robbing a tiny one earns almost nothing.
-- Theft between friends or second accounts gives no Fame.
-- Rewards are looks, titles and Fame. No Ascension Cores.
+- Rewinds give no experience, items or changed records. Copies only.
+- Luck must not decide a puzzle: win it two times out of three, with different luck each time.
+- Trying again to learn the computer's next move must not work, so its choices vary too.
+- Battles between players stay private until both agree to share. Names can be hidden, and anyone can opt out.
+- Puzzle searching runs when the server is quiet, away from the main game thread, with a time limit.
+- Saved turns belong to one Cobblemon version. Old puzzles retire when an update changes the battle rules.
 
-### What was checked (2026-12-25)
-- **Demand.** Roblox's Steal a Brainrot, about collecting rare characters and stealing them from other players' bases, peaked at 25.9 million players at once (Guinness, October 2025). One tracker showed about 140,000 in late 2026. The hook is very strong, but it needs fresh content to last.
-- **Losing loot.** Clash of Clans shows victims a replay, which makes them want revenge. Sea of Thieves gets its tension from carrying loot out. A GameSpot review of it complained about losing hours of work to bad luck, which is why nothing real is lost here.
-- **Our own mods.** AscensionDungeons already opens private temporary worlds per run and deletes them afterwards, and its monsters already check line of sight. A break-in can happen in a copy, so no build is ever damaged.
-- **Cobblemon 1.8.2** has Pokemon behaviours that data files can configure, though no patrol or stealth behaviour was seen among them. Guards need new code.
-- **Others.** No Cobblemon heist was found on Modrinth or the web. Copies of Steal a Brainrot exist for Minecraft. Two small mods use Pokemon moves in the world.
-
-### Biggest unknown
-Whether sneaking past Pokemon feels fair and tense on a real server with lag. Guards must show clearly what they can notice.
+### What already exists
+Showdown has replays you can watch. Daily VGC is a website with a daily battle built from prepared teams. CobbleTowers' Echoes let you fight a recorded team from the start. Taking over other players' real battles midway was not found for Cobblemon, though that search was short.
 
 ### Prove first
-One hand-built museum, six guards, eight break-in abilities and ten players. If people ask to run it again after being caught, build the rest.
+Reopen one finished battle at turn 5 in the real game. If that works, add sharing, then the Daily Rewind.
 
-### With the other ideas
-One of One gives people things worth displaying, and Heist gives them a place and a threat. Wildcard cards can change the rules for a week, such as "lights out" or "everyone is tiny".
+### With Wildcard
+A turning point can be replayed under a different rule card: "Can you still win this with gravity on?"
 
 ## 4. Living Wilds
 
@@ -211,3 +204,70 @@ A weekly war between teams for a dozen landmarks in the real world. Everyone fig
 **Prove first:** two teams, three landmarks, one week, about ten players. Measure whether people used Pokemon they had never battled with before, and whether the computer's defenders cost attackers enough to be worth placing.
 
 **With Wildcard:** each landmark's weekly rule is a card, so new wars need no new code.
+
+## 6. Heist
+
+Show off your best Pokemon in your own museum. Rivals try to break in and steal the glory. **Nobody ever loses a real Pokemon.**
+
+**The problem it solves.** The coolest things on a server sit in a PC box where nobody sees them. Showing off needs a place, an audience and some danger.
+
+### How it plays
+
+**Build your museum.** Each player gets a gallery with pedestals. Put your rarest Pokemon on them, and copies stand there for visitors to admire. Rarer exhibits and more visitors raise the museum's Fame.
+
+**Set your guards.** Pick a few of your Pokemon and draw their patrol routes. Each notices intruders its own way:
+- Growlithe follows a scent trail.
+- Noctowl sees in the dark.
+- Magnemite trips an alarm when metal passes.
+- Snorlax sleeps in a doorway and wakes if you run.
+
+**Break in.** Take three Pokemon and five minutes. This is sneaking and puzzles, not a battle, and what each Pokemon *is* matters more than its level:
+- Electric types cut the lights.
+- Diglett opens a way under a wall.
+- Ghosts look into the next room.
+- Something tiny fits through a vent.
+- A Psychic type pulls a key off a hook.
+
+**Get out.** Grabbing the exhibit sets off the alarm, the exits change and every guard comes. Carrying a big Pokemon slows you down.
+
+**If the owner is online,** they get one message: "Someone is in your museum." They can jump in and hunt the thief in person. If they are offline, the guards handle it.
+
+### What gets stolen
+
+The thief takes a **golden cast**, a trophy statue of that Pokemon. It stands in their museum with a plaque: "Stolen from Maya by Leo, 4 minutes 12 seconds, unseen." Maya's pedestal shows an empty outline.
+
+Maya still has the real Pokemon and can watch how it happened. She can steal the cast back at any time. After three days it comes home anyway, but the theft stays in both museums' history.
+
+So the most famous Pokemon on the server become the ones everyone has tried to steal.
+
+### Why people would care
+- Rare Pokemon finally have an audience, and being robbed proves yours is worth stealing.
+- Common Pokemon become useful, because a Diglett can crack a museum full of legendaries.
+- Every theft creates a rival, a story and a reason to log in.
+- New players cannot win a battle against a veteran, but they can rob one.
+- Once a month, the server's museum holds one enormous vault, and crews of four race to crack it.
+
+### Rules it must keep
+- Real Pokemon and items are never taken, locked or risked.
+- Joining is a choice. A museum can be open to visitors with theft turned off.
+- Owners must complete their own break-in before a museum opens, so none is impossible.
+- Each museum can be robbed only a few times a day, and never by the same player twice in a row.
+- Thieves are matched with museums of similar Fame. Robbing a tiny one earns almost nothing.
+- Theft between friends or second accounts gives no Fame.
+- Rewards are looks, titles and Fame. No Ascension Cores.
+
+### What was checked (2026-12-25)
+- **Demand.** Roblox's Steal a Brainrot, about collecting rare characters and stealing them from other players' bases, peaked at 25.9 million players at once (Guinness, October 2025). One tracker showed about 140,000 in late 2026. The hook is very strong, but it needs fresh content to last.
+- **Losing loot.** Clash of Clans shows victims a replay, which makes them want revenge. Sea of Thieves gets its tension from carrying loot out. A GameSpot review of it complained about losing hours of work to bad luck, which is why nothing real is lost here.
+- **Our own mods.** AscensionDungeons already opens private temporary worlds per run and deletes them afterwards, and its monsters already check line of sight. A break-in can happen in a copy, so no build is ever damaged.
+- **Cobblemon 1.8.2** has Pokemon behaviours that data files can configure, though no patrol or stealth behaviour was seen among them. Guards need new code.
+- **Others.** No Cobblemon heist was found on Modrinth or the web. Copies of Steal a Brainrot exist for Minecraft. Two small mods use Pokemon moves in the world.
+
+### Biggest unknown
+Whether sneaking past Pokemon feels fair and tense on a real server with lag. Guards must show clearly what they can notice.
+
+### Prove first
+One hand-built museum, six guards, eight break-in abilities and ten players. If people ask to run it again after being caught, build the rest.
+
+### With the other ideas
+One of One gives people things worth displaying, and Heist gives them a place and a threat. Wildcard cards can change the rules for a week, such as "lights out" or "everyone is tiny".
