@@ -42,6 +42,7 @@ public final class CurrencyItems {
     private static final DexSpec BENCH = loadTool("bench");
     private static final DexSpec RECLAIMER = loadTool("reclaimer");
     private static final DexSpec ALTAR = loadTool("altar");
+    private static final DexSpec TROPHY = loadTool("trophy");
     private static final Map<com.cobbleascend.domain.Rarity, DexSpec> TICKETS = loadTickets();
     private static final Map<String, Rarity> RARITIES = loadRarities();
 
@@ -84,6 +85,11 @@ public final class CurrencyItems {
     /** The Wager Altar: a tool item that places the altar station. */
     public static DexSpec altar() {
         return ALTAR;
+    }
+
+    /** The Regigigas trophy: a keepsake one player wins once and places in their base (docs/EXPEDITIONS-DESIGN.md). */
+    public static DexSpec trophy() {
+        return TROPHY;
     }
 
     /** The capture ticket of a floor (Rare, Epic or Legendary), or null for any other rarity: there is no ticket for it. */

@@ -573,6 +573,7 @@ final class ColossusVenue extends Venue {
         if (waits(visit) && !com.ascensionlib.battle.BossFight.fights(player) && player.distanceToSqr(sight.middle.point(HEART)) < 20 * 20 && visit.notes.add(KNELT)) {
             ExpeditionRecords.get(player.server).setDirty();
             explain(player, site);
+            com.ascensionlib.station.Trophies.won(player);
         }
         if (sight.awake) {
             var heart = sight.middle.point(HEART);

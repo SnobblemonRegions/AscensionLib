@@ -58,6 +58,7 @@
   generations, and the TMs Earthquake, Stone Edge, Body Press and High Horsepower. New terrain only.
 - **Regigigas gives its power to a Pokemon of yours.** No ball can hold it, but whoever beats it sees it kneel. Send out the Pokemon it should choose, and that one gets Colossal Will, a Unique nothing else in the world gives: the three
   golems answer as it is hurt, each once per battle, and with all three it hits 40% harder. It works only for you. Stand up to Regigigas in another Colossus and you may choose anew. The server hears of the first time.
+- **A trophy for your base.** The first time you beat Regigigas you also get a statue of it on one knee, whose eyes glow in the dark. Only you can place yours. Sneak and right-click it with an empty hand to move it.
 - **15 new Transcendents**, one for Colossal Will with every other Unique. A Transcendent keeps the power for good.
 - **Finding an expedition is an event.** The five Nether places together are rarer than fortresses, and the five End places rarer than End Cities. All five of a dimension have the same chance, each in
   its own biomes, and two never stand on top of each other.

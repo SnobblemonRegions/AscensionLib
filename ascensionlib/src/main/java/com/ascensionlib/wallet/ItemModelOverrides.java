@@ -50,6 +50,8 @@ public final class ItemModelOverrides {
      * station/RiteScript's order, then the blank one), numbered {@code FIRST + paper * faces + face}. Frozen; after the statue, as higher numbers go last.
      */
     public static final int WISH_TAG_FIRST_MODEL = 8311;
+    /** The lit eyes of a placed Regigigas trophy, drawn over it at full brightness (tools/trophy_art.py; the trophy itself is its item's model, 8331). */
+    public static final int TROPHY_EYES_MODEL = 8332;
     public static final java.util.List<String> WISH_TAG_PAPERS = java.util.List.of("teal", "gold", "rose");
     public static final java.util.List<String> WISH_TAG_FACES = java.util.List.of("star", "comet", "moon", "cloud", "spark", "blank");
 
@@ -90,6 +92,9 @@ public final class ItemModelOverrides {
                         "wish_tag_" + WISH_TAG_PAPERS.get(paper) + "_" + WISH_TAG_FACES.get(face)));
             }
         }
+        var trophy = CurrencyItems.trophy();
+        byBase.computeIfAbsent(baseName(trophy.baseItem()), k -> new JsonArray()).add(entry(trophy.model(), "regigigas_trophy"));
+        byBase.computeIfAbsent(baseName(trophy.baseItem()), k -> new JsonArray()).add(entry(TROPHY_EYES_MODEL, "regigigas_trophy_eyes"));
         return byBase;
     }
 

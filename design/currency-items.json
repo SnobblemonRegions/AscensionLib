@@ -65,6 +65,20 @@
     "rarity": "epic",
     "kind": "Tool"
   },
+  "trophy": {
+    "base": "minecraft:knowledge_book",
+    "model": 8331,
+    "name": "Regigigas Trophy",
+    "color": "#f0bc3c",
+    "lore": [
+      "The day you stood up to the heart of the giant,",
+      "and it knelt before you.",
+      "Place it on a block. Its eyes never go out.",
+      "Sneak and right-click with an empty hand to pick it up."
+    ],
+    "rarity": "legendary",
+    "kind": "Trophy"
+  },
   "capture_tickets": {
     "rare": {
       "base": "minecraft:paper",
