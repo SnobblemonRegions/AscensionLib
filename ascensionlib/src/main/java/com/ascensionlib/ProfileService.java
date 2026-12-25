@@ -549,6 +549,7 @@ public final class ProfileService {
                 throw new IllegalArgumentException("Both Pokemon must be yours");
             if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
             if (com.ascensionlib.research.ResearchLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.research.ResearchLocks.REASON);
+            if (pokemon == donor && com.ascensionlib.box.BoxLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.box.BoxLocks.REASON);
             if (sleeps(pokemon)) throw new IllegalStateException(SLEEPS);
         }
         if (com.cobblemon.mod.common.battles.BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null)
@@ -589,6 +590,7 @@ public final class ProfileService {
                 throw new IllegalArgumentException("Both Pokemon must be in your party");
             if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
             if (com.ascensionlib.research.ResearchLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.research.ResearchLocks.REASON);
+            if (pokemon == donor && com.ascensionlib.box.BoxLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.box.BoxLocks.REASON);
             if (sleeps(pokemon)) throw new IllegalStateException(SLEEPS);
             if (com.ascensionlib.compat.FusionNbt.isFusion(pokemon)) throw new IllegalArgumentException("A fusion cannot be fused again");
         }

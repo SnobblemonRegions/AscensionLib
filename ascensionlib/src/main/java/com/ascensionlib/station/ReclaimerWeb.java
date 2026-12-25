@@ -385,6 +385,7 @@ public final class ReclaimerWeb {
         if (pokemon.isBattleClone()) return "it is in a battle.";
         if (CraftLocks.locked(pokemon)) return "it is on loan, not yours to hand in.";
         if (ResearchLocks.locked(pokemon)) return "it is in a Research Bench study.";
+        if (com.ascensionlib.box.BoxLocks.locked(pokemon)) return "you locked it in the Smart Box.";
         return null;
     }
 

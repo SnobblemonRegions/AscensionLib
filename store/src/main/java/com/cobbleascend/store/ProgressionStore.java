@@ -256,6 +256,8 @@ public final class ProgressionStore implements AutoCloseable {
             // Whom Regigigas has chosen: an extra table with no version bump, like the ones above.
             createChosenTable();
             createTrophiesTable();
+            // The Smart Box (locks, the week's released Pokemon) and Welcome Back (when a player was last here): extra tables, no version bump.
+            createBoxTables();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -437,6 +439,33 @@ public final class ProgressionStore implements AutoCloseable {
                         owed INTEGER NOT NULL CHECK(owed IN (0, 1)),
                         won_at INTEGER NOT NULL,
                         PRIMARY KEY(player_id, trophy)) STRICT""");
+        }
+    }
+
+    private void createBoxTables() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("CREATE INDEX IF NOT EXISTS operations_acquired ON operations(pokemon_id, committed_at) WHERE kind IN ('ACQUIRE', 'MIGRATE')");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS kept_pokemon(
+                        pokemon_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        kept_at INTEGER NOT NULL) STRICT""");
+            statement.execute("CREATE INDEX IF NOT EXISTS kept_by_player ON kept_pokemon(player_id)");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS released_pokemon(
+                        pokemon_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        label TEXT NOT NULL,
+                        sprite TEXT NOT NULL,
+                        body BLOB NOT NULL,
+                        released_at INTEGER NOT NULL) STRICT""");
+            statement.execute("CREATE INDEX IF NOT EXISTS released_by_player ON released_pokemon(player_id, released_at)");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS last_seen(
+                        player_id TEXT PRIMARY KEY,
+                        seen_at INTEGER NOT NULL,
+                        note TEXT NOT NULL,
+                        card INTEGER NOT NULL DEFAULT 1 CHECK(card IN (0, 1))) STRICT""");
         }
     }
 
@@ -1012,6 +1041,174 @@ public final class ProgressionStore implements AutoCloseable {
                 statement.setString(2, trophy);
                 statement.setLong(3, options.clock().millis());
                 return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    // --- the Smart Box ----------------------------------------------------------------------------------
+
+    /** How long a Pokemon released through the Smart Box can be taken back. */
+    public static final long RELEASE_KEEP_MILLIS = 7L * 86_400_000L;
+
+    /** Every locked Pokemon and who locked it, for the in-memory mirror the event checks read. */
+    public synchronized Map<UUID, UUID> keptPokemon() {
+        return read(() -> {
+            var out = new HashMap<UUID, UUID>();
+            try (var statement = db.prepareStatement("SELECT pokemon_id, player_id FROM kept_pokemon"); var rows = statement.executeQuery()) {
+                while (rows.next()) out.put(UUID.fromString(rows.getString(1)), UUID.fromString(rows.getString(2)));
+            }
+            return out;
+        });
+    }
+
+    /** Locks or unlocks a Pokemon. A lock belongs to whoever set it last, so one left behind by a former owner is taken over. */
+    public synchronized void keepPokemon(UUID playerId, UUID pokemonId, boolean kept) {
+        read(() -> {
+            try (var statement = db.prepareStatement(kept
+                    ? "INSERT INTO kept_pokemon(pokemon_id, player_id, kept_at) VALUES(?, ?, ?) ON CONFLICT(pokemon_id) DO UPDATE SET player_id = excluded.player_id, kept_at = excluded.kept_at"
+                    : "DELETE FROM kept_pokemon WHERE pokemon_id = ?")) {
+                statement.setString(1, pokemonId.toString());
+                if (kept) {
+                    statement.setString(2, playerId.toString());
+                    statement.setLong(3, options.clock().millis());
+                }
+                return statement.executeUpdate();
+            }
+        });
+    }
+
+    /** A Pokemon a player let go, exactly as Cobblemon saved it. {@code body} is null in a listing. */
+    public record Released(UUID pokemonId, UUID playerId, String label, String sprite, byte[] body, long releasedAt) {}
+
+    /**
+     * Writes down Pokemon about to be released, all or none. Call it BEFORE removing them from the player: a crash in between leaves the Pokemon in both
+     * places, which {@link #forgetReleased} settles at the next login, never in neither.
+     */
+    public synchronized void recordReleased(List<Released> pokemon) {
+        transaction(() -> {
+            try (var statement = db.prepareStatement("INSERT INTO released_pokemon(pokemon_id, player_id, label, sprite, body, released_at) VALUES(?, ?, ?, ?, ?, ?) "
+                    + "ON CONFLICT(pokemon_id) DO UPDATE SET player_id = excluded.player_id, label = excluded.label, sprite = excluded.sprite, body = excluded.body, released_at = excluded.released_at")) {
+                for (var p : pokemon) {
+                    statement.setString(1, p.pokemonId().toString());
+                    statement.setString(2, p.playerId().toString());
+                    statement.setString(3, p.label());
+                    statement.setString(4, p.sprite());
+                    statement.setBytes(5, p.body());
+                    statement.setLong(6, options.clock().millis());
+                    statement.executeUpdate();
+                }
+            }
+            return pokemon.size();
+        });
+    }
+
+    /** What this player can still take back, newest first, without the bodies. */
+    public synchronized List<Released> released(UUID playerId) {
+        return read(() -> {
+            var out = new ArrayList<Released>();
+            try (var statement = db.prepareStatement("SELECT pokemon_id, label, sprite, released_at FROM released_pokemon WHERE player_id = ? AND released_at > ? ORDER BY released_at DESC, rowid DESC")) {
+                statement.setString(1, playerId.toString());
+                statement.setLong(2, options.clock().millis() - RELEASE_KEEP_MILLIS);
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) out.add(new Released(UUID.fromString(rows.getString(1)), playerId, rows.getString(2), rows.getString(3), null, rows.getLong(4)));
+                }
+            }
+            return out;
+        });
+    }
+
+    /** One released Pokemon with its body, if this player released it and the week is not over. */
+    public synchronized Optional<Released> releasedPokemon(UUID playerId, UUID pokemonId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT label, sprite, body, released_at FROM released_pokemon WHERE player_id = ? AND pokemon_id = ? AND released_at > ?")) {
+                statement.setString(1, playerId.toString());
+                statement.setString(2, pokemonId.toString());
+                statement.setLong(3, options.clock().millis() - RELEASE_KEEP_MILLIS);
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() ? Optional.of(new Released(pokemonId, playerId, rows.getString(1), rows.getString(2), rows.getBytes(3), rows.getLong(4)))
+                            : Optional.<Released>empty();
+                }
+            }
+        });
+    }
+
+    /** Drops a released Pokemon's record (it is back with its owner). True for the one caller that dropped it, so it can be handed out only once. */
+    public synchronized boolean forgetReleased(UUID pokemonId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("DELETE FROM released_pokemon WHERE pokemon_id = ?")) {
+                statement.setString(1, pokemonId.toString());
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    /** Clears out released Pokemon whose week is over; returns how many. */
+    public synchronized int purgeReleased() {
+        return read(() -> {
+            try (var statement = db.prepareStatement("DELETE FROM released_pokemon WHERE released_at <= ?")) {
+                statement.setLong(1, options.clock().millis() - RELEASE_KEEP_MILLIS);
+                return statement.executeUpdate();
+            }
+        });
+    }
+
+    /** When each of these Pokemon was first recorded (caught, hatched or given); one without a record is missing from the map. */
+    public synchronized Map<UUID, Long> recordedAt(java.util.Collection<UUID> pokemon) {
+        if (pokemon.isEmpty()) return Map.of();
+        return read(() -> {
+            var out = new HashMap<UUID, Long>();
+            // the partial index operations_acquired answers this without reading the operations themselves
+            try (var statement = db.prepareStatement("SELECT MIN(committed_at) FROM operations WHERE pokemon_id = ? AND kind IN ('ACQUIRE', 'MIGRATE')")) {
+                for (var id : pokemon) {
+                    statement.setString(1, id.toString());
+                    try (var rows = statement.executeQuery()) {
+                        if (rows.next()) {
+                            long at = rows.getLong(1);
+                            if (!rows.wasNull()) out.put(id, at);
+                        }
+                    }
+                }
+            }
+            return out;
+        });
+    }
+
+    // --- Welcome Back ------------------------------------------------------------------------------------
+
+    /** When a player was last here, what was noted down as they left, and whether they want the card. */
+    public record LastSeen(long at, String note, boolean card) {}
+
+    public synchronized Optional<LastSeen> lastSeen(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT seen_at, note, card FROM last_seen WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() ? Optional.of(new LastSeen(rows.getLong(1), rows.getString(2), rows.getInt(3) == 1)) : Optional.<LastSeen>empty();
+                }
+            }
+        });
+    }
+
+    public synchronized void seen(UUID playerId, String note) {
+        read(() -> {
+            try (var statement = db.prepareStatement("INSERT INTO last_seen(player_id, seen_at, note) VALUES(?, ?, ?) "
+                    + "ON CONFLICT(player_id) DO UPDATE SET seen_at = excluded.seen_at, note = excluded.note")) {
+                statement.setString(1, playerId.toString());
+                statement.setLong(2, options.clock().millis());
+                statement.setString(3, note);
+                return statement.executeUpdate();
+            }
+        });
+    }
+
+    /** Turns the welcome card on or off for a player. */
+    public synchronized void welcomeCard(UUID playerId, boolean on) {
+        read(() -> {
+            try (var statement = db.prepareStatement("INSERT INTO last_seen(player_id, seen_at, note, card) VALUES(?, ?, '', ?) ON CONFLICT(player_id) DO UPDATE SET card = excluded.card")) {
+                statement.setString(1, playerId.toString());
+                statement.setLong(2, options.clock().millis());
+                statement.setInt(3, on ? 1 : 0);
+                return statement.executeUpdate();
             }
         });
     }

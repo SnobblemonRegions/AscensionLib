@@ -318,6 +318,8 @@ final class AscendWiring {
                         .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
                                 .executes(ctx -> haunt(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot")))))
                 .then(Commands.literal("dex").executes(ctx -> dex(ctx.getSource())))
+                // /ascend box: the Smart Box (docs/SMART-BOX.md): search, sort, lock and clear out every Pokemon you own.
+                .then(Commands.literal("box").executes(ctx -> com.ascensionlib.box.BoxWeb.open(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                 // /ascend research [family <species> | drive <species>]: the player's Field Research (docs/FIELD-RESEARCH-DESIGN.md).
                 .then(com.ascensionlib.research.ResearchCommands.player())
                 // /ascend calm [on|off]: no animation, flash or flare on the pages, for players who are sensitive to them. Also a button in every page's header.
