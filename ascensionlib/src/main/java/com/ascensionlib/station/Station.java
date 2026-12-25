@@ -67,13 +67,28 @@ public enum Station {
             new StationDisplays.Part("ring_top", "minecraft:gold_block", -0.43f, 1.18f, -0.02f, 0.86f, 0.035f, 0.04f, false)),
             new StationDisplays.Spin("armillary", "minecraft:nether_star", 1.04f, 0.34f),
             // with the resource pack: the floating isle and its open Ball (atlas/AtlasModels), in place of all of the above
-            true, 1.62f, 2.45f);
+            true, 1.62f, 2.45f),
+    /** The Regigigas trophy: no landmark and no page, but one player's keepsake ({@link Trophies}). It has no name floating above it: a click tells whose it is. */
+    TROPHY("regigigas_trophy", "Regigigas Trophy", CurrencyItems::trophy, "", 0xf0bc3c, "Its eyes never go out.", List.of(
+            // without the resource pack: a small kneeling giant in vanilla blocks
+            new StationDisplays.Part("base", "minecraft:polished_deepslate", -0.46f, 0f, -0.46f, 0.92f, 0.10f, 0.92f, false),
+            new StationDisplays.Part("rim", "minecraft:gold_block", -0.43f, 0.10f, -0.43f, 0.86f, 0.03f, 0.86f, false),
+            new StationDisplays.Part("leg_a", "minecraft:moss_block", -0.24f, 0.13f, 0.02f, 0.18f, 0.22f, 0.22f, false),
+            new StationDisplays.Part("leg_b", "minecraft:moss_block", 0.06f, 0.13f, -0.30f, 0.18f, 0.14f, 0.32f, false),
+            new StationDisplays.Part("arm_a", "minecraft:quartz_block", -0.40f, 0.35f, -0.08f, 0.15f, 0.30f, 0.30f, false),
+            new StationDisplays.Part("arm_b", "minecraft:quartz_block", 0.25f, 0.13f, 0.00f, 0.16f, 0.52f, 0.18f, false),
+            new StationDisplays.Part("body", "minecraft:quartz_block", -0.23f, 0.33f, -0.16f, 0.46f, 0.52f, 0.28f, false),
+            new StationDisplays.Part("shoulder_a", "minecraft:gold_block", -0.38f, 0.62f, -0.20f, 0.15f, 0.30f, 0.32f, false),
+            new StationDisplays.Part("shoulder_b", "minecraft:gold_block", 0.23f, 0.62f, -0.20f, 0.15f, 0.30f, 0.32f, false),
+            new StationDisplays.Part("face", "minecraft:gold_block", -0.07f, 0.52f, -0.10f, 0.14f, 0.48f, 0.27f, false),
+            new StationDisplays.Part("eye_high", "minecraft:ochre_froglight", -0.02f, 0.91f, 0.165f, 0.04f, 0.04f, 0.01f, true),
+            new StationDisplays.Part("eye_low", "minecraft:ochre_froglight", -0.02f, 0.76f, 0.165f, 0.04f, 0.04f, 0.01f, true)), null, true, 0f, 0f);
 
     /** The tag key on the station's item and its saved id. */
     public final String id;
     public final String title;
     final Supplier<CurrencyItems.DexSpec> item;
-    /** The native page the station opens (SnobblemonServer). */
+    /** The native page the station opens (SnobblemonServer), or empty when it has none. */
     public final String page;
     final int color;
     final String hint;
@@ -100,6 +115,12 @@ public enum Station {
         this.labelY = labelY;
         this.modelLabelY = modelLabelY;
     }
+
+    /** Whether it belongs to the player who won it, and only they can place it. Every other station is a landmark that operators place. */
+    boolean personal() { return this == TROPHY; }
+
+    /** The number of a second model drawn over the first at full brightness, for what glows in the dark (a model cannot light some of its faces), or 0. */
+    int glowModel() { return this == TROPHY ? com.ascensionlib.wallet.ItemModelOverrides.TROPHY_EYES_MODEL : 0; }
 
     public CurrencyItems.DexSpec spec() { return item.get(); }
 

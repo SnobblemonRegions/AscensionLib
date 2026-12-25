@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "ascensionlib:midnight_carnival",
+      "weight": 1
+    },
+    {
+      "structure": "ascensionlib:sleeping_colossus",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 128,
+    "separation": 48,
+    "salt": 1207717
+  }
+}

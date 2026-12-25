@@ -96,6 +96,8 @@ public final class StationTestCommand {
             case "reclaimer" -> Stations.give(player, Station.RECLAIMER);
             case "altar" -> Stations.give(player, Station.ALTAR);
             case "atlas" -> Stations.give(player, Station.ATLAS);
+            case "trophy" -> Trophies.owe(player.getUUID());
+            case "won_trophy" -> Trophies.won(player);
             case "rare", "epic", "legendary" -> CaptureTickets.give(player, Rarity.valueOf(what.toUpperCase(Locale.ROOT)), count);
             default -> {
                 source.sendFailure(Component.literal("Nothing called " + what));
@@ -150,6 +152,7 @@ public final class StationTestCommand {
             case RECLAIMER -> ReclaimerWeb.HANDLERS;
             case ALTAR -> AltarWeb.HANDLERS;
             case ATLAS -> com.ascensionlib.atlas.AtlasWeb.HANDLERS;
+            case TROPHY -> java.util.Map.<String, com.ascensionlib.web.WebUi.PageHandler>of();   // it has no page
         };
         var handler = handlers.get("ascension_" + kindName + "_" + action);
         if (handler == null) {
@@ -160,6 +163,7 @@ public final class StationTestCommand {
             case RECLAIMER -> ReclaimerWeb.openForTest(player, site);
             case ALTAR -> AltarWeb.openForTest(player, site);
             case ATLAS -> com.ascensionlib.atlas.AtlasWeb.openForTest(player, site);
+            case TROPHY -> {}
         }
         handler.handle(player, payload);
         return 1;

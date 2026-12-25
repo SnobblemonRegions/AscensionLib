@@ -25,6 +25,7 @@ public final class GarrisonTestCommand {
         if (!RaidResearchTestCommand.ENABLED) return null;
         return Commands.literal("ascendtestgarrison").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
+                .then(Commands.literal("boss").then(Commands.argument("player", EntityArgument.player()).executes(ctx -> boss(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
                 .then(Commands.literal("scan").executes(ctx -> scan(ctx.getSource())))
                 .then(Commands.literal("beat").then(Commands.argument("player", EntityArgument.player()).executes(ctx -> record(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), 0))))
                 .then(Commands.literal("forget").then(Commands.argument("player", EntityArgument.player()).executes(ctx -> record(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), 1))))
@@ -38,6 +39,17 @@ public final class GarrisonTestCommand {
         source.sendSuccess(() -> Component.literal(lines.size() + " trainers loaded"), false);
         for (var line : lines) source.sendSuccess(() -> Component.literal(line), false);
         return lines.size();
+    }
+
+    /** Starts the Sleeping Colossus's boss fight beside the player, whatever the player has or has not done. */
+    private static int boss(CommandSourceStack source, net.minecraft.server.level.ServerPlayer player) {
+        var npc = new com.cobblemon.mod.common.entity.npc.NPCEntity(player.serverLevel());
+        npc.moveTo(player.getX() + 5, player.getY(), player.getZ(), 90.0f, 0.0f);
+        npc.setNpc(com.cobblemon.mod.common.api.npc.NPCClasses.getByIdentifier(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ascensionlib", "colossus_boss")));
+        npc.initialize(60);
+        player.serverLevel().addFreshEntity(npc);
+        source.sendSuccess(() -> Component.literal(com.ascensionlib.battle.BossFight.possible(player) + " " + GarrisonRuntime.bossBattle(player, npc, com.ascensionlib.expedition.Expeditions.boss("sleeping_colossus"))), false);
+        return 1;
     }
 
     private static int scan(CommandSourceStack source) {

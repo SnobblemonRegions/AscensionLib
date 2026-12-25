@@ -84,6 +84,9 @@ public abstract class Venue {
     }
 
     // ---- what the people say
+    /** The Pokemon that stands at this person's post as the boss, in their stead; null for a person. */
+    public com.ascensionlib.battle.BossFight.Boss boss(Person person) { return null; }
+
     /** Shouted when a trainer has spotted a player; {@code pick} is 0 or 1. */
     public abstract String shout(Person person, int pick);
     /** What someone with a post says to a player whose turn with them has not come ({@link #notYet}). */
@@ -111,6 +114,12 @@ public abstract class Venue {
     /** Whether the guards leave this player alone from now on. */
     boolean standsDown(Visit visit) { return visit.beaten.contains(Expedition.LEAD); }
 
+    /** Whether the boss, beaten, kneels before this player and waits for them. */
+    boolean kneels(ServerPlayer player, Visit visit) { return false; }
+
+    /** The player clicked the kneeling boss, or pressed the send-out key at it with the Pokemon {@code named} selected (null for a click). */
+    void kneeling(ServerPlayer player, ServerLevel level, Site site, Visit visit, net.minecraft.world.entity.Entity boss, UUID named) {}
+
     /** What the tracker reads. */
     String tracker(Visit visit) { return expedition.tracker(visit.progress); }
 
@@ -119,6 +128,12 @@ public abstract class Venue {
 
     /** Called twice a second while the player is here. */
     void tick(ServerPlayer player, ServerLevel level, Site site, Visit visit) {}
+
+    /** Called every tick while the player is here, for a place that has to notice something quick. */
+    void step(ServerPlayer player, ServerLevel level, Site site, Visit visit) {}
+
+    /** The player has gone: from the place, or from the server. */
+    void left(UUID player) {}
 
     /** Why a hidden chest will not open to this player yet; empty when it does. */
     Optional<String> shut(Visit visit, String secret) { return Optional.empty(); }

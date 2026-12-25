@@ -189,6 +189,18 @@
         "custom_model_data": 8328
       },
       "model": "ascensionlib:item/wish_tag_rose_blank"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8331
+      },
+      "model": "ascensionlib:item/regigigas_trophy"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8332
+      },
+      "model": "ascensionlib:item/regigigas_trophy_eyes"
     }
   ]
 }

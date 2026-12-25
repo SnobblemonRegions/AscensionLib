@@ -66,10 +66,11 @@ public final class RankedRules {
         var uniques = new ArrayList<UniqueDefinition>();
         for (var element : Json.array(catalog.get("uniques"))) {
             var unique = Json.object(element);
-            Json.keys(unique, Set.of("id", "name"), Set.of("benefit", "drawback"));
+            Json.keys(unique, Set.of("id", "name"), Set.of("benefit", "drawback", "earnedFrom"));
             uniques.add(new UniqueDefinition(Json.string(unique.get("id")), Json.string(unique.get("name")),
                     unique.has("benefit") ? Json.string(unique.get("benefit")) : "",
-                    unique.has("drawback") ? Json.string(unique.get("drawback")) : "", version));
+                    unique.has("drawback") ? Json.string(unique.get("drawback")) : "",
+                    unique.has("earnedFrom") ? Json.string(unique.get("earnedFrom")) : "", version));
         }
         return new RankedRules(base, version, bands, uniques);
     }

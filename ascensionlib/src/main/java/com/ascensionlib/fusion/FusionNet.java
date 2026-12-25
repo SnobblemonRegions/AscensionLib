@@ -75,6 +75,7 @@ public final class FusionNet {
         if (profile.isEmpty()) return "That Pokémon has no ascension profile.";
         if (profile.get().rarity() != Rarity.MYTHICAL) return "Only a Radiant Pokémon can be the host.";
         if (profile.get().unique() == null) return "The host needs a Unique.";
+        if (AscensionApi.service().map(service -> service.sleeps(pokemon)).orElse(false)) return ProfileService.SLEEPS;
         return fused.contains(pokemon.getUuid()) ? "This Pokémon is already a Transcendent." : "";
     }
 
@@ -84,6 +85,7 @@ public final class FusionNet {
         if (locked.isPresent()) return locked.get();
         if (profile.isEmpty()) return "No ascension profile.";
         if (profile.get().unique() == null) return "Needs a Unique.";
+        if (AscensionApi.service().map(service -> service.sleeps(pokemon)).orElse(false)) return ProfileService.SLEEPS;
         if (fused.contains(pokemon.getUuid())) return "Already a Transcendent.";
         return profile.get().rarity().ordinal() < Rarity.EPIC.ordinal() ? "Needs Epic rarity or better." : "";
     }

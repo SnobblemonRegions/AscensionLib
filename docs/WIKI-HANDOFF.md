@@ -97,7 +97,7 @@ Attunement is earned only by Pokémon that fought: 3 for each victory over a Tow
 
 **At a glance:** A Catalyst and 1 Tower Mark install one; One Unique per Pokémon; Fuse two at a Project Fusion Fuser; A Transcendent's power is permanent.
 
-A Unique is one powerful ability with a real drawback. It needs a Unique Catalyst, which you assemble from 40 Unique Fragments, and 1 Tower Mark. A Pokémon holds one Unique; installing a different one replaces it.
+A Unique is one powerful ability with a real drawback. It needs a Unique Catalyst, which you assemble from 40 Unique Fragments, and 1 Tower Mark. A Pokémon holds one Unique; installing a different one replaces it. One of them, Colossal Will, cannot be installed: only Regigigas gives it, to whoever beats it in the heart of a Sleeping Colossus, and it only works for that player.
 
 | Unique | Benefit | Drawback |
 |---|---|---|
@@ -116,6 +116,7 @@ A Unique is one powerful ability with a real drawback. It needs a Unique Catalys
 | Martyr's Gift | When you faint, the next ally to enter heals 50% of its max HP and gains +1 Attack and +1 Sp. Atk. | You take 15% more damage from moves. |
 | Aegis Oath | You take 30% less damage from moves. | Your moves deal 30% less damage. |
 | Fickle Fortune | Each turn a coin is flipped: heads, your moves deal 40% more that turn. | Tails: your moves deal 20% less that turn. |
+| Colossal Will | Golems answer as you are hurt, once each per battle. Below 75% HP Regirock: 15% less physical damage taken. Below 50% Regice: 15% less special damage taken. Below 25% Registeel: cures your status and halves the next hit. With all three your moves deal 40% more. | Slow Start: until Regirock answers, your moves deal 25% less and your Speed is 25% lower. |
 
 A Transcendent is made at a Fuser, the lab machine from Project Fusion. Two Pokémon that each hold a Unique are fused for good: one becomes the body, the other lives on inside it as the head, and their two Uniques become one completely new power. It can never be separated.
 
@@ -222,7 +223,7 @@ Two rare items undo an investment. They drop from Tower completion chests, and t
 | Hourglass of Undoing | Every trait goes back to rank I with a fresh value and its perfected floor cleared, and every upgrade credit comes back to spend again. Traits, Unique, rarity and attunement stay. No materials are refunded. | About 1 in 11 completions, or 90 Tower Marks |
 | Unbinding Prism | Swap a Pokémon's Unique for a different one with no Catalyst and no Tower Mark. | About 1 in 34 completions |
 
-> **Important:** A Pokémon that has Overreached can never be respecced: the Hourglass is refused and not used up. A Transcendent's power cannot be swapped.
+> **Important:** A Pokémon that has Overreached can never be respecced: the Hourglass is refused and not used up. A Transcendent's power cannot be swapped, and neither can Colossal Will.
 
 ## Commands
 
@@ -319,7 +320,7 @@ Every trait, its slot, its channel and its value range at each rank.
 
 ## Transcendent recipes
 
-Each pair of Uniques fuses into one of 105 base Transcendents. A few dozen pairs and groups of species have their own curated recipes with extra twists and riders; every other fusion is derived from the same rules.
+Each pair of Uniques fuses into one of 120 base Transcendents. A few dozen pairs and groups of species have their own curated recipes with extra twists and riders; every other fusion is derived from the same rules.
 
 | Transcendent | Made from | Flavour |
 |---|---|---|
@@ -428,6 +429,21 @@ Each pair of Uniques fuses into one of 105 base Transcendents. A few dozen pairs
 | Oathkeeper | Martyr's Gift + Aegis Oath | It holds the line and hands its strength on. |
 | Final Wager | Martyr's Gift + Fickle Fortune | Bet it all, and leave the winnings behind. |
 | Loaded Shield | Aegis Oath + Fickle Fortune | A shield with a gambler behind it. |
+| Molten Titan | Ashen Heart + Colossal Will | Golems of cooling lava, and something hotter beneath. |
+| Unstopped Heart | Last Breath + Colossal Will | The heart of stone that would not stop beating. |
+| Toxic Bedrock | Creeping Venom + Colossal Will | Poison that seeped down until the stone itself woke. |
+| Stormworn Titan | Stormcaller + Colossal Will | Ten thousand years of weather could not wear it down. |
+| Fault Line | Rupture + Colossal Will | The ground splits, and so does whatever stands on it. |
+| Twin Titans | Titan's Heart + Colossal Will | Two giants, one body, no room for mercy. |
+| Golem's Hoard | 777 + Colossal Will | What three golems have guarded since before there were coins. |
+| Procession of Giants | Crescendo + Colossal Will | Wait long enough and the mountains come to you. |
+| Hunger of the Deep | Nightfang + Colossal Will | It slept for an age, and it wakes up starving. |
+| Crushing Embrace | Iron Maiden + Colossal Will | Three pairs of stone arms, closing. |
+| Avalanche | Tailwind Heart + Colossal Will | Slow to start. Impossible to stop. |
+| Nowhere to Hide | Huntmark + Colossal Will | You can outrun one giant. Not three. |
+| Golems' Farewell | Martyr's Gift + Colossal Will | They carry their fallen master, then lift up the next. |
+| Wall of Three | Aegis Oath + Colossal Will | Rock, ice and steel, shoulder to shoulder. |
+| Dice of the Giants | Fickle Fortune + Colossal Will | Carved from boulders. They still land where they like. |
 
 ## Credits and licences
 

@@ -49,6 +49,9 @@ _spec_desk.loader.exec_module(desk_art)
 _spec_jirachi = importlib.util.spec_from_file_location('jirachi_art', pathlib.Path(__file__).resolve().parent / 'jirachi_art.py')
 jirachi_art = importlib.util.module_from_spec(_spec_jirachi)
 _spec_jirachi.loader.exec_module(jirachi_art)
+_spec_trophy = importlib.util.spec_from_file_location('trophy_art', pathlib.Path(__file__).resolve().parent / 'trophy_art.py')
+trophy_art = importlib.util.module_from_spec(_spec_trophy)
+_spec_trophy.loader.exec_module(trophy_art)
 _spec_tags = importlib.util.spec_from_file_location('wish_tag_art', pathlib.Path(__file__).resolve().parent / 'wish_tag_art.py')
 wish_tag_art = importlib.util.module_from_spec(_spec_tags)
 _spec_tags.loader.exec_module(wish_tag_art)
@@ -285,12 +288,35 @@ def main():
         write(PACK / f'assets/{NS}/models/item/{name}.json', json.dumps(wish_tag_art.model(NS, paper, face), indent=1) + '\n')
         overrides.setdefault('knowledge_book', []).append(
             {'predicate': {'custom_model_data': wish_tag_art.number(paper, face)}, 'model': f'{NS}:item/{name}'})
+    # the Regigigas trophy (tools/trophy_art.py): the item is the model, and a placed one (station/Station.TROPHY) has its eyes drawn once more, lit
+    trophy = DESIGN['trophy']
+    assert trophy['model'] == trophy_art.MODEL_NUMBER
+    for name, data in trophy_art.files().items():
+        write(PACK / f'assets/{NS}/textures/block/{name}.png', data)
+    for number, name, make in ((trophy_art.MODEL_NUMBER, trophy_art.NAME, trophy_art.model), (trophy_art.EYES_MODEL_NUMBER, trophy_art.EYES, trophy_art.eyes_model)):
+        write(PACK / f'assets/{NS}/models/item/{name}.json', json.dumps(make(NS), indent=1) + '\n')
+        overrides.setdefault(trophy['base'].split(':', 1)[1], []).append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
+    # for an operator, to replace a lost one: it belongs to whoever places it first (station/Trophies)
+    components = {
+        'minecraft:custom_data': {NS: {trophy_art.NAME: True}},
+        'minecraft:custom_model_data': trophy['model'],
+        'minecraft:custom_name': component_text(trophy['name'], trophy['color']),
+        'minecraft:lore': lore(trophy, trophy),
+        'minecraft:max_stack_size': 1,
+        'minecraft:fire_resistant': {},
+    }
+    write(LOOT.parent / f'{trophy_art.NAME}.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
+        {'type': 'minecraft:item', 'name': trophy['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}, indent=2) + '\n')
     # each base item's model gains the overrides; the base items are all plain generated items, so the override file is the whole model
     for base, entries in overrides.items():
         # Minecraft reads custom_model_data as "at least" and the last match wins, so the numbers must rise
         entries.sort(key=lambda e: e['predicate']['custom_model_data'])
         model = {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'minecraft:item/{base}'}, 'overrides': entries}
         write(PACK / f'assets/minecraft/models/item/{base}.json', json.dumps(model, indent=2) + '\n')
+    # Cobblemon has no words for Slow Start in a battle and shows the bare key; language files of several packs are put together, so these are added
+    write(PACK / 'assets/cobblemon/lang/en_us.json', json.dumps({
+        'cobblemon.battle.start.slowstart': "%1$s can't get it going!",
+        'cobblemon.battle.end.slowstart': '%1$s finally got its act together!'}, indent=2) + '\n')
     # a deterministic zip
     out = ROOT / 'build' / 'AscensionLib-resourcepack.zip'
     out.parent.mkdir(parents=True, exist_ok=True)

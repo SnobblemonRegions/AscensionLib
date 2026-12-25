@@ -202,7 +202,7 @@ public final class CraftNet {
         var held = profile.unique() == null ? "" : profile.unique().uniqueId();
         var uniqueOptions = new ArrayList<CraftPayloads.UniqueOption>();
         for (var definition : rules.uniques())
-            uniqueOptions.add(new CraftPayloads.UniqueOption(definition.id(), definition.name(), definition.benefit(), definition.drawback(),
+            if (!definition.earnedOnly() || definition.id().equals(held)) uniqueOptions.add(new CraftPayloads.UniqueOption(definition.id(), definition.name(), definition.benefit(), definition.drawback(),
                     definition.id().equals(held)));
         long catalysts = wallet.balance(MaterialId.UNIQUE_CATALYST);
         var uniqueState = new CraftPayloads.UniqueState(held, catalysts, wallet.balance(MaterialId.UNIQUE_FRAGMENT),
@@ -213,7 +213,8 @@ public final class CraftNet {
         String hourglassBlock = progressionRules.respecRanksBlock(profile);
         if (hourglassBlock.isEmpty() && hourglasses < 1) hourglassBlock = "You have no Hourglass of Undoing";
         String prismBlock = service.isFused(pokemon.getUuid()) ? "A Transcendent's power cannot be swapped"
-                : profile.unique() == null ? "Install a Unique with a Catalyst first" : prisms < 1 ? "You have no Unbinding Prism" : "";
+                : profile.unique() == null ? "Install a Unique with a Catalyst first"
+                : rules.unique(held).map(u -> u.earnedOnly()).orElse(false) ? "A Prism cannot change a power that was given" : prisms < 1 ? "You have no Unbinding Prism" : "";
         var resets = new ArrayList<CraftPayloads.ResetLine>();
         for (var slot : profile.ordinarySlots()) resets.add(new CraftPayloads.ResetLine(slotName(service, slot), slot.rank(), slot.floor()));
         var respec = new CraftPayloads.Respec(hourglasses, prisms, wallet.balance(MaterialId.TOWER_MARK), Tunables.current().respecMarksPrice(),
@@ -221,7 +222,7 @@ public final class CraftNet {
         int nextMilestone = com.ascensionlib.ProgressFacts.nextMilestone(profile);
         return new CraftPayloads.View(pokemon.getUuid().toString(), pokemon.getDisplayName(false).getString(),
                 pokemon.getSpecies().getResourceIdentifier().toString(), new ArrayList<>(pokemon.getAspects()), pokemon.getLevel(),
-                profile.rarity().id(), service.uniqueLabel(profile),
+                profile.rarity().id(), service.uniqueLabel(profile, pokemon),
                 profile.pendingCredits(), nextMilestone, profile.revision(), wallet.revision(), wallet.balance(MaterialId.RESONANCE_DUST),
                 wallet.balance(MaterialId.FACET), wallet.balance(MaterialId.ASCENSION_CORE), wallet.balance(MaterialId.SCOUTER), wallet.balance(MaterialId.TOWER_MARK),
                 new CraftPayloads.Price(refineCost.dust(), refineCost.facets(), refineCost.cores()),

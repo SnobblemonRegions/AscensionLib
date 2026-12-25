@@ -1,9 +1,9 @@
-# Expeditions: Nether and End structures with something to do
+# Expeditions: structures with something to do
 
-Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory, the Chorus Worldtree and the Mirrored Temple, all ten, are built, played through in a client and merged.** 2026-12-24: the owner made the Nether places rarer and the End places a little more common. The owner approved the
+Status: **2026-12-23: the Meridian Gate, the Hollow Moon, the Cinder Colosseum, the Lost Ark, the Dragon's Rest, the Hanging Foundry, the Emberwing Roost, the Starfall Observatory, the Chorus Worldtree and the Mirrored Temple, all ten, are built, played through in a client and merged.** 2026-12-24: the owner made the Nether places rarer and the End places a little more common, and approved three for the overworld: the Midnight Carnival and the Tidelight (merged) and the Sleeping Colossus (built). The owner approved the
 ten mocks' gameplay plan the same day and added: players must know what to do when they arrive. The same day the owner set the loot rule
 below: each place has its own pool, and none of the laboratories'. The owner has approved the Gate's and the Moon's trainer levels and one
-spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's and the Temple's own numbers are provisional.**
+spacing for the five Nether places and one for the five End places. **The loot amounts and the Ark's, the Rest's, the Foundry's, the Roost's, the Observatory's, the Worldtree's, the Temple's, the Tidelight's and the Colossus's own numbers are provisional.**
 
 ## What every expedition has
 
@@ -40,10 +40,10 @@ Hidden chests are never pointed at. The tracker's end card and the briefing post
 
 Owner, 2026-12-23: every place has different loot, so players seek each one out and get excited when they see it, and none of it is the laboratories'.
 
-- **No item, TM or card pack is in two pools.** `tools/expeditions/loot.py` holds all ten pools and refuses to write them if one is shared.
+- **No item, TM or card pack is in two pools.** `tools/expeditions/loot.py` holds all the pools and refuses to write them if one is shared.
 - **Vanilla items to match** (owner, 2026-12-23): ingots, gems and the like, different in each place (`vanilla` in `loot.py`).
 - **No wallet currency, Project Fusion items or Field Research** from these chests. The owner wants Route Charter materials in some of them, and rarely a
-  Charter: that needs the Charter system, so it is built (numbers approved the same day) on `feature/expedition-charters` and goes live with it.
+  Charter: that needs the Charter system, so it is built (numbers approved the same day, for the overworld places on 2026-12-25) on `feature/expedition-charters` and goes live with it.
 - The chat says what a place is known for on arrival, and again at the briefing post.
 
 | Chest | Holds |
@@ -64,8 +64,11 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 | Hollow Moon | Moon Stones, Dream Balls, Whipped Dream, Sachet, Love Balls | Play Rough, Dazzling Gleam, Calm Mind, Misty Explosion | fairy | Ability Capsule | cookies, cake, slimeballs, calcite, sea lanterns, froglights |
 | Chorus Worldtree | Leaf Stones, Adamant/Modest/Jolly/Timid/Bold Mints, Bright Powder | Leaf Storm, Giga Drain, U-turn, Solar Beam | grass, bug, poison | Leftovers | chorus fruit, golden apples, glow berries, honey, bone meal |
 | Mirrored Temple | Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knot, Link Cable | Dark Pulse, Foul Play, Role Play, Double Team | dark, normal | Mirror Herb | coal and quartz blocks, books, candles, soul lanterns, inks |
+| Midnight Carnival | Thunder Stones, Electirizer, Throat Spray, Metronome, Big Malasadas | Thunderbolt, Volt Switch, Explosion, Metronome | generations 2, 5, 9 | Loaded Dice | firework rockets, gunpowder, pumpkin pies, note blocks, redstone lamps, jukeboxes |
+| Tidelight | Ice Stones, Shed Shell, Safety Goggles, Galarica Wreath, Full Restores | Ice Beam, Blizzard, Waterfall, Flip Turn | generations 3, 6, 7 | Clear Amulet | dried kelp blocks, salmon, packed and blue ice, sponges, turtle scutes, tridents |
+| Sleeping Colossus | Eviolites, Protectors, ancient Poke, Great, Ultra, Heavy, Feather, Leaden, Gigaton and Jet Balls | Earthquake, Stone Edge, Body Press, High Horsepower | generations 1, 4, 8 | Ancient Origin Ball | clay, raw copper and iron, moss, copper bulbs, emerald blocks, lodestones |
 
-All ten pools are in the mod.
+All of these pools are in the mod.
 
 ## The Meridian Gate
 
@@ -341,6 +344,122 @@ A white temple stands on an island in the End. Its dark twin hangs upside down b
 | Acolytes (8, 4 of light and 4 of shadow) / guardians (2) / Hannah | the Gate's levels | the Gate |
 | Spacing | shared by all End places, which the owner approved | the Moon |
 | Wild Pokemon | Eevee, Murkrow, Minccino, Girafarig, Inkay, Absol | new |
+
+## The Midnight Carnival
+
+A fair stands in the open plains, half its lamps dark: a Ferris wheel whose cars are Poke Balls, a coaster, a carousel and a big top that is shut. It is the first expedition of the overworld.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Win at the three stalls (0/3) | Beats Keepers Milo, Roxy and Trixie, in any order | The tracker names who is next, the colour of the stall and its side; Penny at the ticket booth says the same |
+| 2. Clear the Voltorb Flip board | Walks on a board of five by five plates and turns over every 2 and 3 by crouching, but no Voltorb | Standing on a plate shows its row and its column; signs along two sides, and a console that lists all ten clues |
+| 3. Face Ringmaster Barnaby | Walks into the big top, which has opened | The lamps come on all over the fair, fireworks, the tracker |
+| 4. Open the grand prize | Walks past the Ringmaster to the chest between two golden Poke Balls | |
+
+- **No board needs a guess.** `MidnightCarnival.deal` only deals boards that can be cleared by looking at one row or one column at a time. A Voltorb shows the whole lost board for four seconds and deals a new one; nothing else is lost.
+- **Each player has their own boards,** drawn over plates that are really shut (green concrete round a verdant froglight). Whoever crouches is looked at every tick (`Venue.step`), or a quick crouch would be missed.
+- **The big top is really open** and drawn shut, like the Temple's gate. Hidden light level 9 marks its doorway; nothing else may use it.
+- **About 375 redstone lamps** are off in the world and drawn lit for whoever has cleared the board. The other half of the lights always burns, so the fair is seen from afar at night.
+- **Hidden chests (3):** in the one car that fell off the wheel, inside the carousel's column with its way in at the back, and in the train that stopped at the top of the coaster, whose track can be walked.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Clowns (7) / keepers (3) / Barnaby | the Gate's levels | the Gate |
+| Board | 6 Voltorb, three 2s, two 3s | new |
+| Spacing | 128 chunks, at least 48 apart, shared by the overworld's places; to be measured again with each new one | new |
+| Wild Pokemon | Voltorb, Ponyta, Drifloon, Mime Jr., Togedemaru, Rotom | new |
+
+Measured 2026-12-24 from 49 points: half have a Carnival within 3,570 blocks, 90% within 5,320, the worst 6,960.
+
+## The Sleeping Colossus
+
+A stone giant leans against a hillside with moss on its shoulders and a cherry tree on its head. One hand lies open on the ground, the other rests on its knee, and between its feet is a court with a picture that has come apart.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Take back the picture's stones (0/3) | Beats Hunters Brannoc, Tamsin and Hedda, in any order | The tracker names who is next and where; Nesta in the court says the same |
+| 2. Slide the picture together | Stands on a stone beside the gap and crouches | The action bar says of every stone whether it slides, the wall behind shows the picture upright, a drawing over the notes shows how it has to look |
+| 3. Face Regigigas | Takes the stairs beside the court to the open seal | Eyes, seal and crack light up; the tracker; Chief Dagmar, hiding in the way in, says what it does |
+| 4. Open the chest behind the heart | Walks round the turning heart | |
+
+- **One way round.** Open hand, steps up the forearm, scaffold, shoulder, neck, shoulder, scaffold, hand on the knee, planks, and back at the stairs over the court. High edges have fences.
+- **The sliding picture.** Three by three with one stone left out; four pictures. Every player starts exactly 12 moves from the end (`SleepingColossus.start`, from a table of every way the stones can lie), so no start is harder than
+  another and none is hopeless. After 15 moves Nesta names the next stone to whoever asks, after 40 it sparkles by itself: nobody is stuck for good.
+- **What is drawn.** The stones are block displays sent to one player (`Props`); all hang on one point, so a pushed one glides. The bulbs that light up are waxed oxidized copper bulbs, unlit in the world, and nothing else in the
+  place may use them. The seal is really open and drawn shut: hidden light level 9.
+- **The boss is a Pokemon** (`BossFight`). Regigigas starts alone, and below 90% health it calls Regirock to its side; when that falls Regice comes, then Registeel. Once Regigigas falls nobody else comes. Nothing in the fight can be
+  caught, and it drops nothing. Every player battles a Regigigas of their own that only they see; for whoever has beaten it, it kneels (next point). The calling needs the Asymmetric Battles API 1.5.8 on the server and on the client,
+  with `WILD_BATTLE_FORMAT` set to `SINGLES`; without it a player battles the four one after the other. The resource pack supplies the battle log's words for Slow Start, which Cobblemon lacks.
+  `EngineGuard` keeps that mod's battle engine safe beside CobbleRaids and refuses any version that was not tested.
+- **Regigigas gives its power** (owner, 2026-12-24: a legendary that cannot be caught must not be a letdown). Beaten, it kneels before the winner and says why no ball can hold it. The player looks at it and sends out a Pokemon with
+  Cobblemon's own key (or right-clicks it with one already out), reads the offer, and right-clicks to accept: that Pokemon gets the Unique **Colossal Will**, which nothing else gives (see UNIQUES-DESIGN). The giant's eyes flare, and the
+  first time ever for a player the server hears "Regigigas has acknowledged <player>". It waits for as long as the player likes, also after they leave.
+  - One gift per player and Colossus (the gift's id is the place and the player, so a crash cannot give it twice), and one chosen Pokemon per player: accepting at another Colossus moves the power, and the offer warns which Pokemon loses
+    it, and which Unique would be replaced. A Transcendent keeps it for good, so a later win may choose a new Pokemon.
+  - It works only for the player who was chosen. Traded away it sleeps (also inside a Transcendent): no effect in battle, no fusing; the Dex says so. A Prism cannot change it.
+  - **The first win ever also gives a trophy** (owner, 2026-12-24): Regigigas on one knee, a block tall, its seven eyes lit in the dark. The item names its owner and only they can place it, one at a time; it is not tradable in
+    effect, and a stranger who picks one up can do nothing with it. The store owes the item until it is in the player's saved inventory (`station/Trophies`), so a crash or a full inventory loses nothing. A placed one is a barrier,
+    which nobody can break, so anyone who may build there can take it down (sneak and right-click with an empty hand), and it then goes home to its owner. Claims decide first. If a player loses the item itself, an operator replaces it with
+    `/loot give <player> loot ascensionlib:regigigas_trophy`; it becomes theirs when they place it. The model is `art/blockbench/regigigas_trophy.bbmodel` (`tools/trophy_art.py`, `tools/trophy_bake.py`).
+  - It kneels in a pose Cobblemon ships but never uses; `resourcepack/assets/ascensionlib/bedrock/pokemon` turns it on. Without the pack it simply stands.
+- **The ground is y 12 in the generator** and what lies below is cut off when it is written, so the giant's round limbs can reach into the earth in the plan.
+- **Hidden chests (3):** behind its eyes, up a ladder at the nape; in the heel of the stretched leg; and at the end of a tunnel between its back and the hill.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Relic hunters (5) / named hunters (3) | the Gate's levels | the Gate |
+| Regigigas / Regirock, Regice, Registeel | level 64 / 60 | new; the other leads have six Pokemon of 58 to 62 |
+| Picture | 3 by 3, 12 moves away | new |
+| Spacing | the Carnival's set, unchanged | the Carnival |
+| Wild Pokemon | Geodude, Baltoy, Nosepass, Golett, Cranidos, Larvitar | new |
+
+Measured 2026-12-24 from 98 points in two places: half have a Colossus within about 3,650 blocks, 90% within about 6,600, the worst 9,170. More biomes (swamp, cherry grove, wooded badlands) were tried and gave not one more.
+
+## The Tidelight
+
+A lighthouse stands on a rock in the deep sea, its lamp dark and a black-sailed boat at its jetty. Under it, on the sea bed, lies a hall of glass and copper with a pearl asleep in a giant shell.
+
+| Step | The player does | What helps them |
+|---|---|---|
+| 1. Take back the lamp's lenses (0/3) | Beats Mates Gannet, Hollis and Dredge, in any order | The tracker names who is next and where; Cora on the jetty says the same |
+| 2. Light the great lamp | Uses the console at the top of the tower | The lamp lights up, a beam sweeps over the sea and another falls down the glass pipe |
+| 3. Carry the light to the pearl | Follows the stair down and turns four mirrors | A strip of sea lanterns on the floor, the light itself, and the tracker: "through 2 of 4 mirrors" |
+| 4. Face Captain Morwen | Stands before the shell already, and battles once it has opened | |
+| 5. Open the pearl's chest | Walks up the steps to it | |
+
+- **The mirrors.** Each turns to the other three and to the pearl in turn. The light has to go through all four before the pearl, and three black sails hang across lines it may not take. `Tidelight.hall` only
+  deals halls with exactly one way through. The keeper's notes name the sails, and every click says where the light ends now.
+- **What hangs in the hall is drawn, not built.** Mirrors, sails and light are block displays sent to one player and never added to the world (`Props`): nothing to save, to tick or to clean up. What changes eases into its new
+  place, so a beam swings when its mirror turns. The places on the plan are in `TideVenue` and in the generator; `faults()` checks that nothing stands between them.
+- **The shell is really open** and drawn shut: hidden light levels 9 (pink) and 10 (white) mark its lid. The lamp is quartz in the world and drawn lit.
+- **Water.** The plan leaves the sea alone wherever it builds nothing. Anything hollow below the sea's level that touches it would flood, so `faults()` refuses to write such a build.
+- **Hidden chests (3):** behind the shell, in a cave at the back of the rock that is entered from the water, and in the air left in the cabin of a wreck on the sea bed.
+
+| What | Now | From |
+|---|---|---|
+| Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
+| Wreckers (6) / mates (3) / Morwen | the Gate's levels | the Gate |
+| Mirrors | 4, with 3 sails | new |
+| Spacing | 80 chunks, at least 32 apart, a set of its own (`ocean_expeditions`): a cell in the sea is no use to a place on land | new |
+| Wild Pokemon | Wingull, Clamperl, Finneon, Chinchou, Spheal, Lapras | new |
+
+Measured 2026-12-24 from 75 points in three unexplored areas: half have a Tidelight within 2,100 to 2,800 blocks, 90% within 3,800 to 5,100, the worst 5,800.
+
+## Standing in the open
+
+The overworld's places need land, and the game does not look for any. `worldgen/OpenGround` does, for the places named in it:
+
+- **The spot.** 64 heights are measured across the place. All but six must lie within 8 blocks of the middle one, and none more than 13 from it. If the game's own chunk will not do, the nearest of the 48 around it that does is taken: up to
+  three chunks away, because further out the game no longer finds a structure of this size. Villages, outposts and laboratories keep their distance, if their biome is right for them. About one chunk in nine has a spot.
+- **The ground.** Local y 0 of the plan is the ground. The game's `beard_box` smooths the land round it, and `underpin` fills what is still hollow below. The plan leaves its ragged rim to the land.
+- **The trees.** Those of the chunks around would grow into it afterwards; while land is made, none start within seven blocks (`overgrows`).
+- **The sea.** The Tidelight always stands at the same height, 24 blocks under the topmost water, or its jetty would not meet the sea. Its bed may be up to 10 blocks higher or lower (14 at six points). Only deep oceans are asked:
+  ordinary ones are nearly always too shallow. The game starts a jigsaw structure one block below the point it is given.
+- `/ascendtestplace land <place> <x> <z>` (test servers only) asks about 100 chunks and says what was wrong with the refused ones.
+
+While land is made, the game stops the server if it is asked about a chunk that is not at hand yet. Only ask about the chunk being decorated, its eight neighbours, and the ones its own structure references name.
 
 ## Adding the next one
 

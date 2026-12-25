@@ -50,6 +50,8 @@ public final class ItemModelOverrides {
      * station/RiteScript's order, then the blank one), numbered {@code FIRST + paper * faces + face}. Frozen; after the statue, as higher numbers go last.
      */
     public static final int WISH_TAG_FIRST_MODEL = 8311;
+    /** The lit eyes of a placed Regigigas trophy, drawn over it at full brightness (tools/trophy_art.py; the trophy itself is its item's model, 8331). */
+    public static final int TROPHY_EYES_MODEL = 8332;
     public static final java.util.List<String> WISH_TAG_PAPERS = java.util.List.of("teal", "gold", "rose");
     public static final java.util.List<String> WISH_TAG_FACES = java.util.List.of("star", "comet", "moon", "cloud", "spark", "blank");
 
@@ -115,6 +117,9 @@ public final class ItemModelOverrides {
         var parts = byBase.computeIfAbsent(ATLAS_PART_BASE, k -> new JsonArray());
         for (int i = 0; i < ATLAS_PARTS.size(); i++) parts.add(entry(ATLAS_PART_FIRST_MODEL + i, ATLAS_PARTS.get(i)));
         for (int i = 0; i < CROWN_STARS.size(); i++) parts.add(entry(CROWN_FIRST_MODEL + i, CROWN_STARS.get(i)));
+        var trophy = CurrencyItems.trophy();
+        byBase.computeIfAbsent(baseName(trophy.baseItem()), k -> new JsonArray()).add(entry(trophy.model(), "regigigas_trophy"));
+        byBase.computeIfAbsent(baseName(trophy.baseItem()), k -> new JsonArray()).add(entry(TROPHY_EYES_MODEL, "regigigas_trophy_eyes"));
         return byBase;
     }
 

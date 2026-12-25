@@ -1880,6 +1880,11 @@
    "name": "Fickle Fortune",
    "benefit": "Each turn a coin is flipped: heads, your moves deal 40% more that turn.",
    "drawback": "Tails: your moves deal 20% less that turn."
+  },
+  {
+   "name": "Colossal Will",
+   "benefit": "Golems answer as you are hurt, once each per battle. Below 75% HP Regirock: 15% less physical damage taken. Below 50% Regice: 15% less special damage taken. Below 25% Registeel: cures your status and halves the next hit. With all three your moves deal 40% more.",
+   "drawback": "Slow Start: until Regirock answers, your moves deal 25% less and your Speed is 25% lower."
   }
  ],
  "transcendents": [
@@ -2722,6 +2727,126 @@
     "Fickle Fortune"
    ],
    "blurb": "A shield with a gambler behind it."
+  },
+  {
+   "name": "Molten Titan",
+   "from": [
+    "Ashen Heart",
+    "Colossal Will"
+   ],
+   "blurb": "Golems of cooling lava, and something hotter beneath."
+  },
+  {
+   "name": "Unstopped Heart",
+   "from": [
+    "Last Breath",
+    "Colossal Will"
+   ],
+   "blurb": "The heart of stone that would not stop beating."
+  },
+  {
+   "name": "Toxic Bedrock",
+   "from": [
+    "Creeping Venom",
+    "Colossal Will"
+   ],
+   "blurb": "Poison that seeped down until the stone itself woke."
+  },
+  {
+   "name": "Stormworn Titan",
+   "from": [
+    "Stormcaller",
+    "Colossal Will"
+   ],
+   "blurb": "Ten thousand years of weather could not wear it down."
+  },
+  {
+   "name": "Fault Line",
+   "from": [
+    "Rupture",
+    "Colossal Will"
+   ],
+   "blurb": "The ground splits, and so does whatever stands on it."
+  },
+  {
+   "name": "Twin Titans",
+   "from": [
+    "Titan's Heart",
+    "Colossal Will"
+   ],
+   "blurb": "Two giants, one body, no room for mercy."
+  },
+  {
+   "name": "Golem's Hoard",
+   "from": [
+    "777",
+    "Colossal Will"
+   ],
+   "blurb": "What three golems have guarded since before there were coins."
+  },
+  {
+   "name": "Procession of Giants",
+   "from": [
+    "Crescendo",
+    "Colossal Will"
+   ],
+   "blurb": "Wait long enough and the mountains come to you."
+  },
+  {
+   "name": "Hunger of the Deep",
+   "from": [
+    "Nightfang",
+    "Colossal Will"
+   ],
+   "blurb": "It slept for an age, and it wakes up starving."
+  },
+  {
+   "name": "Crushing Embrace",
+   "from": [
+    "Iron Maiden",
+    "Colossal Will"
+   ],
+   "blurb": "Three pairs of stone arms, closing."
+  },
+  {
+   "name": "Avalanche",
+   "from": [
+    "Tailwind Heart",
+    "Colossal Will"
+   ],
+   "blurb": "Slow to start. Impossible to stop."
+  },
+  {
+   "name": "Nowhere to Hide",
+   "from": [
+    "Huntmark",
+    "Colossal Will"
+   ],
+   "blurb": "You can outrun one giant. Not three."
+  },
+  {
+   "name": "Golems' Farewell",
+   "from": [
+    "Martyr's Gift",
+    "Colossal Will"
+   ],
+   "blurb": "They carry their fallen master, then lift up the next."
+  },
+  {
+   "name": "Wall of Three",
+   "from": [
+    "Aegis Oath",
+    "Colossal Will"
+   ],
+   "blurb": "Rock, ice and steel, shoulder to shoulder."
+  },
+  {
+   "name": "Dice of the Giants",
+   "from": [
+    "Fickle Fortune",
+    "Colossal Will"
+   ],
+   "blurb": "Carved from boulders. They still land where they like."
   }
  ],
  "builds": [

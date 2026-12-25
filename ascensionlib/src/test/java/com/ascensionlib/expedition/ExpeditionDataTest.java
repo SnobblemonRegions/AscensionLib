@@ -6,13 +6,16 @@ import com.cobbleascend.domain.v1.CinderColosseum;
 import com.cobbleascend.domain.v1.DragonsRest;
 import com.cobbleascend.domain.v1.EmberwingRoost;
 import com.cobbleascend.domain.v1.ChorusWorldtree;
+import com.cobbleascend.domain.v1.SleepingColossus;
 import com.cobbleascend.domain.v1.StarfallObservatory;
+import com.cobbleascend.domain.v1.Tidelight;
 import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.HangingFoundry;
 import com.cobbleascend.domain.v1.HollowMoon;
 import com.cobbleascend.domain.v1.LostArk;
 import com.cobbleascend.domain.v1.MirroredTemple;
 import com.cobbleascend.domain.v1.MeridianGate;
+import com.cobbleascend.domain.v1.MidnightCarnival;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.InputStreamReader;
@@ -34,16 +37,19 @@ class ExpeditionDataTest {
     /** Its tiles along x and z, the set it generates in, and the blocks that share a mark because any of them can finish the step. */
     private record Built(int tilesX, int tilesZ, String set, Set<String> shared) {}
 
-    private static final Map<String, Built> BUILT = Map.of("meridian_gate", new Built(7, 6, "nether_expeditions", Set.of()),
-            "hollow_moon", new Built(7, 7, "end_expeditions", Set.of("light_rose", "light_mint", "light_gold", "light_sky")),
-            "cinder_colosseum", new Built(7, 8, "nether_expeditions", Set.of("brazier_ember", "brazier_tide", "brazier_leaf", "brazier_spark")),
-            "lost_ark", new Built(8, 7, "end_expeditions", LostArk.Crate.all().stream().map(crate -> "crate_" + crate.id()).collect(java.util.stream.Collectors.toSet())),
-            "dragons_rest", new Built(9, 6, "nether_expeditions", Set.of("rib_pale", "rib_burnt", "rib_amber", "rib_red", "gap_1", "gap_2", "gap_3", "gap_4")),
-            "hanging_foundry", new Built(7, 8, "nether_expeditions", Set.of("valve_red", "valve_white", "valve_black", "valve_gold")),
-            "emberwing_roost", new Built(7, 7, "nether_expeditions", Set.of("sluice_1", "sluice_2", "sluice_3", "sluice_4")),
-            "starfall_observatory", new Built(7, 7, "end_expeditions", Set.of("gear_inner", "gear_middle", "gear_outer")),
-            "chorus_worldtree", new Built(7, 7, "end_expeditions", Set.of("bell_red", "bell_gold", "bell_blue", "bell_white")),
-            "mirrored_temple", new Built(7, 7, "end_expeditions", Set.of("lamp_sun", "lamp_flame", "lamp_leaf", "lamp_moon", "lamp_wave", "lamp_star")));
+    private static final Map<String, Built> BUILT = Map.ofEntries(Map.entry("meridian_gate", new Built(7, 6, "nether_expeditions", Set.of())),
+            Map.entry("hollow_moon", new Built(7, 7, "end_expeditions", Set.of("light_rose", "light_mint", "light_gold", "light_sky"))),
+            Map.entry("cinder_colosseum", new Built(7, 8, "nether_expeditions", Set.of("brazier_ember", "brazier_tide", "brazier_leaf", "brazier_spark"))),
+            Map.entry("lost_ark", new Built(8, 7, "end_expeditions", LostArk.Crate.all().stream().map(crate -> "crate_" + crate.id()).collect(java.util.stream.Collectors.toSet()))),
+            Map.entry("dragons_rest", new Built(9, 6, "nether_expeditions", Set.of("rib_pale", "rib_burnt", "rib_amber", "rib_red", "gap_1", "gap_2", "gap_3", "gap_4"))),
+            Map.entry("hanging_foundry", new Built(7, 8, "nether_expeditions", Set.of("valve_red", "valve_white", "valve_black", "valve_gold"))),
+            Map.entry("emberwing_roost", new Built(7, 7, "nether_expeditions", Set.of("sluice_1", "sluice_2", "sluice_3", "sluice_4"))),
+            Map.entry("starfall_observatory", new Built(7, 7, "end_expeditions", Set.of("gear_inner", "gear_middle", "gear_outer"))),
+            Map.entry("chorus_worldtree", new Built(7, 7, "end_expeditions", Set.of("bell_red", "bell_gold", "bell_blue", "bell_white"))),
+            Map.entry("mirrored_temple", new Built(7, 7, "end_expeditions", Set.of("lamp_sun", "lamp_flame", "lamp_leaf", "lamp_moon", "lamp_wave", "lamp_star"))),
+            Map.entry("midnight_carnival", new Built(7, 7, "overworld_expeditions", Set.of())),
+            Map.entry("tidelight", new Built(7, 7, "ocean_expeditions", Set.of("mirror_coral", "mirror_amber", "mirror_kelp", "mirror_tide"))),
+            Map.entry("sleeping_colossus", new Built(7, 7, "overworld_expeditions", Set.of())));
 
     private JsonObject json(String path) {
         var stream = getClass().getResourceAsStream("/data/ascensionlib/" + path);
@@ -110,6 +116,9 @@ class ExpeditionDataTest {
             if (expedition == StarfallObservatory.EXPEDITION) for (var who : StarfallObservatory.Astronomer.values()) if (venue.person(who.post()).isPresent()) done.add(StarfallObservatory.POWER + "/" + who.post());
             if (expedition == ChorusWorldtree.EXPEDITION) for (var who : ChorusWorldtree.Ranger.values()) if (venue.person(who.post()).isPresent()) done.add(ChorusWorldtree.CLIMB + "/" + who.post());
             if (expedition == MirroredTemple.EXPEDITION) for (var who : MirroredTemple.Guardian.values()) if (venue.person(who.post()).isPresent()) done.add(MirroredTemple.GUARDIANS + "/" + who.post());
+            if (expedition == MidnightCarnival.EXPEDITION) for (var who : MidnightCarnival.Keeper.values()) if (venue.person(who.post()).isPresent()) done.add(MidnightCarnival.STALLS + "/" + who.post());
+            if (expedition == Tidelight.EXPEDITION) for (var who : Tidelight.Mate.values()) if (venue.person(who.post()).isPresent()) done.add(Tidelight.LENSES + "/" + who.post());
+            if (expedition == SleepingColossus.EXPEDITION) for (var who : SleepingColossus.Finder.values()) if (venue.person(who.post()).isPresent()) done.add(SleepingColossus.STONES + "/" + who.post());
             for (var step : expedition.steps()) for (var mark : step.marks()) assertTrue(done.contains(step.id() + "/" + mark), "nothing gives " + step.id() + "/" + mark);
             assertEquals(expedition.secrets(), secrets);
             for (var person : venue.people()) if (!person.post().isEmpty()) assertEquals(1, people.get(person.level()), person.post() + " stands there once");
@@ -137,7 +146,7 @@ class ExpeditionDataTest {
     /** How rare the owner wants them (2026-12-24): a find, yet not one most players never make. Measured walks are in docs/EXPEDITIONS-DESIGN.md. */
     @Test
     void thePlacesAreAsRareAsAgreedAndNeverOverlap() {
-        var agreed = Map.of("nether_expeditions", List.of(64, 24), "end_expeditions", List.of(32, 12));
+        var agreed = Map.of("nether_expeditions", List.of(64, 24), "end_expeditions", List.of(32, 12), "overworld_expeditions", List.of(128, 48));
         for (var entry : agreed.entrySet()) {
             var set = json("worldgen/structure_set/" + entry.getKey() + ".json");
             var placement = set.getAsJsonObject("placement");
@@ -145,7 +154,8 @@ class ExpeditionDataTest {
             for (var structure : set.getAsJsonArray("structures")) assertEquals(1, structure.getAsJsonObject().get("weight").getAsInt(), "no place is favoured");
             // a place grows from its fourth tile, turned any way: two of them reach at most this many chunks towards each other
             int widest = BUILT.values().stream().filter(built -> built.set().equals(entry.getKey())).mapToInt(built -> Math.max(built.tilesX(), built.tilesZ())).max().orElseThrow();
-            assertTrue(2 * (widest - 3) + 1 <= placement.get("separation").getAsInt(), entry.getKey() + " could overlap");
+            int stray = entry.getKey().equals("overworld_expeditions") ? com.ascensionlib.worldgen.OpenGround.STRAY : 0;      // those look for level land
+            assertTrue(2 * (widest - 3 + stray) + 1 <= placement.get("separation").getAsInt(), entry.getKey() + " could overlap");
         }
     }
 
@@ -312,6 +322,101 @@ class ExpeditionDataTest {
         }
     }
 
+    /** The tracker names the next stall, then the board and how much of it is open; the Ringmaster waits for the lights. */
+    @Test
+    void theCarnivalsBoardWaitsForThreeTickets() {
+        var fair = Expeditions.venue(MidnightCarnival.EXPEDITION);
+        var rules = new Expeditions.Thing(MidnightCarnival.EXPEDITION, "rules");
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Win at the stalls: Keeper Milo, at the yellow stall, first on the right 0/3", fair.tracker(visit));
+        assertFalse(fair.wants(visit, rules));
+        for (var keeper : MidnightCarnival.Keeper.values()) {
+            visit.beaten.add(keeper.post());
+            visit.progress = MidnightCarnival.EXPEDITION.mark(visit.progress, MidnightCarnival.STALLS, keeper.post()).progress();
+        }
+        assertTrue(fair.wants(visit, rules));
+        assertEquals("Voltorb Flip: turn over every 2 and 3", fair.tracker(visit));
+        visit.dials = MidnightCarnival.Game.NEW.turn(new MidnightCarnival.Plate(0, 0)).save();
+        assertEquals("Voltorb Flip: turn over every 2 and 3 (1 plate open)", fair.tracker(visit));
+        assertTrue(fair.notYet(visit, fair.person(Expedition.LEAD).orElseThrow()));
+        visit.progress = MidnightCarnival.EXPEDITION.mark(visit.progress, MidnightCarnival.BOARD, Expedition.DONE).progress();
+        assertFalse(fair.notYet(visit, fair.person(Expedition.LEAD).orElseThrow()));
+        assertEquals("Face Ringmaster Barnaby", fair.tracker(visit));
+    }
+
+    /** The tracker names the next lens, then the lamp, then how many mirrors the light goes through; the mirrors sparkle once there is light. */
+    @Test
+    void theTidelightsMirrorsWaitForTheLamp() {
+        var tide = Expeditions.venue(Tidelight.EXPEDITION);
+        var lamp = new Expeditions.Thing(Tidelight.EXPEDITION, "lamp");
+        var mirror = new Expeditions.Thing(Tidelight.EXPEDITION, "mirror_coral");
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Get the lens from Mate Gannet, on the steps to the tower 0/3", tide.tracker(visit));
+        assertFalse(tide.wants(visit, lamp));
+        for (var mate : Tidelight.Mate.values()) {
+            visit.beaten.add(mate.post());
+            visit.progress = Tidelight.EXPEDITION.mark(visit.progress, Tidelight.LENSES, mate.post()).progress();
+        }
+        assertEquals("Light the great lamp", tide.tracker(visit));
+        assertTrue(tide.wants(visit, lamp));
+        assertFalse(tide.wants(visit, mirror));
+        visit.progress = Tidelight.EXPEDITION.mark(visit.progress, Tidelight.LAMP, Expedition.DONE).progress();
+        visit.dials = List.of("coral>kelp", "lit:2");
+        assertTrue(tide.wants(visit, mirror));
+        assertEquals("Carry the light to the pearl: through 2 of 4 mirrors", tide.tracker(visit));
+        visit.dials = List.of("coral>kelp", "lit:4");
+        assertEquals("Carry the light to the pearl: turn the last mirror to it", tide.tracker(visit));
+        assertTrue(tide.notYet(visit, tide.person(Expedition.LEAD).orElseThrow()));
+        visit.progress = Tidelight.EXPEDITION.mark(visit.progress, Tidelight.PEARL, Expedition.DONE).progress();
+        assertFalse(tide.notYet(visit, tide.person(Expedition.LEAD).orElseThrow()));
+        assertEquals("Face Captain Morwen", tide.tracker(visit));
+    }
+
+    /** The tracker names the next stone, then how to slide them; the notes sparkle until the first one is pushed, and the chief waits for the giant to wake. */
+    @Test
+    void theColossusPictureWaitsForThreeStones() {
+        var giant = Expeditions.venue(SleepingColossus.EXPEDITION);
+        var rules = new Expeditions.Thing(SleepingColossus.EXPEDITION, "rules");
+        var visit = new ExpeditionRecords.Visit();
+        assertEquals("Get the stone from Hunter Brannoc, at the camp in the giant's open hand 0/3", giant.tracker(visit));
+        assertFalse(giant.wants(visit, rules));
+        for (var finder : SleepingColossus.Finder.values()) {
+            visit.beaten.add(finder.post());
+            visit.progress = SleepingColossus.EXPEDITION.mark(visit.progress, SleepingColossus.STONES, finder.post()).progress();
+        }
+        assertTrue(giant.wants(visit, rules));
+        assertEquals("Slide the picture together: crouch on a stone beside the gap", giant.tracker(visit));
+        visit.dials = new SleepingColossus.Game(SleepingColossus.Stones.WHOLE.slide(5), 1).save();
+        assertFalse(giant.wants(visit, rules));
+        assertTrue(giant.notYet(visit, giant.person(Expedition.LEAD).orElseThrow()));
+        visit.progress = SleepingColossus.EXPEDITION.mark(visit.progress, SleepingColossus.PICTURE, Expedition.DONE).progress();
+        assertFalse(giant.notYet(visit, giant.person(Expedition.LEAD).orElseThrow()));
+        assertEquals("Face Regigigas", giant.tracker(visit));
+    }
+
+    /** What a place in the open stands on: the middle height of its land, and nowhere at all if any of it is too far from that. */
+    /** With the battle mod Regigigas calls its golems, without it their NPC class sends out the same four one after the other. */
+    @Test
+    void theColossusBossIsTheSameWithAndWithoutTheBattleMod() throws Exception {
+        var boss = ColossusVenue.REGIGIGAS;
+        var team = new java.util.ArrayList<String>();
+        json("npcs/colossus_boss.json").getAsJsonObject("party").getAsJsonArray("pokemon").forEach(mon -> team.add(mon.getAsString()));
+        assertEquals(boss.pokemon(), team.getFirst());
+        assertEquals(boss.companions(), team.subList(1, team.size()));
+    }
+
+    @Test
+    void theOpenPlacesAskForLevelLand() {
+        assertEquals(java.util.OptionalInt.of(68), com.ascensionlib.worldgen.OpenGround.ground(66, 70, 68, 69, 67));
+        assertEquals(java.util.OptionalInt.of(68), com.ascensionlib.worldgen.OpenGround.ground(68, 68, 68, 68, 80), "one knoll is cut away");
+        assertTrue(com.ascensionlib.worldgen.OpenGround.ground(68, 68, 68, 68, 54).isEmpty(), "but not a cliff");
+        var slope = java.util.stream.IntStream.range(0, 64).map(i -> 60 + i / 3).toArray();
+        assertTrue(com.ascensionlib.worldgen.OpenGround.ground(slope).isEmpty(), "nor a hillside");
+        var land = json("worldgen/structure/midnight_carnival.json");
+        assertEquals("beard_box", land.get("terrain_adaptation").getAsString());
+        assertTrue(land.get("max_distance_from_center").getAsInt() <= 116, "the game refuses more with an adapted terrain");
+    }
+
     @Test
     void theTemplesLampsWaitForBothGuardians() {
         var temple = Expeditions.venue(MirroredTemple.EXPEDITION);
@@ -443,6 +548,10 @@ class ExpeditionDataTest {
             var types = com.cobbleascend.domain.v1.CharterDrops.PLACE_TYPES.get(expedition.id());
             assertNotNull(types, expedition.id());
             var packs = json("loot_table/" + Expeditions.Chest.VAULT.tables(expedition).get(1) + ".json").toString();
+            assertFalse(types.isEmpty(), expedition.id());
+            assertTrue(com.cobbleascend.domain.Rules.TYPES.containsAll(types), expedition.id() + " " + types);
+            // the overworld places hold card packs of a generation, which have no type to agree with
+            if (packs.contains("booster_pack_gen")) continue;
             for (var type : types) assertTrue(packs.contains("booster_pack_" + type), type);
         }
     }

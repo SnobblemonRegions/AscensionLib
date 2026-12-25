@@ -317,7 +317,7 @@
    "blocks": [
     {
      "type": "p",
-     "text": "A Unique is one powerful ability with a real drawback. It needs a Unique Catalyst, which you assemble from 40 Unique Fragments, and 1 Tower Mark. A Pokémon holds one Unique; installing a different one replaces it."
+     "text": "A Unique is one powerful ability with a real drawback. It needs a Unique Catalyst, which you assemble from 40 Unique Fragments, and 1 Tower Mark. A Pokémon holds one Unique; installing a different one replaces it. One of them, Colossal Will, cannot be installed: only Regigigas gives it, to whoever beats it in the heart of a Sleeping Colossus, and it only works for that player."
     },
     {
      "type": "table",
@@ -401,6 +401,11 @@
        "Fickle Fortune",
        "Each turn a coin is flipped: heads, your moves deal 40% more that turn.",
        "Tails: your moves deal 20% less that turn."
+      ],
+      [
+       "Colossal Will",
+       "Golems answer as you are hurt, once each per battle. Below 75% HP Regirock: 15% less physical damage taken. Below 50% Regice: 15% less special damage taken. Below 25% Registeel: cures your status and halves the next hit. With all three your moves deal 40% more.",
+       "Slow Start: until Regirock answers, your moves deal 25% less and your Speed is 25% lower."
       ]
      ]
     },
@@ -753,7 +758,7 @@
     },
     {
      "type": "warn",
-     "text": "A Pokémon that has Overreached can never be respecced: the Hourglass is refused and not used up. A Transcendent's power cannot be swapped."
+     "text": "A Pokémon that has Overreached can never be respecced: the Hourglass is refused and not used up. A Transcendent's power cannot be swapped, and neither can Colossal Will."
     }
    ],
    "tldr": "Two rare items undo an investment: the Hourglass resets ranks, the Prism swaps a Unique.",

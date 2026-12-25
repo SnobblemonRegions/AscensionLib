@@ -73,6 +73,7 @@ public final class ExpeditionRuntime {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (var id : List.copyOf(GUESTS.keySet())) step(server.getPlayerList().getPlayer(id));
             if (server.getTickCount() % LOOK_EVERY != 0) return;
             for (var player : server.getPlayerList().getPlayers()) {
                 try {
@@ -96,6 +97,7 @@ public final class ExpeditionRuntime {
         });
         UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (!(world instanceof ServerLevel level) || !(player instanceof ServerPlayer user)) return InteractionResult.PASS;
+            if (hand == InteractionHand.MAIN_HAND && GarrisonRuntime.clickedBoss(entity, user)) return InteractionResult.SUCCESS;
             var post = GarrisonRuntime.friendlyPost(entity);
             if (post.isEmpty()) return InteractionResult.PASS;
             if (hand == InteractionHand.MAIN_HAND && !player.isSpectator() && RateLimit.allow(user.getUUID(), "expedition.use", 6, 4)) {
@@ -146,9 +148,22 @@ public final class ExpeditionRuntime {
         draw(guest, visit, level.getGameTime());
     }
 
+    /** What a place does every tick for a player inside it. Whether they are still inside is only looked at in {@link #look}. */
+    private static void step(ServerPlayer player) {
+        var guest = player == null ? null : GUESTS.get(player.getUUID());
+        if (guest == null || !player.isAlive()) return;
+        try {
+            Expeditions.venue(guest.site.expedition()).step(player, player.serverLevel(), guest.site, ExpeditionRecords.get(player.server).visit(guest.site.key(), player.getUUID()));
+        } catch (RuntimeException failure) {
+            LOG.warn("Could not follow {} at an expedition", player.getGameProfile().getName(), failure);
+        }
+    }
+
     private static void leave(UUID player) {
         var guest = GUESTS.remove(player);
-        if (guest != null) guest.tracker.removeAllPlayers();
+        if (guest == null) return;
+        guest.tracker.removeAllPlayers();
+        Expeditions.venue(guest.site.expedition()).left(player);
     }
 
     private static void welcome(ServerPlayer player, Site site, ExpeditionRecords.Visit visit, ExpeditionRecords records) {
@@ -367,6 +382,21 @@ public final class ExpeditionRuntime {
         return !ExpeditionRecords.get(server).visit(siteKey, player).beaten.contains(post) && !notYet(server, siteKey, player, post);
     }
 
+    public static boolean hasBeaten(MinecraftServer server, String siteKey, UUID player, String post) {
+        return ExpeditionRecords.get(server).visit(siteKey, player).beaten.contains(post);
+    }
+
+    /** Whether the boss here kneels before this player: see {@link Venue#kneels}. */
+    public static boolean kneels(ServerPlayer player, String siteKey) {
+        return Expeditions.venueOf(siteKey).map(venue -> venue.kneels(player, ExpeditionRecords.get(player.server).visit(siteKey, player.getUUID()))).orElse(false);
+    }
+
+    public static void kneeling(ServerPlayer player, net.minecraft.world.entity.Entity boss, UUID named) {
+        if (!RateLimit.allow(player.getUUID(), "expedition.use", 6, 4)) return;
+        Expeditions.siteAt(player.serverLevel(), boss.blockPosition()).ifPresent(site ->
+                Expeditions.venue(site.expedition()).kneeling(player, player.serverLevel(), site, ExpeditionRecords.get(player.server).visit(site.key(), player.getUUID()), boss, named));
+    }
+
     /** Whether the guards here leave this player alone from now on. */
     public static boolean standDown(MinecraftServer server, String siteKey, UUID player) {
         return Expeditions.venueOf(siteKey).map(venue -> venue.standsDown(ExpeditionRecords.get(server).visit(siteKey, player))).orElse(false);
@@ -420,7 +450,7 @@ public final class ExpeditionRuntime {
         var visit = ExpeditionRecords.get(player.server).visit(site.key(), player.getUUID());
         var venue = Expeditions.venue(site.expedition());
         var code = venue.answer(site.key(), player.getUUID());
-        return site.key() + " | " + venue.tracker(visit, player.serverLevel().getGameTime()) + " | " + site.expedition().secretsLine(visit.progress) + " | beaten " + visit.beaten + " | code " + code
+        return site.key() + " | " + venue.tracker(visit, player.serverLevel().getGameTime()) + " | " + site.expedition().secretsLine(visit.progress) + " | beaten " + visit.beaten + " | code " + code + " | set " + visit.dials
                 + " | tracker " + (GUESTS.containsKey(player.getUUID()) ? "shown" : "hidden");
     }
 
@@ -444,6 +474,21 @@ public final class ExpeditionRuntime {
         ExpeditionRecords.get(player.server).forget(site.key(), player.getUUID());
         leave(player.getUUID());
         return true;
+    }
+
+    /** Everything before the last trainer is done, as if the player had done it. */
+    static boolean ready(ServerPlayer player) {
+        var site = Expeditions.siteAt(player.serverLevel(), player.blockPosition()).orElse(null);
+        if (site == null) return false;
+        var visit = ExpeditionRecords.get(player.server).visit(site.key(), player.getUUID());
+        for (var step : site.expedition().steps()) {
+            if (step.id().equals(Expedition.LEAD)) return true;
+            for (var mark : step.marks()) {
+                if (Expeditions.venue(site.expedition()).person(mark).isPresent()) visit.beaten.add(mark);
+                report(player, site, step.id(), mark);
+            }
+        }
+        return false;
     }
 
     /** Lets a player's idle clock run ahead, to see the hints without waiting for them. */

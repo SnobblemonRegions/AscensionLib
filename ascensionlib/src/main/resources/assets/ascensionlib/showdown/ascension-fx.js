@@ -124,7 +124,8 @@ const BLEED_TURNS = 3;          // refreshed by every new application
 const AURA = 'aura';
 const UNIQUES = {ashen_heart: 1, last_breath: 1, creeping_venom: 1, stormcaller: 1, rupture: 1, titans_heart: 1, triple_seven: 1,
   // the affix expansion (docs/AFFIX-EXPANSION-DESIGN.md)
-  crescendo: 1, nightfang: 1, iron_maiden: 1, tailwind_heart: 1, huntmark: 1, martyrs_gift: 1, aegis_oath: 1, fickle_fortune: 1};
+  crescendo: 1, nightfang: 1, iron_maiden: 1, tailwind_heart: 1, huntmark: 1, martyrs_gift: 1, aegis_oath: 1, fickle_fortune: 1,
+  colossal_will: 1};  // given only by Regigigas in the Sleeping Colossus
 const ASHEN_BURN = 50;          // +50% burn damage you inflict (residual channel)
 const ASHEN_PENALTY = 0.85;     // your direct move damage
 const VENOM_STEP = 20;          // +20% per turn the poison has lasted ...
@@ -153,6 +154,14 @@ const AEGIS_GUARD = 30;         // incoming reduction (incoming channel, so the 
 const AEGIS_PENALTY = 0.70;     // drawback: your moves
 const FORTUNE_HEADS = 40;       // heads: +40% this turn (outgoing channel)
 const FORTUNE_TAILS = 0.80;     // tails: your moves deal 20% less this turn
+// Colossal Will: a golem answers the first time the holder is hurt below each of these shares of its HP, and stays for the battle.
+const GOLEMS = ['Regirock', 'Regice', 'Registeel'];
+const GOLEM_AT = [0.75, 0.50, 0.25];
+const WILL_SLEEPY = 0.75;       // drawback until the first golem answers: the holder's moves ...
+const WILL_SLOW = 0.75;         // ... and its Speed
+const WILL_GUARD = 15;          // Regirock: less physical damage; Regice: less special damage (incoming channel)
+const WILL_SHIELD = 50;         // Registeel: the next hit (incoming channel), and the status condition is cured
+const WILL_AWAKE = 40;          // all three: the holder's moves (outgoing channel)
 // Transcendent (docs/FUSION-DESIGN.md): two Uniques fused into one holder. Each runs at its harmony share, benefit b and drawback d
 // (percent of the plain Unique), and the host's type adds a typed offence, the donor's a typed defence, through the existing typed
 // channels (so they are capped with the rest). The payload is one effect {"i":"transcendent","u":[a,b],"b":78,"d":60,"t":host,"r":donor};
@@ -332,6 +341,51 @@ function parse(battle, payload) {
   return {caps, byUuid};
 }
 
+/**
+ * Counts the golems that have answered each watched Pokemon. Health is read once a hit (or the end of a turn) has fully landed, so the
+ * blow that calls a golem is never softened by it, and only a loss of HP calls one: entering a battle hurt does not.
+ */
+function golemWatch(battle) {
+  const watched = new Map();   // mon -> {calls, last, onCall(index), all(): every golem answers now}
+  const answer = (mon, entry, upTo) => {
+    while (entry.calls < Math.min(upTo, GOLEMS.length) && mon.hp > 0) {
+      const index = entry.calls++;
+      note(battle, `${GOLEMS[index]} answers ${mon.name}!`);
+      if (index === GOLEMS.length - 1) note(battle, `${mon.name}'s titan strength awakens!`);
+      try { entry.onCall(index); } catch (err) { /* fail open */ }
+    }
+  };
+  const settle = () => {
+    for (const [mon, entry] of watched) {
+      if (entry.all && entry.all()) answer(mon, entry, GOLEMS.length);
+      const lost = mon.hp < entry.last;
+      entry.last = mon.hp;
+      if (lost && mon.hp > 0) answer(mon, entry, GOLEM_AT.filter(share => mon.hp < mon.maxhp * share).length);
+    }
+  };
+  return {
+    watch(mon, onCall, all) { watched.set(mon, {calls: 0, last: mon.hp, onCall, all}); },
+    calls: mon => (watched.has(mon) ? watched.get(mon).calls : 0),
+    /** Calls the golems up to this many without the holder being hurt. */
+    summon(mon, upTo) { const entry = watched.get(mon); if (entry) answer(mon, entry, upTo); },
+    settle,
+    /** Wrapped last, around everything else, so a hit and all it set off are over before health is read. */
+    install() {
+      if (!watched.size) return;
+      for (const name of ['spreadDamage', 'directDamage', 'residualEvent']) {
+        const inner = battle[name];
+        if (typeof inner !== 'function') continue;
+        battle[name] = function () {
+          for (const [mon, entry] of watched) entry.last = Math.max(entry.last, mon.hp);   // healed since: a loss counts from there
+          const result = inner.apply(this, arguments);
+          try { settle(); } catch (err) { /* fail open */ }
+          return result;
+        };
+      }
+    },
+  };
+}
+
 function apply(battle, payload) {
   const {caps, byUuid} = parse(battle, payload);
   if (!byUuid.size) return 0;
@@ -366,6 +420,7 @@ function apply(battle, payload) {
       return typeof battle.checkMoveMakesContact === 'function' ? !!battle.checkMoveMakesContact(move, attacker, defender) : !!(move.flags && move.flags.contact);
     } catch (err) { return !!(move.flags && move.flags.contact); }
   };
+  const golems = golemWatch(battle);
   const titanUsed = new Set();   // titans_heart pays once per move use, however many targets or hits
   const has = (mon, id) => !!mon && (byUuid.get(mon.uuid) || []).some(fx => fx.i === id);
   /** The holder's rarity aura in percent, 0 when it has none. */
@@ -408,6 +463,15 @@ function apply(battle, payload) {
         if (has(pokemon, 'huntmark') && markedBy(pokemon, target, `${battle.turn}:${pokemon.activeMoveActions}`)) out.push(HUNT_BONUS * bScale(pokemon, 'huntmark'));
         const fortune = has(pokemon, 'fickle_fortune') ? headsFor(pokemon) : null;
         if (fortune) out.push(FORTUNE_HEADS * bScale(pokemon, 'fickle_fortune'));
+        if (has(pokemon, 'colossal_will') && golems.calls(pokemon) >= GOLEMS.length) out.push(WILL_AWAKE * bScale(pokemon, 'colossal_will'));
+        if (has(target, 'colossal_will')) {
+          const answered = golems.calls(target), share = bScale(target, 'colossal_will');
+          if (answered >= 1 && move.category === 'Physical') inc.push(WILL_GUARD * share);
+          if (answered >= 2 && move.category === 'Special') inc.push(WILL_GUARD * share);
+          const useKey = `${battle.turn}:${pokemon.uuid}:${pokemon.activeMoveActions}`;
+          if (pokemon.side !== target.side && holder.willShield) { holder.willShield = false; holder.willShieldKey = useKey; }
+          if (holder.willShieldKey === useKey) inc.push(WILL_SHIELD * share);
+        }
         if (has(target, 'aegis_oath')) inc.push(AEGIS_GUARD * bScale(target, 'aegis_oath'));
         for (const fx of of(pokemon, {[MOMENTUM]: 1})) {
           const stacks = momentum.get(pokemon) || 0;
@@ -455,6 +519,7 @@ function apply(battle, payload) {
         if (has(pokemon, 'crescendo') && turnsIn(pokemon) < 2) after(pokemon, 'crescendo', CRESCENDO_PENALTY);
         if (has(pokemon, 'iron_maiden') && ctx.contact) after(pokemon, 'iron_maiden', MAIDEN_PENALTY);
         if (has(pokemon, 'aegis_oath')) after(pokemon, 'aegis_oath', AEGIS_PENALTY);
+        if (has(pokemon, 'colossal_will') && golems.calls(pokemon) < 1) after(pokemon, 'colossal_will', WILL_SLEEPY);
         if (fortune === false) after(pokemon, 'fickle_fortune', FORTUNE_TAILS);
         if (has(target, 'nightfang') && (move.type === 'Fire' || move.type === 'Fairy')) after(target, 'nightfang', NIGHTFANG_WEAK);
         if (has(target, 'martyrs_gift')) after(target, 'martyrs_gift', MARTYR_PENALTY);
@@ -558,7 +623,24 @@ function apply(battle, payload) {
   applyYuletides(battle, byUuid, has);
   applyImprints(battle, byUuid, caps, has);
   if (stars) stars.apply(battle, byUuid, note);
-  transcend = applyTranscendents({battle, byUuid, weatherNow, rawHeal, shared});
+  transcend = applyTranscendents({battle, byUuid, weatherNow, rawHeal, shared, golems});
+  for (const side of battle.sides) {
+    for (const mon of side ? side.pokemon : []) {
+      if (!has(mon, 'colossal_will')) continue;
+      golems.watch(mon, index => {
+        if (index < GOLEMS.length - 1) return;
+        stateOf(mon).willShield = true;
+        if (mon.status) mon.cureStatus();
+      });
+      const rawGetStat = mon.getStat;
+      mon.getStat = function (statName, unboosted, unmodified) {
+        const stat = rawGetStat.apply(this, arguments);
+        if (statName !== 'spe' || unmodified || typeof stat !== 'number' || golems.calls(this) > 0) return stat;
+        return Math.max(1, battle.modify(stat, Math.round(drawback(WILL_SLOW, dScale(this, 'colossal_will')) * 1000), 1000));
+      };
+    }
+  }
+  golems.install();
   applyBoss(battle, byUuid);
   applyLevelCap(battle, byUuid);   // last: it rescales what every effect above has made of a hit
   return byUuid.size;
@@ -2244,6 +2326,9 @@ function coinOf(t) {
   return t.st.heads;
 }
 
+/** A part's number, with what every golem that has answered adds to it. */
+const amountOf = (t, part, field = 'pct') => part[field] + (part.per ? part.per * t.env.golems.calls(t.mon) : 0);
+
 /** A foe the holder marked, and the mark is still good (the foe has not left the field since) and from an earlier move use. */
 function isMarked(t, foe, key) {
   const entry = t.st.marks && t.st.marks.get(foe);
@@ -2261,7 +2346,7 @@ function composeSignature(spec) {
     composed: true,
     hooks: {
       status: core.some(part => part.k === 'potency'),
-      bleed: core.some(part => part.k === 'bleed' || part.k === 'struckBleed' || (part.k === 'out' && part.w === 'foeBleeding')),
+      bleed: core.some(part => part.k === 'bleed' || part.do === 'bleed' || part.k === 'struckBleed' || (part.k === 'out' && part.w === 'foeBleeding')),
     },
     forceCrit: !!(spec.clutch && spec.clutch.then === 'crit'),
   };
@@ -2269,13 +2354,31 @@ function composeSignature(spec) {
   sig.install = function (t) {
     const battle = t.env.battle;
     t.st.marks = new Map();
+    if (spec.golems) {
+      t.env.golems.watch(t.mon, () => {
+        for (const part of core) {
+          if (part.k !== 'golem') continue;
+          if (part.do === 'heal') {
+            if (t.mon.hp < t.mon.maxhp && t.mon.heal(Math.max(1, Math.floor(t.mon.maxhp * part.pct * t.P / 100)))) battle.add('-heal', t.mon, t.mon.getHealth);
+            continue;
+          }
+          for (const foe of activeFoes(t)) {
+            if (part.do === 'bleed') t.env.shared.inflictBleed(t.mon, foe, {});
+            else if (part.do === 'mark') {
+              t.st.marks.set(foe, {key: 'golem', entered: battle.turn - (foe.activeTurns || 0)});
+              note(battle, `${foe.name} is marked by ${t.mon.name}!`);
+            } else if (!foe.status && t.chance(part.pct * t.P)) foe.trySetStatus(part.do, t.mon, transcendEffect);
+          }
+        }
+      }, () => !!t.st.allGolems);
+    }
     for (const part of core) {
       if (part.k === 'speed') {
         const inner = t.mon.getStat;
         t.mon.getStat = function (statName, unboosted, unmodified) {
           const stat = inner.apply(this, arguments);
           try {
-            if (statName === 'spe' && !unmodified && typeof stat === 'number') return Math.min(1e4, battle.modify(stat, Math.round((1 + part.pct * t.P / 100) * 1000), 1000));
+            if (statName === 'spe' && !unmodified && typeof stat === 'number') return Math.min(1e4, battle.modify(stat, Math.round((1 + amountOf(t, part) * t.P / 100) * 1000), 1000));
           } catch (err) { /* fail open */ }
           return stat;
         };
@@ -2297,7 +2400,7 @@ function composeSignature(spec) {
               if (t.st.legacyPending && pokemon && pokemon !== t.mon && pokemon.side === t.mon.side && pokemon.hp > 0) {
                 t.st.legacyPending = false;
                 note(battle, `${pokemon.name} receives ${t.mon.name}'s legacy!`);
-                const amount = Math.floor(pokemon.maxhp * part.heal * t.P / 100);
+                const amount = Math.floor(pokemon.maxhp * amountOf(t, part, 'heal') * t.P / 100);
                 if (amount >= 1 && pokemon.hp < pokemon.maxhp && pokemon.heal(amount)) battle.add('-heal', pokemon, pokemon.getHealth);
                 battle.boost({atk: 1, spa: 1}, pokemon, pokemon, transcendEffect, false, true);
               }
@@ -2332,6 +2435,7 @@ function composeSignature(spec) {
       clutch(t, remain, 'held on, transcendent!', () => {
         if (c.then === 'crit') t.st.crit = true;
         else if (c.then === 'boost') t.st.boost = Math.max(t.st.boost, c.pct * t.P / 100);
+        else if (c.then === 'golems') t.st.allGolems = true;
         else if (c.then === 'shield') t.st.shield = Math.max(t.st.shield, c.pct * t.P / 100);
       });
     }
@@ -2341,15 +2445,17 @@ function composeSignature(spec) {
     let mult = 1;
     let add = 0;
     for (const part of core) {
-      if (part.k === 'out' && OUT_WHEN[part.w] && OUT_WHEN[part.w](t, c)) mult *= 1 + part.pct * t.P / 100;
+      if (part.k === 'out' && OUT_WHEN[part.w] && OUT_WHEN[part.w](t, c)) mult *= 1 + amountOf(t, part) * t.P / 100;
+      else if (part.k === 'awake' && t.env.golems.calls(t.mon) >= GOLEMS.length) mult *= 1 + part.pct * t.P / 100;
       else if (part.k === 'ramp' && turnsIn(t.mon) > 0) mult *= 1 + Math.min(part.max, part.pct * turnsIn(t.mon)) * t.P / 100;
       else if (part.k === 'koStack' && t.st.koStacks) mult *= 1 + part.pct * t.P / 100 * t.st.koStacks;
       else if (part.k === 'mark' && c.target && isMarked(t, c.target, c.key)) mult *= 1 + part.pct * t.P / 100;
-      else if (part.k === 'gamble' && coinOf(t)) mult *= 1 + part.pct * t.P / 100;
-      else if (part.k === 'seAdd') add += superEffectiveAdd(t, {hit: c.hit, key: c.key, target: c.target}, part.pct);
+      else if (part.k === 'gamble' && coinOf(t)) mult *= 1 + amountOf(t, part) * t.P / 100;
+      else if (part.k === 'seAdd') add += superEffectiveAdd(t, {hit: c.hit, key: c.key, target: c.target}, amountOf(t, part));
     }
     for (const part of draw) {
       if (part.k === 'outPen' && OUT_WHEN[part.w] && OUT_WHEN[part.w](t, c)) mult *= 1 - part.pct / 100 * t.S;
+      else if (part.k === 'slowStart' && t.env.golems.calls(t.mon) < 1) mult *= 1 - part.pct / 100 * t.S;
       else if (part.k === 'gambleDown' && !coinOf(t)) mult *= 1 - part.pct / 100 * t.S;
     }
     return mult !== 1 || add ? {mult, add} : null;
@@ -2358,7 +2464,7 @@ function composeSignature(spec) {
   sig.incoming = function (t, c) {
     let mult = 1;
     for (const part of core) {
-      if (part.k === 'inc' && INC_WHEN[part.w] && INC_WHEN[part.w](t, c)) mult *= 1 - part.pct * t.P / 100;
+      if (part.k === 'inc' && INC_WHEN[part.w] && INC_WHEN[part.w](t, c)) mult *= 1 - amountOf(t, part) * t.P / 100;
     }
     for (const part of draw) {
       if (part.k !== 'incPen') continue;
@@ -2402,7 +2508,7 @@ function composeSignature(spec) {
         } else if (part.k === 'counter' && foe.hp > 0 && t.st.counterKey !== moveKey &&
             (part.w === 'any' || (part.w === 'contact' && touches(move)) || (part.w === 'se' && t.mon.getMoveHitData(move).typeMod > 0))) {
           t.st.counterKey = moveKey;
-          chipFoe(t, foe, foe.maxhp * Math.min(part.pct, 17) * t.P / 100);
+          chipFoe(t, foe, foe.maxhp * Math.min(amountOf(t, part), 17) * t.P / 100);
         } else if (part.k === 'struckBleed' && foe.hp > 0 && (!part.contact || touches(move))) {
           bleedOn(t, foe, moveKey, {});
         } else if (part.k === 'struckStage' && t.st.struckStageKey !== moveKey && (t.mon.boosts[part.stat] || 0) < 2) {
@@ -2423,6 +2529,7 @@ function composeSignature(spec) {
     const battle = t.env.battle;
     const weather = t.env.weatherNow();
     for (const part of core) {
+      if (part.k === 'march') t.env.golems.summon(t.mon, Math.floor((t.mon.activeTurns || 0) / part.turns));
       if (part.k === 'tickHeal' && (part.w === 'always' || (part.w === 'weather' && weather) || (part.w === 'hpLow' && t.mon.hp < t.mon.maxhp / 2)) &&
           t.mon.hp > 0 && t.mon.hp < t.mon.maxhp) {
         if (t.mon.heal(Math.max(1, Math.floor(t.mon.maxhp * part.pct * t.P / 100)))) battle.add('-heal', t.mon, t.mon.getHealth);
@@ -2812,6 +2919,21 @@ const COMPOSED_SIGNATURES = {
   oathkeeper: {"p":"STRUCK","core":[{"k":"inc","pct":18,"w":"always"},{"k":"legacy","heal":50}],"draw":[{"k":"outPen","pct":25,"w":"always"}]},
   final_wager: {"p":"HIT","core":[{"k":"gamble","pct":35},{"k":"legacy","heal":35}],"draw":[{"k":"gambleDown","pct":25}]},
   loaded_shield: {"p":"STRUCK","core":[{"k":"inc","pct":15,"w":"always"},{"k":"gamble","pct":25}],"draw":[{"k":"gambleDown","pct":20}]},
+  molten_titan: {"p":"STRUCK","golems":1,"core":[{"k":"golem","do":"brn","pct":80},{"k":"awake","pct":30}],"draw":[{"k":"slowStart","pct":20}]},
+  unstopped_heart: {"p":"STRUCK","golems":1,"core":[{"k":"awake","pct":30}],"draw":[{"k":"healCut","pct":40}],"clutch":{"remain":15,"then":"golems","pct":0}},
+  toxic_bedrock: {"p":"TICK","golems":1,"core":[{"k":"golem","do":"psn","pct":80},{"k":"potency","s":"psn","pct":30}],"draw":[{"k":"slowStart","pct":20}]},
+  stormworn_titan: {"p":"TICK","golems":1,"core":[{"k":"out","pct":0,"w":"weatherType","per":12},{"k":"golem","do":"heal","pct":6}],"draw":[{"k":"outPen","pct":15,"w":"noWeather"}]},
+  fault_line: {"p":"HIT","golems":1,"core":[{"k":"golem","do":"bleed","pct":0},{"k":"out","pct":15,"w":"foeBleeding"}],"draw":[{"k":"slowStart","pct":20}]},
+  twin_titans: {"p":"HIT","golems":1,"core":[{"k":"seAdd","pct":4,"per":3}],"draw":[{"k":"healCut","pct":50}]},
+  golem_hoard: {"p":"KO","golems":1,"core":[{"k":"awake","pct":35}],"draw":[{"k":"incPen","pct":15,"w":"always"}]},
+  procession_of_giants: {"p":"TICK","golems":1,"core":[{"k":"march","turns":2},{"k":"awake","pct":30}],"draw":[{"k":"slowStart","pct":25}]},
+  hunger_of_the_deep: {"p":"HIT","golems":1,"core":[{"k":"golem","do":"heal","pct":8},{"k":"lifesteal","pct":10}],"draw":[{"k":"incPen","pct":25,"w":"always","types":["Fire","Fairy"]}]},
+  crushing_embrace: {"p":"STRUCK","golems":1,"core":[{"k":"counter","pct":4,"w":"contact","per":4},{"k":"awake","pct":15}],"draw":[{"k":"outPen","pct":20,"w":"contact"}]},
+  avalanche_heart: {"p":"HIT","golems":1,"core":[{"k":"speed","pct":0,"per":12},{"k":"awake","pct":20}],"draw":[{"k":"frail","pct":12}]},
+  nowhere_to_hide: {"p":"HIT","golems":1,"core":[{"k":"golem","do":"mark","pct":0},{"k":"mark","pct":20}],"draw":[{"k":"noCrit"}]},
+  golems_farewell: {"p":"STRUCK","golems":1,"core":[{"k":"legacy","heal":20,"per":12},{"k":"awake","pct":20}],"draw":[{"k":"incPen","pct":12,"w":"always"}]},
+  wall_of_three: {"p":"STRUCK","golems":1,"core":[{"k":"inc","pct":0,"w":"always","per":9}],"draw":[{"k":"outPen","pct":20,"w":"always"}]},
+  dice_of_the_giants: {"p":"HIT","golems":1,"core":[{"k":"gamble","pct":20,"per":8}],"draw":[{"k":"gambleDown","pct":20}]},
 };
 // END GENERATED COMPOSED SIGNATURES
 for (const [id, spec] of Object.entries(COMPOSED_SIGNATURES)) {

@@ -17,7 +17,14 @@
     "CobblemonHabitatMixin",
     "SpillingPieceMixin",
     "RuinousFeatureMixin",
-    "PokemonOutOfSightMixin"
+    "OpenGroundMixin",
+    "UnderpinMixin",
+    "PokemonOutOfSightMixin",
+    "EngineGuardMixin",
+    "OwnBossMixin",
+    "UnseenBossKeeperMixin",
+    "BossChallengeMixin",
+    "PlayerListSaver"
   ],
   "injectors": {
     "defaultRequire": 1

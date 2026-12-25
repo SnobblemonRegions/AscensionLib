@@ -156,6 +156,22 @@
       "empty hand to pick it up."
     ]
   },
+  "trophy": {
+    "base": "minecraft:knowledge_book",
+    "model": 8331,
+    "name": "Regigigas Trophy",
+    "color": "#f0bc3c",
+    "lore": [
+      "The day you stood up to the heart of the giant,",
+      "and it knelt before you.",
+      "Place it on a block. Its eyes never go out.",
+      "Sneak and right-click with an empty hand to pick it up."
+    ],
+    "rarity": "legendary",
+    "kind": "Trophy",
+    "uses": [["Place it", "eyes that glow"]],
+    "notes": ["The day you stood up to the", "heart of the giant.", "Sneak and right-click with an", "empty hand to pick it up."]
+  },
   "capture_tickets": {
     "rare": {
       "base": "minecraft:paper",

@@ -8,7 +8,7 @@ import java.util.random.RandomGenerator;
 
 /**
  * Where the materials that change a Charter come from (owner, 21 Dec 2026): celestial bosses, by the meteor's size, and the reward box a prestige
- * pays; and, rarely, the chests of the Nether and End places (owner, 23 Dec 2026). Nothing else drops them. Pure: the caller brings the dice, and must settle each drop once.
+ * pays; and, rarely, the chests of the expeditions' places (owner, 23 and 25 Dec 2026). Nothing else drops them. Pure: the caller brings the dice, and must settle each drop once.
  */
 public final class CharterDrops {
     private CharterDrops() {}
@@ -28,12 +28,12 @@ public final class CharterDrops {
     /** What one prestige reward box holds. */
     public static Map<MaterialId, Long> prestigeBox(RandomGenerator random) { return roll(3, 100, 25, random); }
 
-    /** How often a hidden chest of a Nether or End place holds one Surveyor's Ink: few, since nobody has to be beaten for one. */
+    /** How often a hidden chest of an expedition's place holds one Surveyor's Ink: few, since nobody has to be beaten for one. */
     public static final int HIDDEN_INK_PERCENT = 20;
     /** How often such a place's vault, which only opens once its boss is beaten, holds a tier 1 Route Charter of one of the place's types. */
     public static final int VAULT_CHARTER_PERCENT = 5;
 
-    /** The chests of a Nether or End place that may hold something for Charters; the crates on the way never do. */
+    /** The chests of an expedition's place that may hold something for Charters; the crates on the way never do. */
     public enum PlaceChest { HIDDEN, VAULT }
 
     /** The types of Charter each place may hold: the ones its card packs have (tools/expeditions/loot.py). */
@@ -46,8 +46,11 @@ public final class CharterDrops {
             Map.entry("hollow_moon", List.of("fairy")),
             Map.entry("lost_ark", List.of("ice", "water")),
             Map.entry("meridian_gate", List.of("electric", "ghost")),
+            Map.entry("midnight_carnival", List.of("ghost", "normal")),
             Map.entry("mirrored_temple", List.of("dark", "normal")),
-            Map.entry("starfall_observatory", List.of("psychic")));
+            Map.entry("sleeping_colossus", List.of("ground", "rock")),
+            Map.entry("starfall_observatory", List.of("psychic")),
+            Map.entry("tidelight", List.of("ice", "water")));
 
     /** What one player finds in one chest: a vault's materials are a small celestial boss's. */
     public static Map<MaterialId, Long> place(PlaceChest chest, RandomGenerator random) {

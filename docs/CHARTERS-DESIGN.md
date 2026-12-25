@@ -20,10 +20,11 @@ value are protected.
   | Celestial boss, medium | 2 | 25% | 15% |
   | Celestial boss, large | 4 | 1 | 50% |
   | Prestige reward box | 3 | 1 | 25% |
-  | Vault of a Nether or End place | 1 | 10% | 5% |
+  | Vault of an expedition (Nether, End or overworld) | 1 | 10% | 5% |
   | Hidden chest of such a place | 20%: 1 | | |
 
-  Such a vault also holds a tier 1 Route Charter 5% of the time, of one of the place's own types (`docs/EXPEDITIONS-DESIGN.md`). **These numbers await the owner.**
+  Such a vault also holds a tier 1 Route Charter 5% of the time, of one of the place's own types (`docs/EXPEDITIONS-DESIGN.md`). Approved by the owner on 2026-12-23, and on 2026-12-25 for the
+  three overworld places: the Midnight Carnival holds Normal and Ghost Charters, the Tidelight Water and Ice, the Sleeping Colossus Rock and Ground.
 
   Every player a celestial boss pays rolls their own. A prestige from the Constellation page opens its box on the spot; a player is paid at most three
   a week (UTC, from Monday). An admin's `/snobbleprestige prestige` pays none.

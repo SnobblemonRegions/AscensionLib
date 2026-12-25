@@ -814,6 +814,337 @@ def mirror_otto():
     return s
 
 
+def tide_wrecker(n, skin, hair, eyes, scarf, **kw):
+    """The wreckers: a tarred black smock with a rope for a belt, a scarf over the chin and a knitted cap."""
+    s = person(f"tide_wrecker_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#2b3036", "#3f4a55", "#1d1b1c", skin=skin)
+    s.fill("body", "#353c44", SIDES, slice(0, 12), over=True, noise=7)
+    s.fill("body", "#23272d", ("front",), slice(2, 12), slice(3, 5), True, 3)
+    s.fill("body", "#cdb27a", SIDES, slice(9, 10), over=True, noise=9)
+    for y in (10, 11): s.dot("body", "front", 5, y, "#cdb27a", True)
+    s.fill("body", scarf, SIDES, slice(0, 2), over=True, noise=6)
+    for y in (2, 3, 4): s.dot("body", "front", 1, y, scarf, True)
+    ball_badge(s, 5, 4, True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#353c44", SIDES, slice(0, 7), over=True, noise=7)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#23272d", SIDES, slice(7, 10), over=True, noise=5)
+    s.fill("head", scarf, ("top",), over=True, noise=8)
+    s.fill("head", scarf, SIDES, slice(0, 2), over=True, noise=8)
+    s.fill("head", rgb(scarf) * 0.72, SIDES, slice(2, 3), over=True, noise=5)
+    return s
+
+
+def tide_gannet():
+    """Mate Gannet: a white and slate jacket like a sea bird's back, a yellow sash and hair cropped the colour of straw."""
+    s = person("tide_gannet", "#e8bd98", "#e3c25c", "#4f8fb0")
+    clothes(s, "#eef1f2", "#4b5866", "#2a2a2e", gloves="#e8b23a")
+    s.fill("body", "#5d6b79", ("right", "left", "back"), slice(0, 9), over=True, noise=6)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#5d6b79", ("front",), slice(0, 9), cols, True, 6)
+    s.fill("body", "#e8b23a", SIDES, slice(9, 11), over=True, noise=4)
+    ball_badge(s, 3, 3, True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#5d6b79", SIDES + ("top",), slice(0, 5), over=True, noise=6)
+        for y, x in ((5, 0), (5, 2), (6, 1), (6, 3)): s.dot(arm, "front", x, y, "#5d6b79", True)                          # feathered cuffs
+    for x in (2, 5): s.dot("head", "front", x, 0, "#f2d880", True)
+    s.fill("head", "#e3c25c", ("top",), slice(0, 8), slice(3, 5), True, 10)
+    return s
+
+
+def tide_hollis():
+    """Mate Hollis: the keeper's own dressing gown over a wrecker's trousers, a nightcap, and a thick red beard."""
+    s = person("tide_hollis", "#d99f7c", "#a3472a", "#3f6f5a", beard="#a3472a")
+    clothes(s, "#d8d3c4", "#39424d", "#8a4a3a", skin="#d99f7c")
+    s.fill("body", "#4f6fa3", SIDES, over=True, noise=4)
+    s.fill("body", "#d8d3c4", ("front",), slice(0, 6), slice(3, 5), True, 4)
+    for x in range(0, 8, 2):
+        for side in SIDES:
+            if side in ("front", "back") or x < 4: s.fill("body", "#7f9cc7", (side,), slice(6, 12), slice(x, x + 1), True, 3)
+    s.fill("body", "#c0392f", SIDES, slice(7, 8), over=True, noise=4)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#4f6fa3", SIDES, slice(0, 5), over=True, noise=4)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#4f6fa3", SIDES + ("top",), slice(0, 8), over=True, noise=4)
+        s.fill(arm, "#c0392f", SIDES, slice(7, 8), over=True, noise=4)
+    s.fill("head", "#e9e4d6", ("top",), over=True, noise=5)
+    s.fill("head", "#e9e4d6", SIDES, slice(0, 2), over=True, noise=5)
+    s.fill("head", "#c0392f", SIDES, slice(1, 2), over=True, noise=4)
+    s.fill("head", "#e9e4d6", ("left",), slice(2, 6), slice(4, 6), True, 5)
+    s.dot("head", "left", 5, 6, "#c0392f", True)
+    s.fill("head", "#a3472a", ("front",), slice(6, 8), slice(1, 7), True, 10)
+    for x in (3, 4): s.dot("head", "front", x, 6, "#6a2a1a", True)
+    return s
+
+
+def tide_dredge():
+    """Mate Dredge: a diver's canvas suit with a brass collar and lead soles, dark skin and a shaved head."""
+    s = person("tide_dredge", "#6b4531", "#2a1c16", "#c9a23a")
+    clothes(s, "#b79f6d", "#a88f60", "#4a4d52", gloves="#5a4030", sleeves="#b79f6d")
+    s.fill("body", "#c98a35", SIDES + ("top",), slice(0, 3), over=True, noise=9)
+    for x in (1, 3, 4, 6): s.dot("body", "front", x, 1, "#f2cc70", True)
+    s.fill("body", "#5a4030", SIDES, slice(8, 10), over=True, noise=4)
+    for x in (2, 5): s.fill("body", "#6b6f76", ("front",), slice(4, 7), slice(x, x + 1), True, 4)                         # lead weights
+    ball_badge(s, 3, 4, True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#c98a35", SIDES, slice(8, 9), over=True, noise=8)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#c98a35", SIDES, slice(7, 8), over=True, noise=8)
+        s.fill(leg, "#6b6f76", SIDES, slice(10, 12), over=True, noise=4)
+    s.fill("head", "#6b4531", ("top",), noise=4)
+    s.fill("head", "#5e3c2a", ("back", "right", "left"), slice(0, 3), noise=4)
+    s.fill("head", "#6b4531", ("front",), slice(0, 2), noise=4)
+    for side in ("right", "left"): s.dot("head", side, 4, 5, "#f2cc70", True)
+    return s
+
+
+def tide_morwen():
+    """Captain Morwen: a long sea-green coat with pearl buttons and a collar of net, black hair with a white streak, and a captain's hat with a coral feather."""
+    s = person("tide_morwen", "#e2c4ae", "#17181d", "#3fb0a0", long_hair=True)
+    clothes(s, "#1c2b30", "#20242b", "#121317", gloves="#1c1d22", sleeves="#1f5a5c")
+    s.fill("body", "#1f5a5c", ("right", "left", "back"), over=True, noise=5)
+    for cols in (slice(0, 3), slice(5, 8)): s.fill("body", "#1f5a5c", ("front",), cols=cols, over=True, noise=5)
+    for y in (2, 4, 6, 8): s.dot("body", "front", 2, y, "#f3ecf4", True); s.dot("body", "front", 5, y, "#f3ecf4", True)
+    s.fill("body", "#c9bfa4", SIDES, slice(0, 1), over=True, noise=12)
+    for x in range(0, 8, 2): s.dot("body", "front", x, 1, "#c9bfa4", True); s.dot("body", "back", x, 1, "#c9bfa4", True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#f3ecf4", SIDES, slice(7, 8), over=True, noise=4)
+        s.fill(arm, "#164144", SIDES, slice(8, 9), over=True, noise=4)
+    for leg in ("leg_r", "leg_l"):
+        s.fill(leg, "#1f5a5c", ("right", "left", "back"), slice(0, 8), over=True, noise=5)
+        s.fill(leg, "#f3ecf4", ("right", "left", "back"), slice(7, 8), over=True, noise=4)
+    for x, y in ((1, 0), (1, 1), (0, 2), (0, 3)): s.dot("head", "front", x, y, "#eef0f2")                                # the white streak
+    s.fill("head", "#eef0f2", ("right",), slice(0, 7), slice(5, 7), noise=5)
+    s.fill("head", "#14262a", ("top",), over=True, noise=4)
+    s.fill("head", "#14262a", SIDES, slice(0, 2), over=True, noise=4)
+    s.fill("head", "#c9a24a", SIDES, slice(1, 2), over=True, noise=6)
+    ball_badge(s, 3, 0, True, part="head")
+    s.fill("head", "#ff7f7a", ("left",), slice(0, 4), slice(2, 4), True, 9)
+    s.fill("body", "#17181d", ("back",), slice(0, 6), slice(1, 7), True, 6)
+    return s
+
+
+def tide_cora():
+    """Cora, keeper of the light: a yellow oilskin, a navy jumper with a white stripe, grey hair and a lantern on the belt."""
+    s = person("tide_cora", "#c98f6b", "#b9bcc2", "#3f6fa8", long_hair=True)
+    clothes(s, "#26406b", "#3b4657", "#e2b52c", skin="#c98f6b")
+    s.fill("body", "#f1efe6", ("front",), slice(4, 6), noise=3)
+    s.fill("body", "#f0c232", ("right", "left", "back"), over=True, noise=5)
+    for cols in (slice(0, 2), slice(6, 8)): s.fill("body", "#f0c232", ("front",), cols=cols, over=True, noise=5)
+    for y in (2, 5, 8): s.dot("body", "front", 1, y, "#8a6a1c", True)
+    ball_badge(s, 3, 2, True)
+    for x, y, c in ((5, 9, "#5a5f66"), (5, 10, "#ffe58a"), (5, 11, "#5a5f66")): s.dot("body", "front", x, y, c, True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#f0c232", SIDES + ("top",), slice(0, 8), over=True, noise=5)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#f0c232", ("right", "left", "back"), slice(0, 4), over=True, noise=5)
+    s.fill("head", "#f0c232", ("top",), over=True, noise=5)
+    s.fill("head", "#f0c232", SIDES, slice(0, 2), over=True, noise=5)
+    s.fill("head", "#cf9f22", SIDES, slice(2, 3), over=True, noise=4)
+    s.fill("head", "#f0c232", ("back",), slice(3, 5), over=True, noise=5)
+    return s
+
+
+def relic_hunter(n, skin, hair, eyes, scarf, **kw):
+    """The relic hunters: dusty khaki, a leather harness with a rope over the shoulder, and a wide hat."""
+    s = person(f"relic_hunter_{n}", skin, hair, eyes, **kw)
+    clothes(s, "#b59a68", "#6b5a3e", "#3a2c20", gloves="#5a4030", sleeves="#c9b080")
+    s.fill("body", "#5a4030", SIDES, slice(9, 10), over=True, noise=4)
+    for side in ("front", "back"):
+        for i in range(8): s.dot("body", side, i if side == "front" else 7 - i, 1 + i, "#dcc794", True)                  # the rope
+    ball_badge(s, 5, 2, True)
+    s.fill("body", scarf, SIDES, slice(0, 1), over=True, noise=6)
+    for y in (1, 2): s.dot("body", "front", 3, y, scarf, True)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#5a4030", ("front",), slice(4, 6), slice(1, 3), True, 5)                 # knee pads
+    straw_hat(s, scarf)
+    return s
+
+
+def relic_brannoc():
+    """Hunter Brannoc: a broad camper in a red checked shirt with braces, a brown beard and a headband."""
+    s = person("relic_brannoc", "#e0ab86", "#6b3f22", "#4a6b3a", beard="#6b3f22")
+    clothes(s, "#a8322c", "#4b5238", "#33271d", skin="#e0ab86")
+    for part in ("body", "arm_r", "arm_l"):
+        for side in SIDES:
+            for x in range(1, s.face(part, side).shape[1], 3): s.fill(part, "#6e1f1c", (side,), slice(0, 9), slice(x, x + 1), noise=4)
+            for y in (2, 6): s.fill(part, "#6e1f1c", (side,), slice(y, y + 1), noise=4)
+    for x in (1, 6): s.fill("body", "#4a3526", ("front", "back"), slice(0, 9), slice(x, x + 1), True, 4)
+    s.fill("body", "#4a3526", SIDES, slice(9, 10), over=True, noise=4)
+    ball_badge(s, 3, 9, True)
+    s.fill("head", "#e8842c", SIDES, slice(1, 2), over=True, noise=5)
+    s.fill("head", "#6b3f22", ("front",), slice(6, 8), slice(1, 7), True, 10)
+    for x in (3, 4): s.dot("head", "front", x, 6, "#4a2418", True)
+    return s
+
+
+def relic_tamsin():
+    """Hunter Tamsin: a climber in a teal jacket with an orange harness and coiled rope, black hair tied back, and a helmet with a lamp."""
+    s = person("relic_tamsin", "#8a5a3c", "#1c1614", "#5a3a1f", long_hair=True)
+    clothes(s, "#1f7a78", "#30363d", "#4a4d52", gloves="#2a2c30")
+    s.fill("body", "#e8842c", SIDES, slice(8, 10), over=True, noise=4)
+    for x in (2, 5): s.fill("body", "#e8842c", ("front", "back"), slice(0, 8), slice(x, x + 1), True, 4)
+    s.fill("body", "#dcc794", ("left",), slice(5, 10), slice(0, 4), True, 12)
+    ball_badge(s, 3, 3, True)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#e8842c", SIDES, slice(1, 2), over=True, noise=4)
+    s.fill("head", "#e9e7df", ("top",), over=True, noise=4)
+    s.fill("head", "#e9e7df", SIDES, slice(0, 2), over=True, noise=4)
+    s.fill("head", "#e8842c", SIDES, slice(1, 2), over=True, noise=4)
+    for x in (3, 4): s.dot("head", "front", x, 0, "#ffe58a", True)
+    return s
+
+
+def relic_hedda():
+    """Hunter Hedda: the scholar among them, in a moss green waistcoat over a cream shirt, grey hair, round spectacles and white gloves."""
+    s = person("relic_hedda", "#efcfb4", "#a9a7a2", "#55707f", long_hair=True)
+    clothes(s, "#efe8d6", "#5b4a3a", "#3a2c20", gloves="#f6f4ee")
+    s.fill("body", "#5b7042", ("right", "left", "back"), slice(0, 10), over=True, noise=5)
+    for cols in (slice(0, 3), slice(5, 8)): s.fill("body", "#5b7042", ("front",), slice(0, 10), cols, True, 5)
+    for y in (3, 5, 7): s.dot("body", "front", 2, y, "#d9b24a", True)
+    ball_badge(s, 5, 2, True)
+    s.fill("body", "#9c3f3a", ("front",), slice(0, 2), slice(3, 5), True, 4)
+    for x in (0, 3, 4, 7): s.dot("head", "front", x, 4, "#c9a24a", True)                                                 # spectacles, clear of the eyes
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 5, "#c9a24a", True)
+    s.fill("head", "#a9a7a2", ("back",), slice(1, 5), slice(2, 6), True, 8)
+    return s
+
+
+def relic_dagmar():
+    """Chief Dagmar: a long rust-red coat with a fur collar and fossil clasps, a copper gauntlet, white hair shorn at one side."""
+    s = person("relic_dagmar", "#c98d68", "#ece9e2", "#c9732c")
+    clothes(s, "#3a3230", "#2f2a28", "#1f1a18", gloves="#2a2220", sleeves="#8a3a22")
+    s.fill("body", "#8a3a22", ("right", "left", "back"), over=True, noise=6)
+    for cols in (slice(0, 3), slice(5, 8)): s.fill("body", "#8a3a22", ("front",), cols=cols, over=True, noise=6)
+    s.fill("body", "#d9cbb0", SIDES + ("top",), slice(0, 2), over=True, noise=16)
+    for y in (4, 6, 8): s.dot("body", "front", 2, y, "#efe6cc", True); s.dot("body", "front", 5, y, "#efe6cc", True)
+    s.fill("arm_r", "#4fa08c", SIDES, slice(6, 12), over=True, noise=10)
+    s.fill("arm_r", "#c9803f", SIDES, slice(6, 7), over=True, noise=6)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#8a3a22", ("right", "left", "back"), slice(0, 8), over=True, noise=6)
+    ball_badge(s, 3, 9, True)
+    s.fill("body", "#c9803f", SIDES, slice(9, 10), noise=5)
+    s.fill("head", rgb("#c98d68") * 0.9, ("left",), slice(0, 4), noise=6)
+    s.fill("head", "#ece9e2", ("top",), slice(0, 8), slice(0, 5), True, 8)
+    s.fill("head", "#ece9e2", ("right",), slice(0, 5), over=True, noise=8)
+    s.dot("head", "front", 6, 5, "#8f5a3f"); s.dot("head", "front", 6, 6, "#8f5a3f")                                     # a scar
+    return s
+
+
+def relic_nesta():
+    """Nesta the explorer: a sky blue jacket, a yellow neckerchief, curly red hair, freckles and a satchel full of notes."""
+    s = person("relic_nesta", "#f0c7a6", "#c2562c", "#3f8a5a", long_hair=True)
+    clothes(s, "#5aa3cf", "#c9b48a", "#5a4030", skin="#f0c7a6")
+    s.fill("body", "#f2c230", SIDES, slice(0, 1), over=True, noise=5)
+    for x, y in ((3, 1), (4, 1), (3, 2)): s.dot("body", "front", x, y, "#f2c230", True)
+    for i in range(8): s.dot("body", "front", 7 - i, 1 + i, "#6b4a2c", True)
+    s.fill("body", "#7a5532", ("left",), slice(7, 11), over=True, noise=5)
+    s.fill("body", "#f4f0e2", ("left",), slice(6, 7), slice(1, 3), True, 3)
+    ball_badge(s, 5, 5, True)
+    for x in (1, 6): s.dot("head", "front", x, 5, "#d99b74")
+    s.fill("head", "#c2562c", ("top",), over=True, noise=16)
+    for side in ("right", "left", "back"): s.fill("head", "#c2562c", (side,), slice(0, 6), slice(0, 4) if side == "right" else slice(4, 8) if side == "left" else slice(0, 8), True, 16)
+    return s
+
+
+def stripes(s, part, a, b, sides=SIDES, rows=slice(None), over=True, wide=2):
+    """Candy stripes down a part, two colours in turn."""
+    for side in sides:
+        for x in range(s.face(part, side, over).shape[1]): s.fill(part, a if x // wide % 2 else b, (side,), rows, slice(x, x + 1), over, 4)
+
+
+def fair_clown(n, wig, suit, dots, eyes):
+    """The Carnival's clowns: a white face with a red nose, a round wig and a spotted suit with a ruff."""
+    s = person(f"fair_clown_{n}", "#f3ece4", wig, eyes)
+    clothes(s, suit, suit, "#c9302c", gloves="#f4f4f0", sleeves=suit)
+    for x, y in ((1, 3), (5, 4), (3, 6), (6, 8), (2, 9)): s.dot("body", "front", x, y, dots); s.dot("body", "back", x, y, dots)
+    for part in ("arm_r", "arm_l", "leg_r", "leg_l"):
+        for side in SIDES:
+            for x, y in ((1, 2), (3, 5)): s.dot(part, side, x, y, dots)
+    s.fill("body", "#f4f4f0", SIDES, slice(0, 2), over=True, noise=3)
+    for x in range(0, 8, 2): s.dot("body", "front", x, 2, "#f4f4f0", True)
+    ball_badge(s, 3, 4, True)
+    s.fill("head", wig, ("top", "back"), over=True, noise=12)
+    s.fill("head", wig, ("right", "left"), slice(0, 5), over=True, noise=12)
+    s.fill("head", wig, ("front",), slice(0, 1), over=True, noise=12)
+    for x in (0, 7): s.fill("head", wig, ("front",), slice(1, 4), slice(x, x + 1), True, 12)
+    for x in (3, 4): s.dot("head", "front", x, 5, "#d8332c", True)
+    for x in (2, 5): s.dot("head", "front", x, 6, "#c9302c")
+    for x in (3, 4): s.dot("head", "front", x, 6, "#8f1f1c")
+    for x in (1, 6): s.dot("head", "front", x, 3, dots)
+    return s
+
+
+def straw_hat(s, band):
+    s.fill("head", "#e6cf8a", ("top",), over=True, noise=7)
+    s.fill("head", "#e6cf8a", SIDES, slice(0, 1), over=True, noise=7)
+    s.fill("head", band, SIDES, slice(1, 2), over=True, noise=3)
+    s.fill("head", "#cdb26a", SIDES, slice(2, 3), over=True, noise=5)
+
+
+def stallholder(name, skin, hair, eyes, colour, apron, **kw):
+    """A stall keeper: a shirt in the stall's stripes, an apron with a full pocket, and a straw hat with a band to match."""
+    s = person(name, skin, hair, eyes, **kw)
+    clothes(s, "#f4f4f0", "#3d4152", "#2b2320", sleeves="#f4f4f0", skin=skin)
+    stripes(s, "body", colour, "#f4f4f0", over=False)
+    for arm in ("arm_r", "arm_l"): stripes(s, arm, colour, "#f4f4f0", rows=slice(0, 7), over=False)
+    s.fill("body", apron, ("front",), slice(4, 12), slice(1, 7), True, 4)
+    for x in (1, 6): s.fill("body", apron, ("front",), slice(0, 4), slice(x, x + 1), True, 4)
+    s.fill("body", rgb(apron) * 0.8, ("front",), slice(8, 9), slice(2, 6), True, 3)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, apron, ("front",), slice(0, 3), over=True, noise=4)
+    ball_badge(s, 3, 5, True)
+    straw_hat(s, colour)
+    return s
+
+
+def fair_milo():
+    s = stallholder("fair_milo", "#8d5a3b", "#1d1512", "#4a2f1c", "#e8b92c", "#7a4a2a")
+    for x, c in ((2, "#d8332c"), (3, "#f2f2ee"), (4, "#3f78d8"), (5, "#f2f2ee")): s.dot("body", "front", x, 8, c, True)       # balls in the pocket
+    return s
+
+
+def fair_roxy():
+    s = stallholder("fair_roxy", "#efc3a0", "#c8452e", "#3f8a4a", "#6fbf3a", "#4a3526", long_hair=True)
+    s.fill("arm_r", "#b98a4a", SIDES, slice(7, 9), over=True, noise=6)                                                    # a wrist guard for the mallet
+    for x in (2, 3): s.dot("body", "front", x, 7, "#8a5a3a", True)
+    return s
+
+
+def fair_trixie():
+    s = stallholder("fair_trixie", "#d9a27c", "#2c4f8f", "#2f6fa8", "#3f78d8", "#e07a2c", long_hair=True)
+    for x, y in ((2, 7), (3, 6), (4, 7), (5, 6)): s.dot("body", "front", x, y, "#f6d87a", True)                            # a Magikarp's crown on the bib
+    return s
+
+
+def fair_barnaby():
+    """Ringmaster Barnaby: a scarlet tailcoat with gold frogging, a white waistcoat, a top hat with a gold band and a waxed moustache."""
+    s = person("fair_barnaby", "#e6b48f", "#2a1d18", "#7a3f9a")
+    clothes(s, "#f4f0e6", "#f1ece0", "#1a1718", gloves="#f4f4f0", sleeves="#c0242a")
+    s.fill("body", "#c0242a", ("right", "left", "back"), over=True, noise=5)
+    for x in (0, 1, 6, 7): s.fill("body", "#c0242a", ("front",), slice(0, 10), slice(x, x + 1), True, 5)
+    for y in (2, 4, 6, 8):
+        for x in (1, 6): s.dot("body", "front", x, y, "#f0c446", True)
+    for x in (2, 5): s.fill("body", "#1a1718", ("front",), slice(0, 5 - (x == 5)), slice(x, x + 1), True, 3)
+    for x in (3, 4): s.dot("body", "front", x, 0, "#1a1718", True)                                                       # a bow tie
+    ball_badge(s, 3, 5, True)
+    for arm in ("arm_r", "arm_l"):
+        s.fill(arm, "#f0c446", SIDES + ("top",), slice(0, 1), over=True, noise=6)
+        s.fill(arm, "#f0c446", SIDES, slice(8, 9), over=True, noise=5)
+    for leg in ("leg_r", "leg_l"): s.fill(leg, "#c0242a", ("back",), slice(0, 6), over=True, noise=5)                     # its tails
+    s.fill("head", "#1c1a20", ("top",), over=True, noise=3)
+    s.fill("head", "#1c1a20", SIDES, slice(0, 2), over=True, noise=3)
+    s.fill("head", "#f0c446", SIDES, slice(2, 3), over=True, noise=5)
+    for x in (1, 2, 5, 6): s.dot("head", "front", x, 5, "#2a1d18")
+    for x in (0, 7): s.dot("head", "front", x, 4, "#2a1d18")
+    return s
+
+
+def fair_penny():
+    """Penny from the ticket booth: a violet usher's jacket with two rows of buttons, a pillbox hat, and a roll of tickets at the belt."""
+    s = person("fair_penny", "#b67a55", "#3a231a", "#8a5fc0", long_hair=True)
+    clothes(s, "#7a3f9a", "#33263f", "#221a24", gloves="#f4f4f0", sleeves="#7a3f9a")
+    for y in range(1, 9, 2):
+        for x in (2, 5): s.dot("body", "front", x, y, "#f0c446", True)
+    s.fill("body", "#f0c446", SIDES, slice(0, 1), over=True, noise=5)
+    ball_badge(s, 3, 3, True)
+    for x in (5, 6): s.dot("body", "front", x, 9, "#f6e6b0", True); s.dot("body", "front", x, 11, "#f6e6b0", True)
+    for arm in ("arm_r", "arm_l"): s.fill(arm, "#f0c446", SIDES, slice(7, 8), over=True, noise=5)
+    s.fill("head", "#7a3f9a", ("top",), over=True, noise=5)
+    s.fill("head", "#7a3f9a", SIDES, slice(0, 1), over=True, noise=5)
+    s.fill("head", "#f0c446", SIDES, slice(1, 2), over=True, noise=5)
+    return s
+
+
 def tree_scout(n, skin, hair, eyes, **kw):
     """The Worldtree's scouts: a plum tunic, a collar of leaves, bark-brown leggings and a pointed purple hood."""
     s = person(f"tree_scout_{n}", skin, hair, eyes, **kw)
@@ -1176,6 +1507,30 @@ def everyone():
     yield mirror_natan()
     yield mirror_hannah()
     yield mirror_otto()
+    yield fair_clown(1, "#e8542c", "#f2c230", "#3f78d8", "#2f6fa8")
+    yield fair_clown(2, "#3fae5a", "#8f4fd6", "#f2c230", "#3f7a4a")
+    yield fair_clown(3, "#e056a0", "#3fa8c9", "#f4f4f0", "#7a3f9a")
+    yield fair_milo()
+    yield fair_roxy()
+    yield fair_trixie()
+    yield fair_barnaby()
+    yield fair_penny()
+    yield tide_wrecker(1, "#e6b48f", "#4a3020", "#3f6f8a", "#a8322c")
+    yield tide_wrecker(2, "#7a4a30", "#1d1512", "#4a2f1c", "#3f7a6a", long_hair=True)
+    yield tide_wrecker(3, "#d9a27c", "#8a8d92", "#5a6a72", "#c98a35", beard="#8a8d92")
+    yield tide_gannet()
+    yield tide_hollis()
+    yield tide_dredge()
+    yield tide_morwen()
+    yield tide_cora()
+    yield relic_hunter(1, "#e0b48f", "#5a3a22", "#4a6b8a", "#c0563a")
+    yield relic_hunter(2, "#7d5236", "#1d1512", "#3f2a18", "#3f8a86", long_hair=True)
+    yield relic_hunter(3, "#cf9b74", "#b98a45", "#4f7a4a", "#8a5fa0", beard="#b98a45")
+    yield relic_brannoc()
+    yield relic_tamsin()
+    yield relic_hedda()
+    yield relic_dagmar()
+    yield relic_nesta()
 
 
 def figure(px, back=False):

@@ -64,7 +64,7 @@ public final class Expeditions {
         }
     }
 
-    private static final List<Venue> VENUES = List.of(new GateVenue(), new MoonVenue(), new ColosseumVenue(), new ArkVenue(), new DragonsRestVenue(), new FoundryVenue(), new RoostVenue(), new ObservatoryVenue(), new WorldtreeVenue(), new TempleVenue());
+    private static final List<Venue> VENUES = List.of(new GateVenue(), new MoonVenue(), new ColosseumVenue(), new ArkVenue(), new DragonsRestVenue(), new FoundryVenue(), new RoostVenue(), new ObservatoryVenue(), new WorldtreeVenue(), new TempleVenue(), new CarnivalVenue(), new TideVenue(), new ColossusVenue());
     private static final List<Expedition> ALL = VENUES.stream().map(Venue::expedition).toList();
 
     private Expeditions() {}
@@ -77,6 +77,11 @@ public final class Expeditions {
     }
 
     /** What is special about the expedition a site key names ({@code hollow_moon|minecraft:the_end/80,-12}); empty for a laboratory's key. */
+    /** The Pokemon an expedition ends with, or null where it is a person. For tests. */
+    public static com.ascensionlib.battle.BossFight.Boss boss(String expedition) {
+        return VENUES.stream().filter(venue -> venue.expedition().id().equals(expedition)).findFirst().flatMap(venue -> venue.person(Expedition.LEAD).map(venue::boss)).orElse(null);
+    }
+
     public static Optional<Venue> venueOf(String siteKey) {
         int end = siteKey.indexOf('|');
         return end < 0 ? Optional.empty() : byId(siteKey.substring(0, end)).map(Expeditions::venue);

@@ -63,7 +63,7 @@ public final class CharterMaterials {
     }
 
     /**
-     * What a chest of a Nether or End place holds for this player's Charters, besides its loot. Asked at every opening and settled once for each
+     * What a chest of an expedition's place holds for this player's Charters, besides its loot. Asked at every opening and settled once for each
      * chest and player, so a crash between the loot and this payment only means the next opening pays it. Never throws: the chest opens regardless.
      */
     public static void payPlaceChest(ServerPlayer player, String chestKey, com.ascensionlib.expedition.Expeditions.Thing thing) {

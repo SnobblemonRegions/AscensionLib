@@ -1,9 +1,11 @@
 package com.ascensionlib.laboratory;
 
+import com.ascensionlib.battle.BossFight;
 import com.ascensionlib.expedition.ExpeditionRecords;
 import com.ascensionlib.expedition.ExpeditionRuntime;
 import com.ascensionlib.expedition.Expeditions;
 import com.ascensionlib.expedition.Venue;
+import com.cobbleascend.domain.v1.Expedition;
 import com.cobbleascend.domain.v1.Garrison;
 import com.cobblemon.mod.common.Cobblemon;
 import com.cobblemon.mod.common.api.events.CobblemonEvents;
@@ -106,6 +108,7 @@ public final class GarrisonRuntime {
 
     private static void shelter(net.minecraft.server.MinecraftServer server) {
         SHELTERED.clear();
+        for (var player : server.getPlayerList().getPlayers()) if (BossFight.fights(player)) SHELTERED.add(player.getUUID());
         for (var t : TRAINERS.values()) {
             if (t.state != State.BATTLE || t.target == null || t.npc.isRemoved()) continue;
             var player = server.getPlayerList().getPlayer(t.target);
@@ -159,6 +162,9 @@ public final class GarrisonRuntime {
 
         boolean atExpedition() { return venue != null; }
 
+        /** The Pokemon that stands here as the boss, or null. */
+        BossFight.Boss boss() { return person == null ? null : venue.boss(person); }
+
         boolean friendly() { return person != null && person.friendly(); }
 
         String title() { return person != null ? person.title() : rank.title(); }
@@ -172,9 +178,13 @@ public final class GarrisonRuntime {
         });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (entity instanceof NPCEntity npc && npc.getTags().contains(TAG)) adopt(npc);
+            else BossFight.loaded(entity);
         });
-        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> TRAINERS.remove(entity.getUUID()));
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            if (TRAINERS.remove(entity.getUUID()) != null) BossFight.unload(entity.getUUID());
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            BossFight.tick();
             int scanned = 0;
             for (int left = PENDING.size(); left > 0 && scanned < CHUNKS_PER_TICK; left--) {
                 var next = PENDING.poll();
@@ -200,7 +210,9 @@ public final class GarrisonRuntime {
             SHELTERED.clear();
             ARRIVING.clear();
             BATTLE_ENDED.clear();
+            BossFight.clear();
         });
+        BossFight.register();
         CobblemonEvents.BATTLE_VICTORY.subscribe((Consumer<BattleVictoryEvent>) GarrisonRuntime::onVictory);
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> harms(entity, source));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -433,6 +445,10 @@ public final class GarrisonRuntime {
         var npc = t.npc;
         if (npc.isRemoved() || !(npc.level() instanceof ServerLevel level)) return;
         long now = level.getGameTime();
+        if (t.boss() != null) {
+            npc.setPos(t.homeX, t.homeY, t.homeZ);                    // the boss it stands inside pushes it away
+            BossFight.stand(npc, t.boss());
+        }
         switch (t.state) {
             case IDLE -> {
                 if (npc.isInBattle()) return;
@@ -520,6 +536,9 @@ public final class GarrisonRuntime {
         };
     }
 
+    /** How close a player comes to a boss that is a Pokemon before it battles them: it is several blocks wide. */
+    private static final double BOSS_REACH = 9;
+
     private static void chase(Trainer t, ServerLevel level, long now) {
         var npc = t.npc;
         var player = t.target == null ? null : level.getServer().getPlayerList().getPlayer(t.target);
@@ -533,7 +552,10 @@ public final class GarrisonRuntime {
         face(npc, player);
         switch (Garrison.next((int) (now - t.alertStart), distance, t.blindTicks)) {
             case WAIT -> npc.getNavigation().stop();
-            case CHASE -> npc.getNavigation().moveTo(player, 1.25);
+            case CHASE -> {
+                if (t.boss() == null) npc.getNavigation().moveTo(player, 1.25);
+                else if (distance <= BOSS_REACH) startBattle(t, level, player, now);        // it does not leave its post
+            }
             case GIVE_UP -> giveUp(t, level, player, now);
             case BATTLE -> startBattle(t, level, player, now);
         }
@@ -546,7 +568,7 @@ public final class GarrisonRuntime {
             giveUp(t, level, player, now);
             return;
         }
-        var result = BattleBuilder.INSTANCE.pvn(player, npc, null, BattleFormat.Companion.getGEN_9_SINGLES(), false);
+        var result = bossBattle(player, npc, t.boss());
         t.lastWith.put(player.getUUID(), now);
         if (result instanceof SuccessfulBattleStart) {
             t.state = State.BATTLE;
@@ -555,6 +577,58 @@ public final class GarrisonRuntime {
             LOG.warn("A {} could not start its battle with {}: {}", t.rank.id(), player.getGameProfile().getName(), describeErrors(result, player));
             giveUp(t, level, player, now);
         }
+    }
+
+    /** A boss that is a Pokemon calls its companions into the fight where that is possible; every other trainer, and every other player, battles as usual. */
+    static com.cobblemon.mod.common.battles.BattleStartResult bossBattle(ServerPlayer player, NPCEntity npc, BossFight.Boss boss) {
+        if (boss != null && BossFight.possible(player)) {
+            try {
+                return BossFight.start(player, npc, boss);
+            } catch (ReflectiveOperationException | RuntimeException failure) {
+                LOG.error("The special boss battle could not start; an ordinary one is used", failure);
+                var begun = BattleRegistry.getBattleByParticipatingPlayer(player);
+                if (begun != null) begun.stop();
+            }
+        }
+        return BattleBuilder.INSTANCE.pvn(player, npc, null, BattleFormat.Companion.getGEN_9_SINGLES(), false);
+    }
+
+    /** Whether the boss with this NPC's post still stands there for this player. */
+    public static boolean bossStands(UUID npc, ServerPlayer player) {
+        var t = TRAINERS.get(npc);
+        return t == null || !ExpeditionRuntime.hasBeaten(player.server, t.lab, player.getUUID(), t.post);
+    }
+
+    /** Whether the boss with this NPC's post kneels before this player, who has beaten it, until they have chosen a Pokemon. */
+    public static boolean bossKneels(UUID npc, ServerPlayer player) {
+        var t = TRAINERS.get(npc);
+        return t != null && ExpeditionRuntime.kneels(player, t.lab);
+    }
+
+    /** Whether this NPC's post is one where a Pokemon stands as the boss. Read from its tags: it may not have been adopted yet. */
+    public static boolean keepsBoss(Entity npc) {
+        if (!npc.getTags().contains(POST_PREFIX + Expedition.LEAD)) return false;
+        for (String tag : npc.getTags()) if (tag.startsWith(LAB_PREFIX))
+            return Expeditions.venueOf(tag.substring(LAB_PREFIX.length())).flatMap(venue -> venue.person(Expedition.LEAD).map(venue::boss)).isPresent();
+        return false;
+    }
+
+    public static void copyTier(Entity from, Entity to) {
+        for (String tag : from.getTags()) if (tag.startsWith(TIER_PREFIX)) to.addTag(tag);
+    }
+
+    /** A click on a boss is a challenge: whoever lost to it need not wait until it notices them again. */
+    public static boolean clickedBoss(Entity entity, ServerPlayer player) { return challengedBoss(entity, player, null); }
+
+    /** As {@link #clickedBoss}, by the key that sends out a Pokemon: {@code named} is the one the player has selected. */
+    public static boolean challengedBoss(Entity entity, ServerPlayer player, UUID named) {
+        var npc = BossFight.clicked(entity);
+        var t = npc == null ? null : TRAINERS.get(npc);
+        if (t == null) return false;
+        if (!player.isSpectator() && player.distanceTo(entity) < 12 && ExpeditionRuntime.wouldBattle(player.server, t.lab, player.getUUID(), t.post))
+            startBattle(t, player.serverLevel(), player, player.level().getGameTime());
+        else if (!player.isSpectator() && player.distanceTo(entity) < 12 && ExpeditionRuntime.kneels(player, t.lab)) ExpeditionRuntime.kneeling(player, entity, named);
+        return true;
     }
 
     private static String describeErrors(com.cobblemon.mod.common.battles.BattleStartResult result, ServerPlayer player) {
@@ -640,8 +714,8 @@ public final class GarrisonRuntime {
         try {
             startBreather(event);
             for (var loser : event.getLosers()) {
-                if (!(loser instanceof NPCBattleActor npcActor)) continue;
-                var trainer = TRAINERS.get(npcActor.getNpc().getUUID());
+                var npc = loser instanceof NPCBattleActor npcActor ? npcActor.getNpc().getUUID() : BossFight.npcOf(event.getBattle(), loser);
+                var trainer = npc == null ? null : TRAINERS.get(npc);
                 if (trainer == null) continue;
                 for (var winner : event.getWinners()) {
                     if (!(winner instanceof com.cobblemon.mod.common.api.battles.model.actor.EntityBackedBattleActor<?> backed) || !(backed.getEntity() instanceof ServerPlayer player)) continue;
@@ -659,6 +733,7 @@ public final class GarrisonRuntime {
         var players = new java.util.ArrayList<ServerPlayer>();
         for (var actor : event.getBattle().getActors()) {
             if (actor instanceof NPCBattleActor npc) ours |= TRAINERS.containsKey(npc.getNpc().getUUID());
+            else if (BossFight.npcOf(event.getBattle(), actor) != null) ours = true;
             else if (actor instanceof com.cobblemon.mod.common.api.battles.model.actor.EntityBackedBattleActor<?> backed && backed.getEntity() instanceof ServerPlayer player) players.add(player);
         }
         if (ours) for (var player : players) BATTLE_ENDED.put(player.getUUID(), player.level().getGameTime());

@@ -267,6 +267,9 @@ public final class ProgressionStore implements AutoCloseable {
             createChartersTable();
             // Charting Atlas: likewise extra tables with no version bump.
             createAtlasTables();
+            // Whom Regigigas has chosen: an extra table with no version bump, like the ones above.
+            createChosenTable();
+            createTrophiesTable();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
@@ -575,6 +578,32 @@ public final class ProgressionStore implements AutoCloseable {
                         data BLOB NOT NULL,
                         state TEXT NOT NULL CHECK(state IN ('held', 'returned', 'lost')),
                         held_at INTEGER NOT NULL) STRICT""");
+        }
+    }
+
+    private void createChosenTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS chosen_pokemon(
+                        operation_id TEXT PRIMARY KEY,
+                        player_id TEXT NOT NULL,
+                        pokemon_id TEXT NOT NULL,
+                        current INTEGER NOT NULL CHECK(current IN (0, 1)),
+                        chosen_at INTEGER NOT NULL) STRICT""");
+            statement.execute("CREATE INDEX IF NOT EXISTS chosen_by_player ON chosen_pokemon(player_id)");
+            statement.execute("CREATE INDEX IF NOT EXISTS chosen_by_pokemon ON chosen_pokemon(pokemon_id)");
+        }
+    }
+
+    private void createTrophiesTable() throws SQLException {
+        try (var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS trophies(
+                        player_id TEXT NOT NULL,
+                        trophy TEXT NOT NULL,
+                        owed INTEGER NOT NULL CHECK(owed IN (0, 1)),
+                        won_at INTEGER NOT NULL,
+                        PRIMARY KEY(player_id, trophy)) STRICT""");
         }
     }
 
@@ -1633,7 +1662,7 @@ public final class ProgressionStore implements AutoCloseable {
     }
 
     /**
-     * What one chest of a Nether or End place holds for one player's Charters ({@link com.cobbleascend.domain.v1.CharterDrops#place}): materials, and
+     * What one chest of an expedition's place holds for one player's Charters ({@link com.cobbleascend.domain.v1.CharterDrops#place}): materials, and
      * from a vault now and then a tier 1 Route Charter of one of {@code types}. Empty when it holds nothing. One commit, and everything waits to be
      * handed over. The caller passes one operation ID for each chest and player, which settles the roll with the store's secret: asking again
      * finds the same answer and pays nothing more. The outcome's detail is the Charter's type, or empty.
@@ -2259,6 +2288,135 @@ public final class ProgressionStore implements AutoCloseable {
     private java.util.random.RandomGenerator charterRandom(UUID operationId, UUID charterId) {
         var digest = sha256(HexFormat.of().formatHex(wildSecret) + "|charter|" + operationId + "|" + charterId);
         return new SplittableRandom(Long.parseUnsignedLong(digest.substring(0, 16), 16));
+    }
+
+    // ---- a Unique that is given: one chosen Pokemon per player ------------------------------------------------------------
+
+    /** The Pokemon that holds this player's given Unique now, if they have been given one. It may since have been traded away or fused. */
+    public synchronized Optional<UUID> chosenPokemon(UUID playerId) {
+        return read(() -> loadChosen(playerId));
+    }
+
+    private Optional<UUID> loadChosen(UUID playerId) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT pokemon_id FROM chosen_pokemon WHERE player_id = ? AND current = 1")) {
+            statement.setString(1, playerId.toString());
+            try (var rows = statement.executeQuery()) { return rows.next() ? Optional.of(UUID.fromString(rows.getString(1))) : Optional.empty(); }
+        }
+    }
+
+    /** Whether this operation has given its Unique already. */
+    public synchronized boolean hasBestowed(UUID operationId) {
+        return read(() -> lookupOperation(operationId) != null);
+    }
+
+    /**
+     * Whether the given Unique in this Pokemon works for {@code ownerId}: only for the player it was given to. In a Transcendent it stays for good, whichever
+     * of the two Pokemon brought it; otherwise it must also still be that player's chosen Pokemon. Ask only about a Pokemon that holds one.
+     */
+    public synchronized boolean worksFor(UUID pokemonId, UUID ownerId) {
+        return read(() -> {
+            var fusion = loadFusion("host_pokemon_id", pokemonId);
+            try (var statement = db.prepareStatement("SELECT 1 FROM chosen_pokemon WHERE player_id = ? AND " + (fusion.isPresent() ? "pokemon_id IN (?, ?)" : "pokemon_id = ? AND current = 1"))) {
+                statement.setString(1, ownerId.toString());
+                statement.setString(2, pokemonId.toString());
+                if (fusion.isPresent()) statement.setString(3, fusion.get().donorId().toString());
+                try (var rows = statement.executeQuery()) { return rows.next(); }
+            }
+        });
+    }
+
+    /**
+     * Gives a Pokemon a Unique that is only given, in place of the one it has, and takes it from the Pokemon this player chose before, all in one
+     * transaction. A Pokemon that was fused keeps it: there the choice is spent. The operation ID stands for the one gift, so a retry with the same Pokemon is
+     * a replay and one with another Pokemon is refused.
+     */
+    public synchronized Outcome bestow(UUID operationId, UUID playerId, UUID pokemonId, String uniqueId, long expectedProfileRevision) {
+        Objects.requireNonNull(playerId);
+        return run(operationId, "BESTOW|" + playerId + "|" + pokemonId + "|" + uniqueId, () -> {
+            var profile = loadProfile(pokemonId).orElseThrow(() -> new StoreException(Code.UNKNOWN_PROFILE, "No profile for the Pokemon"));
+            if (profile.revision() != expectedProfileRevision) throw new StoreException(Code.STALE_PROFILE, "Profile changed since it was shown");
+            if (fused(pokemonId)) throw new StoreException(Code.REQUEST_REFUSED, "It is fused, and a Transcendent takes no other power.");
+            var progression = new RankedProgression(rules);
+            var before = loadChosen(playerId).orElse(null);
+            boolean holds = profile.unique() != null && profile.unique().uniqueId().equals(uniqueId);
+            if (holds && pokemonId.equals(before)) throw new StoreException(Code.REQUEST_REFUSED, "It holds this power already.");
+            // One that sleeps in a traded Pokemon wakes for its new owner.
+            var next = holds ? profile.bumped() : progression.bestowUnique(profile, uniqueId, operationId);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            updateProfile(next, profile.revision());
+            try (var statement = db.prepareStatement("UPDATE chosen_pokemon SET current = 0 WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                statement.executeUpdate();
+            }
+            if (before != null && !before.equals(pokemonId) && !fused(before) && !isChosen(before)) {
+                var old = loadProfile(before).orElse(null);
+                if (old != null && old.unique() != null && old.unique().uniqueId().equals(uniqueId)) updateProfile(progression.withdrawUnique(old, uniqueId), old.revision());
+            }
+            try (var statement = db.prepareStatement("INSERT INTO chosen_pokemon(operation_id, player_id, pokemon_id, current, chosen_at) VALUES(?, ?, ?, 1, ?)")) {
+                statement.setString(1, operationId.toString());
+                statement.setString(2, playerId.toString());
+                statement.setString(3, pokemonId.toString());
+                statement.setLong(4, options.clock().millis());
+                statement.executeUpdate();
+            }
+            return new Fresh(Kind.BESTOW_UNIQUE, playerId, pokemonId, next, null, Map.of(), 0).moved(Map.of(), Map.of(), uniqueId);
+        });
+    }
+
+    private boolean fused(UUID pokemonId) throws SQLException {
+        return loadFusion("host_pokemon_id", pokemonId).isPresent() || loadFusion("donor_pokemon_id", pokemonId).isPresent();
+    }
+
+    /** Whether it is any player's chosen Pokemon now. */
+    private boolean isChosen(UUID pokemonId) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT 1 FROM chosen_pokemon WHERE pokemon_id = ? AND current = 1")) {
+            statement.setString(1, pokemonId.toString());
+            try (var rows = statement.executeQuery()) { return rows.next(); }
+        }
+    }
+
+    // ---- trophies: an item a player wins once, and that is owed until it is safely in their inventory ---------------------------
+
+    /** Records that the player won this trophy and is owed its item. True only the first time: every later call changes nothing. */
+    public synchronized boolean winTrophy(UUID playerId, String trophy) { return saveTrophy(playerId, trophy, "DO NOTHING"); }
+
+    /** Owes the player this trophy's item (again): a placed one that somebody took down goes home this way. */
+    public synchronized void oweTrophy(UUID playerId, String trophy) { saveTrophy(playerId, trophy, "DO UPDATE SET owed = 1"); }
+
+    private boolean saveTrophy(UUID playerId, String trophy, String conflict) {
+        Objects.requireNonNull(playerId);
+        Objects.requireNonNull(trophy);
+        return read(() -> {
+            try (var statement = db.prepareStatement("INSERT INTO trophies(player_id, trophy, owed, won_at) VALUES(?, ?, 1, ?) ON CONFLICT(player_id, trophy) " + conflict)) {
+                statement.setString(1, playerId.toString());
+                statement.setString(2, trophy);
+                statement.setLong(3, options.clock().millis());
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    /** The trophies whose item this player has not received yet. */
+    public synchronized List<String> owedTrophies(UUID playerId) {
+        return read(() -> {
+            var out = new ArrayList<String>();
+            try (var statement = db.prepareStatement("SELECT trophy FROM trophies WHERE player_id = ? AND owed = 1 ORDER BY trophy")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) { while (rows.next()) out.add(rows.getString(1)); }
+            }
+            return List.copyOf(out);
+        });
+    }
+
+    /** The item is in the player's saved inventory: nothing is owed any more. */
+    public synchronized void trophyDelivered(UUID playerId, String trophy) {
+        read(() -> {
+            try (var statement = db.prepareStatement("UPDATE trophies SET owed = 0 WHERE player_id = ? AND trophy = ?")) {
+                statement.setString(1, playerId.toString());
+                statement.setString(2, trophy);
+                return statement.executeUpdate();
+            }
+        });
     }
 
     // ---- vouchers: wallet currency as tradable items -------------------------------------------------------

@@ -1,0 +1,91 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "ascensionlib-tidelight-wingull",
+      "pokemon": "wingull",
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "common",
+      "level": "12-28",
+      "weight": 800.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:tidelight"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-tidelight-clamperl",
+      "pokemon": "clamperl",
+      "type": "pokemon",
+      "spawnablePositionType": "submerged",
+      "bucket": "common",
+      "level": "14-28",
+      "weight": 800.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:tidelight"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-tidelight-finneon",
+      "pokemon": "finneon",
+      "type": "pokemon",
+      "spawnablePositionType": "submerged",
+      "bucket": "common",
+      "level": "12-28",
+      "weight": 700.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:tidelight"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-tidelight-chinchou",
+      "pokemon": "chinchou",
+      "type": "pokemon",
+      "spawnablePositionType": "submerged",
+      "bucket": "common",
+      "level": "12-26",
+      "weight": 700.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:tidelight"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-tidelight-spheal",
+      "pokemon": "spheal",
+      "type": "pokemon",
+      "spawnablePositionType": "submerged",
+      "bucket": "uncommon",
+      "level": "14-28",
+      "weight": 300.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:tidelight"
+        ]
+      }
+    },
+    {
+      "id": "ascensionlib-tidelight-lapras",
+      "pokemon": "lapras",
+      "type": "pokemon",
+      "spawnablePositionType": "submerged",
+      "bucket": "rare",
+      "level": "28-38",
+      "weight": 40.0,
+      "condition": {
+        "structures": [
+          "ascensionlib:tidelight"
+        ]
+      }
+    }
+  ]
+}

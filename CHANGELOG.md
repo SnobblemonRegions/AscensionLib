@@ -44,9 +44,25 @@
   on each side, and make the six lamps of the white hall burn like the six in the dark: every player's lamps are their own. Then a gate opens below, and Oracle Hannah waits behind it with the vault. Three
   chests are hidden where the two temples do not match. The Temple has loot of its own: the Scrolls of Darkness and Waters, Dawn and Shiny Stones, Destiny Knots, Link Cables, dark and normal card packs, and
   the TMs Dark Pulse, Foul Play, Role Play and Double Team. New terrain only.
+- **The Midnight Carnival, the first overworld expedition.** A fair stands on open land in plains, savannas and light forests, its Ferris wheel made of Poke Balls and half its lamps dark. Beat the three stall keepers for their
+  tickets, then play Voltorb Flip on a board you walk on: stand on a plate to read its row and column, crouch to turn it over, and find every 2 and 3. Every board can be solved without a guess, and it is
+  yours alone. Then the lights come on all over the fair, the big top opens, and Ringmaster Barnaby waits in the ring before the grand prize. Three chests are hidden. The Carnival has loot of its own: Safari,
+  Sport and Park Balls, Light Balls, Thunder Stones, Loaded Dice, card packs of three generations, and the TMs Thunderbolt, Volt Switch, Explosion and Metronome. New terrain only.
+- **The Tidelight, an expedition in the deep sea.** A lighthouse has gone dark, and wreckers have moved in. Beat their three mates for the lenses they stole and light the great lamp: its beam sweeps over the sea, and part of it
+  falls down through the tower to a hall of glass on the sea bed. There, turn four mirrors so that the light passes through all of them to a sleeping pearl, round the black sails the wreckers have hung. Every player has their
+  own mirrors, and exactly one way through. Then the giant shell opens, and Captain Morwen stands between you and the chest. Three chests are hidden. The Tidelight has loot of its own: Ice Stones, Never-Melt Ice, Azure Balls,
+  Clear Amulets, card packs of three generations, and the TMs Ice Beam, Blizzard, Waterfall and Flip Turn. New terrain only.
+- **The Sleeping Colossus, an expedition in the hills and jungles.** That is no hill: it is a stone giant, asleep for ages, with a Poke Ball seal in its chest. Relic hunters have broken three stones out of the picture at its
+  feet. Climb from its open hand up the arm, over both shoulders and down to its knee to win them back, then slide the stones until the picture is whole: stand on one beside the gap and crouch. Every player has a picture of their
+  own. Then its eyes light up, the seal opens, and Regigigas guards its beating heart: it fights alone at first, then calls Regirock, Regice and Registeel to its side, one at a time. Three chests are hidden. The Colossus has loot of its own: ancient Poke Balls, Protectors, Eviolites, card packs of three
+  generations, and the TMs Earthquake, Stone Edge, Body Press and High Horsepower. New terrain only.
+- **Regigigas gives its power to a Pokemon of yours.** No ball can hold it, but whoever beats it sees it kneel. Send out the Pokemon it should choose, and that one gets Colossal Will, a Unique nothing else in the world gives: the three
+  golems answer as it is hurt, each once per battle, and with all three it hits 40% harder. It works only for you. Stand up to Regigigas in another Colossus and you may choose anew. The server hears of the first time.
+- **A trophy for your base.** The first time you beat Regigigas you also get a statue of it on one knee, whose eyes glow in the dark. Only you can place yours. Sneak and right-click it with an empty hand to move it.
+- **15 new Transcendents**, one for Colossal Will with every other Unique. A Transcendent keeps the power for good.
 - **Finding an expedition is an event.** The five Nether places together are rarer than fortresses, and the five End places rarer than End Cities. All five of a dimension have the same chance, each in
   its own biomes, and two never stand on top of each other.
-- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (87 skins), where they used to be drawn as Cobblemon's green
+- **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (111 skins), where they used to be drawn as Cobblemon's green
   stand-in doll. Players need no resource pack for it, and trainers already standing in a world change too. Two trainers in one place no longer share a name while there are names left.
 - **A breather between trainers.** After a battle with a trainer in a laboratory or an expedition, won or lost, the others leave you alone for ten seconds.
 - **Joining beside a trainer is safe.** A trainer who saw you the moment you joined could start a battle before your game had loaded, which threw you off the server. Trainers now wait until you have been back for ten
