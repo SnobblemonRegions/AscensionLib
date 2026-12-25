@@ -15,5 +15,5 @@
     {"id":"threat_7","rankCredits":10,"bossUnique":true,"unique":true,"perfected":true,"rarities":{"mythical":100}}
   ],
   "threatAliases":{"trial_rank_1":"threat_1","trial_rank_2":"threat_2","trial_rank_3":"threat_3","boss":"threat_6"},
-  "enemyUniqueExclusions":["triple_seven"]
+  "enemyUniqueExclusions":["triple_seven","colossal_will"]
 }

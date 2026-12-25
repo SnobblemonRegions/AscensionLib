@@ -260,6 +260,14 @@ def MCOST(pct, w='any'): return {'k': 'moveCost', 'pct': pct, 'w': w}
 def HCEIL(pct): return {'k': 'healCeil', 'pct': pct}
 def GDOWN(pct): return {'k': 'gambleDown', 'pct': pct}
 
+
+# ---- Colossal Will (docs/UNIQUES-DESIGN.md): the golems answer below 75, 50 and 25 percent HP, once a battle each, and stay
+def GOLEM(do, pct=0): return {'k': 'golem', 'do': do, 'pct': pct}     # what every golem does as it answers
+def PER(part, per): return {**part, 'per': per}                        # a part that grows with every golem that has answered
+def AWAKE(pct): return {'k': 'awake', 'pct': pct}                      # more damage once all three have answered
+def MARCH(turns): return {'k': 'march', 'turns': turns}                # a golem also answers every so many turns on the field
+def SLEEPY(pct): return {'k': 'slowStart', 'pct': pct}                 # drawback: less damage until the first golem answers
+
 FIRE_FAIRY = ['Fire', 'Fairy']
 
 # id: (unique a, unique b, name, blurb, pulse, core, clutch or None, drawback)
@@ -434,7 +442,43 @@ COMPOSED = {
                     'HIT', [GAMBLE(35), LEGACY(35)], None, GDOWN(25)),
     'loaded_shield': ('aegis_oath', 'fickle_fortune', 'Loaded Shield', 'A shield with a gambler behind it.',
                       'STRUCK', [INC(15), GAMBLE(25)], None, GDOWN(20)),
+    # ---- Colossal Will with every other Unique: the partner decides what the golems do when they answer
+    'molten_titan': ('ashen_heart', 'colossal_will', 'Molten Titan', 'Golems of cooling lava, and something hotter beneath.',
+                     'STRUCK', [GOLEM('brn', 80), AWAKE(30)], None, SLEEPY(20)),
+    'unstopped_heart': ('last_breath', 'colossal_will', 'Unstopped Heart', 'The heart of stone that would not stop beating.',
+                        'STRUCK', [AWAKE(30)], CL(15, 'golems'), HCUT(40)),
+    'toxic_bedrock': ('creeping_venom', 'colossal_will', 'Toxic Bedrock', 'Poison that seeped down until the stone itself woke.',
+                      'TICK', [GOLEM('psn', 80), POT('psn', 30)], None, SLEEPY(20)),
+    'stormworn_titan': ('stormcaller', 'colossal_will', 'Stormworn Titan', 'Ten thousand years of weather could not wear it down.',
+                        'TICK', [PER(OUT(0, 'weatherType'), 12), GOLEM('heal', 6)], None, OPEN(15, 'noWeather')),
+    'fault_line': ('rupture', 'colossal_will', 'Fault Line', 'The ground splits, and so does whatever stands on it.',
+                   'HIT', [GOLEM('bleed'), OUT(15, 'foeBleeding')], None, SLEEPY(20)),
+    'twin_titans': ('titans_heart', 'colossal_will', 'Twin Titans', 'Two giants, one body, no room for mercy.',
+                    'HIT', [PER(SEADD(4), 3)], None, HCUT(50)),
+    'golem_hoard': ('triple_seven', 'colossal_will', "Golem's Hoard", 'What three golems have guarded since before there were coins.',
+                    'KO', [AWAKE(35), LOOT(15)], None, IPEN(15)),
+    'procession_of_giants': ('crescendo', 'colossal_will', 'Procession of Giants', 'Wait long enough and the mountains come to you.',
+                             'TICK', [MARCH(2), AWAKE(30)], None, SLEEPY(25)),
+    'hunger_of_the_deep': ('nightfang', 'colossal_will', 'Hunger of the Deep', 'It slept for an age, and it wakes up starving.',
+                           'HIT', [GOLEM('heal', 8), LEECH(10)], None, IPEN(25, types=FIRE_FAIRY)),
+    'crushing_embrace': ('iron_maiden', 'colossal_will', 'Crushing Embrace', 'Three pairs of stone arms, closing.',
+                         'STRUCK', [PER(COUNTER(4), 4), AWAKE(15)], None, OPEN(20, 'contact')),
+    'avalanche_heart': ('tailwind_heart', 'colossal_will', 'Avalanche', 'Slow to start. Impossible to stop.',
+                        'HIT', [PER(SPEED(0), 12), AWAKE(20)], None, FRAIL(12)),
+    'nowhere_to_hide': ('huntmark', 'colossal_will', 'Nowhere to Hide', 'You can outrun one giant. Not three.',
+                        'HIT', [GOLEM('mark'), MARK(20)], None, NOCRIT),
+    'golems_farewell': ('martyrs_gift', 'colossal_will', "Golems' Farewell", 'They carry their fallen master, then lift up the next.',
+                        'STRUCK', [PER(LEGACY(20), 12), AWAKE(20)], None, IPEN(12)),
+    'wall_of_three': ('aegis_oath', 'colossal_will', 'Wall of Three', 'Rock, ice and steel, shoulder to shoulder.',
+                      'STRUCK', [PER(INC(0), 9)], None, OPEN(20)),
+    'dice_of_the_giants': ('fickle_fortune', 'colossal_will', 'Dice of the Giants', 'Carved from boulders. They still land where they like.',
+                           'HIT', [PER(GAMBLE(20), 8)], None, GDOWN(20)),
 }
+GOLEM_KINDS = {'golem', 'awake', 'march', 'slowStart'}
+
+
+def has_golems(sig_id):
+    return 'colossal_will' in COMPOSED[sig_id][:2]
 
 # ---------------------------------------------------------------- the text players read, from the same data
 _STATUS_VERB = {'brn': 'burn', 'psn': 'poison', 'par': 'paralyse'}
@@ -463,6 +507,23 @@ _PEN_OUT = {
 
 def _part_text(part):
     k = part['k']
+    if k == 'legacy' and part.get('per'):
+        return ('When you faint, the next ally to enter gains +1 Attack and Sp. Atk and heals {}% of its max HP (+{}% for each golem that has answered)'
+                .format(part['heal'], part['per']))
+    if part.get('per'):
+        plain = {f: v for f, v in part.items() if f != 'per'}
+        field = 'heal' if k == 'legacy' else 'pct'
+        if not part[field]:
+            return _part_text({**plain, field: part['per']}) + ' for each golem that has answered'
+        return _part_text(plain) + ' (+{}% for each golem that has answered)'.format(part['per'])
+    if k == 'golem':
+        return {'brn': 'Each golem that answers has an {}% chance to burn every foe', 'psn': 'Each golem that answers has an {}% chance to poison every foe',
+                'heal': 'Each golem that answers heals you {}% of max HP', 'bleed': 'Each golem that answers makes every foe bleed',
+                'mark': 'Each golem that answers marks every foe'}[part['do']].format(part['pct'])
+    if k == 'awake':
+        return 'Once all three have answered your moves deal {}% more'.format(part['pct'])
+    if k == 'march':
+        return 'A golem also answers after every {} turns you stay in'.format(part['turns'])
     if k == 'out':
         return _OUT[part['w']].format(p=part['pct'])
     if k == 'inc':
@@ -543,6 +604,8 @@ def _draw_text(part):
         return 'Every {} move you use costs you {}% of max HP.'.format(kind, part['pct'])
     if k == 'healCeil':
         return 'Healing cannot raise you above {}% of max HP.'.format(100 - part['pct'])
+    if k == 'slowStart':
+        return 'Until the first golem answers your moves deal {}% less.'.format(part['pct'])
     if k == 'gambleDown':
         return 'Tails: your moves deal {}% less that turn.'.format(part['pct'])
     raise AssertionError('no text for drawback part ' + k)
@@ -558,6 +621,8 @@ def _clutch_text(c):
         text += ' and your next move deals {}% more'.format(c['pct'])
     elif c['then'] == 'shield':
         text += ' and the next hit you take deals {}% less'.format(c['pct'])
+    elif c['then'] == 'golems':
+        text += ', and every golem answers at once'
     return text + '.'
 
 
@@ -565,6 +630,8 @@ def composed_text(sig_id):
     """(pulse, core, clutch, drawback) for a composed signature, in the same shape as SIGNATURES."""
     _a, _b, _name, _blurb, pulse, core, clutch, drawback = COMPOSED[sig_id]
     parts = [_part_text(part) for part in core]
+    if has_golems(sig_id):
+        parts.insert(0, 'Regirock, Regice and Registeel answer below 75%, 50% and 25% HP')
     sentence = '; '.join([parts[0]] + [part[0].lower() + part[1:] for part in parts[1:]])
     return (pulse, sentence[0].upper() + sentence[1:] + '.', _clutch_text(clutch), _draw_text(drawback))
 
@@ -576,8 +643,8 @@ def loot_percent(sig_id):
 
 # ---------------------------------------------------------------- validation of the composed data against the vocabulary
 _CORE_KINDS = {'out', 'inc', 'seAdd', 'hitStatus', 'struckStatus', 'counter', 'hitHeal', 'lifesteal', 'tickHeal', 'tickChip', 'koHeal', 'koStack',
-               'ramp', 'speed', 'bleed', 'struckBleed', 'potency', 'hitStage', 'struckStage', 'koStage', 'mark', 'gamble', 'legacy', 'loot'}
-_DRAW_KINDS = {'outPen', 'incPen', 'healCut', 'noCrit', 'slow', 'frail', 'tickCost', 'moveCost', 'healCeil', 'gambleDown'}
+               'ramp', 'speed', 'bleed', 'struckBleed', 'potency', 'hitStage', 'struckStage', 'koStage', 'mark', 'gamble', 'legacy', 'loot', 'golem', 'awake', 'march'}
+_DRAW_KINDS = {'outPen', 'incPen', 'healCut', 'noCrit', 'slow', 'frail', 'tickCost', 'moveCost', 'healCeil', 'gambleDown', 'slowStart'}
 for _id, (_a, _b, _name, _blurb, _pulse, _core, _clutch, _draw) in COMPOSED.items():
     assert _pulse in {'HIT', 'STRUCK', 'KO', 'TICK'}, _id
     assert 1 <= len(_core) <= 3 and all(p['k'] in _CORE_KINDS for p in _core), _id
@@ -585,10 +652,12 @@ for _id, (_a, _b, _name, _blurb, _pulse, _core, _clutch, _draw) in COMPOSED.item
     assert ('gamble' in {p['k'] for p in _core}) == (_draw['k'] == 'gambleDown'), _id + ': a gamble and its tails go together'
     for _p in _core + [_draw]:
         for _field in ('pct', 'ch', 'heal'):
-            if _field in _p:
-                assert 1 <= _p[_field] <= 50, '{}: {} {}'.format(_id, _field, _p[_field])
+            if _field in _p and _p['k'] != 'golem':
+                assert (0 if _p.get('per') else 1) <= _p[_field] <= 50, '{}: {} {}'.format(_id, _field, _p[_field])
+        assert 1 <= _p.get('per', 1) <= 12, _id
+    assert has_golems(_id) == (any(p['k'] in GOLEM_KINDS or 'per' in p for p in _core + [_draw]) or bool(_clutch and _clutch['then'] == 'golems')), _id
     composed_text(_id)
-assert len(COMPOSED) == 84 and len({(a, b) for a, b, *_ in COMPOSED.values()}) == 84
+assert len(COMPOSED) == 99 and len({(a, b) for a, b, *_ in COMPOSED.values()}) == 99
 
 
 def write_composed_js(path):
@@ -596,7 +665,7 @@ def write_composed_js(path):
     import json as _json
     table = {}
     for sig_id, (_a, _b, _name, _blurb, pulse, core, clutch, drawback) in COMPOSED.items():
-        spec = {'p': pulse, 'core': [p for p in core if p['k'] != 'loot'], 'draw': [drawback]}
+        spec = {'p': pulse, **({'golems': 1} if has_golems(sig_id) else {}), 'core': [p for p in core if p['k'] != 'loot'], 'draw': [drawback]}
         if clutch:
             spec['clutch'] = clutch
         table[sig_id] = spec

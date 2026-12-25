@@ -17,7 +17,8 @@ public final class ItemQuantityBonus {
             Map.entry("skyfall_fortune", 15), Map.entry("wager_of_blood", 15), Map.entry("jackpot_titan", 20),
             // the 777 recipes of the second batch of Uniques (docs/AFFIX-EXPANSION-DESIGN.md; the "loot" part in tools/transcendent_powers.py)
             Map.entry("compound_interest", 15), Map.entry("blood_money", 15), Map.entry("golden_cage", 15), Map.entry("gold_rush", 15),
-            Map.entry("bounty_hunter", 15), Map.entry("inheritance", 15), Map.entry("vault_keeper", 15), Map.entry("all_in", 20));
+            Map.entry("bounty_hunter", 15), Map.entry("inheritance", 15), Map.entry("vault_keeper", 15), Map.entry("all_in", 20),
+            Map.entry("golem_hoard", 15));
 
     private ItemQuantityBonus() {}
 

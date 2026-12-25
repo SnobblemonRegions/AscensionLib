@@ -296,7 +296,7 @@ public final class RankedProgression {
     /** Powers a Catalyst could currently install or swap in. Empty means no Catalyst may be consumed. */
     public List<UniqueDefinition> eligibleUniques(ProfileV1 profile) {
         rules.validate(profile);
-        return rules.uniques().stream()
+        return rules.uniques().stream().filter(u -> !u.earnedOnly())
                 .filter(u -> profile.unique() == null || !u.id().equals(profile.unique().uniqueId())).toList();
     }
 
@@ -361,9 +361,21 @@ public final class RankedProgression {
         return setUnique(profile, uniqueId, operationId, Map.of(MaterialId.UNIQUE_RESPEC, 1L));
     }
 
+    /** Gives a Unique no Catalyst can install, at no cost, in place of whatever Unique the Pokemon held. */
+    public ProfileV1 bestowUnique(ProfileV1 profile, String uniqueId, UUID operationId) {
+        rules.validate(profile);
+        if (!rules.unique(uniqueId).map(UniqueDefinition::earnedOnly).orElse(false))
+            throw new CraftException(Reason.UNKNOWN_UNIQUE, "Not a Unique that is given: " + uniqueId);
+        if (profile.unique() != null && profile.unique().uniqueId().equals(uniqueId))
+            throw new CraftException(Reason.SAME_UNIQUE, "This Pokemon already holds it");
+        return setUnique(profile, uniqueId, operationId, Map.of()).profile();
+    }
+
     private CraftResult setUnique(ProfileV1 profile, String uniqueId, UUID operationId, Map<MaterialId, Long> cost) {
         var definition = rules.unique(uniqueId)
                 .orElseThrow(() -> new CraftException(Reason.UNKNOWN_UNIQUE, "Unknown Unique: " + uniqueId));
+        if (definition.earnedOnly() && !cost.isEmpty())
+            throw new CraftException(Reason.UNKNOWN_UNIQUE, definition.name() + " can only be given by " + definition.earnedFrom());
         var instance = new UniqueInstance(definition.id(), definition.definitionVersion(), operationId);
         var next = profile.advance(profile.rarity(), profile.highestLevelObserved(), profile.awardedMilestones(),
                 profile.spentUpgradeCredits(), profile.ordinarySlots(), instance);

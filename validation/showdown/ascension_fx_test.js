@@ -1639,7 +1639,7 @@ test('U9. the second batch: every new Unique is understood and can be fused', as
 
 // ---- the 84 composed signatures (docs/AFFIX-EXPANSION-DESIGN.md, part C) ----
 const TR_BOOK = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'design', 'transcendents.json'), 'utf8'));
-const COMPOSED_IDS = TR_BOOK.bases.slice(21).map(b => b.id);
+const COMPOSED_IDS = TR_BOOK.bases.slice(21, 105).map(b => b.id);
 const csig = (sg, b = 100, d = 100, tw = [{op: 'cleanse'}]) =>
   ({v: 1, mons: {[U1]: [{i: 'transcendent', p: 1, u: TR_BOOK.bases.find(x => x.id === sg).uniques, b, d, sg, tw}]}});
 
@@ -1725,12 +1725,96 @@ test('C9. composed status on being struck (toxic_thorns): contact attackers may 
   assert.ok(poisoned >= 4, `poisoned in ${poisoned} of ${SEEDS.length}`);
 });
 
+// ---- Colossal Will (docs/UNIQUES-DESIGN.md) and its 15 recipes ----
+const WILL_IDS = TR_BOOK.bases.slice(105).map(b => b.id);
+/** Blastoise at a chosen HP against a Snorlax whose Seismic Toss always takes exactly its level in HP. */
+const tossed = (payload, {hp = '', toss = 40, turns = 1, mine = ['surf'], seed} = {}) => battle({teams: [BLAST(mine, hp), LAX(U2, ['seismictoss'], toss)],
+  moves: ['move 1', 'move 1'], turns, fx: payload, seed: seed || [1, 2, 3, 4]});
+const answers = b => ['Regirock', 'Regice', 'Registeel'].map(name => count(b, name + ' answers'));
+
+test('W1. colossal_will: weak and slow until Regirock answers below 75% HP, and each golem answers once', async () => {
+  const full = mon(await tossed(undefined), 0).maxhp;
+  const plain = await tossed(undefined, {toss: 50, turns: 2}), will = await tossed(uq('colossal_will'), {toss: 50, turns: 2});
+  assert.ok(full * 0.5 < full - 50 && full - 50 < full * 0.75, 'the first toss lands between 75% and 50%: ' + full);
+  ratioNear(deltas(will, 1)[0] / deltas(plain, 1)[0], 0.75, 0.04, 'the first move is weak');
+  ratioNear(deltas(will, 1)[1] / deltas(plain, 1)[1], 1, 0.04, 'the second is back to normal');
+  assert.deepStrictEqual(answers(await tossed(uq('colossal_will'), {toss: 50})), [1, 0, 0]);
+  const speed = id => tossed(id && uq(id), {mine: ['splash'], toss: 1});
+  ratioNear(mon(await speed('colossal_will'), 0).getStat('spe') / mon(await speed(), 0).getStat('spe'), 0.75, 0.02, 'slow');
+  assert.strictEqual(mon(await tossed(uq('colossal_will'), {toss: 50}), 0).getStat('spe'), mon(await speed(), 0).getStat('spe'), 'and no longer slow');
+});
+
+test('W2. colossal_will: one big hit calls all three; then +40%, and the next hit is halved', async () => {
+  const b = await tossed(uq('colossal_will'), {toss: 100, hp: '130', turns: 1});
+  assert.deepStrictEqual(answers(b), [1, 1, 1], b.lines.filter(l => l.includes('answers')).join());
+  assert.strictEqual(count(b, 'titan strength awakens'), 1);
+  const second = (payload, foe) => battle({teams: [BLAST(['surf'], '134'), pack('Snorlax', U2, 'immunity', ['seismictoss', foe], 100)], moves: turn => ['move 1', turn ? 'move 2' : 'move 1'], turns: 2, fx: payload});
+  const calm = await second(undefined, 'splash'), awake = await second(uq('colossal_will'), 'splash');
+  ratioNear(deltas(awake, 1)[1] / deltas(calm, 1)[1], 1.4, 0.05, 'awake');
+  const struck = await second(undefined, 'absorb'), shielded = await second(uq('colossal_will'), 'absorb');
+  assert.strictEqual(mon(struck, 0).hp, 0, 'the second hit faints a Pokemon without the power');
+  assert.ok(mon(shielded, 0).hp > 0, 'and not one behind Registeel');
+});
+
+test('W3. colossal_will: entering hurt calls nobody until HP is lost', async () => {
+  const calm = await battle({teams: [BLAST(['splash'], '30'), LAX(U2)], moves: ['move 1', 'move 1'], turns: 2, fx: uq('colossal_will')});
+  assert.deepStrictEqual(answers(calm), [0, 0, 0]);
+  assert.deepStrictEqual(answers(await tossed(uq('colossal_will'), {hp: '30', toss: 1, mine: ['splash']})), [1, 1, 1]);
+});
+
+test('W4. colossal_will recipes: all 15 are signatures and run a battle in which every golem answers', async () => {
+  assert.strictEqual(WILL_IDS.length, 15);
+  for (const sg of WILL_IDS) {
+    const list = fx.parse(baseline.battle, csig(sg, 75, 60)).byUuid.get(U1) || [];
+    assert.ok(list.some(e => e.i === 'transcendent_sig' && e.sg === sg), sg + ' is a known signature');
+    const b = await tossed(csig(sg, 75, 60, [{op: 'heal', pct: 1}]), {toss: 40, turns: 4, mine: ['surf']});
+    assert.ok(!b.lines.some(l => l.includes('could not be applied')), sg + ': applied');
+    assert.deepStrictEqual(answers(b).slice(0, 2), [1, 1], sg + ': the golems answered once each');
+  }
+});
+
+test('W5. the partner decides what a golem does: burn, poison, bleed, mark, heal', async () => {
+  const lax = pack('Snorlax', U2, 'pressure', ['seismictoss'], 50);
+  const run = sg => battle({teams: [BLAST(['splash']), lax], moves: ['move 1', 'move 1'], turns: 1, fx: csig(sg)});
+  let burned = 0, poisoned = 0;
+  for (const s of SEEDS.slice(0, 5)) {
+    const roll = sg => battle({teams: [BLAST(['splash']), lax], moves: ['move 1', 'move 1'], seed: [s, 2, 3, 4], fx: csig(sg)});
+    if (count(await roll('molten_titan'), '|brn')) burned++;
+    if (count(await roll('toxic_bedrock'), '|psn')) poisoned++;
+  }
+  assert.ok(burned >= 3 && poisoned >= 3, `${burned} burned, ${poisoned} poisoned of 5`);
+  assert.strictEqual(count(await run('fault_line'), 'is bleeding!'), 1);
+  assert.strictEqual(count(await run('nowhere_to_hide'), 'is marked by'), 1);
+  const healed = await run('hunger_of_the_deep');
+  assert.strictEqual(mon(healed, 0).hp, mon(healed, 0).maxhp - 50 + Math.floor(mon(healed, 0).maxhp * 8 / 100));
+});
+
+test('W6. what grows with the golems: guard, Speed, counter; and Procession calls them by waiting', async () => {
+  const hit = (payload, hp) => battle({teams: [BLAST(['splash'], hp), LAX(U2, ['seismictoss', 'bodyslam'], 50)], moves: turn => ['move 1', turn ? 'move 2' : 'move 1'], turns: 2, fx: payload});
+  const took = b => deltas(b, 0)[1];
+  ratioNear(took(await hit(csig('wall_of_three'), '')) / took(await hit(undefined, '')), 0.91, 0.04, 'one golem: 9% less');
+  const embrace = await hit(csig('crushing_embrace'), '');
+  assert.ok(lost(embrace, 1) >= Math.floor(mon(embrace, 1).maxhp * 8 / 100), 'one golem: 8% back');
+  const quick = await tossed(csig('avalanche_heart'), {toss: 50, mine: ['splash']});
+  ratioNear(mon(quick, 0).getStat('spe') / mon(await tossed(undefined, {toss: 50, mine: ['splash']}), 0).getStat('spe'), 1.12, 0.02, 'Speed');
+  const waited = await battle({teams: [BLAST(['splash']), LAX(U2)], moves: ['move 1', 'move 1'], turns: 6, fx: csig('procession_of_giants')});
+  assert.deepStrictEqual(answers(waited), [1, 1, 1], 'three golems in six quiet turns');
+});
+
+test('W7. unstopped_heart: a lethal hit leaves 15% HP and every golem answers', async () => {
+  const b = await tossed(csig('unstopped_heart'), {hp: '60', toss: 100, mine: ['splash']});
+  assert.strictEqual(mon(b, 0).hp, Math.floor(mon(b, 0).maxhp * 15 / 100));
+  assert.deepStrictEqual(answers(b), [1, 1, 1]);
+});
+
 (async () => {
   baseline = await battle({teams: TEAMS(), moves: ['move 3', 'move 1']});          // before the module is installed
   fx.install({Battle});
   let failed = 0;
   const only = args.indexOf('--only') >= 0 ? args[args.indexOf('--only') + 1] : null;   // e.g. --only 25 runs tests whose name starts with '25'
-  for (const {name, fn} of tests) {
+  const shardArg = args.indexOf('--shard') >= 0 ? args[args.indexOf('--shard') + 1].split('/').map(Number) : null;   // e.g. --shard 2/4
+  for (const [index, {name, fn}] of tests.entries()) {
+    if (shardArg && index % shardArg[1] !== shardArg[0] - 1) continue;
     if (only && !name.startsWith(only)) continue;
     try { await fn(); console.log('  ok   ' + name); } catch (err) { failed++; console.log('  FAIL ' + name + '\n       ' + (err && err.message)); }
   }

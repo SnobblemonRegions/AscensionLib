@@ -53,9 +53,27 @@ class RankedRulesTest {
         assertEquals(bands(4, 8, 9, 12, 13, 16, 17, 20, 21, 24), rules.affix("type_focus").bands(),
                 "Fire Focus matches the specification example");
         assertEquals(List.of("ashen_heart", "last_breath", "creeping_venom", "stormcaller", "rupture", "titans_heart", "triple_seven",
-                "crescendo", "nightfang", "iron_maiden", "tailwind_heart", "huntmark", "martyrs_gift", "aegis_oath", "fickle_fortune"),
+                "crescendo", "nightfang", "iron_maiden", "tailwind_heart", "huntmark", "martyrs_gift", "aegis_oath", "fickle_fortune", "colossal_will"),
                 rules.uniques().stream().map(UniqueDefinition::id).toList());
         assertEquals(1, rules.catalogVersion());
+    }
+
+    @Test void colossalWillIsOnlyEverGiven() {
+        var progression = new RankedProgression(rules);
+        var profile = progression.create(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), Rarity.RARE, Origin.of("wild_capture"), 50, List.of("water"), new java.util.Random(4));
+        var op = java.util.UUID.randomUUID();
+        assertTrue(rules.unique("colossal_will").orElseThrow().earnedOnly());
+        assertTrue(progression.eligibleUniques(profile).stream().noneMatch(UniqueDefinition::earnedOnly));
+        assertThrows(CraftException.class, () -> progression.installUnique(profile, "colossal_will", op));
+        assertThrows(CraftException.class, () -> progression.bestowUnique(profile, "ashen_heart", op));
+        var held = progression.installUnique(profile, "ashen_heart", op).profile();
+        assertThrows(CraftException.class, () -> progression.replaceUnique(held, "colossal_will", op));
+        assertThrows(CraftException.class, () -> progression.respecUnique(held, "colossal_will", op));
+        var chosen = progression.bestowUnique(held, "colossal_will", op);
+        assertEquals("colossal_will", chosen.unique().uniqueId());
+        assertEquals(held.revision() + 1, chosen.revision());
+        assertThrows(CraftException.class, () -> progression.bestowUnique(chosen, "colossal_will", op));
+        assertTrue(EnemyTiers.defaults().uniqueExclusions().contains("colossal_will"), "no enemy rolls it");
     }
 
     @Test void powerhouseAffixesAreMuchRarerAndStrongerThanTheirStandardPeers() {

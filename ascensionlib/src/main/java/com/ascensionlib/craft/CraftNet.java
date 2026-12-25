@@ -202,7 +202,7 @@ public final class CraftNet {
         var held = profile.unique() == null ? "" : profile.unique().uniqueId();
         var uniqueOptions = new ArrayList<CraftPayloads.UniqueOption>();
         for (var definition : rules.uniques())
-            uniqueOptions.add(new CraftPayloads.UniqueOption(definition.id(), definition.name(), definition.benefit(), definition.drawback(),
+            if (!definition.earnedOnly() || definition.id().equals(held)) uniqueOptions.add(new CraftPayloads.UniqueOption(definition.id(), definition.name(), definition.benefit(), definition.drawback(),
                     definition.id().equals(held)));
         long catalysts = wallet.balance(MaterialId.UNIQUE_CATALYST);
         var uniqueState = new CraftPayloads.UniqueState(held, catalysts, wallet.balance(MaterialId.UNIQUE_FRAGMENT),
