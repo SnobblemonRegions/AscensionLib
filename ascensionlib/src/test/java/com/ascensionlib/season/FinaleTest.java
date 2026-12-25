@@ -175,6 +175,17 @@ class FinaleTest {
         assertEquals(DATES.finale().toEpochMilli(), show().get("endsAt").getAsLong());
     }
 
+    @Test void aShowOpenedAfterOneThatWasStoppedAtTheDoorsStillWritesTheEnding() {
+        until("doors0");
+        Finale.stop(store, now);
+        until("");
+        now = DATES.finale().toEpochMilli() - 5 * 60_000;
+        Finale.open(store, DATES, true, null, now);
+        assertFalse(show().get("again").getAsBoolean(), "nobody has seen the ending yet");
+        until("gather0");
+        assertEquals("shattered", store.seasonState("ending"));
+    }
+
     @Test void movingTheStartKeepsTheLampsCounting() {
         assertFalse(Finale.lampsWait(store, now));
         Finale.move(store, DATES, 60, now);

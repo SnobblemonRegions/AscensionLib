@@ -136,7 +136,7 @@ final class Finale {
     }
 
     private static FinaleClock open(ProgressionStore store, String name, boolean fast, Outcome given, long now, long start) {
-        boolean again = given == null && !name.equals(FinaleClock.SATURDAY);
+        boolean again = given == null && !name.equals(FinaleClock.SATURDAY) && written(store) != null;
         var known = given != null ? given : again ? written(store) : null;
         if (given == null) {
             var began = new LinkedHashSet<>(played(store));
