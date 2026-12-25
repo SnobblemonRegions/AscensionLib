@@ -83,6 +83,8 @@ The owner's idea (2026-12-25): **the right combination of Ascension modifiers ch
 
 Until now a great set of modifiers was a list of numbers. Now the build is something everyone can see from across spawn.
 
+**Owner decisions (2026-12-25):** a form changes only the look and the second type, with no extra power. The server uses the Complete Cobblemon Collection.
+
 ### Three steps
 
 | Step | What it takes | What happens |
@@ -145,9 +147,18 @@ So theme forms are a regular thrill, and Ascended Forms are built on purpose, by
 
 These were still pictures in a browser, outside the game.
 
+### The Complete Cobblemon Collection: leave it out
+Its licence (version 1.8.4, read 2026-12-25) forbids altering its assets, making derivative works from them, and using them to generate content with AI.
+
+It supplies the standard model for only 128 species, mostly legendaries, Ultra Beasts and Paradox Pokemon. Cobblemon supplies its own for the other 896 of its 905.
+
+**So forms are for those 896 species.** The other 128 get none unless the pack's author, Xcavalier, agrees in writing. This suits the game too: forms make ordinary Pokemon special, and legendaries already are.
+
+The same licence bans the pack on any server that makes money, directly or indirectly, without written permission. Forms must never be sold either way.
+
 ### Biggest unknowns
 1. **Does it work in the game?** Recolours have a proven route: CobbleRaids sends them for 132 raid species. Spikes, crystals and leaves need extra model files per species, which is untested.
-2. **Which models players see.** CobbleRaids' notes say the Complete Cobblemon Collection forbids modified assets. If players use those models, forms on them can only tint or add a separate layer, unless its makers agree.
+2. **How far a layer can go.** Cobblemon layers can carry their own texture, tint, glow, transparency and scrolling movement. How that looks in the game is unseen.
 3. **Showing the new type** on Cobblemon's normal screens.
 4. **Pack size**, if every species gets every form.
 
