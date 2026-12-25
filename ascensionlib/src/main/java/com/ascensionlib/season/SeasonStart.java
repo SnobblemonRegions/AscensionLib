@@ -2,7 +2,6 @@ package com.ascensionlib.season;
 
 import com.ascensionlib.season.counters.SeasonCounters;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.minecraft.server.MinecraftServer;
 
 /** The season's place in the library's life: called once when the game starts, and around every world. */
 public final class SeasonStart {
@@ -16,7 +15,7 @@ public final class SeasonStart {
     }
 
     /** After the store of this world is open. */
-    public static void start(MinecraftServer server) { SeasonCalendar.start(server); }
+    public static void start() { SeasonCalendar.start(); }
 
     /** Before the store closes. */
     public static void stop() { SeasonCalendar.stop(); }

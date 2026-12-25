@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
@@ -49,6 +50,7 @@ final class SeasonCalendar {
             if (server.getTickCount() % EVERY_TICKS == 37) guarded("the calendar", () -> tick(server));
             if (server.getTickCount() % EVERY_TICKS == 71) guarded("handing over gifts", () -> SeasonGifts.tick(server));
         });
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> guarded("the start", () -> begin(server)));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             guarded("a player's arrival", () -> meet(handler.getPlayer()));
             SeasonGifts.look(handler.getPlayer().getUUID());
@@ -59,11 +61,8 @@ final class SeasonCalendar {
         });
     }
 
-    /** After the store of this world is open. */
-    static void start(MinecraftServer server) {
-        SeasonConfig.load(SeasonConfig.file());
-        guarded("the start", () -> begin(server));
-    }
+    /** After the store of this world is open. The season itself begins once the server is up: before that there are no worlds and no player list. */
+    static void start() { SeasonConfig.load(SeasonConfig.file()); }
 
     /** Before the store closes. */
     static void stop() {

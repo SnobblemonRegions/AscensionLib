@@ -87,7 +87,7 @@ public final class AscensionLib implements ModInitializer {
         com.ascensionlib.stats.AscStats.open(server);   // developer stats (real players), beside the hashed balance telemetry
         if (runtime.enabled()) BalanceLog.attach(runtime.store());
         BalanceLog.serverStarted(server, changed);
-        com.ascensionlib.season.SeasonStart.start(server);
+        com.ascensionlib.season.SeasonStart.start();
     }
 
     private void stop(MinecraftServer server) {
