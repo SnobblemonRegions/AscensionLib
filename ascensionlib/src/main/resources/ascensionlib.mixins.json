@@ -17,7 +17,8 @@
     "PokemonOutOfSightMixin",
     "EngineGuardMixin",
     "OwnBossMixin",
-    "UnseenBossKeeperMixin"
+    "UnseenBossKeeperMixin",
+    "BossChallengeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

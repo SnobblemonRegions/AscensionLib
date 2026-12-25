@@ -26,6 +26,12 @@ plain "on" flag (1); tuning lives only in the module. The text players read live
 | Martyr's Gift | When you faint, the next ally to enter heals 50% and gains +1 Atk and Sp. Atk | Moves deal x1.15 to you | holder `faint`, `runSwitch` |
 | Aegis Oath | -30% damage taken (incoming channel, 50% cap) | Your moves x0.7 | `modifyDamage` |
 | Fickle Fortune | A coin each turn: heads +40% (outgoing channel) | Tails x0.8 | `modifyDamage`, battle RNG |
+| Colossal Will | Golems answer the first time the holder is hurt below 75% (Regirock: physical moves -15%), 50% (Regice: special moves -15%) and 25% HP (Registeel: status cured, next hit halved); all three: +40% (outgoing channel) | Until Regirock answers: moves x0.75, Speed x0.75 | `golemWatch`, read after a hit has landed; `modifyDamage`, `getStat` |
+
+**Colossal Will is only ever given** (owner, 2026-12-24): `earnedFrom` in the catalog. No Catalyst, Prism, chest or enemy roll can produce it; Regigigas in the Sleeping
+Colossus gives it (`RankedProgression.bestowUnique`). Its 15 Transcendents (one with every other Unique) let the partner decide what each golem does as it answers; they are the last
+15 entries of `COMPOSED` in `tools/transcendent_powers.py`. Measured 2026-12-24 over 400 simulated one-on-one battles each against the same Pokemon without a power (random damaging
+moves, error about 2.5 points): Colossal Will +14 points of win rate, the next best Uniques +8; its Transcendents -1.5 to +19.5, the older ones -6 to +26.
 
 Boundaries: Last Breath triggers only on an opposing direct move, never on residual damage, recoil or self-damage. Stormcaller does not set
 weather. Uniques on enemies exist (a boss spec may declare one) but no caller declares one yet.

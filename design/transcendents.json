@@ -968,6 +968,141 @@
     "fickle_fortune"
    ],
    "blurb": "A shield with a gambler behind it."
+  },
+  {
+   "id": "molten_titan",
+   "name": "Molten Titan",
+   "uniques": [
+    "ashen_heart",
+    "colossal_will"
+   ],
+   "blurb": "Golems of cooling lava, and something hotter beneath."
+  },
+  {
+   "id": "unstopped_heart",
+   "name": "Unstopped Heart",
+   "uniques": [
+    "last_breath",
+    "colossal_will"
+   ],
+   "blurb": "The heart of stone that would not stop beating."
+  },
+  {
+   "id": "toxic_bedrock",
+   "name": "Toxic Bedrock",
+   "uniques": [
+    "creeping_venom",
+    "colossal_will"
+   ],
+   "blurb": "Poison that seeped down until the stone itself woke."
+  },
+  {
+   "id": "stormworn_titan",
+   "name": "Stormworn Titan",
+   "uniques": [
+    "stormcaller",
+    "colossal_will"
+   ],
+   "blurb": "Ten thousand years of weather could not wear it down."
+  },
+  {
+   "id": "fault_line",
+   "name": "Fault Line",
+   "uniques": [
+    "rupture",
+    "colossal_will"
+   ],
+   "blurb": "The ground splits, and so does whatever stands on it."
+  },
+  {
+   "id": "twin_titans",
+   "name": "Twin Titans",
+   "uniques": [
+    "titans_heart",
+    "colossal_will"
+   ],
+   "blurb": "Two giants, one body, no room for mercy."
+  },
+  {
+   "id": "golem_hoard",
+   "name": "Golem's Hoard",
+   "uniques": [
+    "triple_seven",
+    "colossal_will"
+   ],
+   "blurb": "What three golems have guarded since before there were coins."
+  },
+  {
+   "id": "procession_of_giants",
+   "name": "Procession of Giants",
+   "uniques": [
+    "crescendo",
+    "colossal_will"
+   ],
+   "blurb": "Wait long enough and the mountains come to you."
+  },
+  {
+   "id": "hunger_of_the_deep",
+   "name": "Hunger of the Deep",
+   "uniques": [
+    "nightfang",
+    "colossal_will"
+   ],
+   "blurb": "It slept for an age, and it wakes up starving."
+  },
+  {
+   "id": "crushing_embrace",
+   "name": "Crushing Embrace",
+   "uniques": [
+    "iron_maiden",
+    "colossal_will"
+   ],
+   "blurb": "Three pairs of stone arms, closing."
+  },
+  {
+   "id": "avalanche_heart",
+   "name": "Avalanche",
+   "uniques": [
+    "tailwind_heart",
+    "colossal_will"
+   ],
+   "blurb": "Slow to start. Impossible to stop."
+  },
+  {
+   "id": "nowhere_to_hide",
+   "name": "Nowhere to Hide",
+   "uniques": [
+    "huntmark",
+    "colossal_will"
+   ],
+   "blurb": "You can outrun one giant. Not three."
+  },
+  {
+   "id": "golems_farewell",
+   "name": "Golems' Farewell",
+   "uniques": [
+    "martyrs_gift",
+    "colossal_will"
+   ],
+   "blurb": "They carry their fallen master, then lift up the next."
+  },
+  {
+   "id": "wall_of_three",
+   "name": "Wall of Three",
+   "uniques": [
+    "aegis_oath",
+    "colossal_will"
+   ],
+   "blurb": "Rock, ice and steel, shoulder to shoulder."
+  },
+  {
+   "id": "dice_of_the_giants",
+   "name": "Dice of the Giants",
+   "uniques": [
+    "fickle_fortune",
+    "colossal_will"
+   ],
+   "blurb": "Carved from boulders. They still land where they like."
   }
  ],
  "signatures": [
@@ -1703,6 +1838,111 @@
    "id": "loaded_shield",
    "pulse": "STRUCK",
    "core": "You take 15% less damage; each turn a coin is flipped: heads, your moves deal 25% more that turn.",
+   "clutch": "",
+   "drawback": "Tails: your moves deal 20% less that turn."
+  },
+  {
+   "id": "molten_titan",
+   "pulse": "STRUCK",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; each golem that answers has an 80% chance to burn every foe; once all three have answered your moves deal 30% more.",
+   "clutch": "",
+   "drawback": "Until the first golem answers your moves deal 20% less."
+  },
+  {
+   "id": "unstopped_heart",
+   "pulse": "STRUCK",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; once all three have answered your moves deal 30% more.",
+   "clutch": "A lethal hit leaves you at 15% HP instead of fainting, and every golem answers at once.",
+   "drawback": "Healing you receive is 40% lower."
+  },
+  {
+   "id": "toxic_bedrock",
+   "pulse": "TICK",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; each golem that answers has an 80% chance to poison every foe; poison you inflict deals 30% more.",
+   "clutch": "",
+   "drawback": "Until the first golem answers your moves deal 20% less."
+  },
+  {
+   "id": "stormworn_titan",
+   "pulse": "TICK",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; moves of the active weather's type deal 12% more for each golem that has answered; each golem that answers heals you 6% of max HP.",
+   "clutch": "",
+   "drawback": "With no weather your moves deal 15% less."
+  },
+  {
+   "id": "fault_line",
+   "pulse": "HIT",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; each golem that answers makes every foe bleed; you deal 15% more to bleeding foes.",
+   "clutch": "",
+   "drawback": "Until the first golem answers your moves deal 20% less."
+  },
+  {
+   "id": "twin_titans",
+   "pulse": "HIT",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; a super-effective hit adds 4% of your max HP in damage (+3% for each golem that has answered).",
+   "clutch": "",
+   "drawback": "Healing you receive is 50% lower."
+  },
+  {
+   "id": "golem_hoard",
+   "pulse": "KO",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; once all three have answered your moves deal 35% more; item rewards +15%.",
+   "clutch": "",
+   "drawback": "You take 15% more damage."
+  },
+  {
+   "id": "procession_of_giants",
+   "pulse": "TICK",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; a golem also answers after every 2 turns you stay in; once all three have answered your moves deal 30% more.",
+   "clutch": "",
+   "drawback": "Until the first golem answers your moves deal 25% less."
+  },
+  {
+   "id": "hunger_of_the_deep",
+   "pulse": "HIT",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; each golem that answers heals you 8% of max HP; your hits heal you 10% of the damage they deal.",
+   "clutch": "",
+   "drawback": "You take 25% more damage from Fire and Fairy moves."
+  },
+  {
+   "id": "crushing_embrace",
+   "pulse": "STRUCK",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; foes that hit you with a contact move lose 4% of their max HP (+4% for each golem that has answered); once all three have answered your moves deal 15% more.",
+   "clutch": "",
+   "drawback": "Your contact moves deal 20% less."
+  },
+  {
+   "id": "avalanche_heart",
+   "pulse": "HIT",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; your Speed is 12% higher for each golem that has answered; once all three have answered your moves deal 20% more.",
+   "clutch": "",
+   "drawback": "Your Defense and Sp. Def are 12% lower."
+  },
+  {
+   "id": "nowhere_to_hide",
+   "pulse": "HIT",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; each golem that answers marks every foe; your first hit marks a foe; your later moves against it deal 20% more.",
+   "clutch": "",
+   "drawback": "You cannot land critical hits."
+  },
+  {
+   "id": "golems_farewell",
+   "pulse": "STRUCK",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; when you faint, the next ally to enter gains +1 Attack and Sp. Atk and heals 20% of its max HP (+12% for each golem that has answered); once all three have answered your moves deal 20% more.",
+   "clutch": "",
+   "drawback": "You take 12% more damage."
+  },
+  {
+   "id": "wall_of_three",
+   "pulse": "STRUCK",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; you take 9% less damage for each golem that has answered.",
+   "clutch": "",
+   "drawback": "Your moves deal 20% less."
+  },
+  {
+   "id": "dice_of_the_giants",
+   "pulse": "HIT",
+   "core": "Regirock, Regice and Registeel answer below 75%, 50% and 25% HP; each turn a coin is flipped: heads, your moves deal 20% more that turn (+8% for each golem that has answered).",
    "clutch": "",
    "drawback": "Tails: your moves deal 20% less that turn."
   }

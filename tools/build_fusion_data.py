@@ -106,12 +106,12 @@ BASES = [
     ('rupture', 'triple_seven', 'wager_of_blood', 'Wager of Blood', 'A bleeding bet: richer prizes for riskier fights.'),
     ('titans_heart', 'triple_seven', 'jackpot_titan', 'Jackpot Titan', 'A giant paid in gold, hurt by its own weight.'),
 ]
-# The 84 made with the second batch of Uniques (docs/AFFIX-EXPANSION-DESIGN.md): composed signatures, from tools/transcendent_powers.py.
+# The 84 made with the second batch of Uniques (docs/AFFIX-EXPANSION-DESIGN.md) and the 15 made with Colossal Will: composed signatures, from tools/transcendent_powers.py.
 BASES += [(a, b, i, n, t) for i, (a, b, n, t, *_rest) in powers.COMPOSED.items()]
 uniques = {u for b in BASES for u in b[:2]}
 pairs_seen = {frozenset((a, b)) for a, b, *_ in BASES}
-if len(uniques) != 15 or len(BASES) != 105 or len(pairs_seen) != 105:
-    sys.exit('the base table must cover every pair of the fifteen Uniques exactly once')
+if len(uniques) != 16 or len(BASES) != 120 or len(pairs_seen) != 120:
+    sys.exit('the base table must cover every pair of the sixteen Uniques exactly once')
 if len({n for _, _, _, n, _ in BASES}) != len(BASES) or len({i for _, _, i, _, _ in BASES}) != len(BASES):
     sys.exit('every base needs its own id and name')
 

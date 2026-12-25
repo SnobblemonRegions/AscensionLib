@@ -82,7 +82,7 @@
       "tldr": "A Unique is one strong power with a drawback. Fusion turns two holders into a Transcendent.",
       "glance": ["A Catalyst and {install.marks} Tower Mark install one", "One Unique per Pokémon", "Fuse two at a Project Fusion Fuser", "A Transcendent's power is permanent"],
       "blocks": [
-        {"type": "p", "text": "A Unique is one powerful ability with a real drawback. It needs a Unique Catalyst, which you assemble from {catalyst.fragments} Unique Fragments, and {install.marks} Tower Mark. A Pokémon holds one Unique; installing a different one replaces it."},
+        {"type": "p", "text": "A Unique is one powerful ability with a real drawback. It needs a Unique Catalyst, which you assemble from {catalyst.fragments} Unique Fragments, and {install.marks} Tower Mark. A Pokémon holds one Unique; installing a different one replaces it. One of them, Colossal Will, cannot be installed: only Regigigas gives it, to whoever beats it in the heart of a Sleeping Colossus, and it only works for that player."},
         {"type": "gen", "name": "unique_table"},
         {"type": "p", "text": "A Transcendent is made at a Fuser, the lab machine from Project Fusion. Two Pokémon that each hold a Unique are fused for good: one becomes the body, the other lives on inside it as the head, and their two Uniques become one completely new power. It can never be separated."},
         {"type": "steps", "items": [
@@ -159,7 +159,7 @@
           ["Hourglass of Undoing", "Every trait goes back to rank I with a fresh value and its perfected floor cleared, and every upgrade credit comes back to spend again. Traits, Unique, rarity and attunement stay. No materials are refunded.", "About 1 in {respec.rankOneIn} completions, or {respec.price} Tower Marks"],
           ["Unbinding Prism", "Swap a Pokémon's Unique for a different one with no Catalyst and no Tower Mark.", "About 1 in {respec.uniqueOneIn} completions"]
         ]},
-        {"type": "warn", "text": "A Pokémon that has Overreached can never be respecced: the Hourglass is refused and not used up. A Transcendent's power cannot be swapped."}
+        {"type": "warn", "text": "A Pokémon that has Overreached can never be respecced: the Hourglass is refused and not used up. A Transcendent's power cannot be swapped, and neither can Colossal Will."}
       ]
     },
     {

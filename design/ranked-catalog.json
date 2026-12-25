@@ -74,6 +74,7 @@
     {"id":"huntmark","name":"Huntmark","benefit":"Your first hit marks a foe; your later moves against it deal 25% more until it leaves the field.","drawback":"You cannot land critical hits."},
     {"id":"martyrs_gift","name":"Martyr's Gift","benefit":"When you faint, the next ally to enter heals 50% of its max HP and gains +1 Attack and +1 Sp. Atk.","drawback":"You take 15% more damage from moves."},
     {"id":"aegis_oath","name":"Aegis Oath","benefit":"You take 30% less damage from moves.","drawback":"Your moves deal 30% less damage."},
-    {"id":"fickle_fortune","name":"Fickle Fortune","benefit":"Each turn a coin is flipped: heads, your moves deal 40% more that turn.","drawback":"Tails: your moves deal 20% less that turn."}
+    {"id":"fickle_fortune","name":"Fickle Fortune","benefit":"Each turn a coin is flipped: heads, your moves deal 40% more that turn.","drawback":"Tails: your moves deal 20% less that turn."},
+    {"id":"colossal_will","name":"Colossal Will","benefit":"Golems answer as you are hurt, once each per battle. Below 75% HP Regirock: 15% less physical damage taken. Below 50% Regice: 15% less special damage taken. Below 25% Registeel: cures your status and halves the next hit. With all three your moves deal 40% more.","drawback":"Slow Start: until Regirock answers, your moves deal 25% less and your Speed is 25% lower.","earnedFrom":"Regigigas in the Sleeping Colossus"}
   ]
 }

@@ -386,6 +386,17 @@ public final class ExpeditionRuntime {
         return ExpeditionRecords.get(server).visit(siteKey, player).beaten.contains(post);
     }
 
+    /** Whether the boss here kneels before this player: see {@link Venue#kneels}. */
+    public static boolean kneels(ServerPlayer player, String siteKey) {
+        return Expeditions.venueOf(siteKey).map(venue -> venue.kneels(player, ExpeditionRecords.get(player.server).visit(siteKey, player.getUUID()))).orElse(false);
+    }
+
+    public static void kneeling(ServerPlayer player, net.minecraft.world.entity.Entity boss, UUID named) {
+        if (!RateLimit.allow(player.getUUID(), "expedition.use", 6, 4)) return;
+        Expeditions.siteAt(player.serverLevel(), boss.blockPosition()).ifPresent(site ->
+                Expeditions.venue(site.expedition()).kneeling(player, player.serverLevel(), site, ExpeditionRecords.get(player.server).visit(site.key(), player.getUUID()), boss, named));
+    }
+
     /** Whether the guards here leave this player alone from now on. */
     public static boolean standDown(MinecraftServer server, String siteKey, UUID player) {
         return Expeditions.venueOf(siteKey).map(venue -> venue.standsDown(ExpeditionRecords.get(server).visit(siteKey, player))).orElse(false);

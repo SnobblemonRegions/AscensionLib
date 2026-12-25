@@ -114,6 +114,12 @@ public abstract class Venue {
     /** Whether the guards leave this player alone from now on. */
     boolean standsDown(Visit visit) { return visit.beaten.contains(Expedition.LEAD); }
 
+    /** Whether the boss, beaten, kneels before this player and waits for them. */
+    boolean kneels(ServerPlayer player, Visit visit) { return false; }
+
+    /** The player clicked the kneeling boss, or pressed the send-out key at it with the Pokemon {@code named} selected (null for a click). */
+    void kneeling(ServerPlayer player, ServerLevel level, Site site, Visit visit, net.minecraft.world.entity.Entity boss, UUID named) {}
+
     /** What the tracker reads. */
     String tracker(Visit visit) { return expedition.tracker(visit.progress); }
 

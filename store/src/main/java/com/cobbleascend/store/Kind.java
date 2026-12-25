@@ -10,5 +10,7 @@ public enum Kind {
     /** The Reclaimer and the Wager Altar (docs/RECLAIMER-AND-ALTAR.md). */
     RECLAIM, ALTAR,
     /** The Professor's Requests at the Reclaimer (docs/PROFESSOR-REQUESTS.md): a turn-in, a reroll. */
-    PROFESSOR_TURN_IN, PROFESSOR_REROLL
+    PROFESSOR_TURN_IN, PROFESSOR_REROLL,
+    /** Regigigas gives a Pokemon its Unique (docs/EXPEDITIONS-DESIGN.md). */
+    BESTOW_UNIQUE
 }

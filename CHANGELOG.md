@@ -56,6 +56,9 @@
   feet. Climb from its open hand up the arm, over both shoulders and down to its knee to win them back, then slide the stones until the picture is whole: stand on one beside the gap and crouch. Every player has a picture of their
   own. Then its eyes light up, the seal opens, and Regigigas guards its beating heart: it fights alone at first, then calls Regirock, Regice and Registeel to its side, one at a time. Three chests are hidden. The Colossus has loot of its own: ancient Poke Balls, Protectors, Eviolites, card packs of three
   generations, and the TMs Earthquake, Stone Edge, Body Press and High Horsepower. New terrain only.
+- **Regigigas gives its power to a Pokemon of yours.** No ball can hold it, but whoever beats it sees it kneel. Send out the Pokemon it should choose, and that one gets Colossal Will, a Unique nothing else in the world gives: the three
+  golems answer as it is hurt, each once per battle, and with all three it hits 40% harder. It works only for you. Stand up to Regigigas in another Colossus and you may choose anew. The server hears of the first time.
+- **15 new Transcendents**, one for Colossal Will with every other Unique. A Transcendent keeps the power for good.
 - **Finding an expedition is an event.** The five Nether places together are rarer than fortresses, and the five End places rarer than End Cities. All five of a dimension have the same chance, each in
   its own biomes, and two never stand on top of each other.
 - **The trainers look like people.** Guards, technicians, raiders, townsfolk and leaders each wear an outfit of their own (111 skins), where they used to be drawn as Cobblemon's green

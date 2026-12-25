@@ -428,6 +428,59 @@ public final class ProfileService {
         return profile.unique() == null ? "" : rules.unique(profile.unique().uniqueId()).map(UniqueDefinition::name).orElse("Unknown Unique");
     }
 
+    /** As {@link #uniqueLabel(ProfileV1)} for a Pokemon at hand: it says so when the power sleeps. */
+    public String uniqueLabel(ProfileV1 profile, Pokemon pokemon) {
+        String label = uniqueLabel(profile);
+        return sleeps(pokemon) ? label + " (asleep: it only works for the player Regigigas gave it to)" : label;
+    }
+
+    /** Whether this Pokemon's Unique or Transcendent sleeps: a power that was given works for nobody but the player it was given to. */
+    public boolean sleeps(Pokemon pokemon) {
+        var owner = pokemon.getOwnerUUID();
+        if (owner == null) return false;
+        var id = pokemon.getUuid();
+        var fusion = store.fusion(id);
+        boolean given = fusion.isPresent() ? given(fusion.get().hostUnique()) || given(fusion.get().donorUnique())
+                : store.profile(id).map(profile -> profile.unique() != null && given(profile.unique().uniqueId())).orElse(false);
+        return given && !store.worksFor(id, owner);
+    }
+
+    private boolean given(String uniqueId) { return rules.unique(uniqueId).map(UniqueDefinition::earnedOnly).orElse(false); }
+
+    /** The one gift a player gets at a place: a retry after a crash is the same operation. */
+    private static UUID giftId(ServerPlayer player, String place) { return operationId("bestow", place + ":" + player.getUUID()); }
+
+    public boolean hasBestowed(ServerPlayer player, String place) { return store.hasBestowed(giftId(player, place)); }
+
+    /**
+     * Gives a Pokemon of the player's a Unique that is only ever given, as the one gift of {@code place}, and takes it from the Pokemon they chose before. Refused
+     * with words for the player when it is not theirs, on loan, away on research, in a battle, fused, or holds the power already; the gift then stays open.
+     */
+    public void bestow(ServerPlayer player, Pokemon pokemon, String uniqueId, String place, long expectedRevision) {
+        if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !inParty(player, pokemon)) throw new IllegalStateException("It is not in your party.");
+        if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
+        if (com.ascensionlib.research.ResearchLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.research.ResearchLocks.REASON);
+        if (com.cobblemon.mod.common.battles.BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) throw new IllegalStateException("Finish your battle first.");
+        var before = store.chosenPokemon(player.getUUID()).orElse(null);
+        var outcome = store.bestow(giftId(player, place), player.getUUID(), pokemon.getUuid(), uniqueId, expectedRevision);
+        try {
+            project(pokemon, outcome.profile());
+            if (before != null && !before.equals(pokemon.getUuid())) owned(player, before).ifPresent(this::reconcile);
+        } catch (RuntimeException exception) {
+            LOG.error("{} was given to {} but could not be projected now; the next reconcile does it", uniqueId, pokemon.getUuid(), exception);
+        }
+    }
+
+    public static final String SLEEPS = "Its power sleeps: it only works for the player Regigigas gave it to.";
+
+    /** One of the player's own Pokemon, in the party or the PC. */
+    public static Optional<Pokemon> owned(ServerPlayer player, UUID id) {
+        var storage = Cobblemon.INSTANCE.getStorage();
+        for (var pokemon : storage.getParty(player)) if (pokemon.getUuid().equals(id)) return Optional.of(pokemon);
+        for (var pokemon : storage.getPC(player)) if (pokemon.getUuid().equals(id)) return Optional.of(pokemon);
+        return Optional.empty();
+    }
+
     /** The species id the fusion book knows (the Cobblemon id without its namespace), such as {@code charizard}. */
     static String speciesId(Pokemon pokemon) { return pokemon.getSpecies().getResourceIdentifier().getPath(); }
 
@@ -460,6 +513,7 @@ public final class ProfileService {
      */
     public Optional<CombatSnapshot> snapshot(Pokemon pokemon) {
         var snapshot = snapshot(pokemon.getUuid());
+        if (sleeps(pokemon)) snapshot = snapshot.map(s -> new CombatSnapshot(s.source(), s.subjectId(), s.rarity(), s.catalogVersion(), s.slots(), null));
         return com.ascensionlib.compat.FusionNbt.shifted(pokemon) ? snapshot.map(CombatSnapshot::withSwappedTypes) : snapshot;
     }
 
@@ -473,7 +527,7 @@ public final class ProfileService {
             var profile = store.profile(pokemon.getUuid());
             if (profile.isEmpty()) continue;
             if (store.fusion(pokemon.getUuid()).isPresent()) {
-                var fused = snapshot(pokemon.getUuid()).map(CombatSnapshot::transcendent);
+                var fused = snapshot(pokemon).map(CombatSnapshot::transcendent);
                 if (fused.isPresent() && fused.get() != null && fused.get().signature() != null)
                     best = Math.max(best, ItemQuantityBonus.percentFor(fused.get().signature(), fused.get().benefitPercent()));
             } else if (profile.get().unique() != null && profile.get().unique().uniqueId().equals("triple_seven")) {
@@ -495,6 +549,7 @@ public final class ProfileService {
                 throw new IllegalArgumentException("Both Pokemon must be yours");
             if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
             if (com.ascensionlib.research.ResearchLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.research.ResearchLocks.REASON);
+            if (sleeps(pokemon)) throw new IllegalStateException(SLEEPS);
         }
         if (com.cobblemon.mod.common.battles.BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null)
             throw new IllegalStateException("Not during a battle");
@@ -534,6 +589,7 @@ public final class ProfileService {
                 throw new IllegalArgumentException("Both Pokemon must be in your party");
             if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
             if (com.ascensionlib.research.ResearchLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.research.ResearchLocks.REASON);
+            if (sleeps(pokemon)) throw new IllegalStateException(SLEEPS);
             if (com.ascensionlib.compat.FusionNbt.isFusion(pokemon)) throw new IllegalArgumentException("A fusion cannot be fused again");
         }
         if (com.cobblemon.mod.common.battles.BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null)
