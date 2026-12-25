@@ -1,0 +1,18 @@
+// Proof for idea "Upbringing" in docs/IDEAS.md. Usage: node upbringing.js <absolute run/showdown path> <seed, 1 also prints the check>. Runs 30 seconds.
+const path=require('path');const d=process.argv[2];let s=+process.argv[3]||1;s=s*7919+13;
+const {Dex}=require(path.join(d,'sim/dex.js'));const {Battle}=require(path.join(d,'sim/battle.js'));
+const R=()=>(s=(s*1103515245+12345)&0x7fffffff)/0x7fffffff,pick=a=>a[Math.floor(R()*a.length)];
+const MV={Normal:['bodyslam','hypervoice'],Fire:['firepunch','flamethrower'],Water:['waterfall','surf'],Electric:['thunderpunch','thunderbolt'],Grass:['seedbomb','energyball'],Ice:['icepunch','icebeam'],Fighting:['brickbreak','aurasphere'],Poison:['poisonjab','sludgebomb'],Ground:['earthquake','earthpower'],Flying:['drillpeck','airslash'],Psychic:['zenheadbutt','psychic'],Bug:['xscissor','bugbuzz'],Rock:['rockslide','powergem'],Ghost:['shadowclaw','shadowball'],Dragon:['dragonclaw','dragonpulse'],Dark:['crunch','darkpulse'],Steel:['ironhead','flashcannon'],Fairy:['playrough','moonblast']};
+const TY=Object.keys(MV);let uid=0;
+const mk=(sp,types)=>{const x=Dex.species.get(sp),k=x.baseStats.atk>=x.baseStats.spa?0:1;const mv=[...new Set(types.map(t=>MV[t][k]))];return{name:sp,species:sp,uuid:'u'+(++uid),level:50,ability:'Illuminate',item:'',nature:'Serious',gender:x.gender||'M',evs:{hp:0,atk:0,def:0,spa:0,spd:0,spe:0},ivs:{hp:31,atk:31,def:31,spa:31,spd:31,spe:31},moves:mv,movesInfo:mv.map(()=>({pp:20,maxPp:20}))}};
+// the change: replace the types on the individual's own copy of its species entry, so it survives switching
+function adapt(p,types){const c=Object.assign(Object.create(Object.getPrototypeOf(p.baseSpecies)),p.baseSpecies,{types});p.baseSpecies=c;p.species=c;p.setType(types,true);p.baseTypes=types}
+function start(A,B,ad){const b=new Battle({formatid:'gen9customgame',seed:[Math.floor(R()*6e4),2,3,4]});b.setPlayer('p1',{name:'A',team:A});b.setPlayer('p2',{name:'B',team:B});if(ad)adapt(b.p1.pokemon[0],ad);if(b.requestState==='teampreview')b.makeChoices('default','default');return b}
+if(+process.argv[3]===1){const b=start([mk('Charizard',['Fire']),mk('Swampert',['Water'])],[mk('Garchomp',['Ground'])],['Fire','Ice']);
+ const P=b.p1.pokemon.find(p=>p.species.name==='Charizard');const before=P.getTypes().join('/');b.choose('p1','switch '+b.p1.pokemon.find(p=>p!==P).uuid);b.choose('p2','move 1');b.choose('p1','switch '+P.uuid);b.choose('p2','move 1');
+ console.log('CHECK types at start',before,'| after switching out and back',P.getTypes().join('/'),'| Ground move that Flying ignores now costs it',P.maxhp-P.hp,'of',P.maxhp,'HP','| shared species untouched:',Dex.species.get('charizard').types.join('/'))}
+const pool=Dex.species.all().filter(x=>x.exists&&!x.nfe&&x.num>0&&x.num<=1025&&!x.forme&&x.bst>=440&&x.bst<=540);
+function best(b,sd){const me=sd.active[0],f=sd.foe.active[0];let bi=1,bv=-1;me.moveSlots.forEach((m,i)=>{const x=b.dex.moves.get(m.id);let v=x.basePower;if(!b.dex.getImmunity(x.type,f))v=0;else v*=2**b.dex.getEffectiveness(x.type,f);if(me.hasType(x.type))v*=1.5;if(v>bv){bv=v;bi=i+1}});return'move '+bi}
+function wins(sp,types,foes,ad){let w=0;for(const f of foes){const b=start([mk(sp,types)],[mk(f.name,f.types)],ad);let g=0;while(!b.ended&&g++<60){for(const q of[b.p1,b.p2])if(!b.ended)b.choose(q.id,best(b,q))||b.choose(q.id,'default')};if(b.winner==='A')w++;else if(!b.ended)w+=.5}return w/foes.length}
+const t0=Date.now();const diff=[];while(Date.now()-t0<30000){const x=pick(pool),foes=Array.from({length:50},()=>pick(pool));const nt=pick(TY.filter(t=>!x.types.includes(t)));const types=[x.types[0],nt];const o=wins(x.name,x.types,foes),a=wins(x.name,types,foes,types);diff.push([a-o,x.name,types.join('/'),o,a])}
+console.log('DATA '+JSON.stringify(diff));

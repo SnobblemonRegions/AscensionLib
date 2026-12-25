@@ -6,10 +6,11 @@ In order of the owner's preference. New ideas sit below the favourites until ran
 |---|---|---|---|
 | 1 | Wildcard | Gameplay rules as cards that work in PvP, dungeons, crafting and events | Owner's favourite. Prompt written, demo made, not built |
 | 2 | One of One | Any catch can be the only one like it, with a public record of who found it and a weekly show to prove whose is coolest | Owner's second favourite |
-| 3 | Rewind | Every battle on the server can be reopened at any turn and played from there, so each loss becomes a puzzle | New, core tested, waiting for the owner |
+| 3 | Upbringing | Every Pokemon evolves like Eevee: how you raise it decides what it becomes | New, core tested, waiting for the owner |
 | 4 | Living Wilds | Wild Pokemon become a real, shared population with a history players can change | Idea, needs a rework: see its known problem |
 | 5 | Deep Bench | A weekly team war where every Pokemon you own can matter, and each one fights once | Not chosen by the owner |
 | 6 | Heist | Show your rarest Pokemon in a museum that rivals can break into, without anyone losing a real Pokemon | Not chosen by the owner |
+| 7 | Rewind | Every battle on the server can be reopened at any turn and played from there, so each loss becomes a puzzle | Core tested. Not chosen by the owner |
 
 ## 1. Wildcard
 
@@ -75,64 +76,73 @@ A weekly contest with a theme, such as "Haunted", "Tiny but terrifying" or "Best
 
 **With Wildcard:** finishes, themes and show rules can be cards, so staff can run a new season without new code.
 
-## 3. Rewind
+## 3. Upbringing
 
-Every battle on the server is remembered. Open any of them, slide back to any turn, take over and play it differently.
+**What if every Pokemon evolved like Eevee?** How you raise a Pokemon decides what it becomes.
 
-**The insight.** Players already create thousands of tense, one-off situations every week, and all of them are thrown away when the battle ends. Keep them, and the server makes its own content for as long as people play.
+**The insight.** Evolution is the best moment in Pokemon, yet it is nearly always the same. Of the 900 species read from Cobblemon 1.8.2's files, 435 evolve and only 13 can become more than one species (regional forms not counted). Every Charmander on every server ends as the same Charizard. Pokemon stories say how you raise one matters. The games barely do.
 
-### What players get
+### How it plays
 
-**1. "I should have won that."** After a loss, slide back to turn 6 and try the other move. The real result never changes, but you find out whether you were right.
+Three things shape a Pokemon as it grows:
 
-**2. "Leo lost this. Can you win it?"** Share any moment. Friends take over Leo's team at that exact turn, with the same health and the same opponent. Everyone sees how many people have solved it.
+| What you do | What it changes | Example |
+|---|---|---|
+| **Where it lives** (its pasture, and where you travel together) | Its second type | Raised in snow: Ice |
+| **What it fights** | A small instinct | Beat many Dragons: it stands firm against them |
+| **What it eats** | Its colours | A diet of blue berries: blue flames |
 
-**3. The Daily Rewind.** Overnight the server searches the day's battles for turning points, where one choice wins and the obvious ones lose. The best becomes the same two-minute challenge for everybody. The team is lent to you, so someone who joined today can beat a veteran.
+When it evolves, its life catches up with it. Charmander raised on a glacier becomes a **Frostborn Charizard**, Fire and Ice, with pale scales. Raised in a swamp among Bugs, it becomes something else.
 
-**4. Brilliant moves.** When someone escapes a nearly lost position, the server can tell and announces it: "Maya had an 8% chance and found the only way out." Anyone can click it and try.
+**You see it coming.** A growth page shows what it is leaning towards, such as "Ice, strongly", and early signs appear on the Pokemon itself: frost on its breath, a tint on its scales. Nothing is decided by surprise.
 
-**5. Sit in the champion's seat.** Replay the deciding turn of a tournament final, from either side.
+**Pokemon that never evolve** go through it once, at a high friendship milestone.
 
-### Why it is worth building
-- Losing usually makes people quit. Here a loss is the start of something, and may become the puzzle everyone plays tomorrow.
-- It needs no weekly work from staff, no big crowd online, and no rare Pokemon.
-- It teaches people to battle without a tutorial.
-- Chess shows the pattern works: Lichess has more than five million puzzles taken from real games.
+**Love the original?** Keep it as it is. A classic Charizard is always a choice, never a weaker one.
+
+### Why this could change the server
+- **Everyone's team is their own.** Eighteen homes, and dozens of instincts and colours, across every species.
+- **Weak wild catches become the best thing to find.** A young Pokemon has its whole life ahead. Catching a level 12 Mareep is a beginning.
+- **Forgotten Pokemon get another chance.** A new type can fix what always held a favourite back.
+- **The world matters.** Where you build, which pastures you keep and which berries you grow shape your team. People will build a ranch in the Nether for a reason.
+- **Nobody can copy a guide on day one.** Players experiment, compare and argue about the best way to raise a Gible.
+
+### How it stays fair
+- It is a trade, not an upgrade. Base stats never change, and the old second type is lost.
+- It gains one good move of its new type.
+- A handful of combinations are banned, starting with Shedinja's.
+- Moving a grown Pokemon does nothing. Raising it again takes a rare item and real time, so choices matter without being permanent mistakes.
+- Staff choose for PvP: classic types only, or open.
+- Home counts time played with the owner online, so leaving the game running overnight gains nothing.
 
 ### What was tested (2026-12-25)
-Run on the battle engine shipped in Cobblemon 1.8.2, outside Minecraft, with small three-against-three battles (`docs/proofs/rewind.js`):
+On Cobblemon 1.8.2's own battle engine, outside Minecraft (`docs/proofs/upbringing.js`):
 
-| Question | Result |
-|---|---|
-| Can a battle be reopened at any turn, exactly? | Yes. 173 of 173 saved turns replayed to an identical ending. |
-| How big is a saved turn? | About 25 KB before compression. |
-| Can the server find turning points itself? | Yes. It found one in 2 of 9 lost battles, taking about 5 seconds per battle. |
-| Are they real? | Both held up over 400 fresh tries per move. |
+- **One Pokemon can have its own types.** A Fire and Ice Charizard kept them after switching out and back, was hit by a Ground move that a normal Charizard ignores, and left every other Charizard unchanged.
+- **Balance looks manageable.** 457 random type changes to fully evolved Pokemon, each measured over 50 battles before and after. The average win rate moved by 4 points. Three in four moved by 15 points or less, though 17% gained more than that and 6% lost more.
+- **The weakest often gained most.** Purugly went from 22% to 58% as Normal and Ghost. Ferrothorn, already strong, fell from 76% to 48% as Grass and Bug.
+- **Steel is too good.** It added 15 points on average, more than any other type, so it needs a cost.
 
-One it found: Swampert faces a Gyarados on turn 4. The move played, Ice Beam, wins 14% of the time. Waterfall wins 11%. Switching to Gengar wins 70%.
+These were simple one-against-one battles with basic moves and no abilities or items. They show direction, not final balance.
 
-The percentages assume both sides play like a simple computer player. A stronger one is needed before calling a move "the best".
+### What makes it possible
+- Cobblemon already has 36 evolution requirements based on biome, events for evolution and battles, and pastures.
+- CobbleRaids already recolours 132 raid species through the server's resource pack without editing artwork. The same method can tint upbringings.
+- AscensionLib already adds its own rules to the battle engine.
 
 ### Not tested yet
-- **Showing a battle that starts halfway through on a player's normal Cobblemon screen.** This is the biggest unknown, and the first thing to build.
-- Full teams of six, held items, and raids, which use their own rules.
-
-### Rules it must keep
-- Rewinds give no experience, items or changed records. Copies only.
-- Luck must not decide a puzzle: win it two times out of three, with different luck each time.
-- Trying again to learn the computer's next move must not work, so its choices vary too.
-- Battles between players stay private until both agree to share. Names can be hidden, and anyone can opt out.
-- Puzzle searching runs when the server is quiet, away from the main game thread, with a time limit.
-- Saved turns belong to one Cobblemon version. Old puzzles retire when an update changes the battle rules.
+- Showing the new types correctly on Cobblemon's normal summary and battle screens. **This is the first thing to check.**
+- How good the tints look. Tints are the cheap start; frost, moss or glowing cracks would need art.
+- Whether the new types behave with Mega Evolution and Terastallization.
 
 ### What already exists
-Showdown has replays you can watch. Daily VGC is a website with a daily battle built from prepared teams. CobbleTowers' Echoes let you fight a recorded team from the start. Taking over other players' real battles midway was not found for Cobblemon, though that search was short.
+Cobblemon has fixed regional forms. Packs add hand-made variants, Delta species and fusions, and one adds looks by biome without changing types. Fan games show the appetite: Infinite Fusion's whole draw is unexpected combinations. A system where any Pokemon is shaped by its own life was not found.
 
 ### Prove first
-Reopen one finished battle at turn 5 in the real game. If that works, add sharing, then the Daily Rewind.
+Ten well-loved families, six homes (snow, desert, ocean, jungle, cave, Nether), types and tints only. If players start asking "how did you raise that?", add instincts and diets.
 
-### With Wildcard
-A turning point can be replayed under a different rule card: "Can you still win this with gravity on?"
+### With the other ideas
+Wildcard cards could add a new home or instinct without a rebuild. One of One gives the rare finish, and Upbringing gives the one you made yourself.
 
 ## 4. Living Wilds
 
@@ -271,3 +281,62 @@ One hand-built museum, six guards, eight break-in abilities and ten players. If 
 
 ### With the other ideas
 One of One gives people things worth displaying, and Heist gives them a place and a threat. Wildcard cards can change the rules for a week, such as "lights out" or "everyone is tiny".
+
+## 7. Rewind
+
+Every battle on the server is remembered. Open any of them, slide back to any turn, take over and play it differently.
+
+**The insight.** Players already create thousands of tense, one-off situations every week, and all of them are thrown away when the battle ends. Keep them, and the server makes its own content for as long as people play.
+
+### What players get
+
+**1. "I should have won that."** After a loss, slide back to turn 6 and try the other move. The real result never changes, but you find out whether you were right.
+
+**2. "Leo lost this. Can you win it?"** Share any moment. Friends take over Leo's team at that exact turn, with the same health and the same opponent. Everyone sees how many people have solved it.
+
+**3. The Daily Rewind.** Overnight the server searches the day's battles for turning points, where one choice wins and the obvious ones lose. The best becomes the same two-minute challenge for everybody. The team is lent to you, so someone who joined today can beat a veteran.
+
+**4. Brilliant moves.** When someone escapes a nearly lost position, the server can tell and announces it: "Maya had an 8% chance and found the only way out." Anyone can click it and try.
+
+**5. Sit in the champion's seat.** Replay the deciding turn of a tournament final, from either side.
+
+### Why it is worth building
+- Losing usually makes people quit. Here a loss is the start of something, and may become the puzzle everyone plays tomorrow.
+- It needs no weekly work from staff, no big crowd online, and no rare Pokemon.
+- It teaches people to battle without a tutorial.
+- Chess shows the pattern works: Lichess has more than five million puzzles taken from real games.
+
+### What was tested (2026-12-25)
+Run on the battle engine shipped in Cobblemon 1.8.2, outside Minecraft, with small three-against-three battles (`docs/proofs/rewind.js`):
+
+| Question | Result |
+|---|---|
+| Can a battle be reopened at any turn, exactly? | Yes. 173 of 173 saved turns replayed to an identical ending. |
+| How big is a saved turn? | About 25 KB before compression. |
+| Can the server find turning points itself? | Yes. It found one in 2 of 9 lost battles, taking about 5 seconds per battle. |
+| Are they real? | Both held up over 400 fresh tries per move. |
+
+One it found: Swampert faces a Gyarados on turn 4. The move played, Ice Beam, wins 14% of the time. Waterfall wins 11%. Switching to Gengar wins 70%.
+
+The percentages assume both sides play like a simple computer player. A stronger one is needed before calling a move "the best".
+
+### Not tested yet
+- **Showing a battle that starts halfway through on a player's normal Cobblemon screen.** This is the biggest unknown, and the first thing to build.
+- Full teams of six, held items, and raids, which use their own rules.
+
+### Rules it must keep
+- Rewinds give no experience, items or changed records. Copies only.
+- Luck must not decide a puzzle: win it two times out of three, with different luck each time.
+- Trying again to learn the computer's next move must not work, so its choices vary too.
+- Battles between players stay private until both agree to share. Names can be hidden, and anyone can opt out.
+- Puzzle searching runs when the server is quiet, away from the main game thread, with a time limit.
+- Saved turns belong to one Cobblemon version. Old puzzles retire when an update changes the battle rules.
+
+### What already exists
+Showdown has replays you can watch. Daily VGC is a website with a daily battle built from prepared teams. CobbleTowers' Echoes let you fight a recorded team from the start. Taking over other players' real battles midway was not found for Cobblemon, though that search was short.
+
+### Prove first
+Reopen one finished battle at turn 5 in the real game. If that works, add sharing, then the Daily Rewind.
+
+### With Wildcard
+A turning point can be replayed under a different rule card: "Can you still win this with gravity on?"
