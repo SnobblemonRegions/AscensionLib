@@ -1,5 +1,6 @@
 {
   "hitbox": "player",
+  "resourceIdentifier": "cobblemon:standard",
   "presets": [],
   "canDespawn": false,
   "invulnerable": true,

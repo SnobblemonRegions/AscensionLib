@@ -222,6 +222,7 @@ public final class GarrisonRuntime {
         npc.addTag(LAB_PREFIX + lab.get());
         npc.addTag(TIER_PREFIX + Laboratories.Kind.GUARDED.guardTier());
         if (!post.isEmpty()) npc.addTag(POST_PREFIX + post);
+        TrainerSkins.dress(npc, gate, marker.rank());
         if (!level.addFreshEntity(npc)) {
             LOG.warn("The world refused a trainer at {}", pos);
             return;
@@ -303,7 +304,9 @@ public final class GarrisonRuntime {
             }
         }
         if (rank == null || home == null) return;
-        TRAINERS.put(npc.getUUID(), new Trainer(npc, rank, home, patrol, lab, post));
+        var trainer = new Trainer(npc, rank, home, patrol, lab, post);
+        TRAINERS.put(npc.getUUID(), trainer);
+        TrainerSkins.dress(npc, trainer.atGate(), rank);             // one that was saved before trainers had skins
     }
 
     /** The tier a laboratory trainer is rated at in battle, or 0 for any other entity. */
