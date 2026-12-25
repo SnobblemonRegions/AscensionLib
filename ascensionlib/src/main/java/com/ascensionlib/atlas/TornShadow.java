@@ -19,17 +19,17 @@ import org.joml.Vector3f;
  */
 final class TornShadow {
     static final int LASTS = 280, STEP = 10;
-    private static final int REACH = 90, HEIGHT = 58, BEAT = 100;
+    private static final int REACH = 62, NORTH = 70, HEIGHT = 48, LEAN = 55, BEAT = 100;
     /** How wide the picture is in blocks (the wings span about three quarters of it), and where on it a wing meets the body, from the middle. */
-    static final float SIZE = 56f, SHOULDER = SIZE / 8f;
+    static final float SIZE = 44f, SHOULDER = SIZE / 8f;
 
     private final Vec3 from;
     private final List<Display> parts = new ArrayList<>();
     private int age;
 
-    /** Over the isles north of {@code watcher}, who looks that way. */
+    /** Over the isles north of {@code watcher}, who looks that way: far and low enough that the whole bird is seen, and near enough for six chunks of sight. */
     TornShadow(ServerLevel level, Vec3 watcher, double floor, String tag) {
-        from = new Vec3(watcher.x - REACH, floor + HEIGHT, watcher.z - 45);
+        from = new Vec3(watcher.x - REACH, floor + HEIGHT, watcher.z - NORTH);
         for (int i = 0; i < ItemModelOverrides.SKY_SHAPE.size(); i++) {
             var display = EntityType.ITEM_DISPLAY.create(level);
             if (display == null) continue;
@@ -62,9 +62,9 @@ final class TornShadow {
     /** How far a wing is raised at {@code age}, in degrees. */
     static float raised(int age) { return 6 + 20 * (float) Math.sin(Math.PI * 2 * age / BEAT); }
 
-    /** The turn of one part: it flies east with its wings swept back (the foot of the picture leads), its underside leaning to the watcher. */
+    /** The turn of one part: it flies east with its wings swept back (the foot of the picture leads), its underside leaning well over to the watcher, or it would be seen from the edge. */
     static Quaternionf turn(int side, int age) {
-        return new Quaternionf().rotateX((float) Math.toRadians(-25)).rotateY((float) (Math.PI / 2)).rotateZ((float) Math.toRadians(side * raised(age)));
+        return new Quaternionf().rotateX((float) Math.toRadians(-LEAN)).rotateY((float) (Math.PI / 2)).rotateZ((float) Math.toRadians(side * raised(age)));
     }
 
     /** What keeps a turned wing at its shoulder. */
