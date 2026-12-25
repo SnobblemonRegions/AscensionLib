@@ -16,13 +16,13 @@ final class SeasonJson {
     static final String SEASON = "fallen_star";
     private static final Gson GSON = new Gson();
 
-    /** What other parts of the library add to a player's view; {@code places} is null while there are none. */
+    /** What other parts of the library add to a player's view; {@code places} is null while there are none, and the ending stays hidden until it is {@code told}. */
     record Extras(int cap, Object torn, Object firstCharter, String keeperPick, List<String> keepersMet, SeasonRules.Places goals,
-                  JsonArray places) {}
+                  JsonArray places, boolean told) {}
 
     private SeasonJson() {}
 
-    /** {@code ended}: the ending is written, so it can be seen again from the finale's Sunday on. */
+    /** {@code ended}: the ending is written and told, so it can be seen again from the finale's Sunday on. */
     static JsonObject calendar(SeasonDates dates, Instant now, boolean ended) {
         var out = new JsonObject();
         int day = dates.day(now);
@@ -42,7 +42,7 @@ final class SeasonJson {
     static JsonObject view(SeasonDates dates, Moment moment, Instant now, SeasonView player, Extras extras) {
         var world = player.world();
         var out = new JsonObject();
-        out.add("calendar", calendar(dates, now, !world.ending().isEmpty()));
+        out.add("calendar", calendar(dates, now, !world.ending().isEmpty() && extras.told()));
         out.addProperty("cap", extras.cap());
         out.addProperty("badges", player.counts().getOrDefault(SeasonRules.BADGE_CHALLENGE, 0));
         out.addProperty("joinedWeek", player.joinedWeek());
@@ -90,7 +90,7 @@ final class SeasonJson {
         light.addProperty("needed", needed(world));
         out.add("light", light);
         out.add("lamps", lamps(world, moment));
-        out.addProperty("ending", world.ending());
+        out.addProperty("ending", extras.told() ? world.ending() : "");
 
         var chapters = new JsonArray();
         for (var chapter : SeasonRules.CHAPTERS) {

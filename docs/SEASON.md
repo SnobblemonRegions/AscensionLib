@@ -75,6 +75,7 @@ AscensionLib runs one clock and one bar; the other mods play what it says. It be
 - Size of the bar at the start of a round: rounds left x minutes of a round x 0.6 x (fighters x 1,700 + carriers x 1,050). It counts who hit or carried in the round before, and in round 1 half of those present, at most 40 of them as fighters. The share that is left stays the same. When people leave during a round it shrinks, and it never grows within one.
 - A spark is worth 350. The server takes one from a player every 8 seconds.
 - The first hit or spark is saved at the server's next tick. Everybody with one gets the gift at the party, also when they are away. It comes once for each player, whether from the first show, the second or the replay, and nobody gets it before an ending is written.
+- The party of a real show tells the ending. Until then no other mod can read it outside a show: `view().ending` is empty and `calendar().replayAt` is 0. A second show that is the first to reach its party has `again: false`. If no show can ever run, staff use `/season finale tell`; `/season status` says when it is still untold.
 - The show is saved at every beat and every 5 seconds. After a crash it goes on at the start of the same beat with the bar as saved, up to 20 minutes later. After that it waits for `/season finale resume`, `restart` or `stop`; `/season status` says so. A server that was down at the start opens the doors when it is back and begins 10 minutes later, up to 5 hours late.
 
 ## What keeps it honest
@@ -101,7 +102,8 @@ Permission level 2.
 | `/season chapter <1-6> open` | Opens a chapter for everybody |
 | `/season finale day`, `close`, `clear` | Makes today the finale day, writes the ending now, or forgets it |
 | `/season finale show`, `show fast` | Opens the doors of a real show now. Refused before the finale's day while no ending is written |
-| `/season finale show caught`, `show shattered`, `show fast caught`, `show fast shattered` | A test show with that ending. It writes nothing and pays nothing |
+| `/season finale show caught`, `show shattered`, `show fast caught`, `show fast shattered` | A test show with that ending. It writes nothing and pays nothing. While players who are not staff are on the server it needs `anyway` at the end, because it shows a whole ending |
+| `/season finale tell` | Lets the players know a written ending when no show can ever run |
 | `/season finale resume`, `restart` | Goes on with a show that broke off or was stopped, or begins it again with a full bar. The ending stays |
 | `/season finale stop` | Ends the show now |
 | `/season finale move <minutes>` | Moves the start of the open or the next show, also back with a minus. The lamps count until then |
@@ -118,7 +120,7 @@ Moving the date, and `finale clear`, make both shows new again. Moving the date 
 - `count(operationId, player, counter, mark, amount)`: the counters are listed in `CounterMap`. `false` only when a count was lost.
 - `openChapter`, `chapterTask`, `finishChapter`, `claim`, `pickKeeper`, `choice`.
 - `isFinaleDay()`, `meteorsStopped()`, `treatOn(lamp)`, `levelCap(player)`, `currentChapter(player)`.
-- `finaleShow()`: `{}` or `{"beat","round","since","endsAt","bar","size","left","pushed","again","fast","test","lit","ending","fighters","carriers"}`. `lit` and `ending` are filled from `gather` on, and from the start in a second or a test show.
-- `finalePresent(players in the hub)` every few seconds, `finaleHit(player, weighted)`, `finaleSpark(player)`, `finaleGift(player)` after a replay. The replay is open from `calendar().replayAt` on (0 while no ending is written).
-- `finale` events: `{"state":"beat", ...finaleShow()}`, `{"state":"bar","at":75}` (also 50, 25, 0; a pushed bar tells only 0), `{"state":"day"}`, `{"state":"closed","ending"}`.
+- `finaleShow()`: `{}` or `{"beat","round","since","endsAt","bar","size","left","pushed","again","fast","test","lit","ending","fighters","carriers"}`. `lit` and `ending` are filled from `gather` on, and from the start in a test show or once the ending is told.
+- `finalePresent(players in the hub)` every few seconds, `finaleHit(player, weighted)`, `finaleSpark(player)`, `finaleGift(player)` after a replay. The replay is open from `calendar().replayAt` on (0 while no ending is written and told).
+- `finale` events: `{"state":"beat", ...finaleShow()}`, `{"state":"bar","at":75}` (also 50, 25, 0; a pushed bar tells only 0), `{"state":"day"}`, `{"state":"closed"}`.
 - `listen((name, json) -> ...)`: `week`, `lamp.lit`, `chapter.opened`, `chapter.ready`, `challenge.done`, `finale`. They announce and never pay. They come on the server thread, so be quick.

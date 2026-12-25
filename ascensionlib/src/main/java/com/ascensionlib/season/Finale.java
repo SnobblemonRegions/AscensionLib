@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
 final class Finale {
     private static final Logger LOG = LoggerFactory.getLogger(AscensionLib.MOD_ID);
     /** Names in the store: the running show, the shows that began, and the starts staff chose. */
-    private static final String SAVED = "finaleShow", PLAYED = "finalePlayed", MOVED = "finaleMoved:";
+    private static final String SAVED = "finaleShow", PLAYED = "finalePlayed", MOVED = "finaleMoved:", TOLD = "endingTold";
     private static final long SAVE_MILLIS = 5000, LIST_MILLIS = 30_000, LOOK_MILLIS = 2000;
     /** How many battle at once: the World Boss's own limit, which its load test stopped at. */
     private static final int PLACES = 40;
@@ -34,6 +34,8 @@ final class Finale {
     private static volatile FinaleClock clock;
     private static long savedAt, listAt, lookedAt;
     private static boolean paid;
+    /** Whether a show has told the ending; until then no other mod hears it outside a show. */
+    private static volatile boolean told;
 
     private Finale() {}
 
@@ -44,6 +46,7 @@ final class Finale {
         clock = null;
         listAt = now;
         lookedAt = 0;
+        told = !store.seasonState(TOLD).isEmpty();
         var saved = saved(store);
         if (saved == null) return;
         if (FinaleClock.goesOn(saved, now)) use(FinaleClock.resume(saved, PLACES, now));
@@ -62,7 +65,8 @@ final class Finale {
     /** Another date, or the ending forgotten: every show is still to come. */
     static void forget(ProgressionStore store) {
         clock = null;
-        for (var name : List.of(SAVED, PLAYED, MOVED + FinaleClock.SATURDAY, MOVED + FinaleClock.SUNDAY)) store.seasonState(name, "");
+        told = false;
+        for (var name : List.of(SAVED, PLAYED, TOLD, MOVED + FinaleClock.SATURDAY, MOVED + FinaleClock.SUNDAY)) store.seasonState(name, "");
     }
 
     /** Whether the lamps still count although the finale's hour has come: staff moved the first show and it has not begun. */
@@ -95,6 +99,7 @@ final class Finale {
             if (show.beat() == Beat.DONE) { if (!news.isEmpty()) store.seasonState(SAVED, show.stopped() ? kept(store) : ""); }
             else if (!news.isEmpty()) save(store, show, now, true);
             else if (now - savedAt >= SAVE_MILLIS) save(store, show, now, false);
+            if (show.beat() == Beat.PARTY && !told) SeasonCalendar.guarded("noting that the ending is told", () -> tell(store));
             if (show.beat() == Beat.PARTY && !paid) pay(store);
         }
         for (var json : news) AscensionSeason.tell("finale", json);
@@ -126,6 +131,15 @@ final class Finale {
         }
     }
 
+    private static void tell(ProgressionStore store) {
+        store.seasonState(TOLD, "1");
+        told = true;
+        AscensionSeason.changed();
+    }
+
+    /** Whether the ending may be read outside a show. */
+    static boolean told() { return told; }
+
     private static void pay(ProgressionStore store) {
         SeasonCalendar.guarded("the finale's gift", () -> {
             var now = store.payFinale(store.finalePlayers());
@@ -136,7 +150,7 @@ final class Finale {
     }
 
     private static FinaleClock open(ProgressionStore store, String name, boolean fast, Outcome given, long now, long start) {
-        boolean again = given == null && !name.equals(FinaleClock.SATURDAY) && written(store) != null;
+        boolean again = given == null && !name.equals(FinaleClock.SATURDAY) && told;
         var known = given != null ? given : again ? written(store) : null;
         if (given == null) {
             var began = new LinkedHashSet<>(played(store));
@@ -191,11 +205,16 @@ final class Finale {
 
     // --- staff ----------------------------------------------------------------------------------------
 
-    /** Opens a show now: a real one starts in half an hour ({@code fast}: in ten seconds), one with a given ending is only a test. */
-    static String open(ProgressionStore store, SeasonDates dates, boolean fast, String ending, long now) {
+    /**
+     * Opens a show now: a real one starts in half an hour ({@code fast}: in ten seconds), one with a given ending is only a test. A test shows a whole
+     * ending, so with {@code others} (players who are not staff) on the server it needs {@code anyway}.
+     */
+    static String open(ProgressionStore store, SeasonDates dates, boolean fast, String ending, int others, boolean anyway, long now) {
         if (clock != null && clock.beat() != Beat.DONE) return "A show is running. /season finale stop ends it.";
         long start = now + (fast ? Beat.DOORS.fastMillis : Beat.DOORS.millis);
         if (ending != null) {
+            if (others > 0 && !anyway) return "Refused: " + others + (others == 1 ? " player who is" : " players who are")
+                    + " not staff could see a whole ending. Add 'anyway' to show it all the same.";
             var world = store.seasonWorld();
             var lit = java.util.stream.IntStream.rangeClosed(1, 6).filter(n -> ending.equals("caught") || world.lit(n)).boxed().toList();
             if (ending.equals("shattered") && (lit.isEmpty() || lit.size() == 6)) lit = List.of(1, 2, 4);
@@ -221,6 +240,16 @@ final class Finale {
         if (running) join(store, show);
         use(fromTheStart ? FinaleClock.restart(saved, PLACES, now) : FinaleClock.resume(saved, PLACES, now));
         return fromTheStart ? "The show begins again, with a full bar." : "The show goes on: " + status(store, null, now);
+    }
+
+    /** For a show that can never run: the ending may be read, and the telescope opens on Sunday. */
+    static String tellNow(ProgressionStore store) {
+        if (written(store) == null) return "No ending is written.";
+        if (told) return "The ending is told already.";
+        var show = clock;
+        if (show != null && !show.kind().test() && show.beat() != Beat.DONE) return "A show is running and tells it by itself.";
+        tell(store);
+        return "The ending is told. The telescope can show it from the finale's Sunday on.";
     }
 
     static String stop(ProgressionStore store, long now) {

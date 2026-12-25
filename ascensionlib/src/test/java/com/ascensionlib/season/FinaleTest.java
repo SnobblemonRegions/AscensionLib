@@ -74,7 +74,10 @@ class FinaleTest {
         assertEquals(List.of(ANN, BEN), store.finalePlayers());
         assertEquals(0, gifts(ANN));
         assertFalse(Finale.gift(store, DATES, CAT, now), "the telescope opens on Sunday");
+        until("ending0");
+        assertFalse(Finale.told());
         until("party0");
+        assertTrue(Finale.told());
         assertEquals(1, gifts(ANN));
         assertEquals(1, gifts(BEN), "also for somebody who left");
         assertEquals(0, gifts(CAT));
@@ -146,9 +149,9 @@ class FinaleTest {
 
     @Test void aTestShowWritesNothingAndPaysNothing() {
         now = DATES.opening().toEpochMilli() + 3 * 86_400_000L;
-        var before = java.util.stream.Stream.of("ending", "finaleShow", "finalePlayed", "finaleMoved:saturday").map(store::seasonState).toList();
+        var before = java.util.stream.Stream.of("ending", "finaleShow", "finalePlayed", "finaleMoved:saturday", "endingTold").map(store::seasonState).toList();
         for (var ending : List.of("caught", "shattered")) {
-            Finale.open(store, DATES, true, ending, now);
+            Finale.open(store, DATES, true, ending, 0, false, now);
             assertTrue(show().get("test").getAsBoolean());
             until("round1");
             assertEquals(ending, show().get("ending").getAsString());
@@ -158,15 +161,54 @@ class FinaleTest {
             until("party0");
             until("");
         }
-        assertEquals(before, java.util.stream.Stream.of("ending", "finaleShow", "finalePlayed", "finaleMoved:saturday").map(store::seasonState).toList());
+        assertEquals(before, java.util.stream.Stream.of("ending", "finaleShow", "finalePlayed", "finaleMoved:saturday", "endingTold").map(store::seasonState).toList());
         assertEquals(List.of(), store.finalePlayers());
         assertEquals(List.of(), store.seasonGifts(ANN));
-        assertTrue(Finale.open(store, DATES, true, null, now).startsWith("The finale is not today"), "a real one would end the lamps for good");
+        assertTrue(Finale.open(store, DATES, true, null, 0, false, now).startsWith("The finale is not today"), "a real one would end the lamps for good");
         assertEquals("", beat());
     }
 
+    @Test void anEndingThatNoShowHasToldStaysHidden() {
+        now = DATES.finale().toEpochMilli() + 60_000;
+        store.closeSeason();                                                  // the server was away at seven
+        until("doors0");
+        assertEquals("", show().get("ending").getAsString());
+        assertFalse(Finale.told());
+        until("round2");
+        Finale.stop(store, now);
+        until("");
+        assertFalse(Finale.told());
+        restartServer(false, 1000);
+        assertFalse(Finale.told());
+        now = DATES.secondShow().toEpochMilli() - 60_000;
+        until("doors0");
+        assertEquals("", show().get("ending").getAsString(), "nor at the doors of Sunday");
+        assertFalse(show().get("again").getAsBoolean());
+        assertTrue(Finale.tellNow(store).contains("by itself"));
+        Finale.stop(store, now);
+        until("");
+        Finale.tellNow(store);
+        assertTrue(Finale.told());
+        restartServer(true, 1000);
+        assertTrue(Finale.told(), "and it stays told");
+        Finale.forget(store);
+        assertFalse(Finale.told());
+    }
+
+    @Test void nothingIsToldBeforeAnEndingIsWritten() {
+        assertEquals("No ending is written.", Finale.tellNow(store));
+        assertFalse(Finale.told());
+    }
+
+    @Test void aTestBeforeOtherPlayersNeedsASecondWord() {
+        assertTrue(Finale.open(store, DATES, true, "caught", 2, false, now).startsWith("Refused: 2 players"));
+        assertEquals("{}", Finale.show());
+        Finale.open(store, DATES, true, "caught", 2, true, now);
+        assertEquals("doors0", beat());
+    }
+
     @Test void theRealShowTakesTheStageFromATest() {
-        Finale.open(store, DATES, false, "caught", now);
+        Finale.open(store, DATES, false, "caught", 0, false, now);
         until("doors0");
         now = DATES.finale().toEpochMilli() - 10 * 60_000;
         for (int i = 0; i < 12; i++) { now += 1000; tick(); }
@@ -180,7 +222,7 @@ class FinaleTest {
         Finale.stop(store, now);
         until("");
         now = DATES.finale().toEpochMilli() - 5 * 60_000;
-        Finale.open(store, DATES, true, null, now);
+        Finale.open(store, DATES, true, null, 0, false, now);
         assertFalse(show().get("again").getAsBoolean(), "nobody has seen the ending yet");
         until("gather0");
         assertEquals("shattered", store.seasonState("ending"));

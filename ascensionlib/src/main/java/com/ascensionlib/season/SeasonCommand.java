@@ -61,6 +61,7 @@ final class SeasonCommand {
                         .then(Commands.literal("resume").executes(c -> live(c.getSource(), () -> Finale.resume(SeasonCalendar.store(), now(), false))))
                         .then(Commands.literal("restart").executes(c -> live(c.getSource(), () -> Finale.resume(SeasonCalendar.store(), now(), true))))
                         .then(Commands.literal("stop").executes(c -> live(c.getSource(), () -> Finale.stop(SeasonCalendar.store(), now()))))
+                        .then(Commands.literal("tell").executes(c -> live(c.getSource(), () -> Finale.tellNow(SeasonCalendar.store()))))
                         .then(Commands.literal("move").then(Commands.argument("minutes", IntegerArgumentType.integer(-1440, 1440))
                                 .executes(c -> live(c.getSource(), () -> Finale.move(SeasonCalendar.store(), SeasonCalendar.dates(), number(c, "minutes"), now())))))
                         .then(Commands.literal("clear").executes(c -> live(c.getSource(), SeasonCommand::clear))))
@@ -76,13 +77,15 @@ final class SeasonCommand {
     /** The word before ({@code show} or {@code fast}) opens a real show; an ending after it makes it a test. */
     private static LiteralArgumentBuilder<CommandSourceStack> show(LiteralArgumentBuilder<CommandSourceStack> word) {
         boolean fast = word.getLiteral().equals("fast");
-        word.executes(c -> show(c.getSource(), fast, null));
-        for (var ending : SeasonRules.Ending.values()) word.then(Commands.literal(ending.id()).executes(c -> show(c.getSource(), fast, ending.id())));
+        word.executes(c -> show(c.getSource(), fast, null, false));
+        for (var ending : SeasonRules.Ending.values()) word.then(Commands.literal(ending.id()).executes(c -> show(c.getSource(), fast, ending.id(), false))
+                .then(Commands.literal("anyway").executes(c -> show(c.getSource(), fast, ending.id(), true))));
         return word;
     }
 
-    private static int show(CommandSourceStack source, boolean fast, String ending) {
-        return live(source, () -> Finale.open(SeasonCalendar.store(), SeasonCalendar.dates(), fast, ending, now()));
+    private static int show(CommandSourceStack source, boolean fast, String ending, boolean anyway) {
+        return live(source, () -> Finale.open(SeasonCalendar.store(), SeasonCalendar.dates(), fast, ending,
+                (int) source.getServer().getPlayerList().getPlayers().stream().filter(player -> !player.hasPermissions(2)).count(), anyway, now()));
     }
 
     private static long now() { return System.currentTimeMillis(); }
@@ -172,7 +175,8 @@ final class SeasonCommand {
                         .append(SeasonRules.pace(lamp, world.goal(n), n == world.next() ? world.pool() : 0, false, moment.dayPart()).id());
         }
         out.append("\nLight waiting: ").append(world.pool()).append("\nChapters open: ").append(String.join(", ", world.openChapters()));
-        if (!world.ending().isEmpty()) out.append("\nEnding: ").append(world.ending());
+        if (!world.ending().isEmpty()) out.append("\nEnding: ").append(world.ending())
+                .append(Finale.told() ? "" : " (players do not know it yet: the party of a show tells it, or /season finale tell if no show can ever run)");
         out.append("\nFinale: ").append(Finale.status(SeasonCalendar.store(), dates, now()));
         if (!SeasonSpots.missing().isEmpty()) out.append("\nPlaces missing (goals are made smaller to fit):\n").append(String.join("\n", SeasonSpots.missing()));
         return out.toString();

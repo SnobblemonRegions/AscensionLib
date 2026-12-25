@@ -210,7 +210,7 @@ final class SeasonLedger {
         lamps(moment, now);
         var ending = Ending.of((int) table.lamps().values().stream().filter(lamp -> lamp.litAt() > 0).count());
         table.state("ending", ending.id());
-        events.add(new Event("finale", "{\"state\":\"closed\",\"ending\":\"" + ending.id() + "\"}"));
+        events.add(new Event("finale", "{\"state\":\"closed\"}"));
         chapters(moment, now);                                  // a server that was away until now has not opened the last ones
         return ending;
     }

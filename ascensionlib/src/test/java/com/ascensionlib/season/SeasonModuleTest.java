@@ -143,6 +143,24 @@ class SeasonModuleTest {
 
     private static Set<String> keys(JsonObject object) { return new HashSet<>(object.keySet()); }
 
+    @Test void anEndingIsHiddenUntilItIsTold() {
+        var dates = SeasonDates.of(LocalDate.of(2027, 1, 4));
+        var now = dates.replay();
+        try (var store = ProgressionStore.open(dir.resolve("progression.db"), RankedRules.defaults(), new UUID(5, 5))) {
+            store.seasonClock(() -> dates.at(now, SeasonRules.SHARE));
+            var heard = new ArrayList<String>();
+            store.onSeason((name, json) -> { if (name.equals("finale")) heard.add(json); });
+            store.closeSeason();
+            assertEquals(List.of("{\"state\":\"closed\"}"), heard, "nor does the news name it");
+            for (boolean told : new boolean[]{false, true}) {
+                var view = SeasonJson.view(dates, dates.at(now, SeasonRules.SHARE), now, store.season(ANN),
+                        new SeasonJson.Extras(45, List.of(), new JsonObject(), "", List.of(), SeasonRules.Places.ALL, null, told));
+                assertEquals(told ? "shattered" : "", view.get("ending").getAsString());
+                assertEquals(told ? dates.replay().toEpochMilli() : 0, view.getAsJsonObject("calendar").get("replayAt").getAsLong());
+            }
+        }
+    }
+
     @Test void theViewHasEveryFieldThePagesRead() {
         var dates = SeasonDates.of(LocalDate.of(2027, 1, 4));
         var now = dates.opening().plus(Duration.ofHours(30));
@@ -151,7 +169,7 @@ class SeasonModuleTest {
             store.seasonTick();
             store.seasonRecord(new UUID(3, 3), List.of(new SeasonTick(ANN, "moon_night_catch", "", 4)));
             var view = SeasonJson.view(dates, dates.at(now, SeasonRules.SHARE), now, store.season(ANN),
-                    new SeasonJson.Extras(45, List.of(), new JsonObject(), "", List.of(), SeasonRules.Places.ALL, null));
+                    new SeasonJson.Extras(45, List.of(), new JsonObject(), "", List.of(), SeasonRules.Places.ALL, null, true));
             assertFalse(view.has("places"));
             assertTrue(keys(view).containsAll(Set.of("calendar", "cap", "badges", "challenges", "done", "steps", "light", "lamps", "chapters", "torn", "firstCharter",
                     "keeperPick", "keepersMet", "chapter", "ending", "roads")), view.toString());
@@ -191,7 +209,7 @@ class SeasonModuleTest {
                 new HashSet<>(commands.getChildren().stream().map(node -> node.getName()).toList()));
         for (var line : List.of("enable on", "enable off", "status", "week 3", "week 3 2", "week real", "lamp 2 light", "lamp 2 dark", "lamp 2 goal 100", "chapter 1 open",
                 "finale day", "finale close", "finale clear", "finale show", "finale show fast", "finale show caught", "finale show fast shattered",
-                "finale resume", "finale restart", "finale stop", "finale move 15")) {
+                "finale resume", "finale restart", "finale stop", "finale tell", "finale show fast caught anyway", "finale move 15")) {
             var node = commands;
             for (var word : line.split(" ")) {
                 var named = node.getChild(word);

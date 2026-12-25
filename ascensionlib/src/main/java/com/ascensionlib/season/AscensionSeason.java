@@ -53,14 +53,14 @@ public final class AscensionSeason {
             if (kept != null && kept.until > System.currentTimeMillis()) return kept.view;
             var store = SeasonCalendar.store();
             var extras = new SeasonJson.Extras(LevelCaps.of(player), SeasonParts.torn(player), SeasonParts.firstCharter(player),
-                    store.seasonChoice(player, KEEPER), SeasonParts.keepersMet(player), SeasonSpots.now(), SeasonPlaces.view(store, player));
+                    store.seasonChoice(player, KEEPER), SeasonParts.keepersMet(player), SeasonSpots.now(), SeasonPlaces.view(store, player), Finale.told());
             var view = SeasonJson.view(SeasonCalendar.dates(), SeasonCalendar.moment(), Instant.now(), store.season(player), extras).toString();
             VIEWS.put(player, new Kept(view, System.currentTimeMillis() + KEEP_MILLIS));
             return view;
         });
     }
 
-    public static String calendar() { return safely("calendar", "{}", () -> SeasonJson.calendar(SeasonCalendar.dates(), Instant.now(), !SeasonCalendar.world().ending().isEmpty()).toString()); }
+    public static String calendar() { return safely("calendar", "{}", () -> SeasonJson.calendar(SeasonCalendar.dates(), Instant.now(), Finale.told() && !SeasonCalendar.world().ending().isEmpty()).toString()); }
 
     /** The whole Saturday of week 12 in New York: no other World Boss that day. */
     public static boolean isFinaleDay() { return safely("isFinaleDay", false, () -> SeasonCalendar.dates().finaleDay(Instant.now())); }
