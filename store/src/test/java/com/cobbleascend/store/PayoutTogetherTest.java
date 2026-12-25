@@ -210,7 +210,7 @@ class PayoutTogetherTest {
             var players = new ArrayList<UUID>();
             for (int i = 0; i < count; i++) players.add(new UUID(count, i));
             long start = System.nanoTime();
-            if (count == 25) {                                               // as it was: each operation waits
+            {                                                                // as it was: each operation waits
                 var rewards = new EncounterRewards(store);
                 rewards.physicalRewards(() -> true);
                 for (var player : players) {
@@ -218,12 +218,26 @@ class PayoutTogetherTest {
                     store.payFirstCharter(player);
                     store.payCelestialMaterials(UUID.randomUUID(), player, MeteorRewards.Size.LARGE);
                 }
-                out.append("PAYOUT before, 25 players: ").append((System.nanoTime() - start) / 1000 / 1000.0).append(" ms\n");
-                players.replaceAll(player -> new UUID(99, player.getLeastSignificantBits()));
+                out.append("PAYOUT before, ").append(count).append(" players: ").append((System.nanoTime() - start) / 1000 / 1000.0).append(" ms\n");
+                players.replaceAll(player -> new UUID(99 + count, player.getLeastSignificantBits()));
                 start = System.nanoTime();
             }
             pay(store, players);
             out.append("PAYOUT now, ").append(count).append(" players: ").append((System.nanoTime() - start) / 1000 / 1000.0).append(" ms\n");
+            var waiting = store.undeliveredVouchers(players.get(0));
+            start = System.nanoTime();
+            for (var voucher : waiting) store.markVoucherDelivered(voucher.batchId());
+            out.append("PAYOUT marks of one player one by one, ").append(waiting.size()).append(": ").append((System.nanoTime() - start) / 1000 / 1000.0).append(" ms\n");
+            var others = store.undeliveredVouchers(players.get(1));
+            start = System.nanoTime();
+            store.together(() -> { for (var voucher : others) store.markVoucherDelivered(voucher.batchId()); return null; });
+            out.append("PAYOUT marks of one player together, ").append(others.size()).append(": ").append((System.nanoTime() - start) / 1000 / 1000.0).append(" ms\n");
+            start = System.nanoTime();
+            keeper.writeBackNow().get();
+            out.append("PAYOUT writing the log back, now in the background: ").append((System.nanoTime() - start) / 1000 / 1000.0).append(" ms\n");
+            start = System.nanoTime();
+            keeper.backup(folder.resolve("copies" + count), Clock.systemUTC()).get();
+            out.append("PAYOUT snapshot, now in the background: ").append((System.nanoTime() - start) / 1000 / 1000.0).append(" ms\n");
         }
         System.out.print(out);
         try (var files = Files.walk(folder)) { for (var file : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file); }

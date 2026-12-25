@@ -33,7 +33,7 @@ public final class CharterMaterials {
         var paid = store.payCelestialMaterials(operation, owner, size);
         if (paid.replayed()) return;
         LOG.info("{} got {} from celestial boss {}", owner, list(paid.cost()), encounterId);
-        server.execute(() -> {
+        com.ascensionlib.wallet.HandOvers.soon(owner, () -> {
             var player = server.getPlayerList().getPlayer(owner);
             if (player == null) return;                                       // it waits, and is delivered when they join
             tell(player, "The celestial boss dropped " + list(paid.cost()) + ".");

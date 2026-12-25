@@ -46,12 +46,9 @@ final class AscendWiring {
 
     private final Map<UUID, PendingAcquisition> pending = new LinkedHashMap<>();
     /** Pokemon waiting to be reconciled after a login: a PC of hundreds would otherwise cost one long tick (a store read each). */
-    private final java.util.ArrayDeque<SweepJob> sweepQueue = new java.util.ArrayDeque<>();
+    private final LoginSweep<Pokemon> sweep = new LoginSweep<>();
     private static final int SWEEP_PER_TICK = 30;
-    private static final int SWEEP_QUEUE_LIMIT = 20_000;
     private MinecraftServer server;
-
-    private record SweepJob(UUID player, Pokemon pokemon) {}
 
     /** {@code ticketable}: a wild catch (not a raid boss) that the catcher's armed capture ticket may raise. */
     private record PendingAcquisition(Pokemon pokemon, UUID owner, Origin origin, boolean rollRarity, int tier,
@@ -72,7 +69,7 @@ final class AscendWiring {
             safely("overlay open", () -> com.ascensionlib.web.HudWeb.joined(handler.getPlayer()));
             enqueueSweep(handler.getPlayer());
             seedKnown(handler.getPlayer());
-            safely("voucher delivery", () -> com.ascensionlib.wallet.WalletItems.deliverPending(handler.getPlayer()));
+            com.ascensionlib.wallet.WalletItems.deliverSoon(joined, handler.getPlayer().getUUID());
         }));
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.wallet.WalletItems::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.dex.PartyRarityFeed::tick);
@@ -92,11 +89,15 @@ final class AscendWiring {
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.BleedWatch::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.Participation::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.BossFights::tick);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, left) -> {
-            sweepQueue.removeIf(job -> job.player().equals(handler.getPlayer().getUUID()));
-            known.remove(handler.getPlayer().getUUID());
-            com.ascensionlib.dex.PartyRarityFeed.forget(handler.getPlayer().getUUID());
-        });
+        // Fabric calls this on a network thread when the client closed the connection.
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, left) -> left.execute(() -> {
+            var player = handler.getPlayer();
+            var now = left.getPlayerList().getPlayer(player.getUUID());
+            if (now != null && now.connection != handler) return;              // already back on a new connection
+            sweep.remove(player.getUUID());
+            known.remove(player.getUUID());
+            com.ascensionlib.dex.PartyRarityFeed.forget(player.getUUID());
+        }));
         CobblemonEvents.POKEMON_CAPTURED.subscribe((Consumer<PokemonCapturedEvent>) event -> {
             // Every wild capture rolls a profile at its dimension's tier (1, the ordinary table, unless the configuration or a mod says otherwise); the
             // ball is thrown from the dimension the wild Pokemon is in. A dimension set to tier 0 gives none: the Pokemon stays unprofiled until a Sigil.
@@ -170,7 +171,8 @@ final class AscendWiring {
     }
 
     private void stop(MinecraftServer stopping) {
-        sweepQueue.clear();
+        sweep.clear();
+        com.ascensionlib.wallet.WalletItems.clear();
         known.clear();
         com.ascensionlib.battle.BossFights.clear();
         pending.entrySet().removeIf(e -> e.getValue().server() == stopping);
@@ -190,9 +192,7 @@ final class AscendWiring {
     private void enqueueSweep(net.minecraft.server.level.ServerPlayer player) {
         if (service() == null) return;
         var storage = Cobblemon.INSTANCE.getStorage();
-        UUID id = player.getUUID();
-        for (var pokemon : storage.getParty(player)) if (sweepQueue.size() < SWEEP_QUEUE_LIMIT) sweepQueue.add(new SweepJob(id, pokemon));
-        for (var pokemon : storage.getPC(player)) if (sweepQueue.size() < SWEEP_QUEUE_LIMIT) sweepQueue.add(new SweepJob(id, pokemon));
+        sweep.add(player.getUUID(), storage.getParty(player), storage.getPC(player));
     }
 
     // --- received-Pokemon scan -------------------------------------------------------------------------
@@ -215,12 +215,13 @@ final class AscendWiring {
     }
 
     /**
-     * Once a second, any Pokemon that is in an online player's party or PC now and was not at the last scan was received (a starter, a shop, a
+     * Once a second for each player, in a tick of their own (a full server's boxes in one tick would be felt), any Pokemon that is in an online player's party or PC now and was not at the last scan was received (a starter, a shop, a
      * crate, a command): queue it as a gift. Capture and hatch hooks override that entry; a Pokemon that already has a profile is skipped later.
      */
     private void scanReceived(MinecraftServer s) {
-        if (s.getTickCount() % SCAN_INTERVAL_TICKS != 0 || known.isEmpty() || service() == null) return;
+        if (known.isEmpty() || service() == null) return;
         for (var player : s.getPlayerList().getPlayers()) {
+            if (Math.floorMod(player.getUUID().hashCode() + s.getTickCount(), SCAN_INTERVAL_TICKS) != 0) continue;
             var before = known.get(player.getUUID());
             if (before == null) continue;
             safely("received-pokemon scan", () -> {
@@ -241,10 +242,11 @@ final class AscendWiring {
     /** Reconciles a bounded number of queued Pokemon each tick; reconcile is idempotent, so a Pokemon that moved meanwhile is harmless. */
     private void sweepSome(MinecraftServer s) {
         var service = service();
-        if (service == null) { sweepQueue.clear(); return; }
-        for (int i = 0; i < SWEEP_PER_TICK && !sweepQueue.isEmpty(); i++) {
-            var job = sweepQueue.poll();
-            safely("login reconcile", () -> service.reconcile(job.pokemon()));
+        if (service == null) { sweep.clear(); return; }
+        for (int i = 0; i < SWEEP_PER_TICK; i++) {
+            var pokemon = sweep.next();
+            if (pokemon == null) return;
+            safely("login reconcile", () -> service.reconcile(pokemon));
         }
     }
 
@@ -1009,13 +1011,18 @@ final class AscendWiring {
     }
 
     private int backupNow(CommandSourceStack source) {
-        var path = com.ascensionlib.BackupJob.now(source.getServer());
-        if (path.isEmpty()) {
-            source.sendFailure(Component.literal("[Ascend] The backup could not be made (see the server log), or progression is disabled."));
+        var server = source.getServer();
+        var copying = com.ascensionlib.BackupJob.now(server).orElse(null);
+        if (copying == null) {
+            source.sendFailure(Component.literal("[Ascend] No backup: progression is disabled."));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("[Ascend] Backed up the progression store to " + path.get() + " (the newest "
-                + com.cobbleascend.store.StoreBackups.KEEP + " are kept)."), true);
+        source.sendSuccess(() -> Component.literal("[Ascend] Backing up the progression store. The game goes on meanwhile."), false);
+        copying.whenComplete((path, failure) -> server.execute(() -> {
+            if (failure != null) source.sendFailure(Component.literal("[Ascend] The backup could not be made (see the server log)."));
+            else source.sendSuccess(() -> Component.literal("[Ascend] Backed up the progression store to " + path + " (the newest "
+                    + com.cobbleascend.store.StoreBackups.KEEP + " are kept)."), true);
+        }));
         return 1;
     }
 

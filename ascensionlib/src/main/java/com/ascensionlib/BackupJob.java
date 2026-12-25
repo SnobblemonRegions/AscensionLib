@@ -3,6 +3,8 @@ package com.ascensionlib;
 import com.cobbleascend.store.StoreBackups;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
@@ -11,7 +13,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Keeps dated snapshots of the progression store in {@code <world>/cobbleascend/backups/}: one when the server has started, then one whenever the newest is more
  * than a day old (checked every ten minutes), and one on demand ({@code /ascend admin backup}). Only the newest {@link StoreBackups#KEEP} are kept. The copy is
- * made by SQLite while the store is live, takes a moment on a small database and fails closed: a failure is logged and nothing else changes.
+ * made by SQLite on the store keeper's thread, so neither the server nor a payment waits for it, and fails closed: a failure is logged and nothing else
+ * changes.
  */
 public final class BackupJob {
     private static final Logger LOG = LoggerFactory.getLogger(AscensionLib.MOD_ID);
@@ -33,24 +36,18 @@ public final class BackupJob {
     public static void started(MinecraftServer server) { backupIfDue(server); }
 
     private static void backupIfDue(MinecraftServer server) {
-        var store = AscensionApi.store().orElse(null);
-        if (store == null) return;
-        try {
-            StoreBackups.backupIfDue(store, dir(server), Clock.systemUTC()).ifPresent(path -> LOG.info("Progression store backed up to {}", path));
-        } catch (RuntimeException exception) {
-            LOG.warn("Progression store backup failed: {}", exception.toString());
-        }
+        var keeper = AscensionApi.keeper().orElse(null);
+        if (keeper == null) return;
+        keeper.backupIfDue(dir(server), Clock.systemUTC()).whenComplete((path, failure) -> {
+            if (failure != null) LOG.warn("Progression store backup failed: {}", failure.toString());
+            else path.ifPresent(made -> LOG.info("Progression store backed up to {}", made));
+        });
     }
 
-    /** Takes a snapshot now. Returns its path, or empty when the store is unavailable or the copy failed (the reason is logged). */
-    public static java.util.Optional<Path> now(MinecraftServer server) {
-        var store = AscensionApi.store().orElse(null);
-        if (store == null) return java.util.Optional.empty();
-        try {
-            return java.util.Optional.of(StoreBackups.backup(store, dir(server), Clock.systemUTC()));
-        } catch (RuntimeException exception) {
-            LOG.warn("Progression store backup failed: {}", exception.toString());
-            return java.util.Optional.empty();
-        }
+    /** Takes a snapshot now, in the background. Empty when progression is disabled; a failure is logged and handed on. */
+    public static Optional<CompletableFuture<Path>> now(MinecraftServer server) {
+        return AscensionApi.keeper().map(keeper -> keeper.backup(dir(server), Clock.systemUTC()).whenComplete((path, failure) -> {
+            if (failure != null) LOG.warn("Progression store backup failed: {}", failure.toString());
+        }));
     }
 }
