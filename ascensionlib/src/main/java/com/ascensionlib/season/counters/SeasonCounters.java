@@ -35,7 +35,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -44,13 +43,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -599,7 +596,7 @@ public final class SeasonCounters {
                 row.addProperty("name", supply.count() + " " + supply.name());
                 row.addProperty("icon", supply.icon());
                 row.addProperty("need", supply.count());
-                row.addProperty("have", player.getInventory().clearOrCountMatchingItems(wanted(supply), 0, player.inventoryMenu.getCraftSlots()));
+                row.addProperty("have", player.getInventory().clearOrCountMatchingItems(Wanted.of(supply), 0, player.inventoryMenu.getCraftSlots()));
                 row.addProperty("done", done.contains(supply.id()));
                 out.add(row);
             }
@@ -617,25 +614,16 @@ public final class SeasonCounters {
         try {
             if (store.seasonMarks(player.getUUID(), "beacon_supplies").contains(supply.id())) return "done";
             var craft = player.inventoryMenu.getCraftSlots();
-            if (player.getInventory().clearOrCountMatchingItems(wanted(supply), 0, craft) < supply.count()) return "missing";
+            if (player.getInventory().clearOrCountMatchingItems(Wanted.of(supply), 0, craft) < supply.count()) return "missing";
             // saved, then taken, in one tick on one thread; if the save fails nothing is taken
             store.seasonRecord(id(player.getUUID(), "season-supply/" + supply.id()), CounterMap.map(player.getUUID(), "supply", supply.id(), 1));
-            player.getInventory().clearOrCountMatchingItems(wanted(supply), supply.count(), craft);
+            player.getInventory().clearOrCountMatchingItems(Wanted.of(supply), supply.count(), craft);
             player.containerMenu.broadcastChanges();
             return "ok";
         } catch (RuntimeException failure) {
             once("hand in", failure);
             return "error";
         }
-    }
-
-    private static Predicate<ItemStack> wanted(Supplies.Supply supply) {
-        if (supply.item().startsWith("#")) {
-            var tag = TagKey.create(Registries.ITEM, ResourceLocation.parse(supply.item().substring(1)));
-            return stack -> stack.is(tag);
-        }
-        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(supply.item()));
-        return stack -> stack.is(item);
     }
 
     // --- helpers -----------------------------------------------------------------------------------------
