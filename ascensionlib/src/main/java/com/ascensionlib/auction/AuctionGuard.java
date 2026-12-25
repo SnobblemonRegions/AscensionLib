@@ -68,6 +68,18 @@ public final class AuctionGuard {
         LOG.info("Auction guard watching {}: storage is flushed on every listing change and a seller's duplicate is removed.", listingsFile);
     }
 
+    /** This player's own listings as the auction last saved them; empty without the auction mod. */
+    public static java.util.List<com.ascensionlib.welcome.WelcomeNote.Listing> listingsOf(java.util.UUID seller) {
+        Path file = listingsFile;
+        if (file == null || !Files.exists(file)) return java.util.List.of();
+        try {
+            return AuctionListings.of(Files.readString(file), seller);
+        } catch (IOException exception) {
+            LOG.warn("The auction listings could not be read for Welcome Back", exception);
+            return java.util.List.of();
+        }
+    }
+
     private static void tick(MinecraftServer server) {
         Path file = listingsFile;
         if (file == null) return;

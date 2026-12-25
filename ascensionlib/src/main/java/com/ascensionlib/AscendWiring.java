@@ -318,6 +318,10 @@ final class AscendWiring {
                         .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6))
                                 .executes(ctx -> haunt(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "slot")))))
                 .then(Commands.literal("dex").executes(ctx -> dex(ctx.getSource())))
+                // /ascend welcome [on|off]: what happened while you were away (docs/WELCOME-BACK.md), and whether it shows at login.
+                .then(Commands.literal("welcome").executes(ctx -> com.ascensionlib.welcome.WelcomeBack.showNow(ctx.getSource().getPlayerOrException()))
+                        .then(Commands.literal("on").executes(ctx -> com.ascensionlib.welcome.WelcomeBack.set(ctx.getSource().getPlayerOrException(), true)))
+                        .then(Commands.literal("off").executes(ctx -> com.ascensionlib.welcome.WelcomeBack.set(ctx.getSource().getPlayerOrException(), false))))
                 // /ascend box: the Smart Box (docs/SMART-BOX.md): search, sort, lock and clear out every Pokemon you own.
                 .then(Commands.literal("box").executes(ctx -> com.ascensionlib.box.BoxWeb.open(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                 // /ascend research [family <species> | drive <species>]: the player's Field Research (docs/FIELD-RESEARCH-DESIGN.md).

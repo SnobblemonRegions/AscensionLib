@@ -18,5 +18,6 @@ public final class ScoutNet {
         com.ascensionlib.craft.CraftNet.register();
         com.ascensionlib.fusion.FusionNet.register();
         com.ascensionlib.box.BoxWeb.register();
+        com.ascensionlib.welcome.WelcomeBack.register();
     }
 }
