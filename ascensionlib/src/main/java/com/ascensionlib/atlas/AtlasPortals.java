@@ -120,6 +120,8 @@ public final class AtlasPortals {
     /** Whose Charter came back because the server stopped during their run, until they are told. */
     private static final Set<UUID> GIVEN_BACK = new HashSet<>();
     private static final Set<UUID> TOLD = new HashSet<>();
+    /** Players whose save failed with a Charter in it, and the tick to try again. */
+    private static final Map<UUID, Integer> UNSAVED = new HashMap<>();
     private static boolean recovered;
     private static int ticks;
     /** When this tick began, and what the islands' work usually takes. */
@@ -161,6 +163,7 @@ public final class AtlasPortals {
         com.ascensionlib.Departures.onLeave((server, player) -> {
             var id = player.getUUID();
             TOLD.remove(id);
+            UNSAVED.remove(id);
             SeasonRecords.forget(id);
             TornCharters.forget(id);
             var standing = PORTALS.get(id);
@@ -181,6 +184,7 @@ public final class AtlasPortals {
             WAITING.clear();
             GIVEN_BACK.clear();
             TOLD.clear();
+            UNSAVED.clear();
             recovered = false;
         });
     }
@@ -661,14 +665,32 @@ public final class AtlasPortals {
         deliver(player, store);
     }
 
+    /** Saves the player. When that fails the Charter stays on record as waiting, and is looked at again in a while. */
+    private static boolean saved(ServerPlayer player) {
+        try {
+            com.ascensionlib.wallet.PlayerSave.now(player);
+            return true;
+        } catch (IllegalStateException failure) {
+            LOG.warn("{} could not be saved with their Charter; it is tried again: {}", player.getGameProfile().getName(), failure.getMessage());
+            WAITING.add(player.getUUID());
+            UNSAVED.put(player.getUUID(), ticks + 200);
+            return false;
+        }
+    }
+
     /** Hands back the Charters waiting for this player, as far as their inventory has room. Not to the dead: what they carry has been dropped already. */
     private static void deliver(ServerPlayer player, ProgressionStore store) {
-        if (!player.isAlive()) return;
+        if (!player.isAlive() || UNSAVED.getOrDefault(player.getUUID(), 0) > ticks) return;
+        UNSAVED.remove(player.getUUID());
         for (var waiting : store.atlasReturning(player.getUUID())) {
             var record = store.charter(waiting.charterId()).orElse(null);
             if (record == null || !record.held()) { store.atlasReturned(player.getUUID(), waiting.charterId()); continue; }
             // after a crash the item itself may have come back with the rolled-back inventory: one Charter is one item
-            if (AtlasWeb.slotOf(player, waiting.charterId()) >= 0) { store.atlasReturned(player.getUUID(), waiting.charterId()); continue; }
+            if (AtlasWeb.slotOf(player, waiting.charterId()) >= 0) {
+                if (!saved(player)) return;
+                store.atlasReturned(player.getUUID(), waiting.charterId());
+                continue;
+            }
             var stack = CharterItems.create(record, store.charterRules(), store.charterOwner(record.id()).isPresent(), player);
             if (player.getInventory().getFreeSlot() < 0 || !player.getInventory().add(stack)) {
                 if (!TOLD.contains(player.getUUID())) SeasonLink.post(player, "charter.waiting", SeasonLink.with("waiting", true));
@@ -678,7 +700,7 @@ public final class AtlasPortals {
                 return;
             }
             // the player is saved with it before the record of it waiting is gone, so a crash can lose neither
-            ((com.ascensionlib.mixin.PlayerListAccessor) player.getServer().getPlayerList()).ascensionlib$save(player);
+            if (!saved(player)) return;
             store.atlasReturned(player.getUUID(), waiting.charterId());
         }
         WAITING.remove(player.getUUID());

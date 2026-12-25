@@ -2,7 +2,6 @@ package com.ascensionlib.season;
 
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.AscensionLib;
-import com.ascensionlib.mixin.PlayerListAccessor;
 import com.cobbleascend.domain.v1.SeasonDates;
 import com.cobbleascend.store.ProgressionStore;
 import com.cobbleascend.store.SeasonView.Gift;
@@ -66,7 +65,7 @@ final class SeasonGifts {
             Runnable mark = () -> store.seasonGiftHanded(id, gift.gift());
             if (step) { if (step(player, gift)) mark.run(); }       // a look or a title may be given twice
             else if (!handing.hand(id + "|" + gift.gift(), () -> room(player, gift),
-                    () -> store.seasonState("giving", id + "|" + gift.gift() + "|" + System.currentTimeMillis()), () -> item(player, gift), () -> ((PlayerListAccessor) player.server.getPlayerList()).ascensionlib$save(player), mark)
+                    () -> store.seasonState("giving", id + "|" + gift.gift() + "|" + System.currentTimeMillis()), () -> item(player, gift), () -> com.ascensionlib.wallet.PlayerSave.now(player), mark)
                     && !unknown(gift.item())) all = false;
         }
         return all;

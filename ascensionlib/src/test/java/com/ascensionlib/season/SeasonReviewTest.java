@@ -54,6 +54,18 @@ class SeasonReviewTest {
         assertEquals("mark", did.get(did.size() - 1));
     }
 
+    @Test void aGiftWhosePlayerCouldNotBeSavedIsNotMarkedAndNotGivenAgain() {
+        var handing = new Handing();
+        boolean[] full = {true};
+        java.util.function.BooleanSupplier once = () -> handing.hand("ann|welcome:0", () -> true, () -> {}, () -> did.add("give"),
+                () -> { if (full[0]) throw new IllegalStateException("disk full"); did.add("save"); }, () -> did.add("mark"));
+        for (int i = 0; i < 3; i++) assertThrows(IllegalStateException.class, once::getAsBoolean);
+        assertEquals(List.of("give"), did);
+        full[0] = false;
+        assertTrue(once.getAsBoolean());
+        assertEquals(List.of("give", "save", "mark"), did);
+    }
+
     @Test void withoutRoomTheGiftWaits() {
         var handing = new Handing();
         room = false;

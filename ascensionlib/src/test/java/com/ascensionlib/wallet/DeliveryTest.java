@@ -20,7 +20,7 @@ class DeliveryTest {
     private static final class Killed extends Error {}
 
     /** An inventory of stacks, and the player's file: what a restart brings back. */
-    private static final class Pack implements Delivery.Bag {
+    private static class Pack implements Delivery.Bag {
         record Stack(MaterialId material, UUID batch, long units) {}
         final List<Stack> stacks = new ArrayList<>();
         List<Stack> file = List.of();
@@ -173,6 +173,27 @@ class DeliveryTest {
             assertTrue(store.undeliveredVouchers(ANN).stream().allMatch(v -> CharterRules.ITEMS_ONLY.contains(v.material())));
             assertFalse(store.undeliveredVouchers(ANN).isEmpty());
             assertEquals(0, pack.saves);
+        }
+    }
+
+    @Test void aPlayerWhoCouldNotBeSavedHasNothingMarkedAndGetsNothingTwice() {
+        try (var store = open(dir.resolve("p.db"), Faults.NONE)) {
+            owe(store);
+            boolean[] full = {true};
+            var pack = new Pack() {
+                @Override public void save() { if (full[0]) throw new IllegalStateException("disk full"); super.save(); }
+            };
+            var unconfirmed = new HashSet<UUID>();
+            for (int i = 0; i < 3; i++) assertThrows(IllegalStateException.class, () -> Delivery.run(store, ANN, pack, unconfirmed));
+            var due = store.undeliveredVouchers(ANN).stream().map(Voucher::batchId).toList();
+            assertFalse(pack.stacks.isEmpty());
+            for (var stack : pack.stacks) assertTrue(due.contains(stack.batch()), "items that are not saved are still due");
+            int stacks = pack.stacks.size();
+            full[0] = false;
+            Delivery.run(store, ANN, pack, unconfirmed);
+            assertEquals(stacks, pack.stacks.size());
+            assertEquals(5, worth(store, pack).get(MaterialId.STAR_CORE));
+            assertTrue(unconfirmed.isEmpty());
         }
     }
 }

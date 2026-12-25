@@ -34,6 +34,7 @@ final class Delivery {
         /** How many more units of this batch fit. */
         long room(MaterialId material, UUID batch);
         void give(MaterialId material, int units, UUID batch);
+        /** Throws when nothing was written: then nothing may be recorded either. */
         void save();
     }
 
@@ -71,7 +72,8 @@ final class Delivery {
                     given.add(new Given(voucher, outstanding, 0, into));
                     continue;
                 }
-                long held = unconfirmed.contains(voucher.batchId()) ? Math.min(outstanding, CurrencyItems.STACK) : bag.carried(voucher.batchId());
+                // given before but not on record: a stack at least, and all of a withdrawal that is still carried
+                long held = Math.max(bag.carried(voucher.batchId()), unconfirmed.contains(voucher.batchId()) ? Math.min(outstanding, CurrencyItems.STACK) : 0);
                 // No free slot means the stack would drop at the player's feet (lost in a tower), so all of it goes to the wallet.
                 long items = held > 0 ? Math.min(outstanding, held)
                         : bag.carries(material) || bag.freeSlots() == 0 ? 0 : Math.min(outstanding, CurrencyItems.STACK);

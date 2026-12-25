@@ -6,7 +6,7 @@ import java.util.function.BooleanSupplier;
 
 /** The order in which a gift of items is handed over, so that it is neither lost nor given twice. No Minecraft in here. */
 final class Handing {
-    /** Handed over, but not marked yet: these are only marked. */
+    /** Handed over, but not marked yet: these are only saved and marked. */
     private final Set<String> given = ConcurrentHashMap.newKeySet();
 
     /**
@@ -19,8 +19,8 @@ final class Handing {
             tryWrite.run();
             given.add(key);
             give.run();
-            savePlayer.run();
         }
+        savePlayer.run();                                       // again when it failed before, or the mark did
         mark.run();
         given.remove(key);
         return true;

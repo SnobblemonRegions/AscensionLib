@@ -236,9 +236,13 @@ public final class WalletItems {
         // items, then the player's file, then the record: after a hard stop between them deliverPending finds the items and gives none twice
         UNCONFIRMED.add(batch);
         give(player, material, amount, batch);
-        save(player);
-        service.store().markVoucherDelivered(batch);
-        UNCONFIRMED.remove(batch);
+        try {
+            PlayerSave.now(player);
+            service.store().markVoucherDelivered(batch);
+            UNCONFIRMED.remove(batch);
+        } catch (RuntimeException failure) {                                    // they have the items; the next delivery saves and records them
+            LOG.warn("Voucher batch {} of {} is not on record yet and is tried again: {}", batch, player.getGameProfile().getName(), failure.toString());
+        }
         LOG.info("{} withdrew {} {} as voucher batch {}", player.getGameProfile().getName(), amount, material.id(), batch);
         return new Result(true, "Withdrew " + amount + " " + CurrencyItems.spec(material).name() + " as voucher items (fee " + CurrencyItems.withdrawalFee(amount) + ").");
     }
@@ -250,10 +254,6 @@ public final class WalletItems {
             left -= stack.getCount();
             if (!player.getInventory().add(stack)) player.drop(stack, false);
         }
-    }
-
-    private static void save(ServerPlayer player) {
-        ((com.ascensionlib.mixin.PlayerListAccessor) player.server.getPlayerList()).ascensionlib$save(player);
     }
 
     /**
@@ -272,7 +272,7 @@ public final class WalletItems {
             @Override public long carried(UUID batch) { return WalletItems.carried(player, batch); }
             @Override public long room(MaterialId material, UUID batch) { return WalletItems.room(player, material, batch); }
             @Override public void give(MaterialId material, int units, UUID batch) { WalletItems.give(player, material, units, batch); }
-            @Override public void save() { WalletItems.save(player); }
+            @Override public void save() { PlayerSave.now(player); }
         }, UNCONFIRMED);
         done.problems().forEach(problem -> LOG.warn("{}: {}", name, problem));
         var deposited = new EnumMap<MaterialId, Long>(MaterialId.class);
