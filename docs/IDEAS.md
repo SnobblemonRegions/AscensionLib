@@ -12,6 +12,17 @@ In order of the owner's preference. New ideas sit below the favourites until ran
 | 6 | Deep Bench | A weekly team war where every Pokemon you own can matter, and each one fights once | Not chosen by the owner |
 | 7 | Heist | Show your rarest Pokemon in a museum that rivals can break into, without anyone losing a real Pokemon | Not chosen by the owner |
 | 8 | Rewind | Every battle on the server can be reopened at any turn and played from there, so each loss becomes a puzzle | Core tested. Not chosen by the owner |
+| 9 | Signature Moves | Craft one personal move for a Pokemon from parts, within a budget | New, waiting for the owner |
+
+**Quality of life**, in recommended order. Details are at the end.
+
+| # | Improvement | In one line | Status |
+|---|---|---|---|
+| Q1 | Smart Box | Find, sort, lock and clear Pokemon by their modifiers | New, recommended first |
+| Q2 | Lineups | Save teams and swap to one with a click | New |
+| Q3 | Right Now | One page showing everything live and what you have left today | New |
+| Q4 | One Party | One group that works for raids, towers and dungeons, with a "looking for players" board | New |
+| Q5 | Welcome Back | A short summary of what happened while you were away | New |
 
 ## 1. Wildcard
 
@@ -432,3 +443,48 @@ Reopen one finished battle at turn 5 in the real game. If that works, add sharin
 
 ### With Wildcard
 A turning point can be replayed under a different rule card: "Can you still win this with gravity on?"
+
+## 9. Signature Moves
+
+A fully grown Pokemon can learn one move that belongs only to it. Its trainer builds the move from parts.
+
+**How it works**
+1. Choose a type the Pokemon has.
+2. Spend a fixed budget on parts: power, accuracy, priority, healing, a chance to burn, hitting twice, a stat boost. Strong parts cost more. A weakness, such as recoil or a turn of rest, gives budget back.
+3. Choose its look from existing animations, and give it a name.
+
+*Example:* "Last Ember", Fire, 70 power, stronger when hurt, but the user loses a quarter of its health.
+
+**Why it fits.** It is the modular crafting the first request asked for, it makes a favourite Pokemon personal, and it goes naturally with Ascended Forms: the form is how it looks, the move is what it does.
+
+**Rules**
+- One per Pokemon. It takes one of the four ordinary move slots, so it has a real cost.
+- The budget sits near a good ordinary move. Combinations that lock an opponent out are not possible.
+- Off in PvP at first, like modifiers.
+- Names are filtered, and staff can change them.
+
+**Not tested.** Whether Cobblemon can show a new move's name and details on a normal client. If not, moves would need to reuse existing move entries.
+
+## Quality of life details
+
+**How the gaps were found (2026-12-25).** The code of AscensionLib, AscensionDungeons, CobbleRaids and CobbleTowers was searched for each feature. The server's full mod list was not available, so another installed mod may already cover some of these.
+
+### Q1. Smart Box
+Every wild catch now comes with modifiers, so players have hundreds of Pokemon with hidden differences. No search, sorting, locking or bulk tool was found in our code.
+- **Search:** "Bulwark, Rare or better, Water".
+- **Sort** by rarity, theme, level or date caught.
+- **Worth keeping:** marks Pokemon with two or more modifiers of one theme, the best of each species, shinies, and later, those close to an Ascended Form.
+- **Lock** a Pokemon so it cannot be released, sold or handed in by mistake.
+- **Clear out:** picks likely spares, shows them all, and releases only after confirmation. Locked, shiny and upgraded Pokemon are never picked. Released Pokemon can be recovered for a week.
+
+### Q2. Lineups
+Raids, towers, gyms and dungeons want different teams. Save up to ten, each with held items, and swap from any PC or lobby. Never during a battle or a run. If an item is already on another Pokemon, the page asks before moving it.
+
+### Q3. Right Now
+Live raids, dungeons, the tower's daily trial, contracts and requests sit in different commands across four mods. One page shows what is live, what ends soon and what you have not claimed, each with a Go button.
+
+### Q4. One Party
+CobbleTowers and AscensionDungeons each keep a separate party list. One shared party would follow players between activities. A board lets someone post "Legendary raid, need 2" and others join with a click.
+
+### Q5. Welcome Back
+On login after some time away: auctions sold, eggs ready, rewards waiting, records of yours that were beaten. One card, closed with a click, and it can be turned off.
