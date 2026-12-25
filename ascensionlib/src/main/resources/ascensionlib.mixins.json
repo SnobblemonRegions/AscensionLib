@@ -14,7 +14,10 @@
     "RuinousFeatureMixin",
     "OpenGroundMixin",
     "UnderpinMixin",
-    "PokemonOutOfSightMixin"
+    "PokemonOutOfSightMixin",
+    "EngineGuardMixin",
+    "OwnBossMixin",
+    "UnseenBossKeeperMixin"
   ],
   "injectors": {
     "defaultRequire": 1

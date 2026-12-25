@@ -12,18 +12,16 @@
     "healAfterwards": true
   },
   "names": [
-    "Chief Dagmar"
+    "Regigigas"
   ],
   "skill": 5,
   "party": {
     "type": "simple",
     "pokemon": [
-      "claydol level=58",
-      "aggron level=58",
-      "rhyperior level=60",
-      "bastiodon level=60",
-      "tyranitar level=60",
-      "golurk level=62"
+      "regigigas level=64 moves=bodypress,rockslide,earthquake,heavyslam held_item=cobblemon:focus_sash",
+      "regirock level=60",
+      "regice level=60",
+      "registeel level=60"
     ]
   }
 }

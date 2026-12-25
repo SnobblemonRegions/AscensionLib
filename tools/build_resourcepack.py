@@ -243,6 +243,10 @@ def main():
     for base, entries in overrides.items():
         model = {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'minecraft:item/{base}'}, 'overrides': entries}
         write(PACK / f'assets/minecraft/models/item/{base}.json', json.dumps(model, indent=2) + '\n')
+    # Cobblemon has no words for Slow Start in a battle and shows the bare key; language files of several packs are put together, so these are added
+    write(PACK / 'assets/cobblemon/lang/en_us.json', json.dumps({
+        'cobblemon.battle.start.slowstart': "%1$s can't get it going!",
+        'cobblemon.battle.end.slowstart': '%1$s finally got its act together!'}, indent=2) + '\n')
     # a deterministic zip
     out = ROOT / 'build' / 'AscensionLib-resourcepack.zip'
     out.parent.mkdir(parents=True, exist_ok=True)

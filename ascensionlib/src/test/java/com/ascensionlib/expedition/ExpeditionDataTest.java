@@ -391,10 +391,20 @@ class ExpeditionDataTest {
         assertTrue(giant.notYet(visit, giant.person(Expedition.LEAD).orElseThrow()));
         visit.progress = SleepingColossus.EXPEDITION.mark(visit.progress, SleepingColossus.PICTURE, Expedition.DONE).progress();
         assertFalse(giant.notYet(visit, giant.person(Expedition.LEAD).orElseThrow()));
-        assertEquals("Face Chief Dagmar", giant.tracker(visit));
+        assertEquals("Face Regigigas", giant.tracker(visit));
     }
 
     /** What a place in the open stands on: the middle height of its land, and nowhere at all if any of it is too far from that. */
+    /** With the battle mod Regigigas calls its golems, without it their NPC class sends out the same four one after the other. */
+    @Test
+    void theColossusBossIsTheSameWithAndWithoutTheBattleMod() throws Exception {
+        var boss = ColossusVenue.REGIGIGAS;
+        var team = new java.util.ArrayList<String>();
+        json("npcs/colossus_boss.json").getAsJsonObject("party").getAsJsonArray("pokemon").forEach(mon -> team.add(mon.getAsString()));
+        assertEquals(boss.pokemon(), team.getFirst());
+        assertEquals(boss.companions(), team.subList(1, team.size()));
+    }
+
     @Test
     void theOpenPlacesAskForLevelLand() {
         assertEquals(java.util.OptionalInt.of(68), com.ascensionlib.worldgen.OpenGround.ground(66, 70, 68, 69, 67));

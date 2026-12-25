@@ -1,5 +1,6 @@
 package com.ascensionlib.expedition;
 
+import com.ascensionlib.battle.BossFight;
 import com.ascensionlib.expedition.ExpeditionRecords.Visit;
 import com.ascensionlib.expedition.Expeditions.Site;
 import com.ascensionlib.expedition.Expeditions.Thing;
@@ -42,6 +43,10 @@ import org.joml.Vector3f;
 
 /** The Sleeping Colossus: three stolen stones, a sliding picture between a stone giant's feet, and a heart that beats again once it is whole. */
 final class ColossusVenue extends Venue {
+    /** Slow at first (its Slow Start), so there is time to hurt it before it calls. The NPC class colossus_boss has the same team, for players without the battle mod. */
+    static final BossFight.Boss REGIGIGAS = new BossFight.Boss("regigigas level=64 moves=bodypress,rockslide,earthquake,heavyslam held_item=cobblemon:focus_sash",
+            List.of("regirock level=60", "regice level=60", "registeel level=60"));
+    private static final String CHIEF = "dagmar";
     private static final String EXPLORER = "nesta", FOLK = "folk_", ASKED = "asked_nesta", RULES = "rules";
     // the plan, from the picture's middle on the ground (tools/expeditions/sleeping_colossus.py)
     private static final int RULES_X = 6, RULES_Z = -10, APART = 4, WALL_Z = 14, WALL_FOOT = 2, WALL_SIDE = 12;
@@ -72,7 +77,8 @@ final class ColossusVenue extends Venue {
                 new Person(1, "", new Marker(Rank.GRUNT, false), "", "Relic Hunter", "relic_grunt", "relic_hunter", false, false),
                 new Person(5, "", new Marker(Rank.GRUNT, true), "", "Relic Hunter", "relic_grunt", "relic_hunter", false, false),
                 finder(2, Finder.BRANNOC, Direction.NORTH), finder(4, Finder.TAMSIN, Direction.WEST), finder(6, Finder.HEDDA, Direction.SOUTH),
-                new Person(3, Expedition.LEAD, new Marker(Rank.HEAD, false), "", "Chief Dagmar", "relic_head", "relic_dagmar", false, false).looking(Direction.NORTH),
+                new Person(3, Expedition.LEAD, new Marker(Rank.HEAD, false), "", "Regigigas", "colossus_boss", "relic_dagmar", false, false).looking(Direction.NORTH),
+                new Person(8, CHIEF, new Marker(Rank.GRUNT, false), "Chief Dagmar", "Chief Dagmar", "relic_folk", "relic_dagmar", true, false).looking(Direction.NORTH),
                 new Person(7, EXPLORER, new Marker(Rank.GRUNT, false), "Nesta", "Nesta", "relic_folk", "relic_nesta", true, false).looking(Direction.NORTH)));
     }
 
@@ -80,19 +86,21 @@ final class ColossusVenue extends Venue {
         return new Person(level, who.post(), new Marker(Rank.LIEUTENANT, false), "", who.title(), "relic_" + who.post(), "relic_" + who.post(), false, false).looking(look);
     }
 
+    @Override public BossFight.Boss boss(Person person) { return person.post().equals(Expedition.LEAD) ? REGIGIGAS : null; }
+
     @Override
     public String shout(Person person, int pick) {
         return switch (person.post()) {
             case "brannoc" -> new String[] {"Out of my camp! This hand is taken!", "Finders, keepers! And I found it first!"}[pick];
             case "tamsin" -> new String[] {"You climbed all the way up here? Then I will send you all the way back down!", "Careful, the shoulder is slippery. So am I!"}[pick];
             case "hedda" -> new String[] {"Shh! You will wake it up. Let us settle this quietly!", "This stone is older than your whole family. Hands off!"}[pick];
-            case Expedition.LEAD -> new String[] {"You woke it! Splendid! Now step aside, that heart is coming with me!", "Twenty years I have dug for this heart. You will not cost me another day!"}[pick];
+            case Expedition.LEAD -> new String[] {"The floor shakes. Regigigas turns to you, slowly, and raises its fists!", "Stone grinds on stone. The guardian of the heart steps in your way!"}[pick];
             default -> new String[] {"This is our dig! Go and find your own giant!", "Another treasure hunter! We were here first!"}[pick];
         };
     }
 
-    @Override public String waits(Person person) { return "The giant is asleep, and its heart is as cold as a rock. Wake it for me, and then we will see who takes it home."; }
-    @Override public String tooEarly(Person person) { return "Good fight! But what use is a heart that does not beat? Wake the giant first, and then we settle this."; }
+    @Override public String waits(Person person) { return "It stands as still as a statue. As long as the giant sleeps, its guardian sleeps too."; }
+    @Override public String tooEarly(Person person) { return "It sinks back into its sleep. Wake the giant first, and its guardian will wake for good."; }
 
     @Override
     public String yields(Person person) {
@@ -100,7 +108,7 @@ final class ColossusVenue extends Venue {
             case "brannoc" -> "Fine, take your pebble. My tent stays.";
             case "tamsin" -> "All that climbing, for nothing. Here is the stone.";
             case "hedda" -> "Take it. But put it back gently, it is very old.";
-            default -> "Hear that? It is still beating. Perhaps it was never mine to take. Its treasure is behind the heart. Go on.";
+            default -> "Regigigas lowers its fists and bows its head. Then it steps back into the stone it came from. The way behind the heart is free.";
         };
     }
 
@@ -134,6 +142,7 @@ final class ColossusVenue extends Venue {
     @Override
     void use(ServerPlayer player, ServerLevel level, BlockPos pos, Site site, Visit visit, Thing thing) {
         if (thing.id().equals(FOLK + EXPLORER)) talk(player, level, site, visit);
+        else if (thing.id().equals(FOLK + CHIEF)) chief(player, site, visit);
         else if (thing.id().equals(RULES)) rules(player, site, visit);
     }
 
@@ -149,8 +158,8 @@ final class ColossusVenue extends Venue {
             aside(player, "But relic hunters have broken three stones out of it. " + names(left, "; ") + ".");
             aside(player, "Start with the steps beside the orange tent. One path leads from the hand over both shoulders and back down here.");
         } else if (expedition().complete(visit.progress)) speak(player, "It looked at me! I am sure it did. What a day. Thank you!");
-        else if (visit.beaten.contains(Expedition.LEAD)) speak(player, "Dagmar has given up? Then go back in. The giant's treasure lies behind its heart.");
-        else if (done(visit, SleepingColossus.PICTURE)) speak(player, "Its eyes! And the seal in its chest is open! Take the stairs beside the picture. But Chief Dagmar slipped in there before you, so rest your team first.");
+        else if (visit.beaten.contains(Expedition.LEAD)) speak(player, "You stood up to Regigigas? Then go back in. The giant's treasure lies behind its heart.");
+        else if (done(visit, SleepingColossus.PICTURE)) speak(player, "Its eyes! And the seal in its chest is open! Take the stairs beside the picture. But something in there is moving, so rest your team first.");
         else if (!left.isEmpty()) speak(player, "The picture still lacks " + (left.size() == 1 ? "a stone. It is with " : left.size() + " stones. They are with ") + names(left, "; and with ") + ".");
         else {
             var game = game(site, player, visit);
@@ -164,6 +173,25 @@ final class ColossusVenue extends Venue {
         }
         for (var who : left) GarrisonRuntime.ensurePost(level, site.key(), who.post());
         ExpeditionRuntime.sound(player, SoundEvents.NOTE_BLOCK_BELL.value(), 0.7f, 1.2f);
+    }
+
+    /** The hunters' chief wanted the heart, met what guards it, and has not dared to move since. */
+    private void chief(ServerPlayer player, Site site, Visit visit) {
+        GarrisonRuntime.turnTo(site.key(), CHIEF, player);
+        if (visit.beaten.contains(Expedition.LEAD)) say(player, "It bowed to you! Twenty years I have dug for this heart, and now I do not want it any more. Take what is behind it. You have earned it.");
+        else if (!done(visit, SleepingColossus.PICTURE)) {
+            say(player, "Shut! Twenty years I have dug for the heart behind this seal, and now it will not open.");
+            aside(player, "My hunters broke the stones out of the picture down there, and not one of them can put it back together. Do not look at me like that.");
+        } else {
+            say(player, "Shh! Not so loud! I only wanted the heart, and then that statue looked at me. It is Regigigas!");
+            aside(player, "It is slow at first, so hit it hard right away. When it is hurt it calls Regirock, Regice and Registeel to its side, one after the other.");
+            aside(player, "Fighting moves hurt all four of them. Heal your team before you go near it, and do not bother with Poke Balls.");
+        }
+        ExpeditionRuntime.sound(player, SoundEvents.VILLAGER_AMBIENT, 0.6f, 0.7f);
+    }
+
+    private static void say(ServerPlayer player, String text) {
+        player.sendSystemMessage(Component.literal("[Chief Dagmar] ").withStyle(ChatFormatting.AQUA).append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
     }
 
     /** Where a stone lies, seen from the gap by whoever looks at the giant. */

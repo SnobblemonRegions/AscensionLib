@@ -380,7 +380,7 @@ A stone giant leans against a hillside with moss on its shoulders and a cherry t
 |---|---|---|
 | 1. Take back the picture's stones (0/3) | Beats Hunters Brannoc, Tamsin and Hedda, in any order | The tracker names who is next and where; Nesta in the court says the same |
 | 2. Slide the picture together | Stands on a stone beside the gap and crouches | The action bar says of every stone whether it slides, the wall behind shows the picture upright, a drawing over the notes shows how it has to look |
-| 3. Face Chief Dagmar | Takes the stairs beside the court to the open seal | Eyes, seal and crack light up; the tracker |
+| 3. Face Regigigas | Takes the stairs beside the court to the open seal | Eyes, seal and crack light up; the tracker; Chief Dagmar, hiding in the way in, says what it does |
 | 4. Open the chest behind the heart | Walks round the turning heart | |
 
 - **One way round.** Open hand, steps up the forearm, scaffold, shoulder, neck, shoulder, scaffold, hand on the knee, planks, and back at the stairs over the court. High edges have fences.
@@ -388,13 +388,18 @@ A stone giant leans against a hillside with moss on its shoulders and a cherry t
   another and none is hopeless. After 15 moves Nesta names the next stone to whoever asks, after 40 it sparkles by itself: nobody is stuck for good.
 - **What is drawn.** The stones are block displays sent to one player (`Props`); all hang on one point, so a pushed one glides. The bulbs that light up are waxed oxidized copper bulbs, unlit in the world, and nothing else in the
   place may use them. The seal is really open and drawn shut: hidden light level 9.
+- **The boss is a Pokemon** (`BossFight`). Regigigas starts alone, and below 90% health it calls Regirock to its side; when that falls Regice comes, then Registeel. Once Regigigas falls nobody else comes. Nothing in the fight can be
+  caught, and it drops nothing. Every player battles a Regigigas of their own that only they see; it no longer stands there for whoever has beaten it. The calling needs the Asymmetric Battles API 1.5.8 on the server and on the client,
+  with `WILD_BATTLE_FORMAT` set to `SINGLES`; without it a player battles the four one after the other. The resource pack supplies the battle log's words for Slow Start, which Cobblemon lacks.
+  `EngineGuard` keeps that mod's battle engine safe beside CobbleRaids and refuses any version that was not tested.
 - **The ground is y 12 in the generator** and what lies below is cut off when it is written, so the giant's round limbs can reach into the earth in the plan.
 - **Hidden chests (3):** behind its eyes, up a ladder at the nape; in the heel of the stretched leg; and at the end of a tunnel between its back and the hill.
 
 | What | Now | From |
 |---|---|---|
 | Chests | 6 supply barrels, 3 hidden, 1 vault | its own pool, see Loot |
-| Relic hunters (5) / named hunters (3) / Dagmar | the Gate's levels | the Gate |
+| Relic hunters (5) / named hunters (3) | the Gate's levels | the Gate |
+| Regigigas / Regirock, Regice, Registeel | level 64 / 60 | new; the other leads have six Pokemon of 58 to 62 |
 | Picture | 3 by 3, 12 moves away | new |
 | Spacing | the Carnival's set, unchanged | the Carnival |
 | Wild Pokemon | Geodude, Baltoy, Nosepass, Golett, Cranidos, Larvitar | new |
