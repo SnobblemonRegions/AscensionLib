@@ -4,7 +4,8 @@
 |---|---|---|---|
 | 1 | Wildcard | Gameplay rules as cards that work in PvP, dungeons, crafting and events | Prompt written, demo made, not built |
 | 2 | Living Wilds | Wild Pokemon become a real, shared population with a history players can change | Idea, needs a rework: see its known problem |
-| 3 | Deep Bench | A weekly team war where every Pokemon you own can matter, and each one fights once | Idea, researched |
+| 3 | Deep Bench | A weekly team war where every Pokemon you own can matter, and each one fights once | Not chosen by the owner |
+| 4 | One of One | Any catch can be the only one like it, with a public record of who found it and a weekly show to prove whose is coolest | Idea, researched |
 
 ## 1. Wildcard
 
@@ -83,3 +84,59 @@ A weekly war between teams for a dozen landmarks in the real world. Everyone fig
 **Prove first:** two teams, three landmarks, one week, about ten players. Measure whether people used Pokemon they had never battled with before, and whether the computer's defenders cost attackers enough to be worth placing.
 
 **With Wildcard:** each landmark's weekly rule is a card, so new wars need no new code.
+
+## 4. One of One
+
+The owner's direction: players mostly want to have the coolest and rarest things. So make rarity visible, provable and contested.
+
+**What is missing today.** A shiny Charizard looks the same as every other shiny Charizard. More of them appear every week, so each one means less. Nobody can tell who found one first, and there is nowhere to settle whose is best.
+
+**Lessons from other games**
+- Counter-Strike: two copies of one skin can differ in price 100 times or more because of the random pattern on them. People chase a particular pattern, not only a tier.
+- Trading cards: event and staff-stamped cards usually gain value, because where a card came from is part of it.
+- Dress to Impress: showing off is a game in itself, but friends voting for friends ruins it.
+
+### Part 1: Finishes (luck)
+
+Any wild catch, even a Bidoof, has a small chance to carry a finish: a look laid over the Pokemon such as cracked obsidian, frost, stained glass or a night sky. The pattern falls differently on each one, so two Obsidian Gengars are not the same, and some patterns become famous.
+
+- **Numbered and finite.** Each finish has a fixed print run for the whole server: "Obsidian, 17 of 100". When the last is found it is retired for good, and everyone is told.
+- **It carries its history.** Who found it, where, when, and every owner since. The finder's name stays on it forever.
+- **The Register.** Anyone can look up every finish, how many are left and who holds them. Staff-made copies are marked as such, so rarity can be trusted.
+
+### Part 2: Crowns (records)
+
+Every species has two crowns, Largest and Smallest, held by one player each. Every catch is measured. That is about 2,000 titles, so tonight's Rattata could be a server record, and somebody can take yours tomorrow. The previous holder is told who took it.
+
+### Part 3: The Show (taste)
+
+A weekly contest with a theme, such as "Haunted", "Tiny but terrifying" or "Best under water".
+
+- Dress an entry: cosmetic item, name, ball, backdrop, pose and entrance.
+- Everyone votes by picking between **two entries at a time, with owners hidden**. That makes friend voting hard, and voting is quick and fun by itself.
+- The final is live on a stage, with the crowd watching.
+- The winner stands as a giant statue at spawn for a week and wears a real Cobblemon contest ribbon for good.
+
+**How the parts work together.** Luck gives everyone a chance on every catch, records reward hunters, and taste rewards style. A new player with a funny, well-dressed Magikarp can beat a veteran's legendary.
+
+**Rules it must keep**
+- Looks only. No stats, ever.
+- Never sold for money, and ranks give no better odds. Rarity that can be bought is not status.
+- Print runs are never reopened. One broken promise ends the whole idea.
+- A finish is visible in the wild, and the player it appeared for gets a short first chance to catch it.
+- Bred, duplicated or staff-spawned Pokemon never carry a numbered finish.
+- Names and entries can be reported and removed.
+
+**What was checked (2026-12-25, Cobblemon 1.8.2)**
+- Cobblemon can lay an extra texture, glowing or see-through, over a Pokemon when it carries a certain tag. It does this itself for alpha eyes and Pikachu's caps. Players would get the art through the server resource pack, with no new client mod.
+- It stores a size, a cosmetic item, an original trainer and marks on each Pokemon.
+- It ships 47 contest ribbons. Nothing else in its data files awards them.
+- CobbleRaids already has titles, trophies and a Hall of Legends, and CobbleTowers has cosmetics and a records hall. Reuse them.
+
+**What already exists elsewhere.** Many servers have special skins. Shiny Rarities adds rarer recolours, Unique Legends limits legendaries to one per server, and Cobble Contests adds stat-based contests. Numbered runs, ownership history, stealable size crowns and blind voting were not found together anywhere.
+
+**Biggest unknown.** Whether one overlay looks good across many body shapes, and how large the resource pack gets. Each species needs its own fitted texture, so begin small.
+
+**Prove first:** 20 species, three finishes, crowns for every species, and one Show. If players start asking each other "what number is yours?", it works.
+
+**With Wildcard:** finishes, themes and show rules can be cards, so staff can run a new season without new code.
