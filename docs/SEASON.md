@@ -17,6 +17,7 @@ Numbers: `SeasonRules`, `SeasonDates` (module `domain`). Records: the `season_*`
 | `welcome` | Items for somebody who joins the server for the first time when the season is under way |
 | `cosmetics` | The Snobble Cosmetics looks for 10 and 40 finished challenges |
 | `title` | The CobbleTowers title for 20 |
+| `finaleGift` | The Snobble Cosmetics look that is the finale's gift. The look of step 10 comes with it |
 | `off` | Single parts to leave out, such as `["welcome"]` |
 
 The goals follow the places that can really be used: up to 6 marks and 4 lanterns, each with an `id` of its own, in a world that exists, with a block to click. Without marks their challenge is left out, and the last reward asks for the other 39. Without lanterns chapter 4 asks for three catches or wins at night or in a cave. What is missing stands in the log at the start and in `/season status`.
@@ -55,6 +56,27 @@ A chapter opens for everybody when its lamp is lit, or on its last date. Opening
 
 At 10, 20, 30 and 40 finished challenges. A reward is written down first and handed over second, then marked. One that cannot arrive (a full bag, a missing mod, an unknown look) waits and is tried again at the next visit. Items are put in the bag, the player is saved, and only then is the gift marked. While the database cannot write, nothing is handed over. When the season is over or switched off, rewards not yet asked for come by themselves at the next login.
 
+## The finale's show
+
+AscensionLib runs one clock and one bar; the other mods play what it says. It begins by itself on Saturday of week 12 at 7 pm and again on Sunday at 2 pm New York time, with the same ending.
+
+| Beat | Length | With `fast` | What happens here |
+|---|---|---|---|
+| `doors` | 30 min | 10 s | The lamps still count |
+| `gather` | 3 min | 10 s | At its start all light is saved, the lamps close and the ending is written |
+| `keepers` | 3 min | 20 s | |
+| `round` 1 to 3 | up to 4 min each | 40 s each | Hits and sparks empty the bar |
+| `still` | 10 s | 5 s | |
+| `ending` | 5 min | 20 s | |
+| `party` | 10 min | 20 s | At its start the gift is paid |
+| `done` | 5 s | 5 s | Then no show runs |
+
+- An empty bar ends the rounds at once. After the third round the bar is set to zero (`pushed`). The show cannot be lost.
+- Size of the bar at the start of a round: rounds left x minutes of a round x 0.6 x (fighters x 1,700 + carriers x 1,050). It counts who hit or carried in the round before, and in round 1 half of those present, at most 40 of them as fighters. The share that is left stays the same. When people leave during a round it shrinks, and it never grows within one.
+- A spark is worth 350. The server takes one from a player every 8 seconds.
+- The first hit or spark is saved at the server's next tick. Everybody with one gets the gift at the party, also when they are away. It comes once for each player, whether from the first show, the second or the replay, and nobody gets it before an ending is written.
+- The show is saved at every beat and every 5 seconds. After a crash it goes on at the start of the same beat with the bar as saved, up to 20 minutes later. After that it waits for `/season finale resume`, `restart` or `stop`; `/season status` says so. A server that was down at the start opens the doors when it is back and begins 10 minutes later, up to 5 hours late.
+
 ## What keeps it honest
 
 - Everything one event causes is one committed operation with a fixed id. A retry after a crash changes nothing.
@@ -78,10 +100,15 @@ Permission level 2.
 | `/season lamp <1-6> light`, `dark`, `goal <light>` | Sets one lamp |
 | `/season chapter <1-6> open` | Opens a chapter for everybody |
 | `/season finale day`, `close`, `clear` | Makes today the finale day, writes the ending now, or forgets it |
+| `/season finale show`, `show fast` | Opens the doors of a real show now. Refused before the finale's day while no ending is written |
+| `/season finale show caught`, `show shattered`, `show fast caught`, `show fast shattered` | A test show with that ending. It writes nothing and pays nothing |
+| `/season finale resume`, `restart` | Goes on with a show that broke off or was stopped, or begins it again with a full bar. The ending stays |
+| `/season finale stop` | Ends the show now |
+| `/season finale move <minutes>` | Moves the start of the open or the next show, also back with a minus. The lamps count until then |
 | `/season count <player> <amount> <challenge>` | Adds to a challenge. `light:catch` and the like give Starlight |
 | `/season reset <player>` | That player starts anew, the Torn Charters included. Light already given stays, and items owed stay owed |
 
-Moving the date does not take back lamps, goals, chapters or an ending. Starlight is kept by season day, so another first day also mixes daily limits and lamp goals; the log warns about it. The same holds for a second season in the same world: it needs new records first. Use a copy of the world.
+Moving the date, and `finale clear`, make both shows new again. Moving the date does not take back lamps, goals, chapters or an ending. Starlight is kept by season day, so another first day also mixes daily limits and lamp goals; the log warns about it. The same holds for a second season in the same world: it needs new records first. Use a copy of the world.
 
 ## For other mods
 
@@ -91,4 +118,7 @@ Moving the date does not take back lamps, goals, chapters or an ending. Starligh
 - `count(operationId, player, counter, mark, amount)`: the counters are listed in `CounterMap`. `false` only when a count was lost.
 - `openChapter`, `chapterTask`, `finishChapter`, `claim`, `pickKeeper`, `choice`.
 - `isFinaleDay()`, `meteorsStopped()`, `treatOn(lamp)`, `levelCap(player)`, `currentChapter(player)`.
+- `finaleShow()`: `{}` or `{"beat","round","since","endsAt","bar","size","left","pushed","again","fast","test","lit","ending","fighters","carriers"}`. `lit` and `ending` are filled from `gather` on, and from the start in a second or a test show.
+- `finalePresent(players in the hub)` every few seconds, `finaleHit(player, weighted)`, `finaleSpark(player)`, `finaleGift(player)` after a replay. The replay is open from `calendar().replayAt` on (0 while no ending is written).
+- `finale` events: `{"state":"beat", ...finaleShow()}`, `{"state":"bar","at":75}` (also 50, 25, 0; a pushed bar tells only 0), `{"state":"day"}`, `{"state":"closed","ending"}`.
 - `listen((name, json) -> ...)`: `week`, `lamp.lit`, `chapter.opened`, `chapter.ready`, `challenge.done`, `finale`. They announce and never pay. They come on the server thread, so be quick.
