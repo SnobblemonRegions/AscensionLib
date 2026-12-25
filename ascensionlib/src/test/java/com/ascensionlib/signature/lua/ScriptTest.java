@@ -101,9 +101,10 @@ class ScriptTest {
         var knobs = Knob.of(s, CATALOG);
         assertEquals(List.of("color", "n", "fx"), knobs.stream().map(Knob::name).toList());
         assertEquals("Sparks", knobs.get(1).label());
-        assertEquals("13", knobs.get(1).step(1));
-        assertEquals("30", new Knob(0, "n", "30", "x", Knob.Kind.NUMBER, 1, 30).step(1));
-        assertEquals("1.1", new Knob(0, "n", "1", "x", Knob.Kind.NUMBER, 0, 2).step(1));
+        assertEquals("30", knobs.get(1).notch(20));
+        assertEquals("16", new Knob(0, "n", "30", "x", Knob.Kind.NUMBER, 1, 30).notch(10));
+        assertEquals(100, new Knob(0, "n", "30", "x", Knob.Kind.NUMBER, 1, 30).percent());
+        assertEquals("1.1", new Knob(0, "n", "1", "x", Knob.Kind.NUMBER, 0, 2).notch(11));
         assertTrue(knobs.get(1).set(s, "20", CATALOG).contains("local n = 20 -- Sparks (1 to 30)"));
         assertTrue(knobs.get(0).set(s, "#112233", CATALOG).contains("\"#112233\" -- Colour"));
         assertEquals(s, knobs.get(1).set(s, "31", CATALOG));

@@ -42,8 +42,13 @@ public final class WelcomeBack {
     static final int MAX_LINES = 8;
 
     /** One line of the card. {@code color} is #RRGGBB. {@code button} is "" for none; {@code press} then runs on the server thread and must check everything itself. */
-    public record Line(String color, String title, String text, String button, Consumer<ServerPlayer> press) {
-        public Line(String color, String title, String text) { this(color, title, text, "", null); }
+    public record Line(String icon, String color, String title, String text, String button, Consumer<ServerPlayer> press) {
+        public Line(String color, String title, String text, String button, Consumer<ServerPlayer> press) { this("star", color, title, text, button, press); }
+
+        public Line(String color, String title, String text) { this("star", color, title, text, "", null); }
+
+        /** The same line with one of the card's pictures: star, coin, unsold, study, gift, raid, rank, upgrade or released. */
+        public Line with(String picture) { return new Line(picture, color, title, text, button, press); }
     }
 
     /** Says what happened to a player since {@code sinceMillis}; empty when nothing. Called on the server thread at most once per login; keep it quick. */
@@ -173,41 +178,41 @@ public final class WelcomeBack {
             var sold = note.became(now, "SOLD");
             if (!sold.isEmpty()) {
                 long money = sold.stream().mapToLong(WelcomeNote.Listing::price).sum();
-                out.add(new Line("#ffcf5a", sold.size() + (sold.size() == 1 ? " auction sold" : " auctions sold"),
+                out.add(line("coin", "#ffcf5a", sold.size() + (sold.size() == 1 ? " auction sold" : " auctions sold"),
                         WelcomeNote.names(sold.stream().map(WelcomeNote.Listing::label).toList()) + (money > 0 ? String.format(", for %,d", money) : "") + "."));
             }
             var gone = note.gone(now);
-            if (!gone.isEmpty()) out.add(new Line("#ffcf5a", gone.size() + (gone.size() == 1 ? " auction finished" : " auctions finished"),
+            if (!gone.isEmpty()) out.add(line("coin", "#ffcf5a", gone.size() + (gone.size() == 1 ? " auction finished" : " auctions finished"),
                     WelcomeNote.names(gone) + (gone.size() == 1 ? " is" : " are") + " no longer listed. Your balance shows what sold."));
             var expired = note.became(now, "EXPIRED");
-            if (!expired.isEmpty()) out.add(new Line("#ff9d6b", expired.size() + (expired.size() == 1 ? " auction ended unsold" : " auctions ended unsold"),
+            if (!expired.isEmpty()) out.add(line("unsold", "#ff9d6b", expired.size() + (expired.size() == 1 ? " auction ended unsold" : " auctions ended unsold"),
                     WelcomeNote.names(expired.stream().map(WelcomeNote.Listing::label).toList()) + ". Collect it at the auction house."));
         });
         safely("study", () -> store.researchStudy(id).filter(s -> s.finished(System.currentTimeMillis())).ifPresent(s ->
-                out.add(new Line("#5fe0b7", "Your study is finished", com.ascensionlib.research.FieldResearchRuntime.display(s.species()) + " is ready to collect at your Research Bench."))));
+                out.add(line("study", "#5fe0b7", "Your study is finished", com.ascensionlib.research.FieldResearchRuntime.display(s.species()) + " is ready to collect at your Research Bench."))));
         safely("rewards", () -> {
             int waiting = store.undeliveredVouchers(id).size() + store.undeliveredAltarPrizes(id).size() + store.undeliveredProfessorRewards(id).size() + store.owedTrophies(id).size();
-            if (waiting > 0) out.add(new Line("#5fe0b7", waiting + (waiting == 1 ? " reward waiting" : " rewards waiting"), "Make room in your inventory and they arrive by themselves the next time you join."));
+            if (waiting > 0) out.add(line("gift", "#5fe0b7", waiting + (waiting == 1 ? " reward waiting" : " rewards waiting"), "Make room in your inventory and they arrive by themselves the next time you join."));
         });
         safely("records", () -> {
             var leaders = RaidBoards.leaders(names(player.server));
             for (var lost : note.lost(firsts(leaders, id)).entrySet())
                 if (leaders.containsKey(lost.getKey()))          // a board nobody leads or that cannot be read says nothing
-                    out.add(new Line("#ff6b6b", "Your raid record was beaten", lost.getValue() + ": " + leaders.get(lost.getKey())[1] + " leads now."));
+                    out.add(line("raid", "#ff6b6b", "Your raid record was beaten", lost.getValue() + ": " + leaders.get(lost.getKey())[1] + " leads now."));
             int now = rank(store, id);
             if (note.researchRank() > 0 && (now == 0 || now > note.researchRank()))
-                out.add(new Line("#ff6b6b", "You were passed in research", "You were #" + note.researchRank() + (now == 0 ? " and left the top ten." : " and are #" + now + " now.")));
+                out.add(line("rank", "#ff6b6b", "You were passed in research", "You were #" + note.researchRank() + (now == 0 ? " and left the top ten." : " and are #" + now + " now.")));
         });
         safely("upgrades", () -> {
             int credits = 0;
             for (var pokemon : Cobblemon.INSTANCE.getStorage().getParty(player)) credits += store.profile(pokemon.getUuid()).map(p -> p.pendingCredits()).orElse(0);
-            if (credits > 0) out.add(new Line("#af69ff", credits + (credits == 1 ? " upgrade to spend" : " upgrades to spend"), "Your party earned them. Open a Pokemon in the AscensionDex.", "Open the Dex",
+            if (credits > 0) out.add(new Line("upgrade", "#af69ff", credits + (credits == 1 ? " upgrade to spend" : " upgrades to spend"), "Your party earned them. Open a Pokemon in the AscensionDex.", "Open the Dex",
                     com.ascensionlib.dex.PartyWeb::open));
         });
         safely("released", () -> {
             long soon = System.currentTimeMillis() - ProgressionStore.RELEASE_KEEP_MILLIS + 86_400_000L;
             long n = store.released(id).stream().filter(r -> r.releasedAt() < soon).count();
-            if (n > 0) out.add(new Line("#8fa0bc", n + " released Pokemon leave" + (n == 1 ? "s" : "") + " for good soon", "This is the last day to take " + (n == 1 ? "it" : "them") + " back.", "Open the Smart Box",
+            if (n > 0) out.add(new Line("released", "#8fa0bc", n + " released Pokemon leave" + (n == 1 ? "s" : "") + " for good soon", "This is the last day to take " + (n == 1 ? "it" : "them") + " back.", "Open the Smart Box",
                     com.ascensionlib.box.BoxWeb::open));
         });
         List<Map.Entry<String, Source>> others;
@@ -220,7 +225,9 @@ public final class WelcomeBack {
         try { part.run(); } catch (RuntimeException | LinkageError failure) { LOG.error("The Welcome Back lines for {} failed", what, failure); }
     }
 
-    public record LineView(int n, String color, String title, String text, String button) {}
+    private static Line line(String icon, String color, String title, String text) { return new Line(icon, color, title, text, "", null); }
+
+    public record LineView(int n, String icon, String color, String title, String text, String button) {}
 
     public record Page(String name, String away, List<LineView> lines) {}
 
@@ -238,7 +245,7 @@ public final class WelcomeBack {
         var views = new ArrayList<LineView>();
         for (int i = 0; i < lines.size(); i++) {
             var l = lines.get(i);
-            views.add(new LineView(i, l.color().matches("#[0-9a-fA-F]{6}") ? l.color() : "#8fa0bc", clip(l.title(), 60), clip(l.text(), 160), l.press() == null ? "" : clip(l.button(), 24)));
+            views.add(new LineView(i, l.icon().matches("[a-z]{1,12}") ? l.icon() : "star", l.color().matches("#[0-9a-fA-F]{6}") ? l.color() : "#8fa0bc", clip(l.title(), 60), clip(l.text(), 160), l.press() == null ? "" : clip(l.button(), 24)));
         }
         PAGES.put(player.getUUID(), new Page(player.getGameProfile().getName(), away, views));
         return WebUi.open(player, "welcome.html");

@@ -24,11 +24,16 @@ Staff: `/ascend signature off <name>` takes a move down (it also says who made i
 
 Three ways to make one, from easy to free:
 
-1. Pick a template: Beam, Barrage, Meteor, Spiral, Nova, Slash, Vortex, Lightning. It arrives in the colour of the move's type.
-2. Turn its settings: colours, sizes, times, the hit effect and the sound. No code needed.
-3. Change the Lua itself, line by line on the page, in a Book and Quill (Write book, edit, Read book), or from chat with `/ascend signature line <number> <code>`, which takes pasted text.
+The page is made for players who do not read much or never saw code (owner, 2026-12-25): four picture steps, **Who, Look, Power, Name**, with the move always playing above them.
 
-**Watch it** plays the draft in front of its author, visible to nobody else, then opens the page again. **Watch a miss** plays it as a miss.
+1. Tap a template's picture: Beam, Barrage, Meteor, Spiral, Nova, Slash, Vortex, Lightning. It arrives in the colour of the move's type.
+2. Tap colours, a hit effect and a sound; pull sliders for sizes, times and counts. **Surprise me** rolls all of it, and Undo takes it back. Another template keeps your colours and sounds.
+3. Optional, behind the `</>` button: change the Lua itself, line by line on the page, in a Book and Quill (Write book, edit, Read book), or from chat with `/ascend signature line <number> <code>`, which takes pasted text.
+
+**The arena on the page** replays the script's own particles (`signature/lua/Preview`, at most 280 of them, sent as `signaturePlay` only when the animation changed). Named effects have no picture on a page, so a burst in
+their type's colour stands in; sounds and poses do not show there.
+
+**Watch** plays the draft in front of its author, visible to nobody else, then opens the page again. **Watch a miss** plays it as a miss.
 
 ### Lua reference
 
@@ -69,7 +74,7 @@ Shapes give many places at once and can go anywhere a place can: `line(n, from, 
 
 Also there: `math.sin cos sqrt abs floor ceil min max pi`, `table.insert`, `pairs`, `ipairs`, `type`, `tostring`, `tonumber`, and `print`, which shows on the page.
 
-**Settings.** A line at the top like `local size = 2 -- Size (1 to 5)` becomes a setting on the page. The value may be a number, a colour, an effect or a sound; up to 8.
+**Settings.** A line at the top like `local size = 2 -- Size (1 to 5)` becomes a slider or a row of pictures on the Look step. The value may be a number, a colour, an effect or a sound; up to 8.
 
 **Limits**: 5 seconds, 900 particles, 60 per tick, 20 sounds, 6 poses, 8 blocks from the line, the hit within 3 seconds, 16,000 characters.
 
@@ -91,3 +96,11 @@ Effects come from the installed Cobblemon jar; those that loop or run longer tha
 - In a battle between players the stand-in move's PP is not written back to the Pokémon.
 - Names show properly only with the server resource pack.
 - The mod being removed leaves an unknown move in the slot.
+
+## Sliders
+
+A slider sends the notch it was pulled to (`ascension_signature_slide`: `k` power, accuracy, pp or knob; `n` counted from the left; `i` the knob) and the server turns that into a value, so the page never decides one. The power
+slider's track is red from where the energy (the 100 points) no longer reaches. A third bonus or weakness pushes out the oldest, and a bonus aimed the other way replaces the ones it cannot go with.
+
+Any Snobblemon Client can press anywhere on a slider. Holding and dragging needs the client change in SnobbleGUIOverhaul (`slide` on a button, `client280`); older clients ignore the word.
+The symbols are 16 x 16 and drawn by `tools/gen_signature_art.py` there. The page shows them at 16, 32, 48 or 64 pixels only.

@@ -45,5 +45,49 @@ class TemplatesTest {
         }
     }
 
+    /** A template is known by its code, whatever the sliders did; a changed line of code makes it the player's own. */
+    @ParameterizedTest @MethodSource("ids") void templatesAreToldApart(String id) {
+        var c = catalog();
+        String s = Templates.of(id, "fire");
+        assertEquals(id, Templates.which(s));
+        for (var k : Knob.of(s, c)) if (k.kind() == Knob.Kind.NUMBER) s = k.set(s, k.notch(13), c);
+        assertEquals(id, Templates.which(s));
+        assertEquals("", Templates.which(s + "\nwait(1)"));
+    }
+
+    /** Every notch of every slider is a value the script takes, and the slider then stands where it was put. */
+    @ParameterizedTest @MethodSource("ids") void everyNotchWorks(String id) {
+        var c = catalog();
+        String s = Templates.of(id, "water");
+        for (var k : Knob.of(s, c)) if (k.kind() == Knob.Kind.NUMBER) for (int n = 0; n <= Knob.NOTCHES; n++) {
+            String to = k.set(s, k.notch(n), c);
+            var now = Knob.of(to, c).get(Knob.of(s, c).indexOf(k));
+            assertEquals(Double.parseDouble(k.notch(n)), Double.parseDouble(now.value()), id + " " + k.label());
+            assertEquals(n * 100.0 / Knob.NOTCHES, now.percent(), 100 * 0.51 / Math.min(k.max() - k.min(), 100) + 1, id + " " + k.label() + " " + n);
+            assertTrue(Script.run(to, c, false, 7).ok());
+        }
+    }
+
+    @ParameterizedTest @MethodSource("ids") void coloursAreKeptAndTypesRedress(String id) {
+        var c = catalog();
+        String s = Knob.of(Templates.of("beam", "fire"), c).get(0).set(Templates.of("beam", "fire"), "teal", c);
+        assertEquals("teal", Knob.of(Templates.carry(id, "fire", s, c), c).get(0).value());
+        assertEquals(Templates.of(id, "ghost"), Templates.redress(Templates.of(id, "ice"), "ice", "ghost", c));
+        assertEquals("teal", Knob.of(Templates.redress(s, "fire", "water", c), c).get(0).value());
+    }
+
+    /** What the page draws stays small enough to send, inside the stage, and shows something for every template. */
+    @ParameterizedTest @MethodSource("ids") void previewsFitThePage(String id) {
+        var t = Script.run(Templates.of(id, "fire"), catalog(), false, 7).timeline();
+        for (boolean self : new boolean[]{false, true}) {
+            var p = Preview.of(t, 1, self);
+            assertTrue(p.dots().size() > 40 && p.dots().size() <= Preview.MOST, id + " " + p.dots().size());
+            assertTrue(new com.google.gson.Gson().toJson(p).length() < 12_000);
+            assertTrue(p.hit() < 0 && p.hit() > -p.loop(), id + " " + p.hit());
+            for (var d : p.dots()) assertTrue((int) d[0] >= -11 && (int) d[0] < Preview.WIDTH && (int) d[1] >= -11 && (int) d[1] < Preview.HEIGHT);
+        }
+        assertEquals(0x38B000, Preview.tint("impact_grass"));
+    }
+
     private static String text(double d) { return d == Math.rint(d) ? "" + (long) d : "" + d; }
 }

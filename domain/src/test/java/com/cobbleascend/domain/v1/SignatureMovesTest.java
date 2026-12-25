@@ -79,4 +79,15 @@ class SignatureMovesTest {
         assertEquals(6, SignatureNames.suggest("", 6, n -> true, new Random(1)).size());
         assertTrue(SignatureNames.suggest("ember", 6, n -> !n.equals("Ember Anthem"), new Random(1)).stream().allMatch(n -> n.startsWith("Ember") && !n.equals("Ember Anthem")));
     }
+
+    @org.junit.jupiter.api.Test void strongestKeepsEveryRule() {
+        var types = java.util.Set.of("fire");
+        var sure = new SignatureMoves.Spec("fire", SignatureMoves.Kind.SPECIAL, 80, 100, 10, 0, java.util.List.of(), java.util.List.of());
+        org.junit.jupiter.api.Assertions.assertEquals(95, SignatureMoves.strongest(sure, types));
+        var first = new SignatureMoves.Spec("fire", SignatureMoves.Kind.SPECIAL, 80, 100, 5, 1, java.util.List.of(), java.util.List.of());
+        org.junit.jupiter.api.Assertions.assertEquals(60, SignatureMoves.strongest(first, types));
+        org.junit.jupiter.api.Assertions.assertTrue(SignatureMoves.Extra.RAISE_ATK.goesWith(SignatureMoves.Extra.HEAL));
+        org.junit.jupiter.api.Assertions.assertFalse(SignatureMoves.Extra.RAISE_ATK.goesWith(SignatureMoves.Extra.BURN));
+        org.junit.jupiter.api.Assertions.assertFalse(SignatureMoves.Extra.TOXIC.goesWith(SignatureMoves.Extra.BURN));
+    }
 }

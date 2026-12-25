@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 public record Knob(int line, String name, String value, String label, Kind kind, double min, double max) {
     public enum Kind { COLOR, NUMBER, EFFECT, SOUND }
 
-    public static final int MOST = 8;
+    public static final int MOST = 8, NOTCHES = 20;
     private static final Pattern LINE = Pattern.compile("^(\\s*local\\s+([A-Za-z_]\\w{0,30})\\s*=\\s*)(\"[^\"\\\\]{0,80}\"|-?\\d{1,6}(?:\\.\\d{1,4})?)(\\s*--\\s*(\\S.*))$");
     private static final Pattern RANGE = Pattern.compile("^(.*?)\\s*\\((-?\\d+(?:\\.\\d+)?) to (-?\\d+(?:\\.\\d+)?)\\)$");
 
@@ -40,12 +40,43 @@ public record Knob(int line, String name, String value, String label, Kind kind,
         return out;
     }
 
-    /** One step up or down for the page's buttons: twenty steps across the range, whole numbers when the range is wide enough. */
-    public String step(int by) {
-        double step = max - min >= 10 ? Math.max(1, Math.round((max - min) / 20)) : (max - min) / 20;
-        double v = Math.clamp(Double.parseDouble(value) + by * step, min, max);
-        String t = String.format(Locale.ROOT, "%.2f", v);
+    /** Whether the slider keeps to whole numbers: a range written in whole numbers that is not too narrow for it. */
+    private boolean whole() { return min == Math.rint(min) && max == Math.rint(max) && max - min >= 3; }
+
+    /** The value at a notch of the page's slider, 0 to {@value #NOTCHES}. */
+    public String notch(int n) {
+        double v = min + (max - min) * Math.clamp(n, 0, NOTCHES) / NOTCHES;
+        String t = String.format(Locale.ROOT, "%.2f", whole() ? Math.rint(v) : v);
         return t.contains(".") ? t.replaceAll("0+$", "").replaceAll("\\.$", "") : t;
+    }
+
+    /** Where the value sits in its range, 0 to 100. */
+    public double percent() { return kind == Kind.NUMBER ? Math.clamp((Double.parseDouble(value) - min) / (max - min) * 100, 0, 100) : 0; }
+
+    /** Which small picture the page puts in front of the slider, told from the label. */
+    public String icon() {
+        String l = label.toLowerCase(Locale.ROOT);
+        return switch (kind) {
+            case COLOR -> "color";
+            case EFFECT -> "hit";
+            case SOUND -> "sound";
+            case NUMBER -> has(l, "time", "tick", "wait", "charge") ? "time" : has(l, "speed", "fast") ? "speed" : has(l, "height", "high") ? "height" : has(l, "turn", "spin") ? "turns" : has(l, "jag", "wild") ? "wild"
+                    : has(l, "size", "width", "radius", "reach", "wide", "big") ? "size" : "count";
+        };
+    }
+
+    private static boolean has(String text, String... words) { for (String w : words) if (text.contains(w)) return true; return false; }
+
+    /** The script with the value of every setting line blanked, to tell whether two scripts differ in more than their settings. */
+    static String blanked(String script) {
+        var out = new ArrayList<String>();
+        boolean top = true;
+        for (String l : script.split("\n", -1)) {
+            Matcher m = top ? LINE.matcher(l) : null;
+            if (m != null && m.matches()) out.add(m.group(1) + m.group(4));
+            else { if (!l.isBlank() && !l.strip().startsWith("--")) top = false; out.add(l); }
+        }
+        return String.join("\n", out);
     }
 
     /** The script with this setting changed, or unchanged when the value does not belong there. */

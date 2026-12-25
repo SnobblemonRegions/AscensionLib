@@ -5,6 +5,7 @@ import com.ascensionlib.box.BoxWeb;
 import com.ascensionlib.net.RateLimit;
 import com.ascensionlib.signature.lua.Catalog;
 import com.ascensionlib.signature.lua.Knob;
+import com.ascensionlib.signature.lua.Preview;
 import com.ascensionlib.signature.lua.Script;
 import com.ascensionlib.signature.lua.Templates;
 import com.ascensionlib.web.WebUi;
@@ -39,8 +40,8 @@ import net.minecraft.world.item.component.WritableBookContent;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Signature Move page (native page {@code ascensionlib_signature}; docs/SIGNATURE-MOVES.md): build the move from points on one tab, its animation on the other,
- * with ready templates, settings to turn, or the Lua code itself. The draft lives here until it is saved, also while the page is closed and after the player
+ * The Signature Move page (native page {@code ascensionlib_signature}; docs/SIGNATURE-MOVES.md): four steps of pictures and sliders (who, look, power, name)
+ * with the animation always playing above them, and the Lua code itself behind a button for those who want it. The draft lives here until it is saved, also while the page is closed and after the player
  * leaves; a server restart drops what was not saved.
  */
 public final class SignatureWeb {
@@ -49,15 +50,17 @@ public final class SignatureWeb {
     static final int MOST_PER_PLAYER = 12;
     private static final int PAGE_CHARS = 1000, MAX_PAGES = 50;
 
-    enum Tab { BUILD, ANIMATE }
+    enum Tab { WHO, LOOK, POWER, NAME, CODE }
 
     static final class View {
         UUID pokemon;
-        Tab tab = Tab.BUILD;
+        Tab tab = Tab.WHO;
         String name = "", find = "", script = "", browse = "", look = "";
         List<String> names = List.of();
         Spec spec;
         int slot = 3, line, top, page, knob = -1, checks;
+        /** The check and aim the page last got its preview for. */
+        int played = -1;
         final ArrayDeque<String> undo = new ArrayDeque<>();
         boolean dirty, removing;
         /** The last check of the script as it is now, or null while it runs. */
@@ -76,25 +79,24 @@ public final class SignatureWeb {
     public static void register() {
         SignatureBook.register();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> VIEWS.clear());
-        on("ready", (p, v, o) -> { if (v.pokemon == null || mine(p, v.pokemon) == null) first(p, v); });
+        on("ready", (p, v, o) -> { v.played = -1; if (v.pokemon == null || mine(p, v.pokemon) == null) first(p, v); });
         on("pick", (p, v, o) -> { var mon = mine(p, uuid(WebUi.id(o, "id"))); if (mon != null && !mon.getUuid().equals(v.pokemon)) load(p, v, mon); });
-        on("tab", (p, v, o) -> { v.tab = "animate".equals(WebUi.str(o, "k", 10)) ? Tab.ANIMATE : Tab.BUILD; v.browse = ""; });
+        on("tab", (p, v, o) -> { var t = pick(Tab.class, WebUi.str(o, "k", 10)); if (t != null) { v.tab = t; v.browse = ""; } });
         // the move
         on("find", (p, v, o) -> { v.find = WebUi.str(o, "q", 40); suggest(v); });
         on("name", (p, v, o) -> { String n = SignatureNames.find(WebUi.str(o, "k", 40)); if (n != null && SignatureBook.free(n, v.pokemon)) { v.name = n; v.dirty = true; } });
-        on("type", (p, v, o) -> { String t = WebUi.str(o, "k", 12); var s = v.spec; if (types(mine(p, v.pokemon)).contains(t)) spec(v, new Spec(t, s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), s.extras(), s.flaws())); });
+        on("type", (p, v, o) -> { String t = WebUi.str(o, "k", 12); var s = v.spec; if (types(mine(p, v.pokemon)).contains(t)) { spec(v, new Spec(t, s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), s.extras(), s.flaws())); script(p, v, Templates.redress(v.script, s.type(), t, GameCatalog.get())); } });
         on("kind", (p, v, o) -> { var k = pick(Kind.class, WebUi.str(o, "k", 10)); if (k != null && k != v.spec.kind()) spec(v, k == Kind.STATUS || v.spec.kind() == Kind.STATUS ? SignatureMoves.start(v.spec.type(), k)
                 : new Spec(v.spec.type(), k, v.spec.power(), v.spec.accuracy(), v.spec.pp(), v.spec.priority(), v.spec.extras(), v.spec.flaws())); });
-        on("power", (p, v, o) -> { var s = v.spec; if (s.kind() != Kind.STATUS) spec(v, new Spec(s.type(), s.kind(), Math.clamp(s.power() + SignatureMoves.POWER_STEP * step(o), SignatureMoves.MIN_POWER, SignatureMoves.MAX_POWER), s.accuracy(), s.pp(), s.priority(), s.extras(), s.flaws())); });
-        on("accuracy", (p, v, o) -> { int n = (int) WebUi.num(o, "n"); var s = v.spec; if (SignatureMoves.ACCURACY.contains(n)) spec(v, new Spec(s.type(), s.kind(), s.power(), n, s.pp(), s.priority(), s.extras(), s.flaws())); });
-        on("pp", (p, v, o) -> { int n = (int) WebUi.num(o, "n"); var s = v.spec; if (SignatureMoves.PP.contains(n)) spec(v, new Spec(s.type(), s.kind(), s.power(), s.accuracy(), n, s.priority(), s.extras(), s.flaws())); });
+        on("slide", (p, v, o) -> slide(p, v, WebUi.str(o, "k", 10), (int) WebUi.num(o, "n"), (int) WebUi.num(o, "i")));
         on("first", (p, v, o) -> { var s = v.spec; if (s.kind() != Kind.STATUS) spec(v, new Spec(s.type(), s.kind(), s.power(), s.accuracy(), s.pp(), 1 - s.priority(), s.extras(), s.flaws())); });
-        on("extra", (p, v, o) -> { var e = pick(Extra.class, WebUi.str(o, "k", 20)); var s = v.spec; if (e != null && e.fits(s.kind())) spec(v, new Spec(s.type(), s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), toggled(s.extras(), e), s.flaws())); });
-        on("flaw", (p, v, o) -> { var f = pick(Flaw.class, WebUi.str(o, "k", 20)); var s = v.spec; if (f != null && s.kind() != Kind.STATUS) spec(v, new Spec(s.type(), s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), s.extras(), toggled(s.flaws(), f))); });
+        on("extra", (p, v, o) -> { var e = pick(Extra.class, WebUi.str(o, "k", 20)); var s = v.spec; if (e != null && e.fits(s.kind())) spec(v, new Spec(s.type(), s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), toggled(s.extras().stream().filter(e::goesWith).toList(), e, SignatureMoves.MAX_EXTRAS), s.flaws())); });
+        on("flaw", (p, v, o) -> { var f = pick(Flaw.class, WebUi.str(o, "k", 20)); var s = v.spec; if (f != null && s.kind() != Kind.STATUS) spec(v, new Spec(s.type(), s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), s.extras(), toggled(s.flaws(), f, SignatureMoves.MAX_FLAWS))); });
         on("slot", (p, v, o) -> { if (SignatureBook.of(v.pokemon) == null) v.slot = (int) Math.clamp(WebUi.num(o, "n"), 0, 3); });
         // the animation
-        on("template", (p, v, o) -> { String t = WebUi.str(o, "k", 12); if (Templates.IDS.contains(t)) { script(p, v, Templates.of(t, v.spec.type())); v.line = v.top = 0; } });
-        on("knob", (p, v, o) -> { var k = knob(v, WebUi.num(o, "i")); if (k != null && k.kind() == Knob.Kind.NUMBER) script(p, v, k.set(v.script, k.step(step(o)), GameCatalog.get())); });
+        on("template", (p, v, o) -> { String t = WebUi.str(o, "k", 12); if (Templates.IDS.contains(t)) { script(p, v, Templates.carry(t, v.spec.type(), v.script, GameCatalog.get())); v.line = v.top = 0; } });
+        on("paint", (p, v, o) -> { var k = knob(v, WebUi.num(o, "i")); String to = WebUi.str(o, "k", 70); if (k != null && k.kind() != Knob.Kind.NUMBER) { script(p, v, k.set(v.script, to, GameCatalog.get())); if (k.kind() == Knob.Kind.SOUND) hear(p, to); } });
+        on("surprise", (p, v, o) -> surprise(p, v));
         on("line", (p, v, o) -> { v.line = (int) Math.clamp(WebUi.num(o, "n"), 0, lines(v).size() - 1); });
         on("scroll", (p, v, o) -> { v.top = Math.clamp(v.top + step(o) * (LINES - 3), 0, Math.max(0, lines(v).size() - LINES)); });
         on("goto", (p, v, o) -> { var bad = bad(v); if (bad != null && bad.line() > 0) go(v, bad.line() - 1); });
@@ -151,10 +153,38 @@ public final class SignatureWeb {
         try { return Enum.valueOf(type, name); } catch (IllegalArgumentException unknown) { return null; }
     }
 
-    private static <T> List<T> toggled(List<T> list, T one) {
+    /** With the choice put on or taken off; one too many pushes out the oldest. */
+    private static <T> List<T> toggled(List<T> list, T one, int most) {
         var out = new ArrayList<>(list);
         if (!out.remove(one)) out.add(one);
+        while (out.size() > most) out.removeFirst();
         return out;
+    }
+
+    /** The page's sliders send the notch they were pulled to, counted from the left. */
+    private static void slide(ServerPlayer p, View v, String what, int n, int knob) {
+        var s = v.spec;
+        switch (what) {
+            case "power" -> { if (s.kind() != Kind.STATUS) spec(v, new Spec(s.type(), s.kind(), Math.clamp(SignatureMoves.MIN_POWER + (long) n * SignatureMoves.POWER_STEP, SignatureMoves.MIN_POWER, SignatureMoves.MAX_POWER), s.accuracy(), s.pp(), s.priority(), s.extras(), s.flaws())); }
+            case "accuracy" -> { var all = SignatureMoves.ACCURACY.reversed(); spec(v, new Spec(s.type(), s.kind(), s.power(), all.get(Math.clamp(n, 0, all.size() - 1)), s.pp(), s.priority(), s.extras(), s.flaws())); }
+            case "pp" -> spec(v, new Spec(s.type(), s.kind(), s.power(), s.accuracy(), SignatureMoves.PP.get(Math.clamp(n, 0, SignatureMoves.PP.size() - 1)), s.priority(), s.extras(), s.flaws()));
+            case "knob" -> { var k = knob(v, knob); if (k != null && k.kind() == Knob.Kind.NUMBER) script(p, v, k.set(v.script, k.notch(n), GameCatalog.get())); }
+            default -> { }
+        }
+    }
+
+    /** A whole look at random: another template, any colours, every slider somewhere. */
+    private static void surprise(ServerPlayer p, View v) {
+        String was = Templates.which(v.script), id;
+        do id = Templates.IDS.get(RANDOM.nextInt(Templates.IDS.size())); while (id.equals(was));
+        String to = Templates.of(id, v.spec.type());
+        var colors = List.copyOf(Catalog.COLORS.keySet());
+        for (var k : Knob.of(to, GameCatalog.get())) {
+            if (k.kind() == Knob.Kind.COLOR) to = k.set(to, colors.get(RANDOM.nextInt(colors.size())), GameCatalog.get());
+            else if (k.kind() == Knob.Kind.NUMBER) to = k.set(to, k.notch(RANDOM.nextInt(3, Knob.NOTCHES - 2)), GameCatalog.get());
+        }
+        script(p, v, to);
+        v.line = v.top = 0;
     }
 
     private static Pokemon mine(ServerPlayer player, UUID id) { return id == null ? null : Cobblemon.INSTANCE.getStorage().getParty(player).get(id); }
@@ -382,8 +412,10 @@ public final class SignatureWeb {
         player.displayClientMessage(Component.literal(v.name.isEmpty() ? "Only you can see this" : v.name + " (only you can see this)"), true);
     }
 
-    private static void tryOne(ServerPlayer player, View v, String what) {
-        if (v.browse.equals("sound") && GameCatalog.sounds().contains(what) && RateLimit.allow(player.getUUID(), "signature.try", 4, 3))
+    private static void tryOne(ServerPlayer player, View v, String what) { if (v.browse.equals("sound")) hear(player, what); }
+
+    private static void hear(ServerPlayer player, String what) {
+        if (GameCatalog.sounds().contains(what) && RateLimit.allow(player.getUUID(), "signature.try", 4, 3))
             Script.run("sound(\"" + what + "\", 1, 1, user)", GameCatalog.get(), false, 0).timeline().events().forEach(e -> SignatureStage.start(player.serverLevel(),
                     new com.ascensionlib.signature.lua.Timeline(List.of(e), 0, 0, List.of()), SignatureStage.Frame.of(player.getEyePosition(), player.getEyePosition(), player.getLookAngle()), null, null, player.getUUID(), () -> {}, () -> {}));
     }
@@ -434,19 +466,51 @@ public final class SignatureWeb {
     // ---- what the page shows ------------------------------------------------------------------------------------------------------------------------
 
     record Mon(String id, String name, String sprite, String line, boolean on, boolean can) {}
-    record Choice(String k, String name, String cost, boolean on) {}
+    /** A picture to tap. {@code icon} names it, {@code word} stands under it, {@code name} says it in full; {@code ok} is false when the points left do not reach. */
+    record Choice(String k, String name, String cost, boolean on, String icon, String word, boolean ok) {}
     record Number(int n, String name, boolean on) {}
     record Line(int n, int no, String text, boolean on, boolean bad) {}
-    record Turn(int i, String label, String value, String kind, String color) {}
+    /** {@code at} is where the slider stands, 0 to 100. */
+    record Turn(int i, String label, String value, String kind, String color, String icon, double at) {}
+    /** A slider: what it shows, where it stands and, for power, how far the points reach (both 0 to 100). */
+    record Slide(int value, double at, double reach) {}
     record Item(String k, String color) {}
-    record Page(List<Mon> party, boolean ready, String pokemon, String sprite, String tab, String name, List<String> names, List<Choice> types, List<Choice> kinds, boolean attack, int power, List<Number> accuracy,
-                boolean canMiss, List<Number> pp, boolean first, List<Choice> extras, List<Choice> flaws, List<Number> slots, boolean slotOpen, String replaced, int cost, int refund, int total, int bar, boolean over, String problem, boolean canSave,
+    record Page(List<Mon> party, boolean ready, String pokemon, String sprite, String tab, String name, List<String> names, List<Choice> types, List<Choice> kinds, boolean attack, Slide power, Slide accuracy,
+                boolean canMiss, Slide pp, boolean first, List<Choice> extras, List<Choice> flaws, List<Number> slots, boolean slotOpen, String replaced, int cost, int refund, int total, boolean over, String problem, boolean strong, String template, String typeColor, boolean canSave,
                 boolean saved, boolean dirty, boolean removing, boolean disabled, List<Line> lines, int lineNo, String lineText, int lineCount, boolean up, boolean down, List<Turn> knobs, boolean undo, String error, int errorLine, boolean fine, String stats,
                 List<String> printed, String browse, List<Item> items, int pageNo, int pages, Note note) {}
 
-    private static void send(ServerPlayer player, View v) { WebUi.emit(player, "signatureView", page(player, v)); }
+    /** The page, and its little stage when the animation or its aim changed since the last time. */
+    private static void send(ServerPlayer player, View v) {
+        WebUi.emit(player, "signatureView", page(player, v));
+        if (v.hit == null || !v.hit.ok() || v.spec == null) return;
+        boolean self = SignatureMoves.targetsSelf(v.spec);
+        int now = v.checks * 2 + (self ? 1 : 0);
+        if (now == v.played) return;
+        v.played = now;
+        WebUi.emit(player, "signaturePlay", Preview.of(v.hit.timeline(), now, self));
+    }
 
-    private static String low(Enum<?> e) { String s = e.name().toLowerCase(Locale.ROOT); return Character.toUpperCase(s.charAt(0)) + s.substring(1); }
+    private static final List<String> KIND_WORDS = List.of("Hit", "Blast", "Magic");
+    private static final Map<Extra, String> EXTRA_WORDS = Map.ofEntries(Map.entry(Extra.BURN_10, "Burn"), Map.entry(Extra.POISON_10, "Poison"), Map.entry(Extra.PARALYZE_10, "Stun"), Map.entry(Extra.FREEZE_10, "Freeze"),
+            Map.entry(Extra.FLINCH_20, "Flinch"), Map.entry(Extra.CRIT, "Critical"), Map.entry(Extra.DRAIN, "Drain"), Map.entry(Extra.LOWER_DEF, "Defense"), Map.entry(Extra.LOWER_SPD, "Sp. Def"), Map.entry(Extra.LOWER_SPE, "Speed"),
+            Map.entry(Extra.HEAL, "Heal"), Map.entry(Extra.RAISE_ATK, "Attack"), Map.entry(Extra.RAISE_DEF, "Defense"), Map.entry(Extra.RAISE_SPA, "Sp. Atk"), Map.entry(Extra.RAISE_SPD, "Sp. Def"), Map.entry(Extra.RAISE_SPE, "Speed"),
+            Map.entry(Extra.BURN, "Burn"), Map.entry(Extra.PARALYZE, "Stun"), Map.entry(Extra.TOXIC, "Poison"), Map.entry(Extra.DROP_ATK, "Attack"), Map.entry(Extra.DROP_SPA, "Sp. Atk"), Map.entry(Extra.DROP_SPE, "Speed"));
+    private static final Map<Flaw, String> FLAW_WORDS = Map.of(Flaw.RECOIL, "Recoil", Flaw.TIRES, "Tired", Flaw.GUARD_DOWN, "No guard", Flaw.SLOWS, "Slower", Flaw.RECHARGE, "Rest");
+
+    private static Choice choice(Spec s, Extra e) {
+        boolean on = s.extras().contains(e);
+        var with = new Spec(s.type(), s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), toggled(s.extras().stream().filter(e::goesWith).toList(), e, SignatureMoves.MAX_EXTRAS), s.flaws());
+        return new Choice(e.name(), e.label, "" + e.cost, on, e.name().toLowerCase(Locale.ROOT).replaceAll("_\\d+$", ""), EXTRA_WORDS.get(e), on || SignatureMoves.total(with) <= SignatureMoves.BUDGET);
+    }
+
+    private static String title(String s) { return Character.toUpperCase(s.charAt(0)) + s.substring(1); }
+
+    private static double tenth(double d) { return Math.round(d * 10) / 10.0; }
+
+    private static double share(int n, int from, int to) { return tenth((n - from) * 100.0 / (to - from)); }
+
+    private static String low(Enum<?> e) { return title(e.name().toLowerCase(Locale.ROOT)); }
 
     static Page page(ServerPlayer player, View v) {
         var party = new ArrayList<Mon>();
@@ -456,7 +520,7 @@ public final class SignatureWeb {
             party.add(new Mon(p.getUuid().toString(), p.getDisplayName(false).getString(), BoxWeb.sprite(p), e != null ? e.row.name() : why.isEmpty() ? "No signature yet" : why, p.getUuid().equals(v.pokemon), why.isEmpty()));
         }
         var mon = mine(player, v.pokemon);
-        if (mon == null) return new Page(party, false, "", "", "BUILD", "", List.of(), List.of(), List.of(), true, 0, List.of(), true, List.of(), false, List.of(), List.of(), List.of(), false, "", 0, 0, 0, 0, false, "", false, false,
+        if (mon == null) return new Page(party, false, "", "", "WHO", "", List.of(), List.of(), List.of(), true, null, null, true, null, false, List.of(), List.of(), List.of(), false, "", 0, 0, 0, false, "", false, "", "#cfc8bd", false, false,
                 false, false, false, List.of(), 0, "", 0, false, false, List.of(), false, "", 0, false, "", List.of(), "", List.of(), 0, 0, v.note);
         var s = v.spec;
         var saved = SignatureBook.of(v.pokemon);
@@ -470,7 +534,7 @@ public final class SignatureWeb {
         int i = 0;
         for (var k : Knob.of(v.script, GameCatalog.get())) {
             int c = k.kind() == Knob.Kind.COLOR ? Catalog.color(k.value()) : 0;
-            knobs.add(new Turn(i++, k.label().length() > 40 ? k.label().substring(0, 40) : k.label(), k.value(), k.kind().name().toLowerCase(Locale.ROOT), String.format("#%06x", c)));
+            knobs.add(new Turn(i++, k.label().length() > 40 ? k.label().substring(0, 40) : k.label(), k.value(), k.kind().name().toLowerCase(Locale.ROOT), String.format("#%06x", c), k.icon(), tenth(k.percent())));
         }
         var slots = new ArrayList<Number>();
         for (int n = 0; n < 4; n++) { var m = mon.getMoveSet().get(n); slots.add(new Number(n, m == null ? "(empty)" : m.getDisplayName().getString(), n == v.slot)); }
@@ -482,12 +546,13 @@ public final class SignatureWeb {
         String why = problem(player, v);
         var t = v.hit != null && v.hit.ok() ? v.hit.timeline() : null;
         return new Page(party, true, mon.getDisplayName(false).getString(), BoxWeb.sprite(mon), v.tab.name(), v.name, v.names,
-                types(mon).stream().map(x -> new Choice(x, Character.toUpperCase(x.charAt(0)) + x.substring(1), "", x.equals(s.type()))).toList(),
-                Arrays.stream(Kind.values()).map(k -> new Choice(k.name(), low(k), "", k == s.kind())).toList(), s.kind() != Kind.STATUS, s.power(),
-                SignatureMoves.ACCURACY.stream().map(n -> new Number(n, n + "%", n == s.accuracy())).toList(), !SignatureMoves.targetsSelf(s), SignatureMoves.PP.stream().map(n -> new Number(n, n + " PP", n == s.pp())).toList(), s.priority() > 0,
-                Arrays.stream(Extra.values()).filter(e -> e.fits(s.kind())).map(e -> new Choice(e.name(), e.label, "" + e.cost, s.extras().contains(e))).toList(),
-                s.kind() == Kind.STATUS ? List.of() : Arrays.stream(Flaw.values()).map(f -> new Choice(f.name(), f.label, "" + f.refund, s.flaws().contains(f))).toList(),
-                slots, saved == null, saved == null ? "" : standInName(saved), SignatureMoves.cost(s), SignatureMoves.refund(s), total, Math.clamp(total, 0, SignatureMoves.BUDGET) * 4, total > SignatureMoves.BUDGET, why, why.isEmpty() && (v.dirty || saved == null),
+                types(mon).stream().map(x -> new Choice(x, title(x), "", x.equals(s.type()), x, title(x), true)).toList(),
+                Arrays.stream(Kind.values()).map(k -> new Choice(k.name(), low(k), "", k == s.kind(), "kind_" + k.name().toLowerCase(Locale.ROOT), KIND_WORDS.get(k.ordinal()), true)).toList(), s.kind() != Kind.STATUS,
+                new Slide(s.power(), share(s.power(), SignatureMoves.MIN_POWER, SignatureMoves.MAX_POWER), share(SignatureMoves.strongest(s, types(mon)), SignatureMoves.MIN_POWER, SignatureMoves.MAX_POWER)),
+                new Slide(s.accuracy(), share(s.accuracy(), SignatureMoves.ACCURACY.getLast(), SignatureMoves.ACCURACY.getFirst()), 100), !SignatureMoves.targetsSelf(s), new Slide(s.pp(), share(s.pp(), SignatureMoves.PP.getFirst(), SignatureMoves.PP.getLast()), 100), s.priority() > 0,
+                Arrays.stream(Extra.values()).filter(e -> e.fits(s.kind())).map(e -> choice(s, e)).toList(),
+                s.kind() == Kind.STATUS ? List.of() : Arrays.stream(Flaw.values()).map(f -> new Choice(f.name(), f.label, "" + f.refund, s.flaws().contains(f), f.name().toLowerCase(Locale.ROOT), FLAW_WORDS.get(f), true)).toList(),
+                slots, saved == null, saved == null ? "" : standInName(saved), SignatureMoves.cost(s), SignatureMoves.refund(s), total, total > SignatureMoves.BUDGET, why, SignatureMoves.problem(s, types(mon)).isEmpty(), Templates.which(v.script), String.format("#%06x", Math.max(0, Catalog.color(Templates.color(s.type())))), why.isEmpty() && (v.dirty || saved == null),
                 saved != null, v.dirty, v.removing, saved != null && saved.row.disabled(), shown, v.line + 1, lines.get(v.line), lines.size(), v.top > 0, v.top + LINES < lines.size(), knobs, !v.undo.isEmpty(),
                 bad == null ? "" : (bad.line() > 0 ? "Line " + bad.line() + ": " : "") + bad.error(), bad == null ? 0 : bad.line(), v.hit != null && v.miss != null && bad == null,
                 t == null ? "" : String.format(Locale.ROOT, "%.1f seconds, hit lands at %.1f, %d of %d particles", t.length() / 20.0, t.impact() / 20.0, t.events().size(), Script.MAX_EVENTS), t == null ? List.of() : t.printed().stream().limit(4).toList(),

@@ -4,7 +4,8 @@
 
 ### Added
 - **Signature Moves.** `/ascend signature` lets you design a move of your own for a fully evolved Pokémon of level 70 or higher. Spend 100 points on power, effects and speed, and win points back with weaknesses.
-  Then animate it: start from one of eight templates, turn its colours, sizes and sounds, or write the Lua yourself on the page, in a Book and Quill, or from chat. Watch it privately before you teach it. In battles
+  Everything is pictures and sliders: tap one of eight animations, pick colours and sounds, pull the sliders, and see your move play on the page as you change it. **Surprise me** makes one up for you. If you like code,
+  the Lua behind it is one button away, and a Book and Quill or chat work too. Watch it privately before you teach it. In battles
   against players the move it replaced is used instead. Staff can take a move down with `/ascend signature off <name>`.
 - **Smart Box.** `/ascend box` shows every Pokémon in your party and PC in one searchable list, by modifiers, themes, rarity, IVs and more. It tells you what is worth keeping, locks what you never want to lose, and
   clears out spares in two presses. Released Pokémon can be taken back for 7 days.

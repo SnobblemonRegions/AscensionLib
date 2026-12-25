@@ -51,6 +51,9 @@ public final class SignatureMoves {
         /** Whether this is a choice for that kind of move. */
         public boolean fits(Kind kind) { return (kind == Kind.STATUS) != (use == Use.DAMAGE); }
 
+        /** Whether both can be on one move: aimed the same way, and not two lasting conditions. */
+        public boolean goesWith(Extra other) { return use == other.use && !(major() && other.major()); }
+
         private boolean major() { return this == BURN || this == PARALYZE || this == TOXIC; }
     }
 
@@ -109,6 +112,13 @@ public final class SignatureMoves {
     public static int total(Spec s) { return cost(s) - refund(s); }
 
     public static boolean targetsSelf(Spec s) { return s.kind() == Kind.STATUS && !s.extras().isEmpty() && s.extras().stream().allMatch(e -> e.use == Use.SELF); }
+
+    /** The most power this attack could have as it is now, every rule kept; {@value #MIN_POWER} when nothing fits. */
+    public static int strongest(Spec s, Set<String> types) {
+        for (int p = MAX_POWER; p > MIN_POWER; p -= POWER_STEP)
+            if (problem(new Spec(s.type(), s.kind(), p, s.accuracy(), s.pp(), s.priority(), s.extras(), s.flaws()), types).isEmpty()) return p;
+        return MIN_POWER;
+    }
 
     /** What is wrong with a design, for the player to read, or "". {@code types} are the Pokemon's own. */
     public static String problem(Spec s, Set<String> types) {
