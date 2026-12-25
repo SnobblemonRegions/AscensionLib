@@ -6,11 +6,12 @@ In order of the owner's preference. New ideas sit below the favourites until ran
 |---|---|---|---|
 | 1 | Wildcard | Gameplay rules as cards that work in PvP, dungeons, crafting and events | Owner's favourite. Prompt written, demo made, not built |
 | 2 | One of One | Any catch can be the only one like it, with a public record of who found it and a weekly show to prove whose is coolest | Owner's second favourite |
-| 3 | Upbringing | Every Pokemon evolves like Eevee: how you raise it decides what it becomes | New, core tested, waiting for the owner |
-| 4 | Living Wilds | Wild Pokemon become a real, shared population with a history players can change | Idea, needs a rework: see its known problem |
-| 5 | Deep Bench | A weekly team war where every Pokemon you own can matter, and each one fights once | Not chosen by the owner |
-| 6 | Heist | Show your rarest Pokemon in a museum that rivals can break into, without anyone losing a real Pokemon | Not chosen by the owner |
-| 7 | Rewind | Every battle on the server can be reopened at any turn and played from there, so each loss becomes a puzzle | Core tested. Not chosen by the owner |
+| 3 | Ascended Forms | The right recipe of Ascension modifiers physically transforms a Pokemon | Owner's idea, growing out of Upbringing. Looks tested, not built |
+| 4 | Upbringing | Every Pokemon evolves like Eevee: how you raise it decides what it becomes | Liked by the owner, who turned it into Ascended Forms |
+| 5 | Living Wilds | Wild Pokemon become a real, shared population with a history players can change | Idea, needs a rework: see its known problem |
+| 6 | Deep Bench | A weekly team war where every Pokemon you own can matter, and each one fights once | Not chosen by the owner |
+| 7 | Heist | Show your rarest Pokemon in a museum that rivals can break into, without anyone losing a real Pokemon | Not chosen by the owner |
+| 8 | Rewind | Every battle on the server can be reopened at any turn and played from there, so each loss becomes a puzzle | Core tested. Not chosen by the owner |
 
 ## 1. Wildcard
 
@@ -76,7 +77,87 @@ A weekly contest with a theme, such as "Haunted", "Tiny but terrifying" or "Best
 
 **With Wildcard:** finishes, themes and show rules can be cards, so staff can run a new season without new code.
 
-## 3. Upbringing
+## 3. Ascended Forms
+
+The owner's idea (2026-12-25): **the right combination of Ascension modifiers changes a Pokemon's physical form.**
+
+Until now a great set of modifiers was a list of numbers. Now the build is something everyone can see from across spawn.
+
+### Three steps
+
+| Step | What it takes | What happens |
+|---|---|---|
+| **1. Stirring** | Two modifiers of one Resonance theme | Small signs: glowing eyes, a few particles |
+| **2. Theme form** | Three of one theme | A clear new look for that theme |
+| **3. Ascended Form** | An exact, secret recipe of four | A full transformation: body, name, second type |
+
+Steps 1 and 2 sit on the Resonance bonuses that already exist (115% for two, 130% for three), so many Pokemon players own today would change the day it launches.
+
+**Theme forms:** Tempo crackles, Toxin is veined and sickly, Predator is scarred and red-eyed, Bulwark is plated in stone, Vitality is covered in new growth.
+
+### First recipes
+
+All use real modifiers and fit the slot limits. All of them are proposals.
+
+| Form | Recipe | Second type | Look |
+|---|---|---|---|
+| **Cinderbound** | Smoldering, Searing Touch, Last Stand, Insulated | Fire | Charred black with glowing cracks and burning spikes |
+| **Crystalline** | Hardening, Stalwart, Thorns, Physical Force | Rock | Faceted crystal with shards along the back |
+| **Overgrown** | Healthy Force, Restorative, Triumphant, Wardstone | Grass | Moss, leaves and blossom |
+| **Plaguebearer** | Venomous, Venom Touch, Exploit Weakness, Purging | Poison | Swollen veins, dripping sludge |
+| **Stormrunner** | Swift Strike, Opening Strike, Ambush, Fresh Legs | Electric | Lightning markings, trailing sparks |
+| **Blood Moon** | Executioner, Momentum, Relentless, Siphon | Dark | Black and crimson, slightly larger |
+
+The recipes tell a story. Cinderbound burns others, shrugs off burning, and hits hardest when nearly dead.
+
+**Species secrets.** A few recipes do something special on one family. Crystalline on Onix is the obvious first one: fans have wanted Crystal Onix since the anime.
+
+### Finding them
+- Recipes are not listed. Hints turn up in expeditions, laboratories and Field Research: "What burns, and will not be burned..."
+- The craft bench shows "Something stirs" when three of the four are in place.
+- The first player to find a form is announced and credited in the Dex for good.
+- New recipes can arrive with each season.
+
+### Luck and work
+Simulated with even odds for every modifier, which may differ from the live weights:
+
+| Chance on a fresh catch | |
+|---|---|
+| Epic with three of one theme | 2.5% |
+| Legendary with three of one theme | 9% |
+| Mythical with three of one theme | 21% |
+| Mythical matching any of the six exact recipes | about 1 in 4,000 |
+
+So theme forms are a regular thrill, and Ascended Forms are built on purpose, by Reforging. That gives crafting a goal people can see.
+
+### Rules it should keep
+- **A form replaces nothing without consent.** The first change asks, and any player can hide a form and keep the classic look.
+- **Reforge away a modifier in the recipe and the form fades.** Put it back and it returns.
+- **The recipe is the price.** Four chosen modifiers are rarely the four strongest. The form adds its type and look, not extra stats.
+- **PvP stays as decided:** modifiers are off there, so the type change is off too. The look stays.
+- Uniques and Transcendents keep their own slot and are not part of recipes at first.
+- Evolution keeps the form, because it already keeps the modifiers.
+- Trading keeps the form.
+
+### What was tested (2026-12-25)
+- **The look.** Cinderbound, Crystalline and Overgrown were generated by code, with no hand-drawn art, on Cobblemon's own Charizard, Onix, Gengar and Snorlax models. They read clearly on all four. The first try wiped out Gengar's face. Protecting eyes and mouths fixed that, though some eyelids keep their old colour.
+- **The battle side.** One Pokemon can carry its own type through a battle on Cobblemon's engine. See Upbringing below, including the balance numbers and the warning about Steel.
+
+These were still pictures in a browser, outside the game.
+
+### Biggest unknowns
+1. **Does it work in the game?** Recolours have a proven route: CobbleRaids sends them for 132 raid species. Spikes, crystals and leaves need extra model files per species, which is untested.
+2. **Which models players see.** CobbleRaids' notes say the Complete Cobblemon Collection forbids modified assets. If players use those models, forms on them can only tint or add a separate layer, unless its makers agree.
+3. **Showing the new type** on Cobblemon's normal screens.
+4. **Pack size**, if every species gets every form.
+
+### Prove first
+One recipe, Cinderbound, on three species in the real game, recolour first and spikes second. If it makes people stop and ask "what is THAT?", add the rest.
+
+### With the other ideas
+Wildcard could hold recipes as cards, so staff add a form without a rebuild. One of One's numbered finishes could sit on top.
+
+## 4. Upbringing
 
 **What if every Pokemon evolved like Eevee?** How you raise a Pokemon decides what it becomes.
 
@@ -144,7 +225,7 @@ Ten well-loved families, six homes (snow, desert, ocean, jungle, cave, Nether), 
 ### With the other ideas
 Wildcard cards could add a new home or instinct without a rebuild. One of One gives the rare finish, and Upbringing gives the one you made yourself.
 
-## 4. Living Wilds
+## 5. Living Wilds
 
 Today a spawn is a dice roll: a Pokemon appears from nothing and is forgotten when it despawns. In Living Wilds the server keeps a real population for every region, and what spawns near a player is drawn from it.
 
@@ -171,7 +252,7 @@ Today a spawn is a dice roll: a Pokemon appears from nothing and is forgotten wh
 
 **Prove first:** one biome, five species, one legend that survives restarts and is hunted by several players over a week.
 
-## 5. Deep Bench
+## 6. Deep Bench
 
 A weekly war between teams for a dozen landmarks in the real world. Everyone fights with their whole collection instead of their best six, because **each Pokemon can fight only once a week**.
 
@@ -215,7 +296,7 @@ A weekly war between teams for a dozen landmarks in the real world. Everyone fig
 
 **With Wildcard:** each landmark's weekly rule is a card, so new wars need no new code.
 
-## 6. Heist
+## 7. Heist
 
 Show off your best Pokemon in your own museum. Rivals try to break in and steal the glory. **Nobody ever loses a real Pokemon.**
 
@@ -282,7 +363,7 @@ One hand-built museum, six guards, eight break-in abilities and ten players. If 
 ### With the other ideas
 One of One gives people things worth displaying, and Heist gives them a place and a threat. Wildcard cards can change the rules for a week, such as "lights out" or "everyone is tiny".
 
-## 7. Rewind
+## 8. Rewind
 
 Every battle on the server is remembered. Open any of them, slide back to any turn, take over and play it differently.
 
