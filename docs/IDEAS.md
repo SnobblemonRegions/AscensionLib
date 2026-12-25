@@ -129,6 +129,7 @@ A weekly contest with a theme, such as "Haunted", "Tiny but terrifying" or "Best
 
 **What was checked (2026-12-25, Cobblemon 1.8.2)**
 - Cobblemon can lay an extra texture, glowing or see-through, over a Pokemon when it carries a certain tag. It does this itself for alpha eyes and Pikachu's caps. Players would get the art through the server resource pack, with no new client mod.
+- CobbleRaids already does this for renowned raid bosses: a bronze tint per species, sent through Polymer's server pack (`RenownLook.java`, `tools/renown_skins.py`). It tints the player's existing texture and copies no art. Patterned finishes go further and need original overlay art.
 - It stores a size, a cosmetic item, an original trainer and marks on each Pokemon.
 - It ships 47 contest ribbons. Nothing else in its data files awards them.
 - CobbleRaids already has titles, trophies and a Hall of Legends, and CobbleTowers has cosmetics and a records hall. Reuse them.
