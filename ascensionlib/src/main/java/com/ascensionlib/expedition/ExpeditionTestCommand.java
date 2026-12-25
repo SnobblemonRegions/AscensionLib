@@ -21,7 +21,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 
 /**
  * Test seam, only under {@code -Dascensionlib.testResearch=true}: {@code /ascendtestplace show|forget <player>} prints or clears a player's progress at
- * the expedition they stand in; {@code things <player>} lists its working blocks; {@code idle <player> <ticks>} runs their hint clock ahead. {@code land <place> <x> <z>} asks
+ * the expedition they stand in; {@code things <player>} lists its working blocks; {@code idle <player> <ticks>} runs their hint clock ahead; {@code ready <player>} does every step before the boss. {@code land <place> <x> <z>} asks
  * {@link OpenGround} about 100 chunks round there, 32 apart, and says what was wrong with the refused ones. A trainer's defeat is {@code /ascendtestgarrison win}.
  */
 public final class ExpeditionTestCommand {
@@ -33,6 +33,7 @@ public final class ExpeditionTestCommand {
                 .then(on("show", ExpeditionRuntime::describe))
                 .then(on("things", ExpeditionRuntime::things))
                 .then(on("forget", player -> "forgot: " + ExpeditionRuntime.forget(player)))
+                .then(on("ready", player -> "ready for the boss: " + ExpeditionRuntime.ready(player)))
                 .then(Commands.literal("idle").then(Commands.argument("player", EntityArgument.player()).then(Commands.argument("ticks", IntegerArgumentType.integer(0, 1_000_000)).executes(ctx -> {
                     boolean done = ExpeditionRuntime.idle(EntityArgument.getPlayer(ctx, "player"), IntegerArgumentType.getInteger(ctx, "ticks"));
                     ctx.getSource().sendSuccess(() -> Component.literal("idle: " + done), false);

@@ -97,6 +97,7 @@ public final class ExpeditionRuntime {
         });
         UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (!(world instanceof ServerLevel level) || !(player instanceof ServerPlayer user)) return InteractionResult.PASS;
+            if (hand == InteractionHand.MAIN_HAND && GarrisonRuntime.clickedBoss(entity, user)) return InteractionResult.SUCCESS;
             var post = GarrisonRuntime.friendlyPost(entity);
             if (post.isEmpty()) return InteractionResult.PASS;
             if (hand == InteractionHand.MAIN_HAND && !player.isSpectator() && RateLimit.allow(user.getUUID(), "expedition.use", 6, 4)) {
@@ -381,6 +382,10 @@ public final class ExpeditionRuntime {
         return !ExpeditionRecords.get(server).visit(siteKey, player).beaten.contains(post) && !notYet(server, siteKey, player, post);
     }
 
+    public static boolean hasBeaten(MinecraftServer server, String siteKey, UUID player, String post) {
+        return ExpeditionRecords.get(server).visit(siteKey, player).beaten.contains(post);
+    }
+
     /** Whether the guards here leave this player alone from now on. */
     public static boolean standDown(MinecraftServer server, String siteKey, UUID player) {
         return Expeditions.venueOf(siteKey).map(venue -> venue.standsDown(ExpeditionRecords.get(server).visit(siteKey, player))).orElse(false);
@@ -458,6 +463,21 @@ public final class ExpeditionRuntime {
         ExpeditionRecords.get(player.server).forget(site.key(), player.getUUID());
         leave(player.getUUID());
         return true;
+    }
+
+    /** Everything before the last trainer is done, as if the player had done it. */
+    static boolean ready(ServerPlayer player) {
+        var site = Expeditions.siteAt(player.serverLevel(), player.blockPosition()).orElse(null);
+        if (site == null) return false;
+        var visit = ExpeditionRecords.get(player.server).visit(site.key(), player.getUUID());
+        for (var step : site.expedition().steps()) {
+            if (step.id().equals(Expedition.LEAD)) return true;
+            for (var mark : step.marks()) {
+                if (Expeditions.venue(site.expedition()).person(mark).isPresent()) visit.beaten.add(mark);
+                report(player, site, step.id(), mark);
+            }
+        }
+        return false;
     }
 
     /** Lets a player's idle clock run ahead, to see the hints without waiting for them. */

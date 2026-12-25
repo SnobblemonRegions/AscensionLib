@@ -26,12 +26,12 @@ public final class SleepingColossus {
                             "The picture lies in the court between the giant's feet. The wall behind it shows it upright.",
                             "Stand on a stone beside the gap and crouch: it slides into the gap. The notes in the court show how the picture has to look.",
                             "Put the top row right first, then the left column. If you are stuck, ask Nesta in the court.")),
-                    new Expedition.Step(Expedition.LEAD, "Face Chief Dagmar", Set.of(Expedition.DONE), Set.of(PICTURE), "", List.of(
+                    new Expedition.Step(Expedition.LEAD, "Face Regigigas", Set.of(Expedition.DONE), Set.of(PICTURE), "", List.of(
                             "The seal in the giant's chest is open. Take the stairs beside the court.",
-                            "Chief Dagmar stands before the giant's heart. Heal your team first.")),
+                            "Regigigas guards the giant's heart, and it calls Regirock, Regice and Registeel to its side. Heal your team first.")),
                     new Expedition.Step(Expedition.VAULT, "Open the chest behind the heart", Set.of(Expedition.DONE), Set.of(Expedition.LEAD), "", List.of(
                             "The chest is inside the giant, behind its turning heart.",
-                            "Walk round the heart, past where Chief Dagmar stood."))),
+                            "Walk round the heart, past where Regigigas stood."))),
             Set.of("eyes", "heel", "back"));
 
     /** The three who took a stone. The post is also their mark in {@link #STONES}, and written into saves: never rename. */

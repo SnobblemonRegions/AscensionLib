@@ -450,7 +450,8 @@ def people(v):
     at.trainer(86, SHOULDER + 1, 70, 5)
     at.trainer(87, 52, 32, 6)                                          # Hedda
     at.trainer(CX + 7, 28, WALL + 2, 1)
-    at.trainer(CX, 39, 63, 3)                                          # Chief Dagmar
+    at.trainer(CX, 39, 63, 3)                                          # Regigigas
+    at.trainer(54, 39, 52, 8)                                          # Chief Dagmar, hiding in the way in
     for x, y, z in ((18, 43, 57), (29, SHOULDER + 1, 75), (83, SHOULDER + 1, 75), (91, 52, 36), (46, 39, 74)):
         at.thing(x, y, z, "supply", "barrel[facing=up,open=false]")
 
@@ -557,8 +558,8 @@ def data():
                       ("tamsin", (("excadrill", 10), ("bronzong", 8), ("carbink", 6), ("sigilyph", 8), ("cofagrigus", 6))),
                       ("hedda", (("kabutops", 10), ("omastar", 8), ("aerodactyl", 6), ("cradily", 8), ("armaldo", 8)))):
         write_json(RES / f"npcs/relic_{who}.json", npc([f"Hunter {who.title()}"], 4, pool(3, 4, list(team))))
-    write_json(RES / "npcs/relic_head.json", npc(["Chief Dagmar"], 5, {"type": "simple", "pokemon": [
-        "claydol level=58", "aggron level=58", "rhyperior level=60", "bastiodon level=60", "tyranitar level=60", "golurk level=62"]}))
+    write_json(RES / "npcs/colossus_boss.json", npc(["Regigigas"], 5, {"type": "simple", "pokemon": [
+        "regigigas level=64 moves=bodypress,rockslide,earthquake,heavyslam held_item=cobblemon:focus_sash", "regirock level=60", "regice level=60", "registeel level=60"]}))   # the same as ColossusVenue.REGIGIGAS
     folk = npc(["Explorer"], 1, {"type": "simple", "pokemon": ["baltoy level=5"]})
     folk["battleConfiguration"]["canChallenge"] = False
     write_json(RES / "npcs/relic_folk.json", folk)

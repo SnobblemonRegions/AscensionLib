@@ -54,7 +54,7 @@
   Clear Amulets, card packs of three generations, and the TMs Ice Beam, Blizzard, Waterfall and Flip Turn. New terrain only.
 - **The Sleeping Colossus, an expedition in the hills and jungles.** That is no hill: it is a stone giant, asleep for ages, with a Poke Ball seal in its chest. Relic hunters have broken three stones out of the picture at its
   feet. Climb from its open hand up the arm, over both shoulders and down to its knee to win them back, then slide the stones until the picture is whole: stand on one beside the gap and crouch. Every player has a picture of their
-  own. Then its eyes light up, the seal opens, and Chief Dagmar stands before its beating heart. Three chests are hidden. The Colossus has loot of its own: ancient Poke Balls, Protectors, Eviolites, card packs of three
+  own. Then its eyes light up, the seal opens, and Regigigas guards its beating heart: it fights alone at first, then calls Regirock, Regice and Registeel to its side, one at a time. Three chests are hidden. The Colossus has loot of its own: ancient Poke Balls, Protectors, Eviolites, card packs of three
   generations, and the TMs Earthquake, Stone Edge, Body Press and High Horsepower. New terrain only.
 - **Finding an expedition is an event.** The five Nether places together are rarer than fortresses, and the five End places rarer than End Cities. All five of a dimension have the same chance, each in
   its own biomes, and two never stand on top of each other.
