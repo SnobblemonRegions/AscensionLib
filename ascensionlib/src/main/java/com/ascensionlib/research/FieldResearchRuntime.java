@@ -51,6 +51,9 @@ public final class FieldResearchRuntime {
         ResearchSerums.register();
         ResearchBeacon.register();
         ResearchBench.register();
+        ResearchAlerts.register();
+        ResearchBoard.register();
+        ResearchGoal.register();
         BenchWeb.register();
         // the Reclaimer and the Wager Altar, and the Altar's capture tickets (docs/RECLAIMER-AND-ALTAR.md)
         com.ascensionlib.station.Stations.register();
@@ -218,10 +221,11 @@ public final class FieldResearchRuntime {
         if (com.ascensionlib.CraftLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.CraftLocks.REASON);
         int zoneTier = pokemon.getPersistentData().getInt(BenchStudies.ZONE_TIER_KEY);
         var job = UUID.randomUUID();
-        store.startResearchStudy(UUID.randomUUID(), player.getUUID(), ResearchCatalog.get(), kind, pokemon.getUuid(),
-                speciesOf(pokemon), zoneTier, job);
+        store.startResearchStudy(UUID.randomUUID(), player.getUUID(), ResearchCatalog.get(), kind, pokemon.getUuid(), speciesOf(pokemon), zoneTier, job);
         ResearchLocks.lock(pokemon.getUuid());
-        return store.researchStudy(player.getUUID()).orElseThrow();
+        var started = store.researchStudy(player.getUUID()).orElseThrow();
+        ResearchAlerts.track(started);
+        return started;
     }
 
     /** What collecting did. */
@@ -245,6 +249,11 @@ public final class FieldResearchRuntime {
                 : store.researchLedger(player.getUUID()).pointsOf(catalog, study.species());
         boolean first = untouched(store, player.getUUID());
         store.collectResearchStudy(player.getUUID(), catalog);
+        try {
+            ResearchGoal.refresh(player.server);                                           // the study may have filled the Professor's goal: announce it now, not in ten seconds
+        } catch (RuntimeException failure) {
+            LOG.warn("Could not refresh the daily goal after a collect", failure);
+        }
         ResearchLocks.unlock(study.pokemon());
         ResearchBench.vacate(player.server, player.getUUID());
         if (first && !untouched(store, player.getUUID())) welcome(player.getUUID());

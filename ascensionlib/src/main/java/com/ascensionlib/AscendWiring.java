@@ -149,16 +149,22 @@ final class AscendWiring {
             if (serumCatchTest != null) dispatcher.register(serumCatchTest);
             var benchTest = com.ascensionlib.research.BenchTestCommand.node();
             if (benchTest != null) dispatcher.register(benchTest);
+            var goalTest = com.ascensionlib.research.GoalTestCommand.node();
+            if (goalTest != null) dispatcher.register(goalTest);
             var beaconTest = com.ascensionlib.research.BeaconTestCommand.node();
             if (beaconTest != null) dispatcher.register(beaconTest);
             var stationTest = com.ascensionlib.station.StationTestCommand.node();
             if (stationTest != null) dispatcher.register(stationTest);
-            var expeditionTest = com.ascensionlib.atlas.ExpeditionTestCommand.node();
+            var garrisonTest = com.ascensionlib.laboratory.GarrisonTestCommand.node();
+            if (garrisonTest != null) dispatcher.register(garrisonTest);
+            var expeditionTest = com.ascensionlib.expedition.ExpeditionTestCommand.node();
             if (expeditionTest != null) dispatcher.register(expeditionTest);
             var bossTest = com.ascensionlib.battle.BossFightCommand.node();
             if (bossTest != null) dispatcher.register(bossTest);
             var legendTest = com.ascensionlib.atlas.LegendTestCommand.node();
             if (legendTest != null) dispatcher.register(legendTest);
+            var charterRunTest = com.ascensionlib.atlas.ExpeditionTestCommand.node();
+            if (charterRunTest != null) dispatcher.register(charterRunTest);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }
@@ -355,6 +361,7 @@ final class AscendWiring {
                                         .executes(ctx -> scoutUse(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "enemy"))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
                         .then(com.ascensionlib.research.ResearchCommands.admin())
+                        .then(com.ascensionlib.station.LandmarkCommands.admin())
                         .then(com.ascensionlib.charter.CharterCommands.admin())
                         // /ascend admin star give <star> | place|pry|corrupt <slot> ...: hand yourself a star item, or set, pry out or corrupt a star on a party Pokemon directly.
                         .then(Commands.literal("star")

@@ -1,0 +1,87 @@
+{
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Guard Okabe",
+    "Guard Reyes",
+    "Guard Lindqvist",
+    "Guard Mbeki",
+    "Guard Adeyemi",
+    "Guard Castellan",
+    "Guard Novak"
+  ],
+  "skill": 3,
+  "party": {
+    "type": "pool",
+    "minPokemon": 2,
+    "maxPokemon": 3,
+    "isStatic": true,
+    "pool": [
+      {
+        "pokemon": "growlithe",
+        "weight": 10,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "houndour",
+        "weight": 10,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "mightyena",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "luxio",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "magneton",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "weezing",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "pawniard",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "manectric",
+        "weight": 5,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      }
+    ]
+  }
+}

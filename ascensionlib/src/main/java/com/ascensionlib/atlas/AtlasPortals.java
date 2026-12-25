@@ -567,7 +567,7 @@ public final class AtlasPortals {
     static boolean givenBack(UUID player) { return GIVEN_BACK.remove(player); }
 
     /** A Charter of this player's was just put in the store: it is handed over now, or as soon as there is room for it. */
-    static void handOver(ServerPlayer player, ProgressionStore store) {
+    public static void handOver(ServerPlayer player, ProgressionStore store) {
         WAITING.add(player.getUUID());
         SeasonRecords.changed(player.getUUID());
         deliver(player, store);

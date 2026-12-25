@@ -1,0 +1,32 @@
+{
+  "fallback": "ascensionlib:laboratory_complex/plug7",
+  "elements": [
+    {
+      "weight": 5,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_spine",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_spine_collapsed",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_spine_flooded",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    }
+  ]
+}

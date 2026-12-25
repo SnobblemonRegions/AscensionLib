@@ -33,10 +33,28 @@ Depth 3 to 6 pieces, roughly 40 x 40 blocks, 12 to 25 blocks below the surface. 
 |---|---|---|
 | Supply crate (barrel) | 2-4 | 6-16 Resonance Dust; 20% a Scouter; vanilla filler (iron, redstone, paper, glass bottles) |
 | Specimen locker (chest, containment room) | 0-1 | 10-24 dust; 1 Facet 40%; 6% a Unique Fragment |
-| Research terminal (chest, core lab) | 1 | 25-50 dust; 1-2 Facets; 12% a Unique Fragment; 3% an Ascension Sigil |
+| Research terminal (chest, core lab) | 1 | 25-50 dust; 1-2 Facets; 12% a Unique Fragment |
 
-Rough expectation per lab: about 70-110 dust, 1.5-2 Facets, 0.15 Unique Fragments, 0.03 Sigils.
-**Never Ascension Cores or Apex Shards** (the Tower stays the only Core source, as for Trials and dungeons).
+Rough expectation per lab: about 70-110 dust, 1.5-2 Facets, 0.15 Unique Fragments.
+**Never Ascension Cores, Apex Shards or (since 2026-12-22) Ascension Sigils**: nothing of epic rarity or above. The Tower stays the only Core source.
+
+### Personal chests (owner, 2026-12-22)
+
+A container opens an ordinary chest window with that player's own loot, rolled on their first look; what they leave is still there next time, and
+nobody else sees or takes it (like Lootr). This replaces "searched, not opened" in the notes further down.
+
+- **Currency** lies in the chest as items. A click on any of it moves all of it to the wallet in one store transaction, keyed by (container, player)
+  with the same id the old direct payment used: a container searched before the change counts as emptied, and a chest brought back by a crash pays nothing twice.
+- **Contents** are kept in the world's saved data (`ascensionlib_lab_chests`, `LabChests`) until the player has emptied the chest. Take only: nothing can be put in.
+- **Project Fusion** (`loot_table/chests/laboratory/fusion/<kind>.json`, loaded only with that mod). Supply: half the crates hold 1-2 Nucleotides,
+  1-2 Chimerite Nuggets or 1-3 Fusion Balls. Specimen: 2-4 Nucleotides, 2-4 Fusion Balls or a DNA Helix. Terminal: 1-2 DNA Helixes, a Chimerite Ingot,
+  a Golden Helix, the Genetics Encyclopedia or a Gene Harvest book. Vault: two of 2-3 DNA Helixes, 1-2 Chimerite Ingots, a Golden Helix, 4-8 Fusion Balls or
+  the book. Left out: Genomite, Morph Crystal, the Chimerite upgrade template, Shining Fluid. Provisional.
+- **With Lootr** on the server: it swaps the block for its own but keeps the marker table, and this mod answers the click first, so Lootr's own window
+  never opens. The block is told who has opened it, for Lootr's "opened" look. Run beside Lootr
+  1.11.38.128 on 2026-12-23: all three laboratories, one generated before Lootr was added, a vault after a win, and a real client.
+- **After a hard crash** a chest opened since the last world save is forgotten. If its currency had been collected it counts as emptied, so what was
+  left in it is lost; nothing is ever paid twice.
 
 ## Decisions for the owner (recommendation first)
 
@@ -75,7 +93,7 @@ Rough expectation per lab: about 70-110 dust, 1.5-2 Facets, 0.15 Unique Fragment
   Cobblemon `structures` condition. Any wild Pokemon that spawns inside a lab piece gets `ascensionlib_zone_tier = 3` in its persistent data
   (never rename: captured Pokemon keep it). `ProfileZones.tierOf(Pokemon, dimension)` = max(dimension tier, mark), still 0 where the
   configuration turns profiles off; used by capture, the Scouter, battle rating and the admin preview. Guard tier 3 kept (owner, 2026-11-20).
-- **Structure:** `tools/laboratory_structures.py` generates every file (9 templates, pools, structure, structure set spacing 48 /
+- **Structure (sizes as first built; see "The Annex rebuilt"):** `tools/laboratory_structures.py` generates every file (9 templates, pools, structure, structure set spacing 48 /
   separation 16, biome tag, a decay processor, loot tables, the spawn file). Hut + 14-block ladder shaft (start piece, `start_height` -14,
   projected to the surface) -> hub (aligned vertical jigsaw) -> two halls -> one room each (storage 3, dorm 2, server room 2, containment 2)
   and the core lab (terminal + one supply crate). `tools/laboratory_preview.py` assembles labs the way the jigsaw placer does, checks overlaps,
@@ -91,30 +109,85 @@ Rough expectation per lab: about 70-110 dust, 1.5-2 Facets, 0.15 Unique Fragment
 - **Not verified:** the claim message and the look in a real client; the hut on steep slopes (terrain adaptation `none`); water from caves
   flooding rooms; a real guard battle and capture keeping tier 3 (the mark is in the Pokemon's saved data, which Cobblemon's codec keeps).
 
-## The look (overhaul, 2026-12-09)
+## The Annex rebuilt (2026-12-22)
 
-The owner found the first build plain (every room the same speckled white concrete). The rooms keep their sizes, doorways, jigsaws, containers
-and guards; only what is inside changed. The story: the **Meridian Research Annex**, a Resonance study lab, abandoned after a power surge drew
-every electric Pokemon nearby (hence the guards).
+The first Annex was white concrete in 11-block rooms. The owner turned that look down, so all nine pieces were built again in `tools/laboratory_annex.py`
+(`--peek` renders them), in the look of the other two. Piece names, pools, weights and the containers in each piece are the same, so the loot of a lab is too.
 
-- **One facility language** (`facility()` in `tools/laboratory_structures.py`): a gray skirting, a coloured wayfinding stripe, white panels
-  with gray pilasters every four blocks, a gray cornice, a two-tone 2x2 tiled floor, deepslate door frames.
-- **A colour per wing:** hub and core lab red, storage yellow, dorm light blue, server room cyan, containment purple; halls neutral with a white
-  guide line and a copper pipe run.
-- **Light:** waxed copper bulbs (lit; exposed and weathered ones glow dimmer) with some dead redstone lamps; screens of stained glass lit by sea
-  lanterns set in the wall behind them. Waxed, so nothing oxidises further and no redstone is needed to keep them lit.
-- **Set pieces:** a Poke Ball floor emblem in the hub and under the core lab's Resonance pod (copper ring, glass column, glowing core, coil);
-  a reception counter; the terminal wall with a red alarm screen; storage racks with a fallen one and a hazard-striped loading bay; bunks,
-  iron-door lockers and a rug in the dorm; rack rows and a monitor wall in the server room; two specimen tanks in containment, one broken open,
-  with an ooze trail to the door.
-- **Story signs** (waxed, so players cannot edit them): the hut's closure notice, the hub plaque and evacuation notice, LOG 114 at the terminal,
-  the server node, the cells, the dorm and the stores.
-- **Cave-ins:** a corner of the hub and of the core lab, and the webbed hall, have raw rock in place of ceiling panels over a rubble pile.
-  First built as unset cells (the terrain showing through); in a client a lab placed by the sea flooded through them, so the rock is now
-  placed and the generator refuses any underground piece with an unset cell (water, aquifers or lava would come in).
+- **The story is kept:** the **Meridian Research Annex**, a Resonance study lab, abandoned after a power surge drew every electric Pokemon nearby (hence
+  the guards). The signs carry it, and now the rooms do as well: lightning split the dome of the entrance, lamps are dead, ceilings are down.
+- **Size:** about 85 x 57 x 50 (24 of the height is air kept clear over the yard). Entrance `hut` 23 x 44 x 23, `hub` 25 x 13 x 25, halls 11 x 9 x 11, side rooms
+  19 x 12 x 19, `core` 25 x 16 x 25. The shaft is 20 deep. Doors are 5 wide and 4 tall.
+- **One Pokemon thing to see from every door:** the bunker is a Poke Ball sunk to its band; reception has a ball in the floor and one on the wall; the
+  Resonance pod in the core lab is a ball nine wide, standing open; the thing in the network is a Porygon on NODE 3's screens; the night shift's Voltorb is
+  a wool one, seven blocks across; what got out of Cell B lies on the floor and smiles; the stores hold crates of red and white.
+- **Steps at the gate:** `EntranceTidy` covers the Annex too. Annexes that were already in a world start with the old hut (24 blocks tall, no court) and
+  are left alone (`EntranceTidy.hasCourt`).
+- **Distance:** from its start chunk an Annex reaches 53 blocks, a Campus 109 and a Security Lab 82, so those two keep 10 and 8 chunks clear of an Annex.
 
-Checked: `tools/laboratory_preview.py` (seeds 0 to 11: no overlaps, doorways, ladder, one terminal), `LaboratoryDataTest`, and live on the
-integration server: `/place structure ascensionlib:laboratory` placed one whole, its signs read back with their text, the bulbs stayed lit,
-no jigsaw blocks were left and the containers kept their markers. `tools/laboratory_scene.py` + `tools/laboratory_view.html` draw any seed in
-3D without a client. Not yet seen in a real client (light levels and the cave-ins on real terrain).
+Every cell of every piece is set, the entrance included: a lab can stand by the sea or beside an aquifer, and an unset cell lets the water in (that happened
+once). Checked: `tools/laboratory_assemble.py laboratory` over 120 seeds, and `LaboratoryDataTest`.
+
+## The look of all three laboratories (2026-12-22)
+
+They were rebuilt room by room after the owner turned down the white-concrete look and picked a direction from concept boards.
+
+- **Materials:** deepslate and tuff walls between basalt ribs, aged (waxed) copper beams and ledges, amber copper bulbs, cyan or red glass lit from
+  behind. Nothing white except the Poke Balls. The Campus is a ruin: dead lamps, cobwebs, cave-ins, vines; so is the Annex. The Security Lab is staffed: every lamp
+  burns and nothing is broken.
+- **It must read as a Pokemon laboratory,** not as any dungeon: Poke Balls in floors, walls and doors, ball banners, Cobblemon's own PCs, healing
+  machines and broken monitors, and signs that talk about Pokemon. `tools/laboratory_marks.py` holds those parts and marks the Campus rooms.
+- **Shells:** `laboratory_rooms.py` (side rooms, 21 x 12 x 21) and `laboratory_halls.py` (halls, 29 x 17 x 29; `sized()` makes other sizes).
+  Everything else is built inside them, in bays between the ribs.
+- **Entrances** have 24 blocks of cleared air over their court. World generation can still lean a tree over it, so `EntranceTidy` takes away the
+  tree tops that hang over the court or stand before its gate, once per entrance.
+- **The gate meets the ground.** The entrance stands at the height of the ground under one corner, so on a slope its gate would open over a drop or into
+  a bank. `EntranceTidy` then builds steps with kerbs and lanterns, on a footing or through a cutting (planned by `GateApproach`, up to 32 blocks). It
+  never cuts through water or anything that looks built, and leaves the gate as it is where the land cannot be reached.
+- **Rules the generator enforces:** no unset cells (water would come in), nothing hanging in the air, no doorway connector built over.
+
+## The Deep Campus (2026-12-17)
+
+The owner asked for "more elaborate, highly detailed, massive abandoned laboratories, and guarded ones with active trainers". Two new structures
+sit beside the common Meridian Annex. This section covers the first: **the Abandoned Complex, the Meridian Resonance
+Institute Deep Campus** (`ascensionlib:laboratory_complex`). The guarded Security Lab follows in its own change.
+
+- **Where:** rare. `random_spread`, spacing 80, separation 30 chunks, and it keeps 10 chunks clear of an Annex (`exclusion_zone`). It is an
+  underground structure; only a ruined surface pavilion shows. Allowed in the same biomes as the Annex (`has_structure/laboratory_complex`).
+- **Size:** about 195 x 122 x 195 blocks (24 of the height is air kept clear over the entrance). The pavilion's shaft (a 60-rung ladder) drops to the Concourse, 32 blocks high and 49 across, over a
+  Poke Ball floor, with a mezzanine and a gallery. Four wings leave it in a cross, each in its own colour, as in the Annex: spine corridor
+  (clean, collapsed or flooded), then a junction plaza with two side rooms, then an end hall. A service ladder continues down to the Reactor hall.
+- **Pieces (22 templates):** pavilion, concourse, reactor, three spines, junction, nine side rooms (greenhouse, server hall, dormitory,
+  canteen, medical bay, workshop, archive, containment block, security) and four end halls (hangar, containment hall, grand lab, auditorium),
+  plus two blast-door plugs. Every doorway has a pool fallback to a plug, so no door ever opens into rock.
+- **Loot:** same three containers as the Annex, nothing new. Measured over 200 seeds with `tools/laboratory_assemble.py`: 15.2 Supply Crates,
+  5.3 Specimen Lockers and 1.9 Research Terminals per Campus. Each player gets one claim per container, as before. `FaucetModelTest` has a row
+  for it; about four times the dust of an Annex, a structure about 2.8 times rarer. Provisional: the owner sets reward numbers.
+- **Guards:** wild Pokemon spawn only in the Campus's own pieces, below the surface (`spawn_pool_world/laboratory_complex.json`, 17 machine and
+  ooze species), and are marked tier 4 on spawn. The Annex stays tier 3. `Laboratories.Kind` carries the id and tier of each structure.
+- **Tools:** `tools/lab_kit.py` (shared parts), `tools/laboratory_complex.py` (the generator; rooms, halls, wings, reactor and entrance each
+  have their own `tools/laboratory_*.py` with `--peek` renders), `tools/laboratory_assemble.py <structure> [seed] [count] [--png plan]` (assembles the structure from the shipped
+  pools like Minecraft's jigsaw placer: overlaps, open doorways, broken ladders, loot counts, a plan PNG). 200 seeds assemble with no failures.
+- **Checked live:** `/place structure ascensionlib:laboratory_complex` on the integration server: 0 jigsaw blocks left, 16 barrels, 8 chests,
+  36 wall signs, the ladder 60 rungs unbroken, a Supply Crate pays once per player.
+
+## The Security Lab (2026-12-17)
+
+A third laboratory, `ascensionlib:laboratory_guarded` (never rename), about 83x65x83 (24 of that is air kept clear over the yard): a walled surface yard with a guard booth and a bunker whose front is a Poke Ball, a shaft down 20 blocks to a two-storey atrium, and from there a barracks (west), a training hall with the armory (east) and a command centre (south) with the vault behind it. Uncommon (spacing 56, separation 20, keeps eight chunks clear of an Annex). Made by `tools/laboratory_guarded.py` (pools, loot) and `tools/laboratory_security.py` (the six pieces); `tools/laboratory_assemble.py` assembles 100 seeds and checks the pieces, the ladder and the trainer counts.
+
+**Owner decisions (2026-12-17).** Trainers spot and challenge; ranks are grunt, lieutenant, head of security; they pay nothing; beating the head (once per player) opens the vault. So the lab is a sink for a trainer's time and Pokemon health, never a faucet.
+
+**Placing trainers.** A trainer faces, and patrols, along the longest free run of floor (up to 14 blocks) from its marker, so the row or column it should watch must stay clear of furniture.
+
+**Trainers.** Cobblemon NPCs (`ascensionlib:lab_grunt`, `lab_lieutenant`, `lab_head`, datapack JSON under `data/ascensionlib/npcs`). The structure templates carry them as `minecraft:light` marker blocks (level 1 grunt post, 2 lieutenant post, 3 head, 4 lieutenant patrol, 5 grunt patrol); `GarrisonRuntime` swaps each marker inside a guarded lab for air and a trainer when its chunk loads (queued, three chunks a tick, only chunks with structure references). 14 trainers per lab: 9 grunts, 4 lieutenants, 1 head. Their rules are the pure `Garrison` class: they notice a player within 12 blocks (6 if sneaking), inside a 110 degree view, within 5 blocks of height and with line of sight; they shout, turn, walk up and start a battle; they give up when the player is 26 blocks away, out of sight for three seconds, or after ten seconds of chasing; after a battle or a give-up they rest an hour (ten seconds after a give-up) and walk home. A head you have beaten never challenges you again. State that must survive a restart rides on entity tags (`ascensionlib_garrison`, rank, home, patrol, lab, tier); the rest is rebuilt when the entity loads.
+
+**Battle rating.** A lab trainer carries tier 4 and `AscensionBattles` rates its Pokemon at least that high wherever it stands. Rating an NPC's Pokemon needed `ProfileService.previewOpponent`: an NPC's party Pokemon report an owner, so `previewWild` refused them and every NPC fight started without ascension effects.
+
+**Parties.** Grunts: two or three from growlithe, houndour, mightyena, luxio, magneton, weezing, pawniard, manectric at level 36-44 (a static pool, so one guard keeps one team). Lieutenants: three or four of arcanine, houndoom, manectric, magnezone, bisharp, scizor, luxray, steelix at 48-56. Head of Security Hale: porygon-z, magnezone, arcanine, luxray, steelix, bisharp at 58-62. The base level is `Garrison.Rank.level()` and the spread is `levelVariation` in the NPC file: an entry must not name a `level`, or Cobblemon drops the spread. Approved by the owner 2026-12-23, with the rest of the laboratory numbers.
+
+**The vault.** Three `vault` containers (`LaboratoryLoot.Container.VAULT`, loot tables `laboratory/vault` and `chests/laboratory/vault`) in a room behind the command centre. Each pays once per player 40-80 Resonance Dust, 1 Facet (2 at 50%; owner, 2026-12-23, was 2-3) and a Unique Fragment at 30%; never a Sigil, a Core or an Apex. A player who has not beaten that lab's head is told it is sealed and nothing is spent. Who has beaten which head lives in `GarrisonRecords` (world saved data `ascensionlib_garrison`, keyed by dimension and start chunk), so it survives death and relogging. A full head-beaten visit is about 261 dust, 6 Facets and 1 Fragment (`FaucetModelTest`), and is still inside the laboratories' no-Core, dust-cap rule.
+
+**Test seam** (only with `-Dascensionlib.testResearch=true`): `/ascendtestgarrison list | scan | beat | forget | beaten | win <player> <rank>`.
+
+**Checked live (2026-12-17, integration server, a naturally generated lab located with `/locate`):** 14 trainers appear when the chunks load, no markers or jigsaw blocks are left, a bot in line of sight is shouted at and a battle starts (the first try failed with `Guard has 0 Pokemon`: a pool entry's `npcLevels` filters by the NPC's level, so the NPC is created at level 40/50/60 and the entry sets the Pokemon level), the three vault lockers refuse a player until the head is recorded as beaten and then pay once, and trainers reload from their tags after a restart. Not checked: finishing a real battle against the head in a client (the win was simulated), and the look of the trainers (they use the default NPC skin, told apart by name).
 

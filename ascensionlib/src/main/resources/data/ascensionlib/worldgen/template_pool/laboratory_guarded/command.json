@@ -1,0 +1,14 @@
+{
+  "fallback": "ascensionlib:laboratory_guarded/plug5",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_guarded/gd_command",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    }
+  ]
+}

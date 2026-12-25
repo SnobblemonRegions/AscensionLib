@@ -182,6 +182,7 @@ public final class Stations {
     private static String refusal(ServerPlayer player, ServerLevel level, Station kind, ItemStack stack, BlockPos target, Direction face) {
         String the = "The " + kind.title;
         if (kind == Station.ATLAS && !player.hasPermissions(2)) return "The Charting Atlas stands at spawn, for everyone.";
+        if (!player.hasPermissions(2)) return the + " stands only at its own landmark now, placed by an operator.";
         if (!level.isInWorldBounds(target)) return the + " cannot go there.";
         var state = level.getBlockState(target);
         if (!state.canBeReplaced() || !level.getFluidState(target).isEmpty()) return the + " needs an empty, dry space.";
@@ -199,8 +200,9 @@ public final class Stations {
             open(player, site);
             return;
         }
-        if (!site.owner().equals(player.getUUID()) && !player.hasPermissions(2)) {
-            player.displayClientMessage(Component.literal("This " + site.kind().title + " belongs to " + site.ownerName() + ".").withStyle(ChatFormatting.RED), true);
+        if (!player.hasPermissions(2)) {                                                       // stations stay where they stand: only an operator moves one
+            player.displayClientMessage(Component.literal(site.landmark() ? "This " + site.kind().title + " is part of the world."
+                    : "This " + site.kind().title + " stays where it stands.").withStyle(ChatFormatting.RED), true);
             return;
         }
         StationDisplays.remove(level, site.pos());
@@ -212,6 +214,7 @@ public final class Stations {
     }
 
     static Component label(StationSites.Site site) {
+        if (site.landmark()) return Component.literal(site.kind().title).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(site.kind().color)).withBold(true));
         return Component.literal(site.kind().title).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(site.kind().color)).withBold(true))
                 .append(Component.literal(site.kind() == Station.ATLAS ? "\nRight-click for your stars" : "\n" + site.ownerName() + "'s").withStyle(Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false)));
     }

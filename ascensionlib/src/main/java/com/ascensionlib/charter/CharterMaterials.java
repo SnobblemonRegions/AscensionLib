@@ -63,6 +63,38 @@ public final class CharterMaterials {
         }
     }
 
+    /**
+     * What a chest of a Nether or End place holds for this player's Charters, besides its loot. Asked at every opening and settled once for each
+     * chest and player, so a crash between the loot and this payment only means the next opening pays it. Never throws: the chest opens regardless.
+     */
+    public static void payPlaceChest(ServerPlayer player, String chestKey, com.ascensionlib.expedition.Expeditions.Thing thing) {
+        var chest = switch (thing.chest().orElseThrow()) {
+            case VAULT -> CharterDrops.PlaceChest.VAULT;
+            case HIDDEN -> CharterDrops.PlaceChest.HIDDEN;
+            case CRATE -> null;
+        };
+        if (chest == null) return;
+        try {
+            var store = AscensionApi.store().orElse(null);
+            if (store == null) return;
+            var operation = UUID.nameUUIDFromBytes(("place-chest|" + chestKey + "|" + player.getUUID()).getBytes(StandardCharsets.UTF_8));
+            var paid = store.payPlaceChest(operation, player.getUUID(), chest, CharterDrops.PLACE_TYPES.getOrDefault(thing.expedition().id(), java.util.List.of())).orElse(null);
+            if (paid == null || paid.replayed()) return;
+            boolean charter = store.charter(ProgressionStore.charterId(operation)).isPresent();
+            LOG.info("{} found {}{} in {}", player.getUUID(), list(paid.cost()), charter ? " and a Route Charter" : "", chestKey);
+            if (!paid.cost().isEmpty()) {
+                tell(player, "Also in the chest: " + list(paid.cost()) + ".");
+                WalletItems.deliverPending(player);
+            }
+            if (charter) {
+                tell(player, "And a Route Charter! Take it to the Charting Atlas at spawn.");
+                com.ascensionlib.atlas.AtlasPortals.handOver(player, store);
+            }
+        } catch (RuntimeException failure) {
+            LOG.error("What {} holds for {}'s Charters could not be paid; the next opening tries again", chestKey, player.getUUID(), failure);
+        }
+    }
+
     private static String list(Map<MaterialId, Long> materials) {
         return materials.entrySet().stream().sorted(Map.Entry.comparingByKey())
                 .map(entry -> entry.getValue() + " " + CurrencyItems.spec(entry.getKey()).name()).collect(Collectors.joining(", "));

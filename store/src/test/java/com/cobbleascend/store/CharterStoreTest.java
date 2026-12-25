@@ -422,6 +422,52 @@ class CharterStoreTest {
         }
     }
 
+    // ---- the chests of the Nether and End places ---------------------------------------------------------------------------------------------------
+
+    @Test void aVaultHoldsItsMaterialsAndOneInTwentyATierOneCharterOfThePlacesTypesAndNeverTwice() {
+        var store = open(Faults.NONE);
+        var types = java.util.List.of("electric", "ghost");
+        int vaults = 2000, charters = 0;
+        for (int i = 0; i < vaults; i++) {
+            var op = run("vault|" + i);
+            var paid = store.payPlaceChest(op, PLAYER, com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT, types).orElseThrow();
+            assertEquals(Kind.PLACE_CHEST, paid.kind());
+            assertEquals(1L, paid.cost().get(MaterialId.SURVEYORS_INK));
+            assertTrue(store.payPlaceChest(op, PLAYER, com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT, types).orElseThrow().replayed());
+            var charter = store.charter(ProgressionStore.charterId(op));
+            if (charter.isEmpty()) continue;
+            charters++;
+            assertEquals(1, charter.get().charter().tier());
+            assertTrue(types.contains(charter.get().charter().type()), charter.get().charter().type());
+        }
+        assertTrue(charters > vaults * 0.03 && charters < vaults * 0.07, charters + " Charters from " + vaults);
+        assertEquals(charters, store.atlasReturning(PLAYER).size(), "each waits to be handed over, once");
+        assertEquals((long) vaults, waiting(store, PLAYER).get(MaterialId.SURVEYORS_INK), "the ink too");
+    }
+
+    @Test void aHiddenChestHoldsAnInkOneTimeInFiveAndNeverACharter() {
+        var store = open(Faults.NONE);
+        int inks = 0;
+        for (int i = 0; i < 2000; i++) {
+            var op = run("hidden|" + i);
+            var paid = store.payPlaceChest(op, PLAYER, com.cobbleascend.domain.v1.CharterDrops.PlaceChest.HIDDEN, java.util.List.of("ghost"));
+            if (paid.isPresent()) { inks++; assertEquals(Map.of(MaterialId.SURVEYORS_INK, 1L), paid.get().cost()); }
+        }
+        assertTrue(inks > 320 && inks < 480, inks + " inks from 2000");
+        assertTrue(store.atlasReturning(PLAYER).isEmpty());
+    }
+
+    @Test void aCrashWhileAVaultIsPaidLeavesNothingAndTheNextOpeningPaysIt() {
+        var crashing = open(point -> { if (point == Faults.Point.AFTER_VALIDATION) throw new IllegalStateException("crash"); });
+        var op = run("vault|crash");
+        assertThrows(RuntimeException.class, () -> crashing.payPlaceChest(op, PLAYER, com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT, java.util.List.of("ghost")));
+        crashing.close();
+        var store = open(Faults.NONE);
+        assertTrue(waiting(store, PLAYER).isEmpty());
+        assertFalse(store.payPlaceChest(op, PLAYER, com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT, java.util.List.of("ghost")).orElseThrow().replayed());
+        assertEquals(1L, waiting(store, PLAYER).get(MaterialId.SURVEYORS_INK));
+    }
+
     @Test void inkFromACelestialBossPaysForAReroll() {
         var store = open(Faults.NONE);
         var id = mint(store, "water", 1);

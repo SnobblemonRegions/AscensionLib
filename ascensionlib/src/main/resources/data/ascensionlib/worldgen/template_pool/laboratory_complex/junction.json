@@ -1,0 +1,14 @@
+{
+  "fallback": "ascensionlib:laboratory_complex/plug7",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_junction",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    }
+  ]
+}

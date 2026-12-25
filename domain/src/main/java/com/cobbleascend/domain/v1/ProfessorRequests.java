@@ -178,7 +178,7 @@ public final class ProfessorRequests {
         return aim.ordinal() > best.ordinal() ? best : aim;
     }
 
-    /** The seed of one board slot: a reroll changes it, so a rerolled slot never offers the same request again by chance. */
+    /** The seed of one board slot: a reroll changes it. A new seed can still draw the old request, so the store draws again when it does. */
     public static long seed(UUID player, Period period, long periodNumber, int slot, int reroll) {
         return RewardSeed.of("professor-request", player + "|" + period.id + "|" + periodNumber + "|" + slot + "|" + reroll);
     }

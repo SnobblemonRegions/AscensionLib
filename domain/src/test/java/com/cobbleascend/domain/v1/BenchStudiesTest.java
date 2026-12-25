@@ -28,6 +28,20 @@ class BenchStudiesTest {
         assertEquals(3, Kind.QUICK.points);
     }
 
+    @Test
+    void theLongerStudiesPayMoreInTotalAndLessPerHour() {
+        assertEquals(5, Kind.FIELD.points);
+        assertEquals(15, Kind.OVERNIGHT.points);
+        assertEquals(2 * 3_600_000L, Kind.FIELD.durationMillis);
+        assertEquals(14 * 3_600_000L, Kind.OVERNIGHT.durationMillis);
+        double quick = rate(Kind.QUICK), field = rate(Kind.FIELD), standard = rate(Kind.STANDARD), overnight = rate(Kind.OVERNIGHT);
+        assertTrue(quick > field && field > standard && standard > overnight, "points per hour fall as the commitment grows: " + quick + " " + field + " " + standard + " " + overnight);
+        assertTrue(Kind.QUICK.points < Kind.FIELD.points && Kind.FIELD.points < Kind.STANDARD.points && Kind.STANDARD.points < Kind.OVERNIGHT.points);
+        assertTrue(Kind.FIELD.labDurationMillis < Kind.FIELD.durationMillis && Kind.OVERNIGHT.labDurationMillis < Kind.OVERNIGHT.durationMillis, "a Laboratory catch studies faster");
+    }
+
+    private static double rate(Kind kind) { return kind.points / (kind.durationMillis / 3_600_000.0); }
+
     @Test void aLaboratoryCatchStudiesFaster() {
         var lab = new Request(Kind.STANDARD, PLAYER, MON, "porygon", true, 50, 0, 0, 3, false, false, NOW);
         assertEquals(NOW + 6 * 3_600_000L, BenchStudies.start(lab, UUID.randomUUID()).endsMillis());

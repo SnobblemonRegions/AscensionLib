@@ -154,8 +154,6 @@ public final class BenchWeb {
         } catch (IllegalArgumentException bad) {
             return note(false, "Choose a Pokemon and a study.");
         }
-        if (site.occupant() != null && !site.occupant().equals(player.getUUID()) && running(site))
-            return note(false, "Another trainer's Pokemon is in this capsule. Use another Bench.");
         Pokemon pokemon = null;
         for (var p : Cobblemon.INSTANCE.getStorage().getParty(player)) if (p != null && p.getUuid().equals(id)) pokemon = p;
         if (pokemon == null) return note(false, "That Pokemon is not in your party.");
@@ -201,19 +199,12 @@ public final class BenchWeb {
         }
     }
 
-    /** Whether the study a Bench's capsule shows is still running. */
-    private static boolean running(BenchSites.Site site) {
-        var store = AscensionApi.store().orElse(null);
-        if (store == null || site.occupant() == null) return false;
-        return store.researchStudy(site.occupant()).map(s -> s.pokemon().equals(site.occupantPokemon())).orElse(false);
-    }
-
     /** A refused study, in the player's words. */
     /** Where a player's study shows: "your Bench at 10, 128, 8" or "Alex's Bench at ...", naming any dimension but the overworld. */
     static String where(net.minecraft.server.MinecraftServer server, UUID player) {
         var site = BenchSites.of(server).occupiedBy(player);
         if (site == null) return "";
-        String owner = site.owner().equals(player) || site.ownerName().isBlank() ? "your Bench" : site.ownerName() + "'s Bench";
+        String owner = site.landmark() ? "the Research Bench" : site.owner().equals(player) || site.ownerName().isBlank() ? "your Bench" : site.ownerName() + "'s Bench";
         String dimension = site.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) ? ""
                 : " in the " + site.dimension().location().getPath().replace('_', ' ');
         return owner + " at " + site.pos().getX() + ", " + site.pos().getY() + ", " + site.pos().getZ() + dimension;
@@ -276,7 +267,7 @@ public final class BenchWeb {
         var site = BenchSites.of(server).byKey(OPEN.get(id));
 
         Study study = running.map(s -> new Study(s.species(), FieldResearchRuntime.display(s.species()), s.kind().name().toLowerCase(Locale.ROOT),
-                s.startedMillis(), s.endsMillis(), site != null && id.equals(site.occupant()) && s.pokemon().equals(site.occupantPokemon()),
+                s.startedMillis(), s.endsMillis(), site != null && site.occupantOf(id) != null && s.pokemon().equals(site.occupantOf(id).pokemon()),
                 where(server, id))).orElse(null);
 
         var party = new ArrayList<Member>();

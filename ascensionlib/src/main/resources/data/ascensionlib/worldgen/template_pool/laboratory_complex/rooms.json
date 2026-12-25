@@ -1,0 +1,86 @@
+{
+  "fallback": "ascensionlib:laboratory_complex/plug5",
+  "elements": [
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_greenhouse",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_server_hall",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_dormitory",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_canteen",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_medical",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_workshop",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_archive",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_containment_block",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "ascensionlib:laboratory_complex/cx_security",
+        "projection": "rigid",
+        "processors": "ascensionlib:laboratory_decay"
+      }
+    }
+  ]
+}

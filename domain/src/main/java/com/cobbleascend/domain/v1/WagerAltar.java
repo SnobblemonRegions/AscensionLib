@@ -100,12 +100,25 @@ public final class WagerAltar {
      * {@link #roll(String, UUID, Tier)} on a server with or without CobbleDollars. Without it, a CobbleDollars-only alternative is off the table (the
      * class's other alternatives share its weight) and a ticket that comes with CobbleDollars comes alone; the odds of each class do not change.
      */
-    public static Outcome roll(String playId, UUID player, Tier tier, boolean cobbleDollars) {
+    public static Outcome roll(String playId, UUID player, Tier tier, boolean cobbleDollars) { return roll(playId, player, tier, cobbleDollars, false); }
+
+    /** A great wish's chance in a thousand, doubled while Jirachi is awake ({@link WishingHour}). */
+    public static int jackpotPermille(boolean awake) { return JACKPOT_PERMILLE * (awake ? WishingHour.ODDS_FACTOR : 1); }
+
+    /** A bright wish's chance in a thousand, doubled while Jirachi is awake. */
+    public static int bigPermille(boolean awake) { return BIG_PERMILLE * (awake ? WishingHour.ODDS_FACTOR : 1); }
+
+    /**
+     * {@link #roll(String, UUID, Tier, boolean)} while Jirachi is {@code awake} or not: awake, the great and bright classes are twice as likely, at the expense of
+     * the lost wishes (the small class keeps its share). The prizes inside a class are unchanged.
+     */
+    public static Outcome roll(String playId, UUID player, Tier tier, boolean cobbleDollars, boolean awake) {
         var random = new Random(RewardSeed.of("wager-altar", playId, player, tier));
         int draw = random.nextInt(1000);
-        PrizeClass prizeClass = draw < JACKPOT_PERMILLE ? PrizeClass.JACKPOT
-                : draw < JACKPOT_PERMILLE + BIG_PERMILLE ? PrizeClass.BIG
-                : draw < JACKPOT_PERMILLE + BIG_PERMILLE + SMALL_PERMILLE ? PrizeClass.SMALL : PrizeClass.NOTHING;
+        int jackpot = jackpotPermille(awake), big = bigPermille(awake);
+        PrizeClass prizeClass = draw < jackpot ? PrizeClass.JACKPOT
+                : draw < jackpot + big ? PrizeClass.BIG
+                : draw < jackpot + big + SMALL_PERMILLE ? PrizeClass.SMALL : PrizeClass.NOTHING;
         if (prizeClass == PrizeClass.NOTHING) return new Outcome(tier, prizeClass, List.of());
         var options = TABLE.get(tier).get(prizeClass).stream().filter(o -> cobbleDollars || !o.onlyCobbleDollars()).toList();
         int total = 0;
@@ -174,13 +187,17 @@ public final class WagerAltar {
     }
 
     private static String itemLabel(String item, int count) {
-        return count == 1 ? ("AEIOU".indexOf(item.toUpperCase(java.util.Locale.ROOT).charAt(0)) >= 0 ? "an " : "a ") + itemName(item, 1)
-                : count + " " + itemName(item, count);
+        return count == 1 ? article(itemName(item, 1)) : count + " " + itemName(item, count);
+    }
+
+    /** "a Master Ball", "an Ability Patch". */
+    public static String article(String name) {
+        return ("AEIOU".indexOf(Character.toUpperCase(name.charAt(0))) >= 0 ? "an " : "a ") + name;
     }
 
     private static Option material(MaterialId id, long amount) {
         String name = amount + " " + CurrencyItems.spec(id).name() + (amount == 1 || CurrencyItems.spec(id).name().endsWith("s") ? "" : "s");
-        String label = amount == 1 ? "a " + CurrencyItems.spec(id).name() : name;
+        String label = amount == 1 ? article(CurrencyItems.spec(id).name()) : name;
         return new Option(1, random -> List.of(Prize.material(id, amount)), false, label, label);
     }
 

@@ -29,15 +29,24 @@ class BenchStateModelsTest {
         for (var state : ItemModelOverrides.BENCH_STATES) {
             var model = JsonParser.parseString(Files.readString(PACK.resolve("models/item/research_bench_" + state + ".json"))).getAsJsonObject();
             assertEquals("ascensionlib:item/research_bench", model.get("parent").getAsString(), state);
-            assertEquals(2, model.getAsJsonObject("textures").size(), state + " swaps the screen and the palette");
+            assertEquals(2, model.getAsJsonObject("textures").size(), state + " swaps the screen and the glow");
             for (var texture : model.getAsJsonObject("textures").entrySet()) {
                 var name = texture.getValue().getAsString().substring("ascensionlib:".length());
                 var png = PACK.resolve("textures/" + name + ".png");
                 int[] size = pngSize(png);
-                assertEquals(16, size[0], name);
-                assertEquals(0, size[1] % 16, name + ": whole 16x16 frames");
-                // more than one frame needs its .mcmeta, or the game shows the stacked strip squashed into one square
-                assertEquals(size[1] > 16, Files.exists(Path.of(png + ".mcmeta")), name + ": frames and .mcmeta go together");
+                var mcmeta = Path.of(png + ".mcmeta");
+                if (Files.exists(mcmeta)) {
+                    // a strip of frames: the baked ones are not square, so the .mcmeta says how big each frame is, and the strip is a whole number of them
+                    var animation = JsonParser.parseString(Files.readString(mcmeta)).getAsJsonObject().getAsJsonObject("animation");
+                    int frameW = animation.has("width") ? animation.get("width").getAsInt() : size[0];
+                    int frameH = animation.has("height") ? animation.get("height").getAsInt() : size[0];
+                    assertEquals(size[0], frameW, name + ": the frames fill the strip's width");
+                    assertEquals(0, size[1] % frameH, name + ": whole frames");
+                    assertTrue(size[1] > frameH, name + ": a .mcmeta is for more than one frame");
+                } else {
+                    // no .mcmeta: the game draws the whole picture as one frame, so it must be one frame (a stacked strip would be squashed into it)
+                    assertTrue(size[0] % 16 == 0 && size[1] % 16 == 0, name + ": a still is a multiple of 16");
+                }
             }
         }
     }

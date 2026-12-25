@@ -23,6 +23,19 @@ class LaboratoryDataTest {
             assertEquals(0, marker.getAsJsonArray("pools").size(), "a marker must stay empty, so unpacking one yields nothing");
             var filler = json("loot_table/" + Laboratories.FILLER_PREFIX + container.id() + ".json");
             assertFalse(filler.toString().contains("ascensionlib:currency"), "materials are paid by LaboratoryLoot, never by the filler table");
+            assertFalse(filler.toString().contains("cobblemon_project_fusion"), "an unknown item would void the whole table on a server without that mod");
+        }
+    }
+
+    @Test void projectFusionLootLoadsOnlyWithThatModAndLeavesItsRarestOut() {
+        for (var container : LaboratoryLoot.Container.values()) {
+            var table = json("loot_table/" + Laboratories.FUSION_PREFIX + container.id() + ".json");
+            var condition = table.getAsJsonArray("fabric:load_conditions").get(0).getAsJsonObject();
+            assertEquals("fabric:all_mods_loaded", condition.get("condition").getAsString());
+            assertEquals("cobblemon_project_fusion", condition.getAsJsonArray("values").get(0).getAsString());
+            assertFalse(table.getAsJsonArray("pools").isEmpty());
+            for (var rare : java.util.List.of("genomite", "morph_crystal", "smithing_template", "shining"))
+                assertFalse(table.toString().contains(rare), container + " holds " + rare);
         }
     }
 
@@ -34,6 +47,17 @@ class LaboratoryDataTest {
         var placement = json("worldgen/structure_set/laboratory.json").getAsJsonObject("placement");
         assertEquals(48, placement.get("spacing").getAsInt());
         assertEquals(16, placement.get("separation").getAsInt());
+    }
+
+    /** Built in an earlier step, a laboratory was dug through by mineshafts and got magma and springs in its rooms. Even plants came too early: a lush cave dug a pond in the hub. */
+    @Test void everyLaboratoryIsBuiltLastAndStaysDry() {
+        for (var kind : Laboratories.Kind.values()) {
+            var id = kind.structure().location().getPath();
+            var structure = json("worldgen/structure/" + id + ".json");
+            assertEquals("top_layer_modification", structure.get("step").getAsString(), id);
+            // without this, grates and railings placed where a cave lake was keep its water and flood the rooms
+            assertEquals("ignore_waterlogging", structure.get("liquid_settings").getAsString(), id);
+        }
     }
 
     @Test void guardsSpawnOnlyInsideTheLaboratory() {
@@ -52,5 +76,145 @@ class LaboratoryDataTest {
                 assertNotNull(getClass().getResourceAsStream(path), "Missing template " + path);
             }
         }
+    }
+
+    @Test void everyAnnexPieceKeepsItsConnectors() throws Exception {
+        assertConnectors("laboratory", java.util.Map.of(
+            "hut", java.util.List.of("ascensionlib:lab_hut_bottom", "ascensionlib:laboratory/hub"),
+            "hub", java.util.List.of("ascensionlib:lab_hub_top", "ascensionlib:laboratory/halls", "ascensionlib:laboratory/core"),
+            "hall", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory/rooms"),
+            "hall_webbed", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory/rooms"),
+            "core", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory/terminal", "ascensionlib:laboratory/supply"),
+            "storage", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory/supply"),
+            "dorm", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory/supply"),
+            "server_room", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory/supply"),
+            "containment", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory/specimen")));
+    }
+
+    /** From its start chunk an Annex reaches 53 blocks, a Campus 109, a Security Lab 82: closer together, two could run through each other underground. */
+    @Test void noTwoLaboratoriesCanReachEachOther() {
+        for (var big : java.util.Map.of("laboratory_complex", 109, "laboratory_guarded", 82).entrySet()) {
+            int chunks = json("worldgen/structure_set/" + big.getKey() + ".json").getAsJsonObject("placement").getAsJsonObject("exclusion_zone").get("chunk_count").getAsInt();
+            assertTrue((chunks + 1) * 16 > big.getValue() + 53, big.getKey() + " may start too close to an Annex");
+        }
+    }
+
+    /** Annexes that are already in a world start with the old hut, which has no court: steps from it would be dug at the bottom of its shaft. */
+    @Test void theOldHutIsNotTakenForAnEntranceWithACourt() {
+        assertFalse(EntranceTidy.hasCourt(24));
+        for (int height : new int[] {44, 48}) assertTrue(EntranceTidy.hasCourt(height));
+    }
+
+    // ---- the Deep Campus (tools/laboratory_complex.py)
+    @Test void theCampusIsTheStructureTheJavaLooksUp() {
+        var structure = json("worldgen/structure/laboratory_complex.json");
+        assertEquals("minecraft:jigsaw", structure.get("type").getAsString());
+        assertEquals(Laboratories.Kind.CAMPUS.structure().location().toString(),
+                json("worldgen/structure_set/laboratory_complex.json").getAsJsonArray("structures").get(0).getAsJsonObject().get("structure").getAsString());
+        assertTrue(structure.get("max_distance_from_center").getAsInt() <= 128, "a jigsaw structure cannot reach further than 128 blocks");
+        assertTrue(structure.get("size").getAsInt() >= 10, "the Campus is up to eight pieces deep");
+        var placement = json("worldgen/structure_set/laboratory_complex.json").getAsJsonObject("placement");
+        assertTrue(placement.get("spacing").getAsInt() > placement.get("separation").getAsInt(), "spacing must exceed separation");
+        assertEquals(Laboratories.Kind.ANNEX.structure().location().toString(), placement.getAsJsonObject("exclusion_zone").get("other_set").getAsString()
+                .replace("laboratory", "laboratory"), "a Campus keeps clear of Annexes");
+        assertEquals(4, Laboratories.Kind.CAMPUS.guardTier());
+        assertEquals(Laboratories.GUARD_TIER, Laboratories.Kind.ANNEX.guardTier());
+    }
+
+    @Test void campusGuardsSpawnOnlyInsideTheCampus() {
+        for (var spawn : json("spawn_pool_world/laboratory_complex.json").getAsJsonArray("spawns")) {
+            var condition = spawn.getAsJsonObject().getAsJsonObject("condition");
+            var structures = condition.getAsJsonArray("structures");
+            assertEquals(1, structures.size());
+            assertEquals(Laboratories.Kind.CAMPUS.structure().location().toString(), structures.get(0).getAsString());
+            assertFalse(condition.get("canSeeSky").getAsBoolean(), "not on the surface pavilion's grass");
+        }
+    }
+
+    @Test void everyCampusPieceInThePoolsShipsInTheJar() {
+        for (var pool : new String[] {"start", "concourse", "reactor", "spine", "junction", "rooms", "ends", "plug7", "plug5"}) {
+            var body = json("worldgen/template_pool/laboratory_complex/" + pool + ".json");
+            assertFalse(body.getAsJsonArray("elements").isEmpty(), pool + " is empty");
+            var fallback = body.get("fallback").getAsString();
+            if (!fallback.equals("minecraft:empty"))
+                assertNotNull(getClass().getResourceAsStream("/data/ascensionlib/worldgen/template_pool/" + fallback.substring(fallback.indexOf(':') + 1) + ".json"),
+                        pool + " falls back to a pool that is not there: " + fallback);
+            for (var element : body.getAsJsonArray("elements")) {
+                var location = element.getAsJsonObject().getAsJsonObject("element").get("location").getAsString();
+                var path = "/data/ascensionlib/structure/" + location.substring(location.indexOf(':') + 1) + ".nbt";
+                assertNotNull(getClass().getResourceAsStream(path), "Missing template " + path);
+            }
+        }
+    }
+
+    /** A piece whose connector was built over ships fine and then nothing attaches to it: once the whole Campus below the entrance was gone that way. */
+    @Test void everyCampusPieceKeepsItsConnectors() throws Exception {
+        assertConnectors("laboratory_complex", java.util.Map.of(
+            "cx_pavilion", java.util.List.of("ascensionlib:cx_shaft"),
+            "cx_concourse", java.util.List.of("ascensionlib:cx_top", "ascensionlib:cx_down", "ascensionlib:laboratory_complex/reactor", "ascensionlib:laboratory_complex/spine"),
+            "cx_reactor", java.util.List.of("ascensionlib:cx_up"),
+            "cx_spine", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory_complex/junction"),
+            "cx_junction", java.util.List.of("ascensionlib:cx_in", "ascensionlib:laboratory_complex/rooms", "ascensionlib:laboratory_complex/ends"),
+            "cx_plug7", java.util.List.of("ascensionlib:cx_in"),
+            "cx_plug5", java.util.List.of("ascensionlib:cx_in")));
+    }
+
+    private void assertConnectors(String structure, java.util.Map<String, java.util.List<String>> expected) throws Exception {
+        for (var piece : expected.entrySet()) {
+            try (var in = getClass().getResourceAsStream("/data/ascensionlib/structure/" + structure + "/" + piece.getKey() + ".nbt")) {
+                assertNotNull(in, piece.getKey());
+                var text = new String(new java.util.zip.GZIPInputStream(in).readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
+                for (var connector : piece.getValue()) assertTrue(text.contains(connector), piece.getKey() + " has lost its connector " + connector);
+            }
+        }
+    }
+
+    // ---- the Guarded Security Lab (tools/laboratory_guarded.py)
+    @Test void theGuardedLabIsTheStructureTheJavaLooksUp() {
+        var structure = json("worldgen/structure/laboratory_guarded.json");
+        assertEquals("minecraft:jigsaw", structure.get("type").getAsString());
+        assertEquals(Laboratories.Kind.GUARDED.structure().location().toString(),
+                json("worldgen/structure_set/laboratory_guarded.json").getAsJsonArray("structures").get(0).getAsJsonObject().get("structure").getAsString());
+        assertTrue(structure.get("max_distance_from_center").getAsInt() <= 128);
+        var placement = json("worldgen/structure_set/laboratory_guarded.json").getAsJsonObject("placement");
+        assertTrue(placement.get("spacing").getAsInt() > placement.get("separation").getAsInt());
+        assertEquals(4, Laboratories.Kind.GUARDED.guardTier());
+        assertNotNull(getClass().getResourceAsStream("/data/ascensionlib/tags/worldgen/biome/has_structure/laboratory_guarded.json"));
+    }
+
+    @Test void everyGuardedPieceInThePoolsShipsInTheJar() {
+        for (var pool : new String[] {"start", "hub", "barracks", "armory", "command", "vault", "plug5", "plug7"}) {
+            var body = json("worldgen/template_pool/laboratory_guarded/" + pool + ".json");
+            assertFalse(body.getAsJsonArray("elements").isEmpty(), pool + " is empty");
+            for (var element : body.getAsJsonArray("elements")) {
+                var location = element.getAsJsonObject().getAsJsonObject("element").get("location").getAsString();
+                var path = "/data/ascensionlib/structure/" + location.substring(location.indexOf(':') + 1) + ".nbt";
+                assertNotNull(getClass().getResourceAsStream(path), "Missing template " + path);
+            }
+        }
+    }
+
+    /** The runtime asks Cobblemon for the NPC class named after each rank; a rank without its JSON would leave the garrison empty. */
+    @Test void everyRankHasItsNpcClass() {
+        for (var rank : com.cobbleascend.domain.v1.Garrison.Rank.values()) {
+            var npc = json("npcs/lab_" + rank.id() + ".json");
+            assertTrue(npc.getAsJsonObject("battleConfiguration").get("canChallenge").getAsBoolean());
+            assertFalse(npc.get("canDespawn").getAsBoolean(), "a guard must not despawn");
+            assertTrue(npc.get("invulnerable").getAsBoolean());
+            assertEquals(0, npc.getAsJsonArray("ai").size(), "the runtime drives the guards, not Cobblemon's wander AI");
+            var party = npc.getAsJsonObject("party");
+            if (!party.has("pool")) continue;       // the Head's six name their own levels
+            for (var entry : party.getAsJsonArray("pool")) {
+                // Cobblemon ignores levelVariation when the entry has a level: every guard was exactly level 36 until 2026-12-23
+                assertFalse(entry.getAsJsonObject().has("level"), rank + " entries take the trainer's level");
+                assertEquals(rank.levelSpread(), entry.getAsJsonObject().get("levelVariation").getAsInt(), rank + " spread");
+            }
+        }
+    }
+
+    @Test void theVaultHasItsTables() {
+        assertEquals(LaboratoryLoot.Container.VAULT.id(), "vault");
+        assertEquals(0, json("loot_table/laboratory/vault.json").getAsJsonArray("pools").size());
+        assertFalse(json("loot_table/chests/laboratory/vault.json").getAsJsonArray("pools").isEmpty());
     }
 }

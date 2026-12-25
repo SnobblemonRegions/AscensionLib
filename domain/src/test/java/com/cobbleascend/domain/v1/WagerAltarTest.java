@@ -13,6 +13,13 @@ import org.junit.jupiter.api.Test;
 
 /** The Wager Altar's rules (docs/RECLAIMER-AND-ALTAR.md): stakes on separate materials, the seeded roll, the class odds and what may be a prize. */
 class WagerAltarTest {
+    @Test
+    void prizeNamesTakeTheRightArticle() {
+        assertEquals("an Ability Patch", WagerAltar.article("Ability Patch"));
+        assertEquals("an Unbinding Prism", WagerAltar.article("Unbinding Prism"));
+        assertEquals("a Master Ball", WagerAltar.article("Master Ball"));
+    }
+
     /** Materials the altar must never pay: the ones already in surplus and everything Unique. */
     private static final Set<MaterialId> NEVER_A_PRIZE = Set.of(MaterialId.ASCENSION_CORE, MaterialId.APEX_SHARD, MaterialId.RESONANCE_DUST, MaterialId.FACET,
             MaterialId.UNIQUE_FRAGMENT, MaterialId.UNIQUE_CATALYST, MaterialId.ASCENSION_SIGIL, MaterialId.TOWER_MARK);

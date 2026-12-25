@@ -97,7 +97,7 @@ final class StationDisplays {
         known.add("label");
         var text = byPart.get("label");
         String json = Component.Serializer.toJson(label, level.registryAccess());
-        float labelY = kind.labelHeight(modelled);
+        float labelY = modelled(kind) ? kind.modelLabelY : kind.labelY;
         if (text == null) spawnLabel(level, pos, json, labelY);
         else {
             if (!saved(text).getString("text").equals(json)) setText(text, json);

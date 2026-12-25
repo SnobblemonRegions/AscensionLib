@@ -10,7 +10,8 @@ import java.util.UUID;
 /**
  * What one container in an Abandoned Laboratory pays one player (docs/LABORATORY-DESIGN.md; numbers approved 2026-11-20, still open to balance).
  * Every player searches every container once for themselves, so the roll is seeded by (container, player): a retried claim recomputes exactly
- * the same materials and the store's operation replay never sees a conflict. Laboratories pay no Ascension Cores and no Apex Shards (the Tower
+ * the same materials and the store's operation replay never sees a conflict. Laboratories pay nothing of epic rarity or above: no Ascension Sigils
+ * (owner, 2026-12-22: not the super rare currency), no Ascension Cores and no Apex Shards (the Tower
  * stays the only Core source) and are not counted against the daily reward budget (owner, 2026-11-20).
  */
 public final class LaboratoryLoot {
@@ -23,7 +24,9 @@ public final class LaboratoryLoot {
         /** A chest in a containment room. */
         SPECIMEN("specimen", "Specimen Locker", 10, 24),
         /** The chest at the core lab's research terminal: one per laboratory. */
-        TERMINAL("terminal", "Research Terminal", 25, 50);
+        TERMINAL("terminal", "Research Terminal", 25, 50),
+        /** A locker in a guarded laboratory's vault: only a player who has beaten that laboratory's Head of Security may search it (docs/LABORATORY-DESIGN.md). */
+        VAULT("vault", "Vault Locker", 40, 80);
 
         private final String id;
         private final String displayName;
@@ -54,7 +57,8 @@ public final class LaboratoryLoot {
     public static final int SPECIMEN_FRAGMENT_PERCENT = 6;
     public static final int TERMINAL_SECOND_FACET_PERCENT = 50;
     public static final int TERMINAL_FRAGMENT_PERCENT = 12;
-    public static final int TERMINAL_SIGIL_PERCENT = 3;
+    public static final int VAULT_SECOND_FACET_PERCENT = 50;
+    public static final int VAULT_FRAGMENT_PERCENT = 30;
 
     /**
      * @param container    which kind of container
@@ -77,7 +81,10 @@ public final class LaboratoryLoot {
             case TERMINAL -> {
                 result.put(MaterialId.FACET, random.nextInt(100) < TERMINAL_SECOND_FACET_PERCENT ? 2L : 1L);
                 if (random.nextInt(100) < TERMINAL_FRAGMENT_PERCENT) result.put(MaterialId.UNIQUE_FRAGMENT, 1L);
-                if (random.nextInt(100) < TERMINAL_SIGIL_PERCENT) result.put(MaterialId.ASCENSION_SIGIL, 1L);
+            }
+            case VAULT -> {
+                result.put(MaterialId.FACET, random.nextInt(100) < VAULT_SECOND_FACET_PERCENT ? 2L : 1L);
+                if (random.nextInt(100) < VAULT_FRAGMENT_PERCENT) result.put(MaterialId.UNIQUE_FRAGMENT, 1L);
             }
         }
         return Collections.unmodifiableMap(result);

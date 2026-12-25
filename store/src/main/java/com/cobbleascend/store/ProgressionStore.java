@@ -348,6 +348,20 @@ public final class ProgressionStore implements AutoCloseable {
                         created_at INTEGER NOT NULL,
                         PRIMARY KEY(play_id, idx)) STRICT""");
             statement.execute("CREATE INDEX IF NOT EXISTS altar_undelivered ON altar_plays(player_id, delivered)");
+            // Jirachi's waking meter (WishingHour): one row per UTC day with its target, charge and, once it fills, when the hour ends; who gave how much.
+            // Like the table above, an extra table with no version bump.
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS wishing_days(
+                        day INTEGER PRIMARY KEY,
+                        target INTEGER NOT NULL CHECK(target > 0),
+                        charge INTEGER NOT NULL DEFAULT 0 CHECK(charge >= 0),
+                        awake_until INTEGER NOT NULL DEFAULT 0) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS wishing_players(
+                        day INTEGER NOT NULL,
+                        player_id TEXT NOT NULL,
+                        n INTEGER NOT NULL CHECK(n >= 0),
+                        PRIMARY KEY(day, player_id)) STRICT""");
         }
     }
 
@@ -1735,6 +1749,33 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    /**
+     * What one chest of a Nether or End place holds for one player's Charters ({@link com.cobbleascend.domain.v1.CharterDrops#place}): materials, and
+     * from a vault now and then a tier 1 Route Charter of one of {@code types}. Empty when it holds nothing. One commit, and everything waits to be
+     * handed over. The caller passes one operation ID for each chest and player, which settles the roll with the store's secret: asking again
+     * finds the same answer and pays nothing more. The outcome's detail is the Charter's type, or empty.
+     */
+    public synchronized Optional<Outcome> payPlaceChest(UUID operationId, UUID playerId, com.cobbleascend.domain.v1.CharterDrops.PlaceChest chest, java.util.List<String> types) {
+        Objects.requireNonNull(playerId);
+        var random = charterRandom(operationId, operationId);
+        var drops = com.cobbleascend.domain.v1.CharterDrops.place(chest, random);
+        boolean found = chest == com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT && !types.isEmpty()
+                && random.nextInt(100) < com.cobbleascend.domain.v1.CharterDrops.VAULT_CHARTER_PERCENT;
+        if (drops.isEmpty() && !found) return Optional.empty();
+        var id = charterId(operationId);
+        var type = found ? types.get(random.nextInt(types.size())) : "";
+        var charter = found ? charterRules.roll(type, 1, random) : null;
+        return Optional.of(run(operationId, "PLACE_CHEST|" + playerId + "|" + chest, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            for (var drop : drops.entrySet()) insertVoucher(rewardBatchId(operationId, drop.getKey()), playerId, drop.getKey(), drop.getValue());
+            if (found) {
+                insertCharter(id, charter, operationId);
+                insertWaiting(id, playerId, "place");
+            }
+            return new Fresh(Kind.PLACE_CHEST, playerId, null, null, null, drops, 0).moved(Map.of(), drops, type);
+        }));
+    }
+
     /** How many prestige reward boxes this player has been paid this UTC week. */
     public synchronized int prestigeBoxesThisWeek(UUID playerId) {
         return read(() -> {
@@ -3055,6 +3096,29 @@ public final class ProgressionStore implements AutoCloseable {
                         kind TEXT NOT NULL,
                         started_at INTEGER NOT NULL,
                         ends_at INTEGER NOT NULL CHECK(ends_at > started_at)) STRICT""");
+            // The Professor's daily goal (DailyGoal): one row per UTC day with its target, spotlight family and, once the goal fills, the boosted family; who gave how much; how
+            // many studies each family got. All written inside the study's own collect transaction, so a study is counted once.
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS research_goal_days(
+                        day INTEGER PRIMARY KEY,
+                        target INTEGER NOT NULL CHECK(target > 0),
+                        spotlight TEXT NOT NULL,
+                        progress INTEGER NOT NULL DEFAULT 0 CHECK(progress >= 0),
+                        boost_family TEXT NOT NULL DEFAULT '',
+                        boost_until INTEGER NOT NULL DEFAULT 0,
+                        announced INTEGER NOT NULL DEFAULT 0) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS research_goal_players(
+                        day INTEGER NOT NULL,
+                        player_id TEXT NOT NULL,
+                        n INTEGER NOT NULL CHECK(n > 0),
+                        PRIMARY KEY(day, player_id)) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS research_goal_families(
+                        day INTEGER NOT NULL,
+                        family TEXT NOT NULL,
+                        n INTEGER NOT NULL CHECK(n > 0),
+                        PRIMARY KEY(day, family)) STRICT""");
             // One armed serum per (player, family).
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS research_armed(
@@ -3093,6 +3157,136 @@ public final class ProgressionStore implements AutoCloseable {
     /** The player's running Bench study, if any. */
     public synchronized Optional<BenchStudies.Study> researchStudy(UUID playerId) {
         return read(() -> loadStudy("player_id", playerId));
+    }
+
+    /** A trainer and the research points they have earned over every species (the facility's board). */
+    public record ResearchLeader(UUID player, int points) {}
+
+    /** The trainers with the most research points, most first (ties by player id, so the board never flickers); only those with any. */
+    public synchronized List<ResearchLeader> researchLeaders(int limit) {
+        return read(() -> {
+            var out = new ArrayList<ResearchLeader>();
+            try (var statement = db.prepareStatement("SELECT player_id, SUM(points) AS total FROM research_awards GROUP BY player_id HAVING total > 0 "
+                    + "ORDER BY total DESC, player_id LIMIT ?")) {
+                statement.setInt(1, Math.max(0, Math.min(limit, 50)));
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) out.add(new ResearchLeader(UUID.fromString(rows.getString(1)), rows.getInt(2)));
+                }
+            }
+            return out;
+        });
+    }
+
+    // ---- the Professor's daily goal (DailyGoal) ----------------------------------------------------------------------------------------
+
+    /**
+     * Today's goal, created if this is the first call of the UTC day: its target comes from how many trainers collected a study yesterday, its spotlight from
+     * {@code spotlightCandidates} (the families that can spawn in the wild; every family of the catalog when a collect creates the day first). The boost is the latest
+     * one still running, which may have been won yesterday.
+     */
+    public synchronized DailyGoal.State researchGoal(List<String> spotlightCandidates) {
+        return read(() -> {
+            long now = options.clock().millis(), day = DailyGoal.dayOf(now);
+            ensureGoalDay(day, spotlightCandidates);
+            return goalState(day, now);
+        });
+    }
+
+    /** True once per boosted goal, for whoever should announce that it filled (so a restart or a second caller does not announce it again). */
+    public synchronized boolean claimGoalAnnouncement(long day) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("UPDATE research_goal_days SET announced = 1 WHERE day = ? AND announced = 0 AND boost_family <> ''")) {
+                statement.setLong(1, day);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    /** How many counted studies each family got on a UTC day (the family that leads it wins the boost). */
+    public synchronized Map<String, Integer> researchGoalFamilies(long day) {
+        return read(() -> goalFamilies(day));
+    }
+
+    private void ensureGoalDay(long day, List<String> candidates) throws SQLException {
+        int yesterday = 0;
+        try (var statement = db.prepareStatement("SELECT COUNT(*) FROM research_goal_players WHERE day = ?")) {
+            statement.setLong(1, day - 1);
+            try (var rows = statement.executeQuery()) { if (rows.next()) yesterday = rows.getInt(1); }
+        }
+        try (var statement = db.prepareStatement("INSERT OR IGNORE INTO research_goal_days(day, target, spotlight) VALUES(?, ?, ?)")) {
+            statement.setLong(1, day);
+            statement.setInt(2, DailyGoal.targetFor(yesterday));
+            statement.setString(3, DailyGoal.spotlight(candidates, day));
+            statement.executeUpdate();
+        }
+    }
+
+    private DailyGoal.State goalState(long day, long now) throws SQLException {
+        int target = DailyGoal.MIN_TARGET, progress = 0;
+        String spotlight = "";
+        try (var statement = db.prepareStatement("SELECT target, progress, spotlight FROM research_goal_days WHERE day = ?")) {
+            statement.setLong(1, day);
+            try (var rows = statement.executeQuery()) {
+                if (rows.next()) { target = rows.getInt(1); progress = rows.getInt(2); spotlight = rows.getString(3); }
+            }
+        }
+        String boost = "";
+        long until = 0;
+        try (var statement = db.prepareStatement("SELECT boost_family, boost_until FROM research_goal_days WHERE boost_family <> '' AND boost_until > ? ORDER BY boost_until DESC LIMIT 1")) {
+            statement.setLong(1, now);
+            try (var rows = statement.executeQuery()) { if (rows.next()) { boost = rows.getString(1); until = rows.getLong(2); } }
+        }
+        return new DailyGoal.State(day, target, progress, spotlight, progress >= target, boost, until);
+    }
+
+    private Map<String, Integer> goalFamilies(long day) throws SQLException {
+        var out = new TreeMap<String, Integer>();
+        try (var statement = db.prepareStatement("SELECT family, n FROM research_goal_families WHERE day = ?")) {
+            statement.setLong(1, day);
+            try (var rows = statement.executeQuery()) { while (rows.next()) out.put(rows.getString(1), rows.getInt(2)); }
+        }
+        return out;
+    }
+
+    /** Counts one collected study toward today's goal (inside the collect's transaction): at most {@link DailyGoal#PLAYER_CAP} a trainer a day. */
+    private void recordGoalStudy(UUID playerId, ResearchFamilies.Catalog catalog, String species) throws SQLException {
+        var family = catalog.familyOf(species).map(ResearchFamilies.Family::id).orElse(null);
+        if (family == null) return;
+        long now = options.clock().millis(), day = DailyGoal.dayOf(now);
+        ensureGoalDay(day, new ArrayList<>(catalog.families().keySet()));
+        int given = 0;
+        try (var statement = db.prepareStatement("SELECT n FROM research_goal_players WHERE day = ? AND player_id = ?")) {
+            statement.setLong(1, day);
+            statement.setString(2, playerId.toString());
+            try (var rows = statement.executeQuery()) { if (rows.next()) given = rows.getInt(1); }
+        }
+        if (!DailyGoal.counts(given)) return;
+        var before = goalState(day, now);
+        int weight = DailyGoal.weight(family, before.spotlight());
+        try (var statement = db.prepareStatement("INSERT INTO research_goal_players(day, player_id, n) VALUES(?, ?, 1) ON CONFLICT(day, player_id) DO UPDATE SET n = n + 1")) {
+            statement.setLong(1, day);
+            statement.setString(2, playerId.toString());
+            statement.executeUpdate();
+        }
+        try (var statement = db.prepareStatement("INSERT INTO research_goal_families(day, family, n) VALUES(?, ?, 1) ON CONFLICT(day, family) DO UPDATE SET n = n + 1")) {
+            statement.setLong(1, day);
+            statement.setString(2, family);
+            statement.executeUpdate();
+        }
+        try (var statement = db.prepareStatement("UPDATE research_goal_days SET progress = progress + ? WHERE day = ?")) {
+            statement.setInt(1, weight);
+            statement.setLong(2, day);
+            statement.executeUpdate();
+        }
+        if (!before.complete() && before.progress() + weight >= before.target()) {                // this study filled it: the most studied family wins the boost
+            String leader = DailyGoal.leadingFamily(goalFamilies(day), before.spotlight());
+            try (var statement = db.prepareStatement("UPDATE research_goal_days SET boost_family = ?, boost_until = ? WHERE day = ?")) {
+                statement.setString(1, leader);
+                statement.setLong(2, now + DailyGoal.BOOST_MILLIS);
+                statement.setLong(3, day);
+                statement.executeUpdate();
+            }
+        }
     }
 
     /** The study a Pokemon is in, if any: the runtime refuses battle, trade, release, fusion and listings while one exists. */
@@ -3239,6 +3433,7 @@ public final class ProgressionStore implements AutoCloseable {
             } else if (catalog.knows(study.species())) {
                 creditResearch(playerId, catalog, study.species(), study.kind().points);
             }
+            recordGoalStudy(playerId, catalog, study.species());
             deleteStudy(study.jobId());
             return new Fresh(Kind.RESEARCH_STUDY, playerId, study.pokemon(), null, null, Map.of(), 0).moved(Map.of(), Map.of(), "collect:" + study.kind() + ":" + study.species());
         });
@@ -3345,12 +3540,20 @@ public final class ProgressionStore implements AutoCloseable {
      * marks them ({@link #markAltarPrizeDelivered}). {@code cobbleDollars} says whether this server can pay CobbleDollars; it is part of the request.
      */
     public synchronized Outcome playAltar(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars, long expectedWalletRevision) {
+        return playAltar(operationId, playerId, tier, cobbleDollars, expectedWalletRevision, false);
+    }
+
+    /**
+     * {@link #playAltar(UUID, UUID, WagerAltar.Tier, boolean, long)} while Jirachi is {@code awake} ({@link WishingHour}): the roll gives bright and great wishes
+     * twice the chance. Whether it was awake is part of the request, so a repeat of the same operation rolls the same way.
+     */
+    public synchronized Outcome playAltar(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars, long expectedWalletRevision, boolean awake) {
         Objects.requireNonNull(tier);
-        return run(operationId, "ALTAR|" + playerId + "|" + tier + "|" + cobbleDollars + "|" + expectedWalletRevision, () -> {
+        return run(operationId, "ALTAR|" + playerId + "|" + tier + "|" + cobbleDollars + "|" + expectedWalletRevision + (awake ? "|awake" : ""), () -> {
             var before = loadWallet(playerId);
             if (expectedWalletRevision != CraftRequest.ANY_REVISION && before.revision() != expectedWalletRevision)
                 throw new StoreException(Code.STALE_WALLET, "Wallet changed since it was shown");
-            var outcome = altarOutcome(operationId, playerId, tier, cobbleDollars);
+            var outcome = altarOutcome(operationId, playerId, tier, cobbleDollars, awake);
             var won = new EnumMap<MaterialId, Long>(MaterialId.class);
             for (var prize : outcome.prizes()) if (prize.kind() == WagerAltar.Kind.MATERIAL) won.merge(prize.material(), prize.amount(), Long::sum);
             var after = before.debit(tier.stake());
@@ -3379,7 +3582,91 @@ public final class ProgressionStore implements AutoCloseable {
 
     /** The outcome of the altar play with this operation id: the same seeded roll {@link #playAltar} made. */
     public static WagerAltar.Outcome altarOutcome(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars) {
-        return WagerAltar.roll(operationId.toString(), playerId, tier, cobbleDollars);
+        return altarOutcome(operationId, playerId, tier, cobbleDollars, false);
+    }
+
+    /** {@link #altarOutcome(UUID, UUID, WagerAltar.Tier, boolean)} for a play made while Jirachi was awake or not. */
+    public static WagerAltar.Outcome altarOutcome(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars, boolean awake) {
+        return WagerAltar.roll(operationId.toString(), playerId, tier, cobbleDollars, awake);
+    }
+
+    // ---- Jirachi's waking (WishingHour) -----------------------------------------------------------------------------------------------
+
+    /** Today's meter, created if this is the first call of the UTC day: its target comes from how many trainers wished yesterday. */
+    public synchronized WishingHour.State wishingHour() {
+        return read(() -> {
+            long now = options.clock().millis(), day = DailyGoal.dayOf(now);
+            ensureWishingDay(day);
+            return wishingState(day, now);
+        });
+    }
+
+    /**
+     * One wish at the shrine adds its charge to today's meter (at most {@link WishingHour#PLAYER_CAP} a trainer a day), unless Jirachi is awake or the meter is
+     * already full. The wish that fills it wakes Jirachi for {@link WishingHour#AWAKE_MILLIS}; {@code woke} is true for that wish only, so one caller announces it.
+     */
+    public synchronized WishingHour.Update chargeWishingHour(UUID playerId, WagerAltar.Tier tier) {
+        Objects.requireNonNull(tier);
+        return transaction(() -> {
+            long now = options.clock().millis(), day = DailyGoal.dayOf(now);
+            ensureWishingDay(day);
+            try (var statement = db.prepareStatement("INSERT OR IGNORE INTO wishing_players(day, player_id, n) VALUES(?, ?, 0)")) {   // a wisher counts for tomorrow's target even when nothing is added
+                statement.setLong(1, day);
+                statement.setString(2, playerId.toString());
+                statement.executeUpdate();
+            }
+            var before = wishingState(day, now);
+            if (before.awake(now) || before.full()) return new WishingHour.Update(before, 0, false);
+            int given = 0;
+            try (var statement = db.prepareStatement("SELECT n FROM wishing_players WHERE day = ? AND player_id = ?")) {
+                statement.setLong(1, day);
+                statement.setString(2, playerId.toString());
+                try (var rows = statement.executeQuery()) { if (rows.next()) given = rows.getInt(1); }
+            }
+            int added = Math.min(WishingHour.counted(given, WishingHour.charge(tier)), before.target() - before.charge());
+            if (added <= 0) return new WishingHour.Update(before, 0, false);
+            try (var statement = db.prepareStatement("UPDATE wishing_players SET n = n + ? WHERE day = ? AND player_id = ?")) {
+                statement.setInt(1, added);
+                statement.setLong(2, day);
+                statement.setString(3, playerId.toString());
+                statement.executeUpdate();
+            }
+            boolean woke = before.charge() + added >= before.target();
+            try (var statement = db.prepareStatement("UPDATE wishing_days SET charge = charge + ?, awake_until = MAX(awake_until, ?) WHERE day = ?")) {
+                statement.setInt(1, added);
+                statement.setLong(2, woke ? now + WishingHour.AWAKE_MILLIS : 0);
+                statement.setLong(3, day);
+                statement.executeUpdate();
+            }
+            return new WishingHour.Update(wishingState(day, now), added, woke);
+        });
+    }
+
+    private void ensureWishingDay(long day) throws SQLException {
+        int yesterday = 0;
+        try (var statement = db.prepareStatement("SELECT COUNT(*) FROM wishing_players WHERE day = ?")) {
+            statement.setLong(1, day - 1);
+            try (var rows = statement.executeQuery()) { if (rows.next()) yesterday = rows.getInt(1); }
+        }
+        try (var statement = db.prepareStatement("INSERT OR IGNORE INTO wishing_days(day, target) VALUES(?, ?)")) {
+            statement.setLong(1, day);
+            statement.setInt(2, WishingHour.targetFor(yesterday));
+            statement.executeUpdate();
+        }
+    }
+
+    private WishingHour.State wishingState(long day, long now) throws SQLException {
+        int target = WishingHour.MIN_TARGET, charge = 0;
+        try (var statement = db.prepareStatement("SELECT target, charge FROM wishing_days WHERE day = ?")) {
+            statement.setLong(1, day);
+            try (var rows = statement.executeQuery()) { if (rows.next()) { target = rows.getInt(1); charge = rows.getInt(2); } }
+        }
+        long until = 0;
+        try (var statement = db.prepareStatement("SELECT COALESCE(MAX(awake_until), 0) FROM wishing_days WHERE awake_until > ?")) {
+            statement.setLong(1, now);
+            try (var rows = statement.executeQuery()) { if (rows.next()) until = rows.getLong(1); }
+        }
+        return new WishingHour.State(day, target, charge, until);
     }
 
     /** The player's altar prizes never confirmed delivered (a crash, or CobbleDollars missing at the time), oldest first. */
@@ -3531,8 +3818,12 @@ public final class ProgressionStore implements AutoCloseable {
             var cost = Map.of(MaterialId.RESONANCE_DUST, ProfessorRequests.rerollCost(period, counter(playerId, counter, number)));
             var after = before.debit(cost);
             int rank = loadStanding(playerId).rank();
-            var request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, have.reroll() + 1), period,
-                    ProfessorRequests.targetTier(period, slot, rank), pool);
+            var tier = ProfessorRequests.targetTier(period, slot, rank);
+            var request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, have.reroll() + 1), period, tier, pool);
+            // another seed can still draw the request being replaced (few species, a broad tier): draw again rather than charge for no change
+            for (int again = 1; again <= 32 && request.equals(have.request()); again++)
+                request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, have.reroll() + 1 + 1000 * again), period,
+                        tier, pool);
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             saveWallet(playerId, before, after);
             bumpCounter(playerId, counter, number, 1);

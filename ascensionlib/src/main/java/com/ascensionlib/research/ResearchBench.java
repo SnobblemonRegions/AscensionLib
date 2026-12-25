@@ -20,6 +20,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
@@ -50,8 +51,8 @@ public final class ResearchBench {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Bench");
     /** The key inside the library's custom data tag: the item's identity (never rename). */
     static final String KEY = "research_bench";
-    /** Benches one player may have placed at once. */
-    static final int MAX_PER_PLAYER = 4;
+    /** The word a landmark template's station list uses for a Bench (never rename). */
+    public static final String STATION_KIND = "research_bench";
     /** How often the Benches are refreshed, and how near a player must be for a Bench to be refreshed at all. */
     private static final int REFRESH_TICKS = 20;
     private static final double VIEW_DISTANCE = 48;
@@ -175,6 +176,7 @@ public final class ResearchBench {
 
     /** Why a Bench cannot be placed at {@code target}, or null. */
     private static String refusal(ServerPlayer player, ServerLevel level, ItemStack stack, BlockPos target, Direction face) {
+        if (!player.hasPermissions(2)) return "The Research Bench stands only at the Professor's facility now, placed by an operator.";
         if (!level.isInWorldBounds(target)) return "The Bench cannot go there.";
         var state = level.getBlockState(target);
         if (!state.canBeReplaced() || !level.getFluidState(target).isEmpty()) return "The Bench needs an empty, dry space.";
@@ -182,20 +184,12 @@ public final class ResearchBench {
         if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) return "The Bench needs solid ground under it.";
         if (!player.mayUseItemAt(target, face, stack) || !level.mayInteract(player, target)) return "You cannot build here.";
         if (!level.isUnobstructed(Blocks.BARRIER.defaultBlockState(), target, CollisionContext.of(player))) return "Something is in the way.";
-        int owned = 0;
-        for (var site : BenchSites.of(level.getServer()).all()) if (site.owner().equals(player.getUUID())) owned++;
-        if (owned >= MAX_PER_PLAYER) return "You already have " + MAX_PER_PLAYER + " Research Benches placed. Pick one up first.";
         return null;
     }
 
     private static void pickUp(ServerPlayer player, ServerLevel level, BenchSites.Site site) {
-        boolean operator = player.hasPermissions(2);
-        if (!site.owner().equals(player.getUUID()) && !operator) {
-            player.displayClientMessage(Component.literal("This Bench belongs to " + site.ownerName() + ".").withStyle(ChatFormatting.RED), true);
-            return;
-        }
-        if (site.occupant() != null && !site.occupant().equals(player.getUUID()) && studyShows(site)) {
-            player.displayClientMessage(Component.literal("Another trainer's Pokemon is in the capsule. Wait for their study to end.")
+        if (!player.hasPermissions(2)) {                                                       // Benches stay where they stand: only an operator moves one
+            player.displayClientMessage(Component.literal(site.landmark() ? "This Bench is part of the world." : "This Bench stays where it stands.")
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
@@ -205,41 +199,74 @@ public final class ResearchBench {
         level.setBlock(site.pos(), Blocks.AIR.defaultBlockState(), 3);
         level.playSound(null, site.pos(), SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, 1f, 0.8f);
         give(player);
-        String note = site.occupant() != null && site.occupant().equals(player.getUUID())
-                ? " Your study goes on: collect it at any Bench." : "";
+        String note = !site.occupants().isEmpty() ? " The studies shown here go on: collect them at any Bench." : "";
         player.displayClientMessage(Component.literal("Research Bench picked up." + note).withStyle(ChatFormatting.AQUA), true);
+    }
+
+    /** A Bench that is part of a landmark: a barrier with no owner, built by {@code /ascend admin build}. Any trainer may study at it (one study per capsule). */
+    public static void placeLandmark(ServerLevel level, BlockPos pos, float yaw) {
+        level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), 3);
+        var site = BenchSites.of(level.getServer()).add(level.dimension(), pos, com.ascensionlib.station.StationSites.LANDMARK_OWNER, "", yaw);
+        BenchDisplays.sync(level, pos, site.yaw(), look(site, System.currentTimeMillis()), level.getGameTime());
+    }
+
+    /** Removes the Benches inside {@code box} (a landmark being built again over itself); how many went. */
+    public static int clearIn(ServerLevel level, net.minecraft.world.level.levelgen.structure.BoundingBox box) {
+        var sites = BenchSites.of(level.getServer());
+        int n = 0;
+        for (var site : new ArrayList<>(sites.all())) {
+            if (!site.dimension().equals(level.dimension()) || !box.isInside(site.pos())) continue;
+            BenchDisplays.remove(level, site.pos());
+            sites.remove(site);
+            n++;
+        }
+        return n;
     }
 
     // ---- what a Bench shows -------------------------------------------------------------------------------------------------------------------
 
-    /** Whether the study a Bench shows is still running in the store. */
-    private static boolean studyShows(BenchSites.Site site) {
-        if (site.occupant() == null) return false;
+    /** How long a capsule shows one study before it turns to the next. */
+    static final long TURN_MILLIS = 6000;
+
+    /** Which of {@code count} studies a capsule shows at {@code now}. */
+    static int turn(long now, int count) {
+        return count <= 1 ? 0 : (int) ((now / TURN_MILLIS) % count);
+    }
+
+    /** Whether the study a capsule shows is still running in the store (with no store to ask, it is assumed to be). */
+    static boolean running(BenchSites.Occupant o) {
         var store = AscensionApi.store().orElse(null);
         if (store == null) return true;
-        var study = store.researchStudy(site.occupant());
-        return study.isPresent() && study.get().pokemon().equals(site.occupantPokemon());
+        var study = store.researchStudy(o.player());
+        return study.isPresent() && study.get().pokemon().equals(o.pokemon());
     }
 
     static BenchDisplays.Look look(BenchSites.Site site, long now) {
         var store = AscensionApi.store().orElse(null);
-        var study = site.occupant() == null || store == null ? null : store.researchStudy(site.occupant()).orElse(null);
-        if (study == null || !study.pokemon().equals(site.occupantPokemon())) {
-            return new BenchDisplays.Look(BenchDisplays.Lamp.EMPTY, ItemStack.EMPTY, Component.literal("Research Bench").withStyle(ChatFormatting.AQUA)
-                    .append(Component.literal("\n" + site.ownerName() + "'s").withStyle(ChatFormatting.GRAY)));
+        var live = new ArrayList<BenchSites.Occupant>();
+        if (store != null) for (var o : site.occupants()) if (running(o)) live.add(o);
+        var shown = live.isEmpty() ? null : live.get(turn(now, live.size()));
+        var study = shown == null ? null : store.researchStudy(shown.player()).orElse(null);
+        if (study == null) {
+            var title = Component.literal("Research Bench").withStyle(ChatFormatting.AQUA);
+            return new BenchDisplays.Look(BenchDisplays.Lamp.EMPTY, ItemStack.EMPTY, site.landmark() ? title
+                    : title.append(Component.literal("\n" + site.ownerName() + "'s").withStyle(ChatFormatting.GRAY)));
         }
         boolean ready = study.finished(now);
-        var label = Component.literal(FieldResearchRuntime.display(study.species())).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)
+        MutableComponent label = Component.literal(FieldResearchRuntime.display(study.species())).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)
                 .append(Component.literal("\n" + kindName(study.kind()) + " study").withStyle(ChatFormatting.GRAY))
                 .append(ready ? Component.literal("\nREADY").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
                         : Component.literal("\n" + clock(study.remainingMillis(now))).withStyle(ChatFormatting.GOLD));
-        return new BenchDisplays.Look(ready ? BenchDisplays.Lamp.READY : BenchDisplays.Lamp.STUDYING, site.picture(), label);
+        if (live.size() > 1) label = label.append(Component.literal("\n" + (live.indexOf(shown) + 1) + " of " + live.size() + " studies").withStyle(ChatFormatting.DARK_GRAY));
+        return new BenchDisplays.Look(ready ? BenchDisplays.Lamp.READY : BenchDisplays.Lamp.STUDYING, shown.picture(), label);
     }
 
     static String kindName(BenchStudies.Kind kind) {
         return switch (kind) {
             case QUICK -> "Quick";
+            case FIELD -> "Field";
             case STANDARD -> "Standard";
+            case OVERNIGHT -> "Overnight";
             case ANALYSIS -> "Analysis";
         };
     }
@@ -268,10 +295,11 @@ public final class ResearchBench {
 
     /** The player's study ended (collected or recalled): empty the capsule that showed it, wherever it is. */
     static void vacate(MinecraftServer s, UUID player) {
+        ResearchAlerts.forget(player);                                                       // the study is over: nothing left to tell them
         var sites = BenchSites.of(s);
         var site = sites.occupiedBy(player);
         if (site == null) return;
-        sites.vacate(site);
+        if (!sites.vacate(site, player)) return;
         var level = s.getLevel(site.dimension());
         if (level != null && level.isLoaded(site.pos()))
             BenchDisplays.sync(level, site.pos(), site.yaw(), look(site, System.currentTimeMillis()), level.getGameTime());
@@ -292,7 +320,7 @@ public final class ResearchBench {
                 LOG.info("A Research Bench at {} {} lost its block: removed and dropped", site.dimension().location(), site.pos().toShortString());
                 continue;
             }
-            if (site.occupant() != null && !studyShows(site)) sites.vacate(site);         // collected or recalled somewhere else
+            sites.vacateIf(site, o -> !running(o));                                   // collected or recalled somewhere else
             if (level.getNearestPlayer(site.pos().getX() + 0.5, site.pos().getY() + 0.5, site.pos().getZ() + 0.5, VIEW_DISTANCE, false) == null) continue;
             BenchDisplays.sync(level, site.pos(), site.yaw(), look(site, now), level.getGameTime());
         }
