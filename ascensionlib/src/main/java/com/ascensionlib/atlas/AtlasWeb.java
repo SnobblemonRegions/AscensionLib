@@ -74,7 +74,8 @@ public final class AtlasWeb {
     public record CharterView(String id, int revision, String type, String name, String map, int tier, List<RowView> face, RowView unique,
                               String wilds, String catches, String rarity, String boss, String corruption, String granted) {}
 
-    public record PortalView(String star, String type, int secondsLeft) {}
+    /** {@code ahead}: how many players' islands form before these, 0 when these are next, and -1 when the portal can be stepped through. */
+    public record PortalView(String star, String type, int secondsLeft, int ahead) {}
 
     /**
      * {@code stars}: each star's state ("lit", "open" or "locked"; home is always lit) and {@code types} the type a lit one took.
@@ -424,6 +425,11 @@ public final class AtlasWeb {
         for (int i = 0; i < inventory.getContainerSize(); i++)
             if (CharterItems.parse(inventory.getItem(i)).filter(charterId::equals).isPresent()) return i;
         return -1;
+    }
+
+    /** Tells an open Atlas page how the portal is doing now, null when it is gone. Costs next to nothing when the page is not open. */
+    static void portal(ServerPlayer player, PortalView view) {
+        WebUi.emitTo(player, "atlas.html", "atlasPortal", view == null ? "{}" : new com.google.gson.Gson().toJson(view));
     }
 
     private static void send(ServerPlayer player) {

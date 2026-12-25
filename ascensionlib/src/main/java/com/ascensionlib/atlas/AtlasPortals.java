@@ -73,6 +73,8 @@ public final class AtlasPortals {
         AtlasIsland.Island where;
         /** The server tick it closes on, or 0 while the islands behind it are still forming. */
         int closesAt;
+        /** The place in the line the page was told last. */
+        int told = -1;
         /** The server tick the portal was raised on, for its movement. */
         int raisedAt;
         /** Set once the owner has been outside the portal: one opened around them does not swallow them. */
@@ -98,6 +100,9 @@ public final class AtlasPortals {
         boolean ready() { return where != null && (!where.expedition() || AtlasExpedition.ready(where.slot(), plan())); }
 
         int ahead() { return AtlasExpedition.ahead(where.slot(), plan()); }
+
+        /** How many form before it; never below 0, also when it is not in the line. */
+        int line() { return where == null || !where.expedition() ? 0 : Math.max(0, ahead()); }
 
         /** Worked out once, and the same however often the portal is closed and opened: the seed is the Charter's id. */
         AtlasDirector.Plan plan() {
@@ -180,11 +185,12 @@ public final class AtlasPortals {
         });
     }
 
-    /** The portal this player has standing, as (star, type, seconds left), or null. */
+    /** The portal this player has standing, as (star, type, seconds left, islands ahead), or null. */
     static AtlasWeb.PortalView standing(ServerPlayer player) {
         var standing = PORTALS.get(player.getUUID());
         return standing == null ? null : new AtlasWeb.PortalView(standing.starId, standing.type,
-                standing.closesAt == 0 ? OPEN_TICKS / 20 : Math.max(0, (standing.closesAt - player.getServer().getTickCount()) / 20));
+                standing.closesAt == 0 ? OPEN_TICKS / 20 : Math.max(0, (standing.closesAt - player.getServer().getTickCount()) / 20),
+                standing.closesAt > 0 ? -1 : standing.line());
     }
 
     /**
@@ -251,6 +257,7 @@ public final class AtlasPortals {
     /** The islands are whole: from now on the portal can be stepped through, and its time runs. */
     private static void opened(MinecraftServer server, Standing standing, ServerPlayer player) {
         standing.closesAt = server.getTickCount() + OPEN_TICKS;
+        AtlasWeb.portal(player, standing(player));
         var told = SeasonLink.with("endsAt", System.currentTimeMillis() + OPEN_TICKS * 50L);
         SeasonLink.and(told, "world", standing.dimension.location());
         SeasonLink.and(SeasonLink.and(SeasonLink.and(told, "x", standing.spot.getX()), "y", standing.spot.getY()), "z", standing.spot.getZ());
@@ -317,7 +324,9 @@ public final class AtlasPortals {
         SeasonLink.post(standing.owner, "gate.closed", null);
         SeasonRecords.changed(standing.owner);
         var player = server.getPlayerList().getPlayer(standing.owner);
-        if (player != null && !player.hasDisconnected() && message != null)
+        if (player == null || player.hasDisconnected()) return;
+        AtlasWeb.portal(player, null);
+        if (message != null)
             player.displayClientMessage(Component.literal(message).withStyle(ChatFormatting.YELLOW), true);
     }
 
@@ -391,6 +400,10 @@ public final class AtlasPortals {
             else if (age % 40 == 0 && player.level() == level && standing.spot.closerToCenterThan(player.position(), HEARS))
                 player.displayClientMessage(Component.literal(AtlasExpedition.waiting(standing.ahead())).withStyle(ChatFormatting.AQUA), true);
         } else if (standing.closesAt <= server.getTickCount()) { close(server, standing, "The portal closed. Your Charter is back."); return; }
+        if (standing.closesAt == 0 && ticks % 20 == 0 && standing.line() != standing.told) {
+            standing.told = standing.line();
+            AtlasWeb.portal(player, standing(player));
+        }
         if (ticks % 20 == 0) {
             var site = StationSites.of(server).byKey(standing.siteKey);
             if (site == null || site.kind() != Station.ATLAS) { close(server, standing, "The Atlas is gone. Your Charter is back."); return; }
