@@ -72,6 +72,14 @@ public final class ItemModelOverrides {
     public static final int SKY_FIRST_MODEL = 8331;
     public static final java.util.List<String> SKY_SHAPE = java.util.List.of("sky_shape_body", "sky_shape_left", "sky_shape_right");
 
+    /**
+     * The balls on the dials of the Meridian Gate (expedition/GateConsoleMenu), in {@link com.cobbleascend.domain.v1.MeridianGate.Symbol}'s order: Cobblemon's
+     * own item models on a vanilla item. A real ball would do but for its tooltip: Cobblemon's client writes the catch rate under every item of its own, and
+     * no component turns that off. Without the pack the dial shows a snowball.
+     */
+    public static final String DIAL_BASE = "snowball";
+    public static final int DIAL_FIRST_MODEL = 8341;
+
     private ItemModelOverrides() {}
 
     /** The overrides AscensionLib needs, by base item name (without the namespace): every material, its voucher form when tradable, the Dex and the Research Journal. */
@@ -120,6 +128,9 @@ public final class ItemModelOverrides {
         for (int i = 0; i < ATLAS_PARTS.size(); i++) parts.add(entry(ATLAS_PART_FIRST_MODEL + i, ATLAS_PARTS.get(i)));
         for (int i = 0; i < CROWN_STARS.size(); i++) parts.add(entry(CROWN_FIRST_MODEL + i, CROWN_STARS.get(i)));
         for (int i = 0; i < SKY_SHAPE.size(); i++) parts.add(entry(SKY_FIRST_MODEL + i, SKY_SHAPE.get(i)));
+        var dials = byBase.computeIfAbsent(DIAL_BASE, k -> new JsonArray());
+        for (var symbol : com.cobbleascend.domain.v1.MeridianGate.Symbol.values())
+            dials.add(entry(DIAL_FIRST_MODEL + symbol.ordinal(), "cobblemon", symbol.item()));
         return byBase;
     }
 
@@ -185,11 +196,15 @@ public final class ItemModelOverrides {
     }
 
     private static JsonObject entry(int number, String model) {
+        return entry(number, NAMESPACE, model);
+    }
+
+    private static JsonObject entry(int number, String namespace, String model) {
         var predicate = new JsonObject();
         predicate.addProperty("custom_model_data", number);
         var entry = new JsonObject();
         entry.add("predicate", predicate);
-        entry.addProperty("model", NAMESPACE + ":item/" + model);
+        entry.addProperty("model", namespace + ":item/" + model);
         return entry;
     }
 

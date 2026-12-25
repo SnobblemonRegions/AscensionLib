@@ -69,6 +69,9 @@ ATLAS_PARTS = ['atlas_isle', 'atlas_glow', 'atlas_water', 'atlas_lid', 'atlas_gl
                'atlas_isle_side', 'atlas_lid_side', 'atlas_gate_side']
 SKY_FIRST_MODEL = 8331                       # keep in step with ItemModelOverrides.SKY_FIRST_MODEL and its parts
 SKY_SHAPE = ['sky_shape_body', 'sky_shape_left', 'sky_shape_right']
+DIAL_BASE = 'snowball'                       # keep in step with ItemModelOverrides.DIAL_BASE, its first model number and MeridianGate.Symbol
+DIAL_FIRST_MODEL = 8341
+DIAL_BALLS = ['poke_ball', 'great_ball', 'ultra_ball', 'premier_ball', 'dusk_ball', 'luxury_ball']
 CROWN_FIRST_MODEL = 8321                     # keep in step with ItemModelOverrides.CROWN_FIRST_MODEL: the star burning, then out
 DOME_BASE = 'ender_eye'      # keep in step with ItemModelOverrides.DOME_BASE
 DOME_FIRST_MODEL = 8201      # and ItemModelOverrides.DOME_FIRST_MODEL; variants 0 to 2 swirl, the last is the crossing flash
@@ -259,6 +262,9 @@ def main():
         write(PACK / f'assets/{NS}/textures/item/{name}.png', (ROOT / f'art/sky_shape/{name}.png').read_bytes())
         write(PACK / f'assets/{NS}/models/item/{name}.json', sky_model(name))
         overrides[ATLAS_PART_BASE].append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
+    # the balls on the dials of the Meridian Gate (expedition/GateConsoleMenu): Cobblemon's own models, no files of ours
+    for number, name in enumerate(DIAL_BALLS, DIAL_FIRST_MODEL):
+        overrides.setdefault(DIAL_BASE, []).append({'predicate': {'custom_model_data': number}, 'model': f'cobblemon:item/{name}'})
     for name, grid in bossbar_art.sprites().items():
         write(PACK / 'assets/minecraft/textures/gui/sprites/boss_bar' / name, pixel_art.png_bytes(grid))
     # the mod's own icon (shown by mod menus and launchers): the Ascension Sigil at 128x128 on the dark tablet colour

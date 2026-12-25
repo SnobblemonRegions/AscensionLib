@@ -1,6 +1,7 @@
 package com.ascensionlib.expedition;
 
 import com.ascensionlib.expedition.Expeditions.Site;
+import com.ascensionlib.wallet.ItemModelOverrides;
 import com.cobbleascend.domain.v1.MeridianGate;
 import com.cobbleascend.domain.v1.MeridianGate.Symbol;
 import java.util.ArrayList;
@@ -25,6 +26,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ItemLore;
 
 /**
@@ -70,14 +72,16 @@ final class GateConsoleMenu extends AbstractContainerMenu {
         window.setItem(HELP, item(Items.WRITTEN_BOOK, "Survey notes", known.toArray(String[]::new)));
         for (int i = 0; i < DIALS.length; i++) {
             var symbol = visit.dials.get(i);
-            window.setItem(DIALS[i], item(ball(symbol), "Dial " + (i + 1) + ": " + symbol.title(), "Click for the next symbol"));
+            window.setItem(DIALS[i], ball(symbol, "Dial " + (i + 1) + ": " + symbol.title(), "Click for the next symbol"));
         }
         window.setItem(LEVER, result.isEmpty() ? item(Items.LEVER, "Set the gate") : item(Items.LEVER, "Set the gate", result));
     }
 
-    private static Item ball(Symbol symbol) {
-        var item = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cobblemon", symbol.item()));
-        return item == Items.AIR ? Items.SNOWBALL : item;
+    /** A snowball drawn as the symbol's ball: under a real one Cobblemon's client writes the catch rate. */
+    private static ItemStack ball(Symbol symbol, String name, String... lore) {
+        var stack = item(BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(ItemModelOverrides.DIAL_BASE)), name, lore);
+        stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(ItemModelOverrides.DIAL_FIRST_MODEL + symbol.ordinal()));
+        return stack;
     }
 
     private static ItemStack item(Item item, String name, String... lore) {

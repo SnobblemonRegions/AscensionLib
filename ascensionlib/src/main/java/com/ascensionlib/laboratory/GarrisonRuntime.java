@@ -422,6 +422,15 @@ public final class GarrisonRuntime {
         };
     }
 
+    /** What a trainer says to a player who lost to it. Only time brings the next battle (it challenges again once {@link Garrison#REST_TICKS} are over), so every line says so. */
+    static String lossLine(boolean gate, Garrison.Rank rank) {
+        return switch (rank) {
+            case GRUNT -> gate ? "And stay away from the gate! Come back in a few minutes, and we go again." : "That is what you get. Want another round? Come back in a few minutes.";
+            case LIEUTENANT -> gate ? "The generator stays off. Heal your team, and try me again in a few minutes." : "Not good enough. Heal your team, and try me again in a few minutes.";
+            case HEAD -> gate ? "The ring stays open. Heal your team. In a few minutes I will face you again." : "The vault stays shut. Heal your team, and face me again in a few minutes.";
+        };
+    }
+
     private static void chase(Trainer t, ServerLevel level, long now) {
         var npc = t.npc;
         var player = t.target == null ? null : level.getServer().getPlayerList().getPlayer(t.target);
@@ -539,6 +548,13 @@ public final class GarrisonRuntime {
     // ------------------------------------------------------------------ after a battle
     private static void onVictory(BattleVictoryEvent event) {
         try {
+            for (var winner : event.getWinners()) {
+                if (!(winner instanceof NPCBattleActor npcActor)) continue;
+                var trainer = TRAINERS.get(npcActor.getNpc().getUUID());
+                if (trainer == null) continue;
+                for (var loser : event.getLosers())
+                    if (loser instanceof com.cobblemon.mod.common.api.battles.model.actor.EntityBackedBattleActor<?> backed && backed.getEntity() instanceof ServerPlayer player) trainerWon(trainer, player);
+            }
             for (var loser : event.getLosers()) {
                 if (!(loser instanceof NPCBattleActor npcActor)) continue;
                 var trainer = TRAINERS.get(npcActor.getNpc().getUUID());
@@ -549,8 +565,15 @@ public final class GarrisonRuntime {
                 }
             }
         } catch (RuntimeException failure) {
-            LOG.error("Could not record a laboratory trainer's defeat", failure);
+            LOG.error("Could not settle a laboratory trainer's battle", failure);
         }
+    }
+
+    /** The rest starts at the end of the battle, as after a win: counted from its start, a long battle would be followed by the next at once. */
+    private static void trainerWon(Trainer trainer, ServerPlayer player) {
+        trainer.lastWith.put(player.getUUID(), player.level().getGameTime());
+        player.sendSystemMessage(Component.literal("[" + trainer.title() + "] ").withStyle(ChatFormatting.RED)
+                .append(Component.literal(lossLine(trainer.atGate(), trainer.rank)).withStyle(ChatFormatting.WHITE)));
     }
 
     private static void trainerBeaten(Trainer trainer, ServerPlayer player) {
