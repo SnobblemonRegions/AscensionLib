@@ -56,6 +56,11 @@ class SeasonModuleTest {
         contract("listen", void.class, BiConsumer.class);
         contract("treatOn", boolean.class, int.class);
         contract("currentChapter", String.class, UUID.class);
+        contract("finaleShow", String.class);
+        contract("finalePresent", void.class, java.util.Collection.class);
+        contract("finaleHit", void.class, UUID.class, double.class);
+        contract("finaleSpark", boolean.class, UUID.class);
+        contract("finaleGift", boolean.class, UUID.class);
     }
 
     @Test void withoutASeasonEveryQuestionHasAQuietAnswer() {

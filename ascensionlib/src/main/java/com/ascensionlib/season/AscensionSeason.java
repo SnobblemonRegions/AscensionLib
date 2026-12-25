@@ -11,6 +11,7 @@ import com.cobbleascend.store.ProgressionStore;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -229,6 +230,27 @@ public final class AscensionSeason {
         if (key.equals(KEEPER)) return SeasonRules.GROUPS.contains(value);
         return !key.equals(ProgressionStore.FIRST_CHARTER_CHOICE) || Rules.TYPES.contains(value) && !store.firstCharterPaid(player);
     }
+
+    // --- the finale show -------------------------------------------------------------------------------
+
+    /** The running show as JSON: beat, round, since, endsAt, bar, pushed, again, fast, lit, ending, fighters, carriers. {@code {}} when none runs. */
+    public static String finaleShow() { return safely("finaleShow", "{}", Finale::show); }
+
+    /** Who is in the hub, every few seconds while a show runs. */
+    public static void finalePresent(Collection<UUID> inHub) {
+        safely("finalePresent", null, () -> { if (inHub != null) Finale.present(inHub); return null; });
+    }
+
+    /** One hit on the star, weighted by the level cap as an early meteor's is. */
+    public static void finaleHit(UUID player, double weighted) {
+        safely("finaleHit", null, () -> { if (player != null) Finale.hit(player, weighted); return null; });
+    }
+
+    /** One spark brought to a lamp. False when it came too soon after the last one, or no round runs. */
+    public static boolean finaleSpark(UUID player) { return safely("finaleSpark", false, () -> player != null && Finale.spark(player)); }
+
+    /** The finale's gift for somebody who has seen it again in the telescope. True when it is given now, false when they have it or there is no ending. */
+    public static boolean finaleGift(UUID player) { return safely("finaleGift", false, () -> player != null && Finale.gift(player)); }
 
     // --- news -----------------------------------------------------------------------------------------
 
