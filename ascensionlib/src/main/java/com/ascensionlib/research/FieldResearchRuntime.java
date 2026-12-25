@@ -316,6 +316,7 @@ public final class FieldResearchRuntime {
     private static boolean owns(ServerPlayer player, Pokemon pokemon) { return ownsUuid(player, pokemon.getUuid()); }
 
     private static boolean ownsUuid(ServerPlayer player, UUID pokemon) {
+        if (com.ascensionlib.Departures.gone(player)) return false;
         var storage = Cobblemon.INSTANCE.getStorage();
         for (var p : storage.getParty(player)) if (p.getUuid().equals(pokemon)) return true;
         for (var p : storage.getPC(player)) if (p.getUuid().equals(pokemon)) return true;

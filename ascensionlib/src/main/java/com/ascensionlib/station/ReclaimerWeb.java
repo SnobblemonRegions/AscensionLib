@@ -68,8 +68,9 @@ public final class ReclaimerWeb {
     private ReclaimerWeb() {}
 
     public static void register() {
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> OPEN.remove(handler.getPlayer().getUUID()));
+        com.ascensionlib.Departures.onLeave((server, player) -> OPEN.remove(player.getUUID()));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
+            if (com.ascensionlib.Departures.gone(handler.getPlayer())) return;
             try {
                 int n = deliver(handler.getPlayer());
                 if (n > 0) handler.getPlayer().sendSystemMessage(Component.literal("[Professor] ").withStyle(ChatFormatting.AQUA)

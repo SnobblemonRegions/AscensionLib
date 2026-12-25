@@ -128,7 +128,7 @@ public final class CosmicCandy {
 
     /** Feeds one candy the player carries to one of their party; both are found afresh. */
     public static void feed(ServerPlayer player, UUID id) {
-        if (player.hasDisconnected() || !player.isAlive()) return;
+        if (com.ascensionlib.Departures.gone(player) || !player.isAlive()) return;
         if (BattleRegistry.getBattleByParticipatingPlayer(player) != null) { tell(player, "Not during a battle."); return; }
         Pokemon pokemon = null;
         for (var each : Cobblemon.INSTANCE.getStorage().getParty(player)) if (each.getUuid().equals(id)) pokemon = each;

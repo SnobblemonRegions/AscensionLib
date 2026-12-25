@@ -136,7 +136,25 @@ public final class LegendRuns {
 
     private static final Map<UUID, Run> RUNS = new HashMap<>();
     /** Handed over and not yet known to be saved: the Pokemon, whose it is and when. */
-    private record Given(UUID player, int at) {}
+    private static final class Given {
+        final UUID player;
+        final int at;
+        Pokemon pokemon;
+        /** Not with its player at the last look, while they were here: released, listed or traded. */
+        boolean letGo;
+
+        Given(UUID player, int at, Pokemon pokemon) {
+            this.player = player;
+            this.at = at;
+            this.pokemon = pokemon;
+        }
+
+        /** Whose party or boxes it says it is in; the storage itself is not asked. */
+        UUID lies() {
+            var place = pokemon.getStoreCoordinates().get();
+            return place == null ? null : place.getStore().getUuid();
+        }
+    }
     private static final Map<UUID, Given> GIVEN = new HashMap<>();
     /** Whose try came back because the server stopped, until they are told. */
     private static final Set<UUID> TRY_BACK = new HashSet<>();
@@ -191,7 +209,8 @@ public final class LegendRuns {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
             var player = handler.getPlayer();
-            if (player.hasDisconnected()) return;
+            if (com.ascensionlib.Departures.gone(player)) return;
+            leaving(player.getUUID());                                                         // of a visit that ended as this one began
             AscensionApi.store().ifPresent(store -> {
                 deliver(player, store);
                 if (store.legends(player.getUUID()).freeCharters() > 0) {
@@ -205,13 +224,13 @@ public final class LegendRuns {
             try {
                 end(player.getUUID());
             } finally {
-                leaving(server, player.getUUID());
+                leaving(player.getUUID());
             }
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             // before anybody is disconnected: a stop is nobody's loss
             AscensionApi.store().ifPresent(store -> RUNS.values().forEach(run -> { if (run.trying != null) store.voidLegendBattle(run.trying); run.trying = null; }));
-            for (var player : server.getPlayerList().getPlayers()) leaving(server, player.getUUID());
+            for (var player : server.getPlayerList().getPlayers()) leaving(player.getUUID());
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             RUNS.clear();
@@ -383,6 +402,7 @@ public final class LegendRuns {
                 if (player != null && LegendIsland.in(player.level())) AtlasIsland.home(player);
             }
         }
+        look(server);
         if (ticks % 20 == 0) {
             int saved = (Cobblemon.INSTANCE.getConfig().getPokemonSaveIntervalSeconds() + 15) * 20;
             saved(given -> ticks - given.at > saved);
@@ -567,7 +587,7 @@ public final class LegendRuns {
             run.boss.heal();
             run.boss.setForcedAspects(Set.of());
         }
-        Cobblemon.INSTANCE.getStorage().getParty(player).heal();
+        if (!com.ascensionlib.Departures.gone(player)) Cobblemon.INSTANCE.getStorage().getParty(player).heal();
         SeasonRecords.changed(run.owner);
         if (run.kind == Kind.SUPER) SeasonLink.post(player, "legend.lost", SeasonLink.with("left", result.fragments() == 0 ? LegendRules.TRIES - now.tries() : 0));
         if (run.kind != Kind.SUPER) {
@@ -665,13 +685,15 @@ public final class LegendRuns {
 
     /** Puts every legendary that is this player's and not with them yet in their party or boxes. */
     static void deliver(ServerPlayer player, ProgressionStore store) {
+        if (com.ascensionlib.Departures.gone(player)) return;                                  // at their next login
         var storage = Cobblemon.INSTANCE.getStorage();
         for (var due : store.undeliveredLegends(player.getUUID())) {
             if (GIVEN.containsKey(due.pokemonId())) continue;
             var running = RUNS.get(player.getUUID());
             if (running != null && running.stage == Stage.CAUGHT && running.boss.getUuid().equals(due.pokemonId())) continue;
-            if (storage.getParty(player).get(due.pokemonId()) == null && storage.getPC(player).get(due.pokemonId()) == null) {
-                var pokemon = made(due.pokemonId(), due.legend(), due.shiny());
+            var pokemon = with(player, due.pokemonId());
+            if (pokemon == null) {
+                pokemon = made(due.pokemonId(), due.legend(), due.shiny());
                 pokemon.setOriginalTrainer(player.getUUID());
                 if (!storage.getParty(player).add(pokemon)) {
                     say(player, name(due.legend()) + " is waiting for you. Make room in your PC and log in again.", ChatFormatting.RED);
@@ -679,21 +701,42 @@ public final class LegendRuns {
                 }
                 say(player, name(due.legend()) + " joined you.", ChatFormatting.GREEN);
             }
-            GIVEN.put(due.pokemonId(), new Given(player.getUUID(), ticks));
+            GIVEN.put(due.pokemonId(), new Given(player.getUUID(), ticks, pokemon));
+        }
+    }
+
+    /** The Pokemon in this player's party or boxes, or null. Slot by slot, because Cobblemon's own index can keep one that has left. */
+    private static Pokemon with(ServerPlayer player, UUID id) {
+        var storage = Cobblemon.INSTANCE.getStorage();
+        for (var each : storage.getParty(player)) if (each.getUuid().equals(id)) return each;
+        for (var each : storage.getPC(player)) if (each.getUuid().equals(id)) return each;
+        return null;
+    }
+
+    /** Whether those handed over are still with their players, seen each tick while it can be known. The boxes are only read when one has lost its place. */
+    private static void look(MinecraftServer server) {
+        for (var entry : GIVEN.entrySet()) {
+            var given = entry.getValue();
+            var player = server.getPlayerList().getPlayer(given.player);
+            if (player == null || com.ascensionlib.Departures.gone(player)) continue;
+            if (given.player.equals(given.lies())) { given.letGo = false; continue; }
+            if (given.letGo && ticks % 20 != 0) continue;
+            var found = with(player, entry.getKey());
+            given.letGo = found == null;
+            if (found != null) given.pokemon = found;
         }
     }
 
     /**
-     * Their party is only written after this, so one that is still with them stays on record as due: the next login finds it there and settles it. One they
-     * let go of in the meantime was theirs, and must not be given again.
+     * Their party is only written after this and must not be asked for any more, so the Pokemon itself is asked where it is. One that is still with them
+     * stays on record as due: the next login finds it there and settles it. One they let go of was theirs, and must not be given again.
      */
-    private static void leaving(MinecraftServer server, UUID owner) {
-        var storage = Cobblemon.INSTANCE.getStorage();
-        for (var id : List.copyOf(GIVEN.keySet())) {
-            if (!GIVEN.get(id).player.equals(owner)) continue;
-            boolean with = storage.getParty(owner, server.registryAccess()).get(id) != null || storage.getPC(owner, server.registryAccess()).get(id) != null;
-            GIVEN.remove(id);
-            if (!with) AscensionApi.store().ifPresent(store -> store.legendDelivered(id));
+    private static void leaving(UUID owner) {
+        for (var entry : List.copyOf(GIVEN.entrySet())) {
+            var given = entry.getValue();
+            if (!given.player.equals(owner)) continue;
+            GIVEN.remove(entry.getKey());
+            if (HandedOver.settledOnLeaving(owner, given.lies(), given.letGo)) AscensionApi.store().ifPresent(store -> store.legendDelivered(entry.getKey()));
         }
     }
 
@@ -768,7 +811,8 @@ public final class LegendRuns {
 
     private static ServerPlayer player(Run run) {
         var server = AscensionApi.server();
-        return server == null ? null : server.getPlayerList().getPlayer(run.owner);
+        var player = server == null ? null : server.getPlayerList().getPlayer(run.owner);
+        return player == null || com.ascensionlib.Departures.gone(player) ? null : player;
     }
 
     private static void say(ServerPlayer player, String line, ChatFormatting colour) { player.sendSystemMessage(Component.literal(line).withStyle(colour)); }

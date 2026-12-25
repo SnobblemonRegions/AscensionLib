@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -104,7 +103,7 @@ public final class AtlasWeb {
 
     public static void register() {
         AtlasPortals.register();
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> OPEN.remove(handler.getPlayer().getUUID()));
+        com.ascensionlib.Departures.onLeave((server, player) -> OPEN.remove(player.getUUID()));
         on("ascension_atlas_ready", (player, o) -> {
             if (RateLimit.allow(player.getUUID(), "atlas.view", 6, 3)) send(player);
         });

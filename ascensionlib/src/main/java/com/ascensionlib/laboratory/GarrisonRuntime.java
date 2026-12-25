@@ -385,6 +385,7 @@ public final class GarrisonRuntime {
     }
 
     private static boolean hasFightingPokemon(ServerPlayer player) {
+        if (com.ascensionlib.Departures.gone(player)) return false;
         for (var pokemon : Cobblemon.INSTANCE.getStorage().getParty(player)) {
             if (!pokemon.isFainted()) return true;
         }

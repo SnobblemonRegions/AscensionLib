@@ -131,6 +131,7 @@ public final class ResearchSerums {
     }
 
     private static Optional<Pokemon> find(ServerPlayer player, UUID id) {
+        if (com.ascensionlib.Departures.gone(player)) return Optional.empty();
         var storage = Cobblemon.INSTANCE.getStorage();
         for (var p : storage.getParty(player)) if (p.getUuid().equals(id)) return Optional.of(p);
         for (var p : storage.getPC(player)) if (p.getUuid().equals(id)) return Optional.of(p);

@@ -270,7 +270,7 @@ public final class BalanceLog {
             int count = 0, sum = 0, max = 0, fusions = 0, transcendents = 0;
             for (UUID id : players) {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
-                if (player == null) continue;
+                if (player == null || com.ascensionlib.Departures.gone(player)) continue;
                 for (var pokemon : Cobblemon.INSTANCE.getStorage().getParty(player)) {
                     var profile = service.canonical(pokemon);
                     if (profile.isEmpty()) continue;
@@ -323,12 +323,13 @@ public final class BalanceLog {
         });
     }
 
-    /** The player's wallet and party as they stand: the progress a session is measured by. */
+    /** The player's wallet and party as they stand: the progress a session is measured by. Of a player who left, the wallet only. */
     private static void snapshot(ServerPlayer player, JsonObject e) {
         var service = AscensionApi.service().orElse(null);
         if (service == null) return;
         try {
             e.add("wallet", Telemetry.materials(service.store().wallet(player.getUUID()).balances()));
+            if (com.ascensionlib.Departures.gone(player)) return;                    // their party must not be read any more
             var party = new JsonArray();
             for (var pokemon : Cobblemon.INSTANCE.getStorage().getParty(player)) {
                 var profile = service.canonical(pokemon);

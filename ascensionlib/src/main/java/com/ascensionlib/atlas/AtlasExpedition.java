@@ -62,7 +62,6 @@ final class AtlasExpedition {
     /** Holds the expedition's chunks in memory while it is raised, so none is read from disk in the middle of a tick. It lapses by itself. */
     private static final TicketType<ChunkPos> HOLD = TicketType.create("ascensionlib_expedition", Comparator.comparingLong(ChunkPos::toLong), 1200);
     /** Ticks without anything getting done after which a job is given up: its chunks or files do not come. */
-    private static final int PATIENCE = 2400;
 
     static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
@@ -94,7 +93,8 @@ final class AtlasExpedition {
         final Map<String, List<ExpeditionHunt.Spot>> spots = new HashMap<>();
         /** An operator waiting to be taken there, with no portal. */
         UUID visitor;
-        int island, slice, bridge, ticks, waited, idle;
+        int island, slice, bridge, ticks, waited;
+        final Patience patience = new Patience();
         long worked, worst;
         String worstAt = "";
         boolean begun;
@@ -229,7 +229,6 @@ final class AtlasExpedition {
             for (var pos : more) STOOD.get(job.where).chunks.add(pos.toLong());
         }
         if (++job.ticks % 600 == 0) hold(level, job.held);                               // should it ever take that long
-        if (++job.idle > PATIENCE) throw new IllegalStateException("Nothing has moved for " + PATIENCE + " ticks: " + job.sweep.size() + " chunks to clear, waiting for the disk or the forge");
     }
 
     private static void hold(ServerLevel level, List<ChunkPos> chunks) { for (var pos : chunks) level.getChunkSource().addRegionTicket(HOLD, pos, 0, pos); }
@@ -324,9 +323,10 @@ final class AtlasExpedition {
             if (!moved) {
                 budget.looked(took);
                 job.waited++;
+                job.patience.stuck(job.sweep.size() + " chunks to clear, waiting for the disk or the forge");
                 break;
             }
-            job.idle = 0;
+            job.patience.moved();
             budget.did(kind, took);
         }
         long took = budget.spent() - before;

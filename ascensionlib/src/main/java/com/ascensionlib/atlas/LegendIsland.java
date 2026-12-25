@@ -50,7 +50,6 @@ final class LegendIsland {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
     private static final int SPACING = 1024, SET = 1000;
     /** Ticks without anything getting done after which an island is given up, and how long its ground may take to come from the disk. */
-    private static final int PATIENCE = 2400;
     /** Players on islands of one legendary at a time, and so the most copies of it a world ever holds. */
     static final int COPIES = 16;
     private static final TicketType<ChunkPos> HOLD = TicketType.create("ascensionlib_legends", Comparator.comparingLong(ChunkPos::toLong), 1200);
@@ -80,7 +79,8 @@ final class LegendIsland {
         final Copy copy;
         final List<ChunkPos> chunks = new ArrayList<>();
         CompletableFuture<List<Placed>> blocks;
-        int chunk, block, ticks, idle;
+        int chunk, block, ticks;
+        final Patience patience = new Patience();
         long worked, worst;
 
         Job(Copy copy) {
@@ -215,15 +215,21 @@ final class LegendIsland {
             job.blocks = CompletableFuture.supplyAsync(() -> read(server, plan, known), Util.ioPool());
         }
         if (job.ticks++ % 600 == 0) for (var pos : job.chunks) level.getChunkSource().addRegionTicket(HOLD, pos, 0, pos);
-        if (++job.idle > PATIENCE) throw new IllegalStateException("Nothing has moved for " + PATIENCE + " ticks");
         while (true) {
             boolean clearing = job.chunk < job.chunks.size();
             var kind = clearing ? RaiseBudget.Kind.LEGEND_CLEARING : RaiseBudget.Kind.LEGEND;
-            if (!clearing && !job.blocks.isDone() || !budget.allows(kind)) return false;
+            if (!clearing && !job.blocks.isDone()) {
+                job.patience.stuck("waiting for the island's file");
+                return false;
+            }
+            if (!budget.allows(kind)) return false;
             long started = System.nanoTime();
-            if (clearing ? !clear(server, level, job) : !set(level, job)) return false;
+            if (clearing ? !clear(server, level, job) : !set(level, job)) {
+                job.patience.stuck((job.chunks.size() - job.chunk) + " chunks to clear, waiting for the disk");
+                return false;
+            }
             budget.did(kind, System.nanoTime() - started);
-            job.idle = 0;
+            job.patience.moved();
             if (!clearing && job.block == job.blocks.join().size()) return true;
         }
     }

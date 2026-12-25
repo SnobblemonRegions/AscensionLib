@@ -141,7 +141,7 @@ public final class FuserBond {
      * Transcendence reveal opens: the payoff for the most expensive thing a player can make.
      */
     public static void collected(ServerPlayer player, UUID fusionId) {
-        if (!enabled || fusionId == null) return;
+        if (!enabled || fusionId == null || com.ascensionlib.Departures.gone(player)) return;
         var service = AscensionApi.service().orElse(null);
         if (service == null || service.bondOf(fusionId).filter(b -> b.hostId().equals(fusionId)).isEmpty()) return;
         var storage = Cobblemon.INSTANCE.getStorage();
@@ -155,7 +155,7 @@ public final class FuserBond {
 
     static boolean carriesBond(ServerPlayer player) {
         var service = AscensionApi.service().orElse(null);
-        if (service == null) return false;
+        if (service == null || com.ascensionlib.Departures.gone(player)) return false;
         for (var member : Cobblemon.INSTANCE.getStorage().getParty(player))
             if (com.ascensionlib.compat.FusionNbt.isFusion(member) && service.bondOf(member.getUuid()).filter(b -> b.hostId().equals(member.getUuid())).isPresent())
                 return true;

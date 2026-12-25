@@ -68,9 +68,7 @@ final class ExpeditionUniques {
         });
         CobblemonEvents.BATTLE_STARTED_PRE.subscribe((Consumer<BattleStartedEvent.Pre>) ExpeditionUniques::starting);
         CobblemonEvents.BATTLE_VICTORY.subscribe((Consumer<BattleVictoryEvent>) ExpeditionUniques::decided);
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
-            if (!handler.getPlayer().hasDisconnected()) giveBack(handler.getPlayer());
-        }));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> giveBack(handler.getPlayer())));
         com.ascensionlib.Departures.onLeave((server, player) -> {
             var run = ExpeditionWilds.of(player.getUUID());
             if (run != null && part(run) instanceof Staked staked && staked.fighting != null) run.over = "";
@@ -137,8 +135,9 @@ final class ExpeditionUniques {
         }
     }
 
-    /** Gives a player everything held for them by a run that is no longer under way. */
+    /** Gives a player everything held for them by a run that is no longer under way. Whoever has left gets it at their next login. */
     static void giveBack(ServerPlayer player) {
+        if (com.ascensionlib.Departures.gone(player)) return;
         var store = AscensionApi.store().orElse(null);
         if (store == null) return;
         var running = ExpeditionWilds.of(player.getUUID());
@@ -274,7 +273,7 @@ final class ExpeditionUniques {
 
         @Override public void end(ExpeditionRun run, ServerPlayer player) {
             if (wiped) AscensionApi.store().ifPresent(store -> store.loseStakes(run.tag));   // knocked out and gone in the same tick
-            if (player != null && !player.hasDisconnected()) giveBack(player);               // else at the next login
+            if (player != null) giveBack(player);
         }
     }
 }

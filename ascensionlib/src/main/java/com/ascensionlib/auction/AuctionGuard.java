@@ -55,7 +55,9 @@ public final class AuctionGuard {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> { listingsFile = null; reportedUnremovable.clear(); });
         ServerTickEvents.END_SERVER_TICK.register(AuctionGuard::tick);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            if (listingsFile != null) server.execute(() -> reconcile(server, handler.getPlayer().getUUID()));
+            if (listingsFile != null) server.execute(() -> {
+                if (!com.ascensionlib.Departures.gone(handler.getPlayer())) reconcile(server, handler.getPlayer().getUUID()::equals);
+            });
         });
     }
 
@@ -85,8 +87,9 @@ public final class AuctionGuard {
         }
         if (changed) flush(server);
         if (changed || reconcileNext) {
+            boolean first = reconcileNext;
             reconcileNext = false;
-            reconcile(server, null);
+            reconcile(server, first ? seller -> true : seller -> online(server, seller));
         }
     }
 
@@ -106,6 +109,7 @@ public final class AuctionGuard {
 
     /** Writes one player's party and PC in the background now, rather than at Cobblemon's next timer: something was just put there that cannot be had again. */
     public static void saveSoon(net.minecraft.server.level.ServerPlayer player) {
+        if (com.ascensionlib.Departures.gone(player)) return;                                // Cobblemon saved them when they left
         var storage = Cobblemon.INSTANCE.getStorage();
         flush(player.getServer(), storage.getParty(player));
         flush(player.getServer(), storage.getPC(player));
@@ -134,8 +138,14 @@ public final class AuctionGuard {
 
     // --- reconcile -----------------------------------------------------------------------------------
 
-    /** Removes from sellers' storage any Pokemon a held listing owns. {@code only} limits it to one seller (a join); null checks every listing. */
-    static void reconcile(MinecraftServer server, UUID only) {
+    /** A seller who has left is not looked at: their boxes may still be on their way to the disk. Their next login does it, before they can use anything. */
+    private static boolean online(MinecraftServer server, UUID seller) {
+        var player = server.getPlayerList().getPlayer(seller);
+        return player != null && !com.ascensionlib.Departures.gone(player);
+    }
+
+    /** Removes from the storage of the sellers asked for any Pokemon a held listing owns: at the start all of them, later only those online. */
+    private static void reconcile(MinecraftServer server, java.util.function.Predicate<UUID> sellers) {
         Path file = listingsFile;
         if (file == null || !Files.exists(file)) return;
         List<AuctionListings.Held> held;
@@ -146,7 +156,7 @@ public final class AuctionGuard {
             return;
         }
         for (AuctionListings.Held listing : held) {
-            if (only != null && !only.equals(listing.seller())) continue;
+            if (!sellers.test(listing.seller())) continue;
             try {
                 removeDuplicate(server, listing);
             } catch (RuntimeException exception) {

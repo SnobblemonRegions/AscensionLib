@@ -38,7 +38,7 @@ public final class AltarWeb {
     public static void register() {
         LandmarkProps.register();
         ShrineRite.register();
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> OPEN.remove(handler.getPlayer().getUUID()));
+        com.ascensionlib.Departures.onLeave((server, player) -> OPEN.remove(player.getUUID()));
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
             tick++;
             for (var it = LATER.iterator(); it.hasNext(); ) {
@@ -49,6 +49,7 @@ public final class AltarWeb {
             }
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
+            if (com.ascensionlib.Departures.gone(handler.getPlayer())) return;
             try {
                 int n = deliver(handler.getPlayer());
                 if (n > 0) handler.getPlayer().sendSystemMessage(Component.literal("[Wishing Shrine] ").withStyle(ChatFormatting.GOLD)

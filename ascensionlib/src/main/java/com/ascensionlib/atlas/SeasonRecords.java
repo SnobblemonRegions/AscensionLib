@@ -48,7 +48,7 @@ public final class SeasonRecords {
         for (var id : Set.copyOf(CHANGED)) {
             CHANGED.remove(id);
             var player = server.getPlayerList().getPlayer(id);
-            if (player == null) continue;
+            if (player == null || com.ascensionlib.Departures.gone(player)) continue;
             try {
                 AscensionApi.store().ifPresent(store -> SeasonLink.post(player, "records", of(player, store)));
             } catch (RuntimeException failure) {
@@ -62,7 +62,7 @@ public final class SeasonRecords {
     static boolean hasSetStar(ServerPlayer player, Set<String> marks) {
         if (marks.contains(AtlasTabs.STAR_SET)) return true;
         var service = AscensionApi.service().orElse(null);
-        if (service == null) return false;
+        if (service == null || com.ascensionlib.Departures.gone(player)) return false;
         for (var pokemon : Cobblemon.INSTANCE.getStorage().getParty(player)) if (!service.starsOf(pokemon.getUuid()).isEmpty()) return true;
         return false;
     }

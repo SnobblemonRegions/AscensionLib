@@ -65,6 +65,7 @@ final class AscendWiring {
         ServerTickEvents.START_SERVER_TICK.register(BalanceLog::tickStart);
         ServerTickEvents.END_SERVER_TICK.register(BalanceLog::tickEnd);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, joined) -> joined.execute(() -> {
+            if (Departures.gone(handler.getPlayer())) return;
             BalanceLog.joined(handler.getPlayer());
             safely("overlay open", () -> com.ascensionlib.web.HudWeb.joined(handler.getPlayer()));
             enqueueSweep(handler.getPlayer());
@@ -89,15 +90,11 @@ final class AscendWiring {
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.BleedWatch::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.Participation::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.BossFights::tick);
-        // Fabric calls this on a network thread when the client closed the connection.
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, left) -> left.execute(() -> {
-            var player = handler.getPlayer();
-            var now = left.getPlayerList().getPlayer(player.getUUID());
-            if (now != null && now.connection != handler) return;              // already back on a new connection
+        Departures.onLeave((left, player) -> {
             sweep.remove(player.getUUID());
             known.remove(player.getUUID());
             com.ascensionlib.dex.PartyRarityFeed.forget(player.getUUID());
-        }));
+        });
         CobblemonEvents.POKEMON_CAPTURED.subscribe((Consumer<PokemonCapturedEvent>) event -> {
             // Every wild capture rolls a profile at its dimension's tier (1, the ordinary table, unless the configuration or a mod says otherwise); the
             // ball is thrown from the dimension the wild Pokemon is in. A dimension set to tier 0 gives none: the Pokemon stays unprofiled until a Sigil.
@@ -223,7 +220,7 @@ final class AscendWiring {
         for (var player : s.getPlayerList().getPlayers()) {
             if (Math.floorMod(player.getUUID().hashCode() + s.getTickCount(), SCAN_INTERVAL_TICKS) != 0) continue;
             var before = known.get(player.getUUID());
-            if (before == null) continue;
+            if (before == null || Departures.gone(player)) continue;
             safely("received-pokemon scan", () -> {
                 var storage = Cobblemon.INSTANCE.getStorage();
                 Set<UUID> now = new HashSet<>();

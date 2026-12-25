@@ -37,7 +37,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBiomeTags;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -106,14 +105,8 @@ public final class SeasonCounters {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(SeasonCounters::tick);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            // Fabric calls this on a network thread when the client closed the connection. If the server stops first, stop() saves these counts.
-            server.execute(() -> safely("logout", () -> {
-                var id = handler.getPlayer().getUUID();
-                var now = server.getPlayerList().getPlayer(id);
-                left(id, now != null && now.connection != handler);
-            }));
-        });
+        // If the server stops first, stop() saves these counts.
+        com.ascensionlib.Departures.onLeave((server, player) -> safely("logout", () -> left(player.getUUID())));
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> on() ? click(player, level, hand, hit.getBlockPos()) : InteractionResult.PASS);
         CobblemonEvents.POKEMON_CAPTURED.subscribe((Consumer<PokemonCapturedEvent>) event -> {
             if (on()) guard("catch", event.getPlayer(), () -> caught(event));
@@ -217,10 +210,9 @@ public final class SeasonCounters {
         }
     }
 
-    private static void left(UUID player, boolean back) {
+    private static void left(UUID player) {
         if (store == null) return;
         if (gatherer.waitingFor(player)) flushNow();
-        if (back) return;                                                     // on a new connection already: what is remembered is still in use
         gatherer.forget(player);
         WATCHES.remove(player);
     }

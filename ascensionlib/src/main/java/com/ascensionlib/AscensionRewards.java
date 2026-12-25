@@ -572,7 +572,7 @@ public final class AscensionRewards {
         var server = AscensionApi.server();
         if (service == null || server == null) return count;
         var online = server.getPlayerList().getPlayer(player);
-        if (online == null) return count;
+        if (online == null || Departures.gone(online)) return count;
         int percent = service.itemRewardPercent(online);
         return percent <= 0 ? count : com.cobbleascend.domain.v1.ItemQuantityBonus.scale(count, player + "|" + key, percent);
     }
@@ -591,7 +591,7 @@ public final class AscensionRewards {
         int handled = 0;
         for (var player : players) {
             var online = server.getPlayerList().getPlayer(player);
-            if (online == null) continue;
+            if (online == null || Departures.gone(online)) continue;
             service.awardPartyAttunement(online, key, points);
             handled++;
         }

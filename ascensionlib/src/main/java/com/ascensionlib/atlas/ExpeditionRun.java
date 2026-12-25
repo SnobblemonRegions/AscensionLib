@@ -664,10 +664,10 @@ final class ExpeditionRun {
     ServerPlayer player() {
         var server = AscensionApi.server();
         var player = server == null ? null : server.getPlayerList().getPlayer(owner);
-        return player != null && player.level().dimension().equals(dimension) && player.isAlive() ? player : null;
+        return player != null && player.level().dimension().equals(dimension) && player.isAlive() && !com.ascensionlib.Departures.gone(player) ? player : null;
     }
 
-    ServerPlayer owner(ServerLevel level) { return level.getPlayerByUUID(owner) instanceof ServerPlayer player && player.isAlive() ? player : null; }
+    ServerPlayer owner(ServerLevel level) { return level.getPlayerByUUID(owner) instanceof ServerPlayer player && player.isAlive() && !com.ascensionlib.Departures.gone(player) ? player : null; }
 
     boolean busy(ServerPlayer player) { return player.isSpectator() || BattleRegistry.getBattleByParticipatingPlayer(player) != null; }
 
