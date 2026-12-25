@@ -358,7 +358,21 @@ public final class RankedProgression {
         if (profile.unique() == null) throw new CraftException(Reason.NO_UNIQUE, "No Unique to swap: install one with a Catalyst first");
         if (profile.unique().uniqueId().equals(uniqueId))
             throw new CraftException(Reason.SAME_UNIQUE, "Replacement must be a different Unique");
+        // It cost nothing, so a Prism would make it a Catalyst for the price of a Prism, again with every Colossus.
+        if (rules.unique(profile.unique().uniqueId()).map(UniqueDefinition::earnedOnly).orElse(false))
+            throw new CraftException(Reason.UNKNOWN_UNIQUE, "A Prism cannot change a power that was given: only a Catalyst can replace it");
         return setUnique(profile, uniqueId, operationId, Map.of(MaterialId.UNIQUE_RESPEC, 1L));
+    }
+
+    /** Takes back a Unique that was given ({@link #bestowUnique}): the Pokemon is left without one. */
+    public ProfileV1 withdrawUnique(ProfileV1 profile, String uniqueId) {
+        rules.validate(profile);
+        if (profile.unique() == null || !profile.unique().uniqueId().equals(uniqueId) || !rules.unique(uniqueId).map(UniqueDefinition::earnedOnly).orElse(false))
+            throw new CraftException(Reason.NO_UNIQUE, "This Pokemon does not hold it");
+        var next = profile.advance(profile.rarity(), profile.highestLevelObserved(), profile.awardedMilestones(),
+                profile.spentUpgradeCredits(), profile.ordinarySlots(), null);
+        rules.validate(next);
+        return next;
     }
 
     /** Gives a Unique no Catalyst can install, at no cost, in place of whatever Unique the Pokemon held. */

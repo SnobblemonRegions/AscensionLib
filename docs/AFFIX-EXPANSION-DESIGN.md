@@ -175,7 +175,7 @@ details:
 - **Iron Maiden** shares Thorns' 17% per-hit cap. **Nightfang** shares Siphon's healing cap.
 - **Martyr's Gift** wraps the holder's `faint` and the next `runSwitch` on its side.
 
-**C. Transcendence: all 105 pairs.** The 21 hand-written signatures are untouched. The 84 new ones are **composed**: each is data in
+**C. Transcendence: all 105 pairs** (120 since 2026-12-24, with Colossal Will)**.** The 21 hand-written signatures are untouched. The 84 new ones are **composed**: each is data in
 `tools/transcendent_powers.py` (`COMPOSED`) from a vocabulary of 24 core parts, a clutch and 10 drawbacks. `composeSignature` in
 `ascension-fx.js` implements the vocabulary once. `tools/build_fusion_data.py` writes the player text into `design/transcendents.json` **and**
 the `COMPOSED_SIGNATURES` table into `ascension-fx.js` from the same data, so text and behaviour cannot drift. The 8 recipes with 777 carry an

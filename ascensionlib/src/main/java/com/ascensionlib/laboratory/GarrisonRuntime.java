@@ -212,6 +212,7 @@ public final class GarrisonRuntime {
             BATTLE_ENDED.clear();
             BossFight.clear();
         });
+        BossFight.register();
         CobblemonEvents.BATTLE_VICTORY.subscribe((Consumer<BattleVictoryEvent>) GarrisonRuntime::onVictory);
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> harms(entity, source));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -598,6 +599,12 @@ public final class GarrisonRuntime {
         return t == null || !ExpeditionRuntime.hasBeaten(player.server, t.lab, player.getUUID(), t.post);
     }
 
+    /** Whether the boss with this NPC's post kneels before this player, who has beaten it, until they have chosen a Pokemon. */
+    public static boolean bossKneels(UUID npc, ServerPlayer player) {
+        var t = TRAINERS.get(npc);
+        return t != null && ExpeditionRuntime.kneels(player, t.lab);
+    }
+
     /** Whether this NPC's post is one where a Pokemon stands as the boss. Read from its tags: it may not have been adopted yet. */
     public static boolean keepsBoss(Entity npc) {
         if (!npc.getTags().contains(POST_PREFIX + Expedition.LEAD)) return false;
@@ -611,12 +618,16 @@ public final class GarrisonRuntime {
     }
 
     /** A click on a boss is a challenge: whoever lost to it need not wait until it notices them again. */
-    public static boolean clickedBoss(Entity entity, ServerPlayer player) {
+    public static boolean clickedBoss(Entity entity, ServerPlayer player) { return challengedBoss(entity, player, null); }
+
+    /** As {@link #clickedBoss}, by the key that sends out a Pokemon: {@code named} is the one the player has selected. */
+    public static boolean challengedBoss(Entity entity, ServerPlayer player, UUID named) {
         var npc = BossFight.clicked(entity);
         var t = npc == null ? null : TRAINERS.get(npc);
         if (t == null) return false;
         if (!player.isSpectator() && player.distanceTo(entity) < 12 && ExpeditionRuntime.wouldBattle(player.server, t.lab, player.getUUID(), t.post))
             startBattle(t, player.serverLevel(), player, player.level().getGameTime());
+        else if (!player.isSpectator() && player.distanceTo(entity) < 12 && ExpeditionRuntime.kneels(player, t.lab)) ExpeditionRuntime.kneeling(player, entity, named);
         return true;
     }
 

@@ -48,6 +48,11 @@ final class ColossusVenue extends Venue {
             List.of("regirock level=60", "regice level=60", "registeel level=60"));
     private static final String CHIEF = "dagmar";
     private static final String EXPLORER = "nesta", FOLK = "folk_", ASKED = "asked_nesta", RULES = "rules";
+    /** Kept with the visit: they were told why Regigigas kneels; they have chosen a Pokemon here. */
+    private static final String KNELT = "knelt", CHOSEN = "chosen";
+    static final String POWER = "colossal_will";
+    /** Ticks an offer stands before it has to be made again, and how long Regigigas stays once it has given its strength. */
+    private static final int OFFER = 600, FAREWELL = 80;
     // the plan, from the picture's middle on the ground (tools/expeditions/sleeping_colossus.py)
     private static final int RULES_X = 6, RULES_Z = -10, APART = 4, WALL_Z = 14, WALL_FOOT = 2, WALL_SIDE = 12;
     private static final int DOOR = 9, DOOR_Z = 40, DOOR_LOW = 27, DOOR_HIGH = 32, DOOR_WIDE = 3;
@@ -71,6 +76,12 @@ final class ColossusVenue extends Venue {
     }
 
     private final Map<UUID, Sight> sights = new HashMap<>();
+    /** What Regigigas has offered a player, and until when: the next click on it accepts, if nothing has changed. */
+    private record Offer(UUID pokemon, long revision, long until) {}
+    private final Map<UUID, Offer> offers = new HashMap<>();
+    /** The Pokemon that is just being given the power, and until when. */
+    private record Gift(net.minecraft.world.entity.Entity pokemon, long until) {}
+    private final Map<UUID, Gift> gifts = new HashMap<>();
 
     ColossusVenue() {
         super(SleepingColossus.EXPEDITION, List.of(
@@ -108,7 +119,7 @@ final class ColossusVenue extends Venue {
             case "brannoc" -> "Fine, take your pebble. My tent stays.";
             case "tamsin" -> "All that climbing, for nothing. Here is the stone.";
             case "hedda" -> "Take it. But put it back gently, it is very old.";
-            default -> "Regigigas lowers its fists and bows its head. Then it steps back into the stone it came from. The way behind the heart is free.";
+            default -> "Regigigas lowers its fists, and the floor shakes once more as it sinks to one knee before you. The way behind the heart is free.";
         };
     }
 
@@ -124,7 +135,144 @@ final class ColossusVenue extends Venue {
         if (step.equals(SleepingColossus.STONES) && !left.isEmpty())
             return "Get the stone from " + left.getFirst().title() + ", " + left.getFirst().where() + " " + (Finder.values().length - left.size()) + "/" + Finder.values().length;
         if (step.equals(SleepingColossus.PICTURE)) return super.tracker(visit) + ": crouch on a stone beside the gap";
-        return super.tracker(visit);
+        return waits(visit) ? super.tracker(visit) + " | Regigigas kneels: send a Pokemon to it" : super.tracker(visit);
+    }
+
+    // ------------------------------------------------------------------ being chosen
+    private static boolean waits(Visit visit) { return visit.beaten.contains(Expedition.LEAD) && !visit.notes.contains(CHOSEN); }
+
+    @Override boolean kneels(ServerPlayer player, Visit visit) { return waits(visit) || gifts.containsKey(player.getUUID()); }
+
+    private static void explain(ServerPlayer player, Site site) {
+        ExpeditionRuntime.say(player, site, "Regigigas kneels before you. No ball can hold it: it is the heart of this Colossus, and without it the giant would crumble.");
+        aside(player, "But hardly anybody ever stands up to it. It offers its strength to one of your Pokemon: a Unique that nothing else in the world can give.");
+        aside(player, "Look at Regigigas and send out the Pokemon it should choose, or right-click it when that Pokemon is out already. Take your time: it waits for you, even if you leave and come back.");
+    }
+
+    @Override
+    void kneeling(ServerPlayer player, ServerLevel level, Site site, Visit visit, net.minecraft.world.entity.Entity boss, UUID named) {
+        var service = com.ascensionlib.AscensionApi.service().orElse(null);
+        if (service == null || !waits(visit)) return;
+        if (com.cobblemon.mod.common.battles.BattleRegistry.getBattleByParticipatingPlayer(player) != null) {
+            ExpeditionRuntime.refuse(player, "Finish your battle first.");
+            return;
+        }
+        try {
+            if (service.hasBestowed(player, site.key())) {                // the server stopped before this was written down
+                chosen(player, visit);
+                aside(player, "Regigigas has given you its strength here already.");
+                return;
+            }
+            var offered = offers.get(player.getUUID());
+            com.cobblemon.mod.common.pokemon.Pokemon pokemon = null;
+            for (var member : com.cobblemon.mod.common.Cobblemon.INSTANCE.getStorage().getParty(player)) {
+                if (named != null) {
+                    if (!member.getUuid().equals(named)) continue;
+                    pokemon = member;
+                    if (member.getEntity() == null) sendOut(player, level, member);
+                    break;
+                }
+                var out = member.getEntity();
+                if (out == null || out.isRemoved() || out.level() != level || out.distanceTo(boss) > 32) continue;
+                if (offered != null && offered.pokemon.equals(member.getUuid())) {
+                    pokemon = member;                                     // the one it is looking at, wherever the others stand
+                    break;
+                }
+                if (pokemon == null || out.distanceToSqr(boss) < pokemon.getEntity().distanceToSqr(boss)) pokemon = member;
+            }
+            if (pokemon == null) {
+                explain(player, site);
+                return;
+            }
+            var profile = service.reconcile(pokemon).orElse(null);
+            String name = pokemon.getDisplayName(false).getString();
+            if (profile == null) {
+                ExpeditionRuntime.refuse(player, name + " has no ascension profile. An Ascension Sigil gives it one.");
+                return;
+            }
+            var offer = offers.remove(player.getUUID());
+            long now = level.getGameTime();
+            if (named != null || offer == null || !offer.pokemon.equals(pokemon.getUuid()) || offer.revision != profile.revision() || now > offer.until) {
+                if (offer(player, site, service, pokemon, profile, name)) offers.put(player.getUUID(), new Offer(pokemon.getUuid(), profile.revision(), now + OFFER));
+                return;
+            }
+            boolean first = service.store().chosenPokemon(player.getUUID()).isEmpty();
+            service.bestow(player, pokemon, POWER, site.key(), profile.revision());
+            chosen(player, visit);
+            if (pokemon.getEntity() != null) gifts.put(player.getUUID(), new Gift(pokemon.getEntity(), now + FAREWELL));
+            ExpeditionRuntime.say(player, site, "High above, the eyes of the giant blaze. Regigigas lays its strength into " + name + ": it now holds Colossal Will!");
+            aside(player, "Regigigas will watch over the heart again. If you stand up to it in another Colossus, you may choose anew.");
+            ExpeditionRuntime.sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 0.7f);
+            ExpeditionRuntime.sound(player, SoundEvents.WARDEN_HEARTBEAT, 2.0f, 0.5f);
+            if (first) player.server.getPlayerList().broadcastSystemMessage(Component.literal("Regigigas has acknowledged " + player.getGameProfile().getName() + ".").withStyle(ChatFormatting.GOLD), false);
+            org.slf4j.LoggerFactory.getLogger("ascensionlib").info("Regigigas gave {} to {} of {} at {}", POWER, pokemon.getUuid(), player.getGameProfile().getName(), site.key());
+        } catch (IllegalStateException | com.cobbleascend.store.StoreException | com.cobbleascend.domain.v1.CraftException refused) {
+            ExpeditionRuntime.refuse(player, refused.getMessage());
+        }
+    }
+
+    /** Beside the player, where there is room: before them kneels Regigigas. */
+    private static void sendOut(ServerPlayer player, ServerLevel level, com.cobblemon.mod.common.pokemon.Pokemon pokemon) {
+        if (pokemon.isFainted()) return;
+        var ahead = Vec3.directionFromRotation(0, player.getYRot());
+        var side = new Vec3(-ahead.z, 0, ahead.x);
+        var at = player.position();
+        for (var way : List.of(side.scale(2), side.scale(-2), ahead.scale(-2))) {
+            var there = player.position().add(way);
+            if (!level.noCollision(new AABB(there, there).inflate(0.7, 0, 0.7).expandTowards(0, 1.8, 0).move(0, 0.05, 0))) continue;
+            at = there;
+            break;
+        }
+        pokemon.sendOutWithAnimation(player, level, at, null, true, null, out -> kotlin.Unit.INSTANCE);
+    }
+
+    /** Says what would happen to this Pokemon, before anything does. False when it cannot be chosen. */
+    private static boolean offer(ServerPlayer player, Site site, com.ascensionlib.ProfileService service, com.cobblemon.mod.common.pokemon.Pokemon pokemon, com.cobbleascend.domain.v1.ProfileV1 profile, String name) {
+        if (service.isFused(pokemon.getUuid())) {
+            ExpeditionRuntime.refuse(player, name + " is fused, and a Transcendent takes no other power. Choose another Pokemon.");
+            return false;
+        }
+        var before = service.store().chosenPokemon(player.getUUID()).orElse(null);
+        boolean holds = profile.unique() != null && profile.unique().uniqueId().equals(POWER);
+        if (holds && pokemon.getUuid().equals(before)) {
+            ExpeditionRuntime.refuse(player, name + " holds this power already. Choose another Pokemon, or keep the choice for later.");
+            return false;
+        }
+        var power = service.rules().unique(POWER).orElseThrow();
+        ExpeditionRuntime.say(player, site, "Regigigas looks at " + name + ". It would give it the Unique " + power.name() + ".");
+        aside(player, "+ " + power.benefit());
+        aside(player, "- " + power.drawback());
+        aside(player, "It only works for you: it sleeps if this Pokemon is traded away.");
+        if (profile.unique() != null && !holds) warn(player, name + " would lose its Unique " + service.rules().unique(profile.unique().uniqueId()).map(u -> u.name()).orElse("") + " for good.");
+        if (before != null && !before.equals(pokemon.getUuid()) && !service.isFused(before))
+            warn(player, "The power would leave " + com.ascensionlib.ProfileService.owned(player, before).map(old -> old.getDisplayName(false).getString()).orElse("the Pokemon you chose before") + ", which would have no Unique.");
+        player.sendSystemMessage(Component.literal(" Right-click Regigigas again to accept.").withStyle(ChatFormatting.GREEN));
+        ExpeditionRuntime.sound(player, SoundEvents.WARDEN_HEARTBEAT, 1.0f, 0.7f);
+        return true;
+    }
+
+    private static void warn(ServerPlayer player, String text) { player.sendSystemMessage(Component.literal(" Careful: " + text).withStyle(ChatFormatting.RED)); }
+
+    private static void chosen(ServerPlayer player, Visit visit) {
+        visit.notes.add(CHOSEN);
+        ExpeditionRecords.get(player.server).setDirty();
+        ExpeditionRuntime.moved(player);
+    }
+
+    /** The eyes high above blaze, and light runs from the heart into the Pokemon. */
+    private void give(ServerPlayer player, ServerLevel level, Sight sight) {
+        var gift = gifts.get(player.getUUID());
+        if (gift == null) return;
+        if (level.getGameTime() > gift.until) {
+            gifts.remove(player.getUUID());
+            return;
+        }
+        for (int s = -1; s <= 1; s += 2) burst(player, level, sight.middle.point(new Vec3(EYE.x * s, EYE.y, EYE.z)), ParticleTypes.END_ROD, 40, 1.2);
+        if (gift.pokemon.isRemoved()) return;
+        var from = sight.middle.point(HEART);
+        var to = gift.pokemon.getBoundingBox().getCenter();
+        for (int i = 0; i <= 24; i++) burst(player, level, from.lerp(to, i / 24.0), ParticleTypes.END_ROD, 2, 0.12);
+        burst(player, level, to, ParticleTypes.TOTEM_OF_UNDYING, 14, 0.6);
     }
 
     @Override
@@ -421,6 +569,11 @@ final class ColossusVenue extends Venue {
         if (sight == null || sight.middle == null) return;
         show(player, level, sight);
         long time = level.getGameTime();
+        give(player, level, sight);
+        if (waits(visit) && !com.ascensionlib.battle.BossFight.fights(player) && player.distanceToSqr(sight.middle.point(HEART)) < 20 * 20 && visit.notes.add(KNELT)) {
+            ExpeditionRecords.get(player.server).setDirty();
+            explain(player, site);
+        }
         if (sight.awake) {
             var heart = sight.middle.point(HEART);
             if (time % 40 < 10 && player.distanceToSqr(heart) < 20 * 20) {
@@ -435,6 +588,8 @@ final class ColossusVenue extends Venue {
 
     @Override
     void left(UUID player) {
+        offers.remove(player);
+        gifts.remove(player);
         var sight = sights.remove(player);
         if (sight != null) sight.props.clear();
     }

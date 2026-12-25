@@ -1,0 +1,32 @@
+{
+  "portraitScale": 0.35,
+  "portraitTranslation": [
+    -0.09,
+    2.21,
+    0
+  ],
+  "profileScale": 0.21,
+  "profileTranslation": [
+    -0.04,
+    1.44,
+    0
+  ],
+  "rootBone": "regigigas",
+  "poses": {
+    "kneeling": {
+      "poseTypes": [
+        "STAND",
+        "WALK",
+        "FLOAT",
+        "SWIM",
+        "SLEEP",
+        "PORTRAIT",
+        "PROFILE",
+        "NONE"
+      ],
+      "animations": [
+        "q.bedrock('regigigas', 'kneeling')"
+      ]
+    }
+  }
+}

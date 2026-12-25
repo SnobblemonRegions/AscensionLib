@@ -1,0 +1,12 @@
+{
+  "species": "cobblemon:regigigas",
+  "order": 10,
+  "variations": [
+    {
+      "aspects": [
+        "ascension-kneeling"
+      ],
+      "poser": "ascensionlib:regigigas_kneeling"
+    }
+  ]
+}

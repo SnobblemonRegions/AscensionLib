@@ -389,9 +389,16 @@ A stone giant leans against a hillside with moss on its shoulders and a cherry t
 - **What is drawn.** The stones are block displays sent to one player (`Props`); all hang on one point, so a pushed one glides. The bulbs that light up are waxed oxidized copper bulbs, unlit in the world, and nothing else in the
   place may use them. The seal is really open and drawn shut: hidden light level 9.
 - **The boss is a Pokemon** (`BossFight`). Regigigas starts alone, and below 90% health it calls Regirock to its side; when that falls Regice comes, then Registeel. Once Regigigas falls nobody else comes. Nothing in the fight can be
-  caught, and it drops nothing. Every player battles a Regigigas of their own that only they see; it no longer stands there for whoever has beaten it. The calling needs the Asymmetric Battles API 1.5.8 on the server and on the client,
+  caught, and it drops nothing. Every player battles a Regigigas of their own that only they see; for whoever has beaten it, it kneels (next point). The calling needs the Asymmetric Battles API 1.5.8 on the server and on the client,
   with `WILD_BATTLE_FORMAT` set to `SINGLES`; without it a player battles the four one after the other. The resource pack supplies the battle log's words for Slow Start, which Cobblemon lacks.
   `EngineGuard` keeps that mod's battle engine safe beside CobbleRaids and refuses any version that was not tested.
+- **Regigigas gives its power** (owner, 2026-12-24: a legendary that cannot be caught must not be a letdown). Beaten, it kneels before the winner and says why no ball can hold it. The player looks at it and sends out a Pokemon with
+  Cobblemon's own key (or right-clicks it with one already out), reads the offer, and right-clicks to accept: that Pokemon gets the Unique **Colossal Will**, which nothing else gives (see UNIQUES-DESIGN). The giant's eyes flare, and the
+  first time ever for a player the server hears "Regigigas has acknowledged <player>". It waits for as long as the player likes, also after they leave.
+  - One gift per player and Colossus (the gift's id is the place and the player, so a crash cannot give it twice), and one chosen Pokemon per player: accepting at another Colossus moves the power, and the offer warns which Pokemon loses
+    it, and which Unique would be replaced. A Transcendent keeps it for good, so a later win may choose a new Pokemon.
+  - It works only for the player who was chosen. Traded away it sleeps (also inside a Transcendent): no effect in battle, no fusing; the Dex says so. A Prism cannot change it.
+  - It kneels in a pose Cobblemon ships but never uses; `resourcepack/assets/ascensionlib/bedrock/pokemon` turns it on. Without the pack it simply stands.
 - **The ground is y 12 in the generator** and what lies below is cut off when it is written, so the giant's round limbs can reach into the earth in the plan.
 - **Hidden chests (3):** behind its eyes, up a ladder at the nape; in the heel of the stretched leg; and at the end of a tunnel between its back and the hill.
 

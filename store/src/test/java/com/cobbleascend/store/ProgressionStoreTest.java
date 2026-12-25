@@ -800,6 +800,21 @@ class ProgressionStoreTest {
         assertTrue(store.fusion(other).isEmpty());
     }
 
+    @Test void aGivenUniqueStaysInATranscendentAndStillWorksOnlyForItsPlayer() {
+        var host = UUID.randomUUID(); var donor = UUID.randomUUID(); var next = UUID.randomUUID();
+        var store = fusionStore(host, donor);
+        store.acquire(UUID.randomUUID(), next, () -> fusable(next, Rarity.EPIC, false, 0, "stormcaller"));
+        store.bestow(UUID.randomUUID(), player, donor, "colossal_will", store.profile(donor).orElseThrow().revision());
+        store.fuse(fuseRequest(UUID.randomUUID(), host, donor, store));
+        assertTrue(store.worksFor(host, player));
+        assertFalse(store.worksFor(host, UUID.randomUUID()));
+        assertEquals(Code.REQUEST_REFUSED, codeOf(() -> store.bestow(UUID.randomUUID(), player, host, "colossal_will", store.profile(host).orElseThrow().revision())));
+        store.bestow(UUID.randomUUID(), player, next, "colossal_will", store.profile(next).orElseThrow().revision());
+        assertTrue(store.worksFor(host, player), "the Transcendent keeps it");
+        assertTrue(store.worksFor(next, player));
+        assertEquals("colossal_will", store.fusion(host).orElseThrow().donorUnique());
+    }
+
     @Test void aRefusedFusionChangesNothing() {
         var host = UUID.randomUUID(); var donor = UUID.randomUUID();
         var store = fusionStore(host, donor);

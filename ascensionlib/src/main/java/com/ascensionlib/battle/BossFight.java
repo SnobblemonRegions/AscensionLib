@@ -64,6 +64,8 @@ public final class BossFight {
     private static final double COMPANION_AHEAD = 3.5, COMPANION_ASIDE = 2.3;
     /** On every Pokemon made here. One that comes back from a save has no fight and no post any more: it goes. */
     private static final String TAG = "ascensionlib_boss";
+    /** The look our resource pack turns into Cobblemon's own kneeling animation; without the pack it just stands. */
+    private static final String KNEELS = "ascension-kneeling";
     /** How long the fallen stay in sight, in ticks. */
     private static final int LINGER = 40;
 
@@ -90,6 +92,8 @@ public final class BossFight {
     private static final class Body {
         PokemonEntity entity;
         Set<UUID> sees = Set.of();
+        PokemonEntity kneeling;                                           // for whoever has beaten it and has not been given its strength yet
+        Set<UUID> seeKneeling = Set.of();
     }
 
     // ------------------------------------------------------------------ who sees what
@@ -103,7 +107,10 @@ public final class BossFight {
         if (!(entity instanceof PokemonEntity) || !entity.getTags().contains(TAG)) return false;
         var owner = OWNERS.get(entity.getUUID());
         if (owner != null) return !owner.equals(player.getUUID());
-        for (var body : BODIES.entrySet()) if (body.getValue().entity == entity) return !shows(body.getKey(), player);
+        for (var body : BODIES.entrySet()) {
+            if (body.getValue().entity == entity) return !shows(body.getKey(), player);
+            if (body.getValue().kneeling == entity) return !kneels(body.getKey(), player);
+        }
         return true;                                                      // left over: loaded() has it discarded
     }
 
@@ -112,6 +119,8 @@ public final class BossFight {
         var battle = BattleRegistry.getBattleByParticipatingPlayer(player);
         return battle == null || battle.getActor(npc) == null;
     }
+
+    private static boolean kneels(UUID npc, ServerPlayer player) { return !fights(player) && GarrisonRuntime.bossKneels(npc, player); }
 
     /** Whether this player is in one of these fights, or has just come out of it. */
     public static boolean fights(ServerPlayer player) {
@@ -126,14 +135,33 @@ public final class BossFight {
         if (body.entity == null || body.entity.isRemoved()) {
             body.entity = make(level, boss.pokemon(), npc, 0);
             body.entity.setInvulnerable(true);
-            body.entity.getEntityData().set(PokemonEntity.Companion.getUNBATTLEABLE(), true);
             level.addFreshEntity(body.entity);
             retell(level, npc);
         }
         var sees = level.players().stream().filter(player -> player.distanceToSqr(npc) < 128 * 128 && shows(npc.getUUID(), player)).map(Entity::getUUID).collect(Collectors.toSet());
-        if (sees.equals(body.sees)) return;
-        body.sees = sees;
-        retell(level, body.entity);
+        if (!sees.equals(body.sees)) {
+            body.sees = sees;
+            retell(level, body.entity);
+        }
+        kneel(npc, boss, body, level);
+    }
+
+    private static void kneel(NPCEntity npc, Boss boss, Body body, ServerLevel level) {
+        var sees = level.players().stream().filter(player -> player.distanceToSqr(npc) < 128 * 128 && kneels(npc.getUUID(), player)).map(Entity::getUUID).collect(Collectors.toSet());
+        boolean there = body.kneeling != null && !body.kneeling.isRemoved();
+        if (sees.isEmpty()) {
+            if (there) body.kneeling.discard();
+            body.kneeling = null;
+            body.seeKneeling = Set.of();
+            return;
+        }
+        if (!there) {
+            body.kneeling = make(level, boss.pokemon(), npc, 0);
+            body.kneeling.getPokemon().setForcedAspects(Set.of(KNEELS));
+            body.kneeling.setInvulnerable(true);
+            level.addFreshEntity(body.kneeling);
+        } else if (!sees.equals(body.seeKneeling)) retell(level, body.kneeling);
+        body.seeKneeling = sees;
     }
 
     /** Asks anew for every player whether they see this; the game itself only asks when they move. */
@@ -146,10 +174,11 @@ public final class BossFight {
     public static void unload(UUID npc) {
         var body = BODIES.remove(npc);
         if (body != null && body.entity != null) STRAYS.add(body.entity);
+        if (body != null && body.kneeling != null) STRAYS.add(body.kneeling);
     }
 
     public static void loaded(Entity entity) {
-        if (entity.getTags().contains(TAG) && !OWNERS.containsKey(entity.getUUID()) && BODIES.values().stream().noneMatch(body -> body.entity == entity)) STRAYS.add(entity);
+        if (entity.getTags().contains(TAG) && !OWNERS.containsKey(entity.getUUID()) && BODIES.values().stream().noneMatch(body -> body.entity == entity || body.kneeling == entity)) STRAYS.add(entity);
     }
 
     public static void clear() {
@@ -159,9 +188,20 @@ public final class BossFight {
         STRAYS.clear();
     }
 
+    /**
+     * The ones that stand and kneel there can be battled as far as a client knows, or its send-out key would do nothing at them (BossChallengeMixin). An ordinary
+     * wild battle with one must never begin.
+     */
+    public static void register() {
+        com.cobblemon.mod.common.api.events.CobblemonEvents.BATTLE_STARTED_PRE.subscribe(com.cobblemon.mod.common.api.Priority.HIGHEST, event -> {
+            for (var actor : event.getBattle().getActors())
+                if (actor instanceof PokemonBattleActor wild && wild.getEntity() != null && clicked(wild.getEntity()) != null) event.cancel();
+        });
+    }
+
     /** The NPC whose boss this is, if a click landed on one that stands there. */
     public static UUID clicked(Entity entity) {
-        for (var body : BODIES.entrySet()) if (body.getValue().entity == entity) return body.getKey();
+        for (var body : BODIES.entrySet()) if (body.getValue().entity == entity || body.getValue().kneeling == entity) return body.getKey();
         return null;
     }
 
