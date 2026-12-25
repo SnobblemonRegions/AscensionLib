@@ -200,7 +200,7 @@ class LaboratoryDataTest {
             var npc = json("npcs/lab_" + rank.id() + ".json");
             assertTrue(npc.getAsJsonObject("battleConfiguration").get("canChallenge").getAsBoolean());
             assertFalse(npc.get("canDespawn").getAsBoolean(), "a guard must not despawn");
-            assertTrue(npc.get("invulnerable").getAsBoolean());
+            assertTrue(npc.get("isInvulnerable").getAsBoolean());
             assertEquals(0, npc.getAsJsonArray("ai").size(), "the runtime drives the guards, not Cobblemon's wander AI");
             var party = npc.getAsJsonObject("party");
             if (!party.has("pool")) continue;       // the Head's six name their own levels

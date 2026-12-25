@@ -101,7 +101,7 @@ class ExpeditionDataTest {
     void everyRankHasItsTrainer() {
         for (var rank : Garrison.Rank.values()) {
             var npc = json("npcs/gate_" + rank.id() + ".json");
-            assertTrue(npc.get("invulnerable").getAsBoolean());
+            assertTrue(npc.get("isInvulnerable").getAsBoolean());
             assertTrue(npc.getAsJsonArray("names").size() > 0);
         }
         assertEquals("Director Voss", json("npcs/gate_head.json").getAsJsonArray("names").get(0).getAsString());

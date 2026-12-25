@@ -47,12 +47,15 @@ class TrainerSkinsTest {
         assertEquals(new HashSet<>(TrainerSkins.all()), seen);
     }
 
-    @Test void everyTrainerClassIsDrawnWithThePlayerModel() {
+    @Test void everyTrainerClassIsDrawnWithThePlayerModelAndCannotBeHurt() {
         for (var place : new String[] {"gate_", "lab_"}) {
             for (var rank : Garrison.Rank.values()) {
                 var path = "/data/ascensionlib/npcs/" + place + rank.id() + ".json";
                 var json = JsonParser.parseReader(new InputStreamReader(getClass().getResourceAsStream(path), StandardCharsets.UTF_8)).getAsJsonObject();
                 assertEquals("cobblemon:standard", json.get("resourceIdentifier").getAsString(), path);
+                // Cobblemon passes over a key it does not know, so a misspelt one would leave them open to a sword
+                assertTrue(json.get("isInvulnerable").getAsBoolean(), path);
+                assertTrue(json.get("isMovable").getAsBoolean(), path);
             }
         }
     }
