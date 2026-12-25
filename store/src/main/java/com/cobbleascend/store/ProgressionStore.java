@@ -124,6 +124,8 @@ public final class ProgressionStore implements AutoCloseable {
                 statement.execute("PRAGMA foreign_keys=ON");
                 statement.execute("PRAGMA journal_mode=WAL");
                 statement.execute("PRAGMA synchronous=FULL");
+                // StoreKeeper writes the log back on a thread of its own; this is only the net under it (64 MB)
+                statement.execute("PRAGMA wal_autocheckpoint=16384");
             }
             // An existing store about to be upgraded is copied first: a newer store cannot be opened by an older mod, so this copy is the way back.
             if (existed) backupBeforeUpgrade(connection, file, options);
@@ -173,21 +175,24 @@ public final class ProgressionStore implements AutoCloseable {
     }
 
     /**
-     * Writes a consistent copy of the live store to {@code target} (a new file), safe while the server runs: SQLite makes the copy itself, so it holds every
-     * committed operation and none of an unfinished one. See {@link StoreBackups} for the dated snapshots the mod keeps.
+     * Writes a consistent copy of the live store to {@code target} (a new file), safe while the server runs and from any thread: SQLite makes the copy
+     * through a connection of its own, so it holds every operation committed before it began and none of an unfinished one, and the store stays free
+     * meanwhile. The file gets its name only when it is whole. See {@link StoreBackups} for the dated snapshots the mod keeps.
      */
-    public synchronized void backupTo(Path target) {
+    public void backupTo(Path target) {
+        Path part = target.resolveSibling(target.getFileName() + ".part");
         try {
+            if (Files.exists(target)) throw new java.io.IOException("Backup target already exists: " + target);
             if (target.getParent() != null) Files.createDirectories(target.getParent());
-            db.commit();
-            boolean was = db.getAutoCommit();
-            db.setAutoCommit(true);   // VACUUM cannot run inside a transaction
-            try {
-                snapshot(db, target);
-            } finally {
-                db.setAutoCommit(was);
+            Files.deleteIfExists(part);
+            try (var own = new org.sqlite.JDBC().connect("jdbc:sqlite:" + file.toAbsolutePath(), new Properties())) {
+                try (var statement = own.createStatement()) { statement.execute("PRAGMA busy_timeout=5000"); }
+                snapshot(own, part);
             }
+            try (var whole = java.nio.channels.FileChannel.open(part, java.nio.file.StandardOpenOption.WRITE)) { whole.force(true); }
+            Files.move(part, target);
         } catch (SQLException | java.io.IOException exception) {
+            try { Files.deleteIfExists(part); } catch (java.io.IOException ignored) { }
             throw new StoreException(Code.STORE_UNAVAILABLE, "Could not back up the progression store", exception);
         }
     }
@@ -286,10 +291,27 @@ public final class ProgressionStore implements AutoCloseable {
                 putMeta("wild_secret", HexFormat.of().formatHex(secret));
             }
             wildSecret = HexFormat.of().parseHex(meta("wild_secret"));
+            forgetSpentOperations();
             db.commit();
         } catch (RuntimeException | SQLException exception) {
             db.rollback();
             throw exception;
+        }
+    }
+
+    /** How long the record of an operation that can never be asked again is kept. */
+    static final java.time.Duration SPENT = java.time.Duration.ofDays(14);
+
+    /**
+     * Drops old records of the two kinds that are only ever written under a fresh random ID which nobody keeps: batches of small season counts, and
+     * vouchers turned in. Such an ID cannot come again, so its record protects nothing. Every operation with a derived ID stays for good: the record is
+     * what stops a second payment.
+     */
+    private void forgetSpentOperations() throws SQLException {
+        try (var statement = db.prepareStatement("DELETE FROM operations WHERE kind IN ('SEASON', 'SEASON_SMALL', 'REDEEM_VOUCHER') "
+                + "AND substr(operation_id, 15, 1) = '4' AND committed_at < ?")) {
+            statement.setLong(1, options.clock().millis() - SPENT.toMillis());
+            statement.executeUpdate();
         }
     }
 
@@ -717,8 +739,9 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    /** Does not wait for the disk: if a power cut takes the mark back, the profile is only projected once more. */
     public synchronized void markProjected(UUID profileId, long revision) {
-        transaction(() -> {
+        withoutWaiting(() -> {
             try (var statement = db.prepareStatement("""
                     UPDATE profiles SET projected_revision = ?
                     WHERE profile_id = ? AND ? <= revision AND ? > projected_revision""")) {
@@ -4514,6 +4537,7 @@ public final class ProgressionStore implements AutoCloseable {
     }
 
     private void tellSeason() {
+        if (together) { settled = ledger.eventCount(); return; }              // told once everything is on the disk
         var happened = ledger.takeEvents();
         var listener = seasonListener;
         if (listener == null) return;
@@ -4868,6 +4892,7 @@ public final class ProgressionStore implements AutoCloseable {
             result = work.run();
             options.faults().at(Faults.Point.BEFORE_COMMIT);
             db.commit();
+            unflushed = true;
         } catch (RuntimeException | Error exception) {
             rollbackQuietly();
             throw exception;
@@ -4879,8 +4904,48 @@ public final class ProgressionStore implements AutoCloseable {
         return result;
     }
 
+    /** True while {@link #together} runs. Guarded by this store's lock, like the connection. */
+    private boolean together;
+    /** The season events of the operations that are committed in the running group. */
+    private int settled;
+    private boolean unflushed;
+
+    /**
+     * Runs many operations and waits for the disk once, at the end, instead of after each. Every operation is still its own transaction with its own ID:
+     * whatever stops the server in the middle, those that are recorded are whole, and doing the work again pays only the rest. When this returns
+     * everything is on the disk. So show or hand over nothing from inside; do that afterwards. If it throws, treat the work as not done and repeat it.
+     */
+    public synchronized <T> T together(java.util.function.Supplier<T> work) {
+        if (together) return work.get();
+        waitForDisk(false);
+        together = true;
+        settled = 0;
+        unflushed = false;
+        try {
+            return work.get();
+        } finally {
+            together = false;
+            settled = 0;
+            waitForDisk(true);
+            if (unflushed) flush();
+            tellSeason();
+        }
+    }
+
+    /** A commit that waits for the disk takes every commit before it along: they are in the same log. */
+    private void flush() {
+        transaction(() -> {
+            try (var statement = db.prepareStatement("INSERT INTO meta(key, value) VALUES('flushed', '1') "
+                    + "ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)")) {
+                statement.executeUpdate();
+            }
+            return null;
+        });
+    }
+
     /** One transaction whose commit does not wait for the disk. The setting cannot change inside a transaction, so both changes stand around it. */
     private <T> T withoutWaiting(Work<T> work) {
+        if (together) return transaction(work);
         waitForDisk(false);
         try {
             return transaction(work);
@@ -4903,7 +4968,7 @@ public final class ProgressionStore implements AutoCloseable {
     }
 
     private void rollbackQuietly() {
-        ledger.dropEvents(0);
+        ledger.dropEvents(settled);                                          // what earlier operations of the same group did still stands
         try { db.rollback(); } catch (SQLException ignored) { }
     }
 

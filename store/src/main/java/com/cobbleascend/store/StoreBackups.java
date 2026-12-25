@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 
 /**
  * Dated snapshots of the progression store in one folder (the world's {@code ascensionlib-backups/}): a consistent copy of the live database made by SQLite
- * itself ({@link ProgressionStore#backupTo}), so it is safe while the server runs. A snapshot is taken at server start and then once a day, and on demand;
+ * itself ({@link ProgressionStore#backupTo}), so it is safe while the server runs and made without holding the store up. A snapshot is taken at server start and then once a day, and on demand;
  * only the newest few are kept. The library also copies the store before it upgrades its schema (see {@code ProgressionStore.open}), because a newer store cannot
  * be opened by an older mod: that copy is the way back.
  */
