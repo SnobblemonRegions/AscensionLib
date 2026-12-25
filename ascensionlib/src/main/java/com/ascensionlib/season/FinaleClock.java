@@ -95,11 +95,14 @@ final class FinaleClock {
         return now < next.start.toEpochMilli() ? next : new Due(next.name, Instant.ofEpochMilli(now + LATE_START_MILLIS));
     }
 
+    /** When a show starts if nobody and nothing moved it. */
+    static long planned(SeasonDates dates, String name) { return (name.equals(SATURDAY) ? dates.finale() : dates.secondShow()).toEpochMilli(); }
+
     /** The next show that can still begin by itself, or null. */
     static Due next(SeasonDates dates, Set<String> played, Map<String, Long> moved, long now) {
         for (var name : List.of(SATURDAY, SUNDAY)) {
             if (played.contains(name)) continue;
-            long start = moved.getOrDefault(name, (name.equals(SATURDAY) ? dates.finale() : dates.secondShow()).toEpochMilli());
+            long start = moved.getOrDefault(name, planned(dates, name));
             if (now < start + LATE_MILLIS) return new Due(name, Instant.ofEpochMilli(start));
         }
         return null;

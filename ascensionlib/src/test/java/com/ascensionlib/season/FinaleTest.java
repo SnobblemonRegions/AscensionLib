@@ -231,6 +231,44 @@ class FinaleTest {
         assertFalse(Finale.lampsWait(store, DATES, DATES.finale().toEpochMilli() + FinaleClock.LATE_MILLIS), "nor one that can no longer come");
     }
 
+    private JsonObject calendar() { return SeasonJson.calendar(DATES, Instant.ofEpochMilli(now), true, Finale.shows(DATES)); }
+    private long minutes(String key, long from) { return (calendar().get(key).getAsLong() - from) / 60_000; }
+
+    @Test void theCalendarHasTheRealStartsOfBothShows() {
+        long saturday = DATES.finale().toEpochMilli(), sunday = DATES.secondShow().toEpochMilli(), hook = DATES.hook().toEpochMilli();
+        assertEquals(List.of(0L, 0L, 0L), List.of(minutes("finaleAt", saturday), minutes("encoreAt", sunday), minutes("hookAt", hook)));
+        Finale.move(store, DATES, 45, now);
+        assertEquals(45, minutes("finaleAt", saturday), "before the doors open");
+        until("doors0");
+        Finale.move(store, DATES, 15, now);
+        tick();
+        assertEquals(60, minutes("finaleAt", saturday), "and while they are open");
+        assertEquals(0, minutes("encoreAt", sunday));
+        until("round1");
+        assertEquals(60, minutes("finaleAt", saturday), "it stays the start of a show that began");
+        until("");
+        Finale.move(store, DATES, 6 * 60, now);
+        assertEquals(6 * 60, minutes("encoreAt", sunday));
+        assertEquals(60, minutes("hookAt", hook), "what comes after waits for a late second show");
+        restartServer(true, 1000);
+        assertEquals(60, minutes("finaleAt", saturday));
+        assertEquals(6 * 60, minutes("encoreAt", sunday));
+        Finale.forget(store);
+        assertEquals(0, minutes("finaleAt", saturday));
+        assertEquals(0, minutes("encoreAt", sunday));
+    }
+
+    @Test void aLateStartAndAMovedNeighbourAreInTheCalendarToo() {
+        long saturday = DATES.finale().toEpochMilli(), sunday = DATES.secondShow().toEpochMilli();
+        restartServer(true, 100 * 60_000);                                     // away from 18:20 to 20:00
+        until("doors0");
+        assertEquals((now - saturday) / 60_000 + 10, minutes("finaleAt", saturday));
+        Finale.forget(store);
+        now = saturday - 3_600_000;
+        Finale.move(store, DATES, (int) ((sunday - saturday) / 60_000), now);
+        assertEquals(120, minutes("encoreAt", sunday));
+    }
+
     @Test void aSecondStopErasesNothing() {
         until("round2");
         Finale.stop(store, now);

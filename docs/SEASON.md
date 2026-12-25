@@ -117,6 +117,7 @@ Moving the date, and `finale clear`, make both shows new again. Moving the date 
 `com.ascensionlib.season.AscensionSeason` by reflection. Only `java.*` types, and no method throws. Signatures are pinned in `SeasonModuleTest`; add methods, never change one.
 
 - `enabled()`, `calendar()`, `view(player)`: the last two are JSON, `{}` when off. Fields are only added, never renamed.
+- `calendar().finaleAt` and `encoreAt` are the real starts of the first and second show in epoch ms: they follow `/season finale move` and a late start, and stay after a show began. `hookAt` is Sunday 8 pm, or an hour after `encoreAt` when that is later. Extra shows opened by staff are only in `finaleShow()`.
 - `count(operationId, player, counter, mark, amount)`: the counters are listed in `CounterMap`. `false` only when a count was lost.
 - `openChapter`, `chapterTask`, `finishChapter`, `claim`, `pickKeeper`, `choice`.
 - `isFinaleDay()`, `meteorsStopped()`, `treatOn(lamp)`, `levelCap(player)`, `currentChapter(player)`.

@@ -154,7 +154,7 @@ class SeasonModuleTest {
             assertEquals(List.of("{\"state\":\"closed\"}"), heard, "nor does the news name it");
             for (boolean told : new boolean[]{false, true}) {
                 var view = SeasonJson.view(dates, dates.at(now, SeasonRules.SHARE), now, store.season(ANN),
-                        new SeasonJson.Extras(45, List.of(), new JsonObject(), "", List.of(), SeasonRules.Places.ALL, null, told));
+                        new SeasonJson.Extras(45, List.of(), new JsonObject(), "", List.of(), SeasonRules.Places.ALL, null, Finale.Shows.planned(dates, told)));
                 assertEquals(told ? "shattered" : "", view.get("ending").getAsString());
                 assertEquals(told ? dates.replay().toEpochMilli() : 0, view.getAsJsonObject("calendar").get("replayAt").getAsLong());
             }
@@ -169,7 +169,7 @@ class SeasonModuleTest {
             store.seasonTick();
             store.seasonRecord(new UUID(3, 3), List.of(new SeasonTick(ANN, "moon_night_catch", "", 4)));
             var view = SeasonJson.view(dates, dates.at(now, SeasonRules.SHARE), now, store.season(ANN),
-                    new SeasonJson.Extras(45, List.of(), new JsonObject(), "", List.of(), SeasonRules.Places.ALL, null, true));
+                    new SeasonJson.Extras(45, List.of(), new JsonObject(), "", List.of(), SeasonRules.Places.ALL, null, Finale.Shows.planned(dates, true)));
             assertFalse(view.has("places"));
             assertTrue(keys(view).containsAll(Set.of("calendar", "cap", "badges", "challenges", "done", "steps", "light", "lamps", "chapters", "torn", "firstCharter",
                     "keeperPick", "keepersMet", "chapter", "ending", "roads")), view.toString());

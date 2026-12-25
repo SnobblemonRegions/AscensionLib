@@ -40,6 +40,8 @@ final class Finale {
     private static final long APART_MILLIS = 7_200_000;
     /** Whether a show has told the ending; until then no other mod hears it outside a show. */
     private static volatile boolean told;
+    /** The real starts of the shows that do not start as planned. */
+    private static volatile Map<String, Long> moved = Map.of();
 
     private Finale() {}
 
@@ -51,6 +53,7 @@ final class Finale {
         listAt = now;
         lookedAt = 0;
         told = !store.seasonState(TOLD).isEmpty();
+        moved = loadMoved(store);
         var saved = saved(store);
         if (saved == null) return;
         if (FinaleClock.goesOn(saved, now)) use(FinaleClock.resume(saved, PLACES, now));
@@ -71,6 +74,7 @@ final class Finale {
     static void forget(ProgressionStore store) {
         clock = null;
         told = false;
+        moved = Map.of();
         for (var name : List.of(SAVED, PLAYED, TOLD, MOVED + FinaleClock.SATURDAY, MOVED + FinaleClock.SUNDAY)) store.seasonState(name, "");
     }
 
@@ -78,7 +82,7 @@ final class Finale {
     static boolean lampsWait(ProgressionStore store, SeasonDates dates, long now) {
         var show = clock;
         if (show != null && !show.kind().test() && show.beat() == Beat.DOORS) return true;
-        var next = FinaleClock.next(dates, played(store), moved(store), now);
+        var next = FinaleClock.next(dates, played(store), moved, now);
         return next != null && next.name().equals(FinaleClock.SATURDAY);
     }
 
@@ -88,7 +92,7 @@ final class Finale {
         if (show != null && show.over(now) && (show.kind().test() || ended)) show = clock = null;
         if ((show == null || show.kind().test()) && now - lookedAt >= LOOK_MILLIS) {
             lookedAt = now;
-            var due = FinaleClock.due(dates, played(store), moved(store), now);
+            var due = FinaleClock.due(dates, played(store), moved, now);
             if (due != null && show != null) show.stop(now);           // the real one needs the stage
             else if (due != null) show = open(store, due.name(), false, null, now, due.start().toEpochMilli());
         }
@@ -96,6 +100,12 @@ final class Finale {
         if (now - listAt > LIST_MILLIS) show.present(online.get(), now);
         show.tick(now, close);
         boolean real = !show.kind().test();
+        String name = show.kind().name();
+        if (real && show.beat() == Beat.DOORS && (name.equals(FinaleClock.SATURDAY) || name.equals(FinaleClock.SUNDAY))
+                && moved.getOrDefault(name, FinaleClock.planned(dates, name)) != show.endsAt()) {
+            long at = show.endsAt();                               // moved by staff, or late
+            SeasonCalendar.guarded("noting the finale's start", () -> start(store, dates, name, at));
+        }
         var news = show.takeNews();
         if (real) {
             join(store, show);
@@ -204,13 +214,36 @@ final class Finale {
         return names.isEmpty() ? Set.of() : Set.of(names.split(","));
     }
 
-    private static Map<String, Long> moved(ProgressionStore store) {
+    private static Map<String, Long> loadMoved(ProgressionStore store) {
         var out = new HashMap<String, Long>();
         for (var name : List.of(FinaleClock.SATURDAY, FinaleClock.SUNDAY)) {
             String at = store.seasonState(MOVED + name);
             if (!at.isEmpty()) out.put(name, Long.parseLong(at));
         }
-        return out;
+        return Map.copyOf(out);
+    }
+
+    /** Remembers when a show really starts, or did, unless that is the planned time. */
+    private static void start(ProgressionStore store, SeasonDates dates, String name, long at) {
+        boolean usual = at == FinaleClock.planned(dates, name);
+        store.seasonState(MOVED + name, usual ? "" : Long.toString(at));
+        var next = new HashMap<>(moved);
+        if (usual) next.remove(name); else next.put(name, at);
+        moved = Map.copyOf(next);
+        AscensionSeason.changed();
+    }
+
+    /** What the calendar says of the two shows: their real starts, and whether the ending is told. */
+    record Shows(boolean told, long first, long second) {
+        static Shows planned(SeasonDates dates, boolean told) {
+            return new Shows(told, FinaleClock.planned(dates, FinaleClock.SATURDAY), FinaleClock.planned(dates, FinaleClock.SUNDAY));
+        }
+    }
+
+    static Shows shows(SeasonDates dates) {
+        var now = moved;
+        return new Shows(told, now.getOrDefault(FinaleClock.SATURDAY, FinaleClock.planned(dates, FinaleClock.SATURDAY)),
+                now.getOrDefault(FinaleClock.SUNDAY, FinaleClock.planned(dates, FinaleClock.SUNDAY)));
     }
 
     // --- staff ----------------------------------------------------------------------------------------
@@ -293,10 +326,10 @@ final class Finale {
             if (show.kind().test()) return "The test show starts at " + SeasonCommand.time(at) + ".";
             if (show.kind().name().equals(FinaleClock.SATURDAY)) second = second(store, dates, at);
         } else {
-            var next = FinaleClock.next(dates, played(store), moved(store), now);
+            var next = FinaleClock.next(dates, played(store), moved, now);
             if (next == null) return "No show is to come.";
             at = Math.max(now, next.start().toEpochMilli() + minutes * 60_000L);
-            store.seasonState(MOVED + next.name(), Long.toString(at));
+            start(store, dates, next.name(), at);
             if (next.name().equals(FinaleClock.SATURDAY)) second = second(store, dates, at);
         }
         return "The show starts at " + SeasonCommand.time(at) + ". The lamps count until then if no ending is written." + second;
@@ -306,7 +339,7 @@ final class Finale {
     private static String second(ProgressionStore store, SeasonDates dates, long first) {
         if (played(store).contains(FinaleClock.SUNDAY)) return "";
         long usual = dates.secondShow().toEpochMilli(), at = Math.max(usual, first + APART_MILLIS);
-        store.seasonState(MOVED + FinaleClock.SUNDAY, at == usual ? "" : Long.toString(at));
+        start(store, dates, FinaleClock.SUNDAY, at);
         return at == usual ? " The second show stays at " + SeasonCommand.time(at) + "." : " The second show would be in the way, so it moves to " + SeasonCommand.time(at) + ".";
     }
 
@@ -321,7 +354,7 @@ final class Finale {
         }
         var saved = saved(store);
         if (saved != null) return "broke off or was stopped in " + saved.get("beat").getAsString() + ", waits for /season finale resume, restart or stop";
-        var next = dates == null ? null : FinaleClock.next(dates, played(store), moved(store), now);
+        var next = dates == null ? null : FinaleClock.next(dates, played(store), moved, now);
         return next == null ? "none to come" : "next show " + next.name() + " at " + SeasonCommand.time(next.start().toEpochMilli());
     }
 

@@ -16,14 +16,14 @@ final class SeasonJson {
     static final String SEASON = "fallen_star";
     private static final Gson GSON = new Gson();
 
-    /** What other parts of the library add to a player's view; {@code places} is null while there are none, and the ending stays hidden until it is {@code told}. */
+    /** What other parts of the library add to a player's view; {@code places} is null while there are none, and the ending stays hidden until {@code shows} says that it is told. */
     record Extras(int cap, Object torn, Object firstCharter, String keeperPick, List<String> keepersMet, SeasonRules.Places goals,
-                  JsonArray places, boolean told) {}
+                  JsonArray places, Finale.Shows shows) {}
 
     private SeasonJson() {}
 
-    /** {@code ended}: the ending is written and told, so it can be seen again from the finale's Sunday on. */
-    static JsonObject calendar(SeasonDates dates, Instant now, boolean ended) {
+    /** {@code ended}: the ending is written; once it is told as well it can be seen again from the finale's Sunday on. */
+    static JsonObject calendar(SeasonDates dates, Instant now, boolean ended, Finale.Shows shows) {
         var out = new JsonObject();
         int day = dates.day(now);
         out.addProperty("season", SEASON);
@@ -33,16 +33,17 @@ final class SeasonJson {
         out.addProperty("startsAt", dates.opening().toEpochMilli());
         out.addProperty("endsAt", dates.end().toEpochMilli());
         out.addProperty("lastMeteorAt", dates.lastMeteor().toEpochMilli());
-        out.addProperty("finaleAt", dates.finale().toEpochMilli());
-        out.addProperty("replayAt", ended ? dates.replay().toEpochMilli() : 0);
-        out.addProperty("hookAt", dates.hook().toEpochMilli());
+        out.addProperty("finaleAt", shows.first());
+        out.addProperty("encoreAt", shows.second());
+        out.addProperty("replayAt", ended && shows.told() ? dates.replay().toEpochMilli() : 0);
+        out.addProperty("hookAt", Math.max(dates.hook().toEpochMilli(), shows.second() + 3_600_000));     // never during the second show
         return out;
     }
 
     static JsonObject view(SeasonDates dates, Moment moment, Instant now, SeasonView player, Extras extras) {
         var world = player.world();
         var out = new JsonObject();
-        out.add("calendar", calendar(dates, now, !world.ending().isEmpty() && extras.told()));
+        out.add("calendar", calendar(dates, now, !world.ending().isEmpty(), extras.shows()));
         out.addProperty("cap", extras.cap());
         out.addProperty("badges", player.counts().getOrDefault(SeasonRules.BADGE_CHALLENGE, 0));
         out.addProperty("joinedWeek", player.joinedWeek());
@@ -90,7 +91,7 @@ final class SeasonJson {
         light.addProperty("needed", needed(world));
         out.add("light", light);
         out.add("lamps", lamps(world, moment));
-        out.addProperty("ending", extras.told() ? world.ending() : "");
+        out.addProperty("ending", extras.shows().told() ? world.ending() : "");
 
         var chapters = new JsonArray();
         for (var chapter : SeasonRules.CHAPTERS) {

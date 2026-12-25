@@ -166,7 +166,7 @@ final class SeasonCommand {
         var out = new StringBuilder("Week " + moment.week() + ", day " + (moment.day() < 0 ? 0 : moment.day() % 7 + 1) + " (" + moment.phase().id() + ")");
         if (SeasonCalendar.staffDay(SeasonCalendar.store()) != null) out.append(", date moved by staff");
         out.append("\nOpens ").append(TIME.format(dates.opening())).append(", last meteor ").append(TIME.format(dates.lastMeteor()))
-                .append(", finale ").append(TIME.format(dates.finale()));
+                .append(", finale ").append(time(Finale.shows(dates).first())).append(" and ").append(time(Finale.shows(dates).second()));
         for (var lamp : SeasonRules.LAMPS) {
             int n = lamp.number();
             out.append("\nLamp ").append(n).append(": ");
