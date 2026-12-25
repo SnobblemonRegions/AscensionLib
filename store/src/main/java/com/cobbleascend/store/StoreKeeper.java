@@ -27,6 +27,8 @@ public final class StoreKeeper implements AutoCloseable {
         return made;
     });
     private Connection connection;
+    /** Touched on the thread only: whether the leftovers of an earlier run are gone. */
+    private boolean tidied;
 
     public StoreKeeper(ProgressionStore store, Consumer<String> problems) {
         this.store = store;
@@ -58,9 +60,13 @@ public final class StoreKeeper implements AutoCloseable {
         return CompletableFuture.supplyAsync(() -> StoreBackups.backup(store, dir, clock), thread);
     }
 
-    /** A snapshot if one is due. */
+    /** A snapshot if one is due. The first call also clears away what a killed server left half made. */
     public CompletableFuture<Optional<Path>> backupIfDue(Path dir, Clock clock) {
-        return CompletableFuture.supplyAsync(() -> StoreBackups.backupIfDue(store, dir, clock), thread);
+        return CompletableFuture.supplyAsync(() -> {
+            if (!tidied) StoreBackups.tidy(dir);
+            tidied = true;
+            return StoreBackups.backupIfDue(store, dir, clock);
+        }, thread);
     }
 
     /** Before the store closes. A snapshot under way gets a moment to finish; a cut one never bears a snapshot's name. */

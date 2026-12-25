@@ -83,6 +83,19 @@ public final class StoreBackups {
         return target;
     }
 
+    /** Deletes what a killed server left of a snapshot under way. Only while none is being made. */
+    static void tidy(Path dir) {
+        if (!Files.isDirectory(dir)) return;
+        try (Stream<Path> files = Files.list(dir)) {
+            for (var file : files.toList()) {
+                String n = file.getFileName().toString();
+                if (n.startsWith(PREFIX) && n.contains(SUFFIX + ".part")) Files.deleteIfExists(file);
+            }
+        } catch (IOException | java.io.UncheckedIOException ignored) {
+            // one that cannot be deleted now is tried again at the next start
+        }
+    }
+
     /** A snapshot only if one is due; empty otherwise. */
     public static Optional<Path> backupIfDue(ProgressionStore store, Path dir, Clock clock) {
         return due(dir, clock) ? Optional.of(backup(store, dir, clock)) : Optional.empty();
