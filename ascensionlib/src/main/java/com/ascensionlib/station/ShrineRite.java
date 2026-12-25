@@ -124,7 +124,7 @@ final class ShrineRite {
             var found = find(level, pos);
             if (found != null) forget(level, found.shrine());
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PENDING.remove(handler.getPlayer().getUUID()));
+        com.ascensionlib.Departures.onLeave((server, player) -> PENDING.remove(player.getUUID()));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (!awake() || ShrineSites.of(server).all().isEmpty()) return;
             handler.getPlayer().sendSystemMessage(Component.literal("[Wishing Shrine] ").withStyle(ChatFormatting.GOLD)

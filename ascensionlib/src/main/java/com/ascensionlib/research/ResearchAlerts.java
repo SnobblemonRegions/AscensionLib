@@ -47,7 +47,7 @@ final class ResearchAlerts {
             }
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> loggedIn(handler.getPlayer())));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> forget(handler.getPlayer().getUUID()));
+        com.ascensionlib.Departures.onLeave((server, player) -> forget(player.getUUID()));
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> { WATCH.clear(); TOLD.clear(); });
     }
 

@@ -6,7 +6,6 @@ import com.cobbleascend.domain.v1.RankedRules;
 import com.cobbleascend.store.ProgressionStore;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
@@ -53,9 +52,9 @@ public final class AscensionLib implements ModInitializer {
         // After the stop has disconnected everyone, so each player's leave (and online time) is recorded before the stats close.
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.ascensionlib.stats.AscStats.close());
         // A player who leaves keeps neither their request throttles nor an "armed" battle: the encounter owner re-arms at the next battle.
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            var id = handler.getPlayer().getUUID();
-            BalanceLog.left(handler.getPlayer());
+        Departures.onLeave((server, player) -> {
+            var id = player.getUUID();
+            BalanceLog.left(player);
             com.ascensionlib.net.RateLimit.forget(id);
             com.ascensionlib.web.HudWeb.forget(id);
             com.ascensionlib.web.WebSprites.forget(id);
