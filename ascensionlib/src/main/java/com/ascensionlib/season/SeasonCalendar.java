@@ -57,9 +57,9 @@ final class SeasonCalendar {
             guarded("a player's arrival", () -> meet(handler.getPlayer()));
             SeasonGifts.look(handler.getPlayer().getUUID());
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            CHAPTERS.remove(handler.getPlayer().getUUID());
-            AscensionSeason.forget(handler.getPlayer().getUUID());
+        com.ascensionlib.Departures.onLeave((server, player) -> {
+            CHAPTERS.remove(player.getUUID());
+            AscensionSeason.forget(player.getUUID());
         });
     }
 
