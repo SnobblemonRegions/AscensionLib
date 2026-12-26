@@ -402,8 +402,8 @@ public final class BoxWeb {
 
     public record TraitView(String name, String text, String theme) {}
 
-    /** The chosen Pokemon in full. */
-    public record Detail(String id, String sprite, String name, String species, String line, String rarity, String color, String where, String caught, String ivs, boolean locked,
+    /** The chosen Pokemon in full. {@code ped} is the pedestal it stands on: its rarity's id, or none. */
+    public record Detail(String id, String sprite, String ped, String name, String species, String line, String rarity, String color, String where, String caught, String ivs, boolean locked,
                          List<TraitView> traits, List<String> why, String noRelease, boolean canRelease, boolean armed) {}
 
     public record Page(boolean loading, int read, int total, String tab, String sort, String query, List<String> terms, int matches, int page, int pageNo, int prev, int next, int pages, List<Tile> tiles,
@@ -470,7 +470,7 @@ public final class BoxWeb {
         if (view.chosen == null || view.tab == Tab.SPARE) return null;
         if (view.tab == Tab.RELEASED) {
             for (var r : released) if (r.pokemonId().equals(view.chosen))
-                return new Detail(r.pokemonId().toString(), r.sprite(), r.label(), "", "Released", "", "#8FA0BC", left(r.releasedAt()), "", "", false, List.of(), List.of(), "", false, false);
+                return new Detail(r.pokemonId().toString(), r.sprite(), "none", r.label(), "", "Released", "", "#8FA0BC", left(r.releasedAt()), "", "", false, List.of(), List.of(), "", false, false);
             return null;
         }
         var m = view.mons.get(view.chosen);
@@ -486,7 +486,7 @@ public final class BoxWeb {
         });
         String why = BoxRules.refuseRelease(m);
         String where = m.party() ? "In your party" : "Box " + ((m.order() - 100) / BOX_SLOTS + 1) + ", slot " + ((m.order() - 100) % BOX_SLOTS + 1);
-        return new Detail(m.id().toString(), sprite(live), m.name(), m.species(), "Level " + m.level() + " · " + capitals(String.join(" / ", m.types())),
+        return new Detail(m.id().toString(), sprite(live), m.rarity() == null ? "none" : m.rarity().name().toLowerCase(Locale.ROOT), m.name(), m.species(), "Level " + m.level() + " · " + capitals(String.join(" / ", m.types())),
                 m.rarity() == null ? "No rarity" : m.rarity().displayName(), color(m.rarity()), where, m.caughtAt() == 0 ? "" : "Yours since " + java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(m.caughtAt()), java.time.ZoneOffset.UTC),
                 m.ivPercent() + "% IVs, " + m.perfectIvs() + " perfect", m.locked(), traits, view.keep.getOrDefault(m.id(), List.of()),
                 why.isEmpty() ? "" : "Cannot be released: " + why + ".", why.isEmpty(), view.armed != null && view.armed.equals(List.of(m.id())));

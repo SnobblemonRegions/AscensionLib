@@ -104,3 +104,6 @@ slider's track is red from where the energy (the 100 points) no longer reaches. 
 
 Any Snobblemon Client can press anywhere on a slider. Holding and dragging needs the client change in SnobbleGUIOverhaul (`slide` on a button, `client280`); older clients ignore the word.
 The symbols are 16 x 16 and drawn by `tools/gen_signature_art.py` there. The page shows them at 16, 32, 48 or 64 pixels only.
+
+This page, the Smart Box and the Welcome Back card are AscensionDex tablets (`tools/gen_dex.py` there; owner, 2026-12-26); only the arena keeps its sunset. Their Calm and size buttons are the Dex's, saved for the player by
+`UiPrefsWeb`. Under Calm the arena shows no particles.
