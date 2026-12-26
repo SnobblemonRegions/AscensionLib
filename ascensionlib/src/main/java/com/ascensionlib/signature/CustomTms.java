@@ -38,6 +38,7 @@ public final class CustomTms {
     private CustomTms() {}
 
     static void register() {
+        com.ascensionlib.atlas.CharterFinished.EVENT.register(CustomTms::payCharter);
         UseEntityCallback.EVENT.register((user, world, hand, entity, hit) -> {
             if (!(user instanceof ServerPlayer player) || !(entity instanceof PokemonEntity target) || player.isSpectator()) return InteractionResult.PASS;
             var entry = on(player.getItemInHand(hand));

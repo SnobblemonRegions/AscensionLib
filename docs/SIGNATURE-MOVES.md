@@ -34,8 +34,8 @@ Staff: `/ascend signature off <name>` takes a move down (it also says who made i
 ## Master Discs
 
 `MaterialId.MASTER_DISC`, a wallet item that can be held and traded. A finished Route Charter holds one with a chance of 3, 5 or 8 percent at tier 1, 2 or 3. In `config/ascensionlib.json`, `customMoves`: `freeMoves` (1) and
-`masterDiscPercentTier1` to `3`. The disc is paid by `CustomTms.payCharter(server, operation, owner, tier)`, rolled and paid once for a run however often it is called. **Route Charters are not on this branch yet**: they
-have to call it from `AtlasPortals.payMap`, next to the Charter's own reward. Until then no disc can be found.
+`masterDiscPercentTier1` to `3`. The disc is paid by `CustomTms.payCharter(server, operation, owner, tier)`, rolled and paid once for a run however often it is called. `AtlasPortals.payMap` tells it through
+the `CharterFinished` event. **Route Charters are on another branch**: no disc can be found until the two are merged.
 
 ## The animation
 
