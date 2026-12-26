@@ -37,13 +37,17 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.Entity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +63,7 @@ final class ArenaFight {
     /** Who switches this mod's battle effects off for these fights. */
     private static final UUID OWNER = UUID.nameUUIDFromBytes("ascensionlib:arena".getBytes(java.nio.charset.StandardCharsets.UTF_8));
     /** Ticks for the pitch and its leader to reach the player before the first Pokemon goes out, and for the last one to fall before the player leaves. */
+    private static final TicketType<BlockPos> GROUND = TicketType.create("ascensionlib_gym", Vec3i::compareTo);
     private static final int READY = 40, SLOWEST = 600, LINGER = 70;
     /** A connection that drops ends the battle a moment before the player is gone. */
     private static final int DROPPED = 5;
@@ -97,7 +102,9 @@ final class ArenaFight {
 
     static void register() {
         CobblemonEvents.BATTLE_STARTED_PRE.subscribe(Priority.HIGHEST, (Consumer<BattleStartedEvent.Pre>) event -> {
-            if (starting) BattleNormalization.suppress(event.getBattle().getBattleId(), OWNER);
+            if (!starting) return;
+            BattleNormalization.suppress(event.getBattle().getBattleId(), OWNER);
+            for (var fight : FIGHTS.values()) if (fight.leader == stagedLeader(event.getBattle())) fight.stage(event.getBattle());
         });
         CobblemonEvents.BATTLE_ENDED.subscribe((Consumer<BattleEndedEvent>) event -> {
             for (var fight : FIGHTS.values()) if (fight.battle == event.getBattle()) fight.ended();
@@ -116,6 +123,17 @@ final class ArenaFight {
             fight.close();
         });
         ServerTickEvents.END_SERVER_TICK.register(ArenaFight::tick);
+    }
+
+    private static NPCEntity stagedLeader(PokemonBattle battle) {
+        for (var actor : battle.getActors()) if (actor instanceof NPCBattleActor npc) return npc.getEntity();
+        return null;
+    }
+
+    /** The gym's own stadium, for clients that draw one. */
+    private void stage(PokemonBattle battle) {
+        var on = leader.getServer().getPlayerList().getPlayer(player);
+        if (on != null) BattleStages.show(on, battle, BattleStages.of(gym.place()), gym.team().size(), TrainerLooks.picture(gym.skin()));
     }
 
     /** The player's own Pokemon with this id, in the party or the PC. */
@@ -141,6 +159,7 @@ final class ArenaFight {
         for (var fight : FIGHTS.values()) used.add(fight.slot);
         while (used.contains(slot)) slot++;
         var pitch = ArenaWorld.pitch(slot);
+        hold(level, pitch, true);
         ArenaPitch.raise(level, pitch, gym.place());
 
         var leader = new NPCEntity(level);
@@ -156,6 +175,7 @@ final class ArenaFight {
         FIGHTS.put(fight.player, fight);
         if (!level.addFreshEntity(leader)) {
             FIGHTS.remove(fight.player);
+            hold(level, pitch, false);
             return "The gym is closed right now.";
         }
         fight.place(player);
@@ -163,6 +183,19 @@ final class ArenaFight {
         player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(gym.leader() + ": " + gym.leads().word)));
         player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(gym.name() + " Gym").withStyle(ChatFormatting.GOLD)));
         return "";
+    }
+
+    /** The ground stays loaded for the whole fight. Without this a slow connection arrives after it was put away again, and the leader with it. */
+    private static void hold(ServerLevel level, BlockPos pitch, boolean on) {
+        var middle = new ChunkPos(pitch);
+        if (on) level.getChunkSource().addRegionTicket(GROUND, middle, 3, pitch);
+        else level.getChunkSource().removeRegionTicket(GROUND, middle, 3, pitch);
+    }
+
+    /** Whether the player has arrived and the leader stands there. */
+    private boolean ready(ServerPlayer player) {
+        var ground = new ChunkPos(ArenaWorld.pitch(slot));
+        return leader.tickCount >= 5 && player.getChunkTrackingView().contains(ground);
     }
 
     private void place(ServerPlayer player) {
@@ -187,7 +220,7 @@ final class ArenaFight {
             }
             if (fight.battle == null) {
                 // nothing can be sent out on ground that is not loaded yet, so a slow connection is waited for
-                if (--fight.startsIn > 0 || fight.leader.tickCount < 5 && fight.startsIn > -SLOWEST) continue;
+                if (--fight.startsIn > 0 || !fight.ready(player) && fight.startsIn > -SLOWEST) continue;
                 String refusal = fight.start(player);
                 if (!refusal.isEmpty()) {
                     fight.close();
@@ -299,5 +332,6 @@ final class ArenaFight {
             BattleNormalization.release(battle.getBattleId(), OWNER);
         }
         if (!leader.isRemoved()) leader.discard();
+        if (leader.level() instanceof ServerLevel level) hold(level, ArenaWorld.pitch(slot), false);
     }
 }

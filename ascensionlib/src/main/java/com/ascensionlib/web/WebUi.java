@@ -59,6 +59,9 @@ public final class WebUi {
         if (partyRarityAvailable()) SnobbleLink.partyRarity(player, json);
     }
 
+    /** Shows this player's next battle on a painted stage, or tells the stage they are on something (Snobblemon GUI 2.35+). False when it did not get there. */
+    public static boolean battleStage(ServerPlayer player, String json) { return bound() && SnobbleLink.battleStage(player, json); }
+
     /** Says at startup where the screens come from. Call once. */
     public static synchronized void init() {
         if (registered) return;

@@ -13,6 +13,7 @@ public final class ArenaCommands {
     public static void register() {
         ArenaWorld.register();
         ArenaFight.register();
+        BattleStages.register();
         ArenaWeb.register();
         for (var gym : Gym.ALL) AceMoves.house(gym.move().name(), gym.move().spec(), gym.script());
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(Commands.literal("arena")

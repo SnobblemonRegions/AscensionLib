@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /** Plays {@link Timeline}s in the world, a tick at a time, to the players near enough to see. It only sends packets: nothing is spawned or changed. */
-final class SignatureStage {
+public final class SignatureStage {
     static final double SEEN_FROM = 48;
 
     /** Where a timeline plays: both middles, and the directions the script's side, up and forward mean there. */
@@ -78,6 +78,7 @@ final class SignatureStage {
         p.onImpact = onImpact;
         p.onEnd = onEnd;
         PLAYING.add(p);
+        if (only == null) for (var v : viewers(level.getServer(), p)) onStage.starts(v, frame.user(), frame.target());
     }
 
     static void tick(MinecraftServer server) {
@@ -94,6 +95,13 @@ final class SignatureStage {
             }
         }
     }
+
+    /** Hears of every move that starts in a battle, for each player who sees it: where its user and its target are. */
+    public interface OnStage { void starts(ServerPlayer viewer, Vec3 user, Vec3 target); }
+
+    private static OnStage onStage = (viewer, user, target) -> {};
+
+    public static void onStage(OnStage listener) { onStage = listener; }
 
     static void clear() { PLAYING.clear(); }
 

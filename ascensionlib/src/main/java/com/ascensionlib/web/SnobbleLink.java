@@ -34,6 +34,9 @@ final class SnobbleLink {
     /** Optional (Snobblemon GUI 2.21+): the party's rarities for the Snobblemon Client's party marks; null on an older bridge. */
     private static MethodHandle partyRarity;
 
+    /** Optional (Snobblemon GUI 2.35+): shows the player's next battle on a painted stage; null on an older bridge. */
+    private static MethodHandle battleStage;
+
     private SnobbleLink() {}
 
     /** Binds every method or none: throws when the bridge is missing one, so the caller can fall back. */
@@ -58,6 +61,21 @@ final class SnobbleLink {
             partyRarity = lookup.findStatic(api, "partyRarity", MethodType.methodType(void.class, ServerPlayer.class, String.class));
         } catch (NoSuchMethodException older) {
             partyRarity = null;
+        }
+        try {
+            battleStage = lookup.findStatic(api, "battleStage", MethodType.methodType(boolean.class, ServerPlayer.class, String.class));
+        } catch (NoSuchMethodException older) {
+            battleStage = null;
+        }
+    }
+
+    /** Tells the player's client about the stage of a battle; false when nobody took it, and the battle looks as Cobblemon draws it. */
+    static boolean battleStage(ServerPlayer player, String json) {
+        if (battleStage == null) return false;
+        try {
+            return (boolean) battleStage.invokeExact(player, json);
+        } catch (Throwable ex) {
+            return false;
         }
     }
 

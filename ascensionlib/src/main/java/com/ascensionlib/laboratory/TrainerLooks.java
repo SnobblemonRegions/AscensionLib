@@ -51,6 +51,15 @@ public final class TrainerLooks {
         return "/ascensionlib/trainer_skins/" + kind + (count == 1 ? "" : "_" + (Math.floorMod(pick, count) + 1)) + ".png";
     }
 
+    /** The skin's picture (a png of 64 by 64), or null when it cannot be read. */
+    public static byte[] picture(String kind) {
+        try (var in = TrainerLooks.class.getResourceAsStream(file(kind, 0))) {
+            return in == null ? null : in.readAllBytes();
+        } catch (java.io.IOException unreadable) {
+            return null;
+        }
+    }
+
     /** Dresses a trainer. The same trainer always gets the same skin. A skin that cannot be read leaves a plain Cobblemon trainer. */
     public static void dress(NPCEntity npc, String kind) {
         npc.setForcedResourceIdentifier(PERSON);
