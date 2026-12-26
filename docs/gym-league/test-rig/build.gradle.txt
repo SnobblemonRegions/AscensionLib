@@ -1,0 +1,16 @@
+plugins { id 'fabric-loom' version '1.13.6'; id 'org.jetbrains.kotlin.jvm' version '2.2.20' }
+repositories { mavenCentral(); exclusiveContent { forRepository { maven { url='https://api.modrinth.com/maven' } }; filter { includeGroup 'maven.modrinth' } } }
+configurations { serverSimulatorRuntime }
+dependencies {
+ minecraft 'com.mojang:minecraft:1.21.1'; mappings loom.officialMojangMappings()
+ modImplementation 'net.fabricmc:fabric-loader:0.19.5'
+ modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.6+1.21.1'
+ modImplementation 'maven.modrinth:MdwFAVRL:GJ2a1b8O'
+ implementation 'com.google.code.gson:gson:2.10.1'
+ modRuntimeOnly 'net.fabricmc:fabric-language-kotlin:1.13.6+kotlin.2.2.20'
+ runtimeOnly 'org.graalvm.js:js:22.3.0'; runtimeOnly 'org.mongodb:mongodb-driver-sync:4.10.2'
+ serverSimulatorRuntime 'com.ibm.icu:icu4j:71.1'
+}
+loom { runs { gametest { server(); vmArg '-Dfabric-api.gametest'; vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.get()}/junit.xml"; runDir 'run'; vmArg "-Dgym=${System.getenv('GYM')}" } } }
+tasks.named('runGametest') { classpath += configurations.serverSimulatorRuntime }
+java { toolchain { languageVersion=JavaLanguageVersion.of(21) } }
