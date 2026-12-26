@@ -109,6 +109,10 @@ class BoxStoreTest {
         assertTrue(store.createCustomMove(op, player, other, "Iron Waltz", "{}", "", "", 1).isEmpty(), "a repeat pays nothing");
         assertEquals(1, store.wallet(player).balance(disc));
         assertEquals(new ProgressionStore.CustomMoveCount(2, 1), store.customMoveCount(player));
+        assertFalse(store.customMoveTold(player));
+        store.tellCustomMove(player);
+        store.tellCustomMove(player);
+        assertTrue(store.customMoveTold(player));
         // a move let go frees its place, disc or not
         assertTrue(store.dropCustomMove(made.num()));
         assertEquals(ProgressionStore.FIRST_CUSTOM_MOVE + 2, make(player, mon, "Frost Nova").num());

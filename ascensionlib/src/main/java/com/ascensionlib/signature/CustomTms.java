@@ -147,7 +147,7 @@ public final class CustomTms {
             LOG.info("{} found a Master Disc in a tier {} Charter", owner, tier);
             var player = server.getPlayerList().getPlayer(owner);
             if (player == null) return;                                       // it waits, and is delivered when they join
-            player.sendSystemMessage(Component.literal("You found a Master Disc! It lets you make one more move of your own.").withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(Component.literal("You found a Master Disc! It lets you make one more move of your own. ").withStyle(ChatFormatting.GOLD).append(MasterCard.button()));
             WalletItems.deliverPending(player);
         } catch (RuntimeException failure) {
             LOG.error("The Master Disc roll of Charter run {} for {} failed", run, owner, failure);

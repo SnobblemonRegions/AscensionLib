@@ -476,6 +476,7 @@ public final class ProgressionStore implements AutoCloseable {
                         learned INTEGER NOT NULL DEFAULT 0,
                         created_at INTEGER NOT NULL) STRICT""");
             statement.execute("CREATE INDEX IF NOT EXISTS custom_moves_by_author ON custom_moves(author_id)");
+            statement.execute("CREATE TABLE IF NOT EXISTS custom_move_told(player_id TEXT PRIMARY KEY) STRICT");
             statement.execute("CREATE TABLE IF NOT EXISTS custom_move_discs(player_id TEXT PRIMARY KEY, used INTEGER NOT NULL) STRICT");
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS last_seen(
@@ -1388,6 +1389,25 @@ public final class ProgressionStore implements AutoCloseable {
                 statement.setString(1, playerId.toString());
                 statement.setLong(2, options.clock().millis());
                 statement.setString(3, note);
+                return statement.executeUpdate();
+            }
+        });
+    }
+
+    /** Whether the player was told once that a level 100 Pokemon can have a move of their own. */
+    public synchronized boolean customMoveTold(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT 1 FROM custom_move_told WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) { return rows.next(); }
+            }
+        });
+    }
+
+    public synchronized void tellCustomMove(UUID playerId) {
+        read(() -> {
+            try (var statement = db.prepareStatement("INSERT OR IGNORE INTO custom_move_told(player_id) VALUES(?)")) {
+                statement.setString(1, playerId.toString());
                 return statement.executeUpdate();
             }
         });

@@ -22,6 +22,12 @@ Pages in SnobbleGUIOverhaul: `ascensionlib_signature` (`tools/gen_ui_signature.p
 
 Staff: `/ascend signature off <name>` takes a move down (it also says who made it), `on` puts it back. The move stays off when its author changes it.
 
+## How players find it
+
+When a Pokémon reaches level 100, a card (`ascensionlib_master`, `signature/MasterCard`) shows it on the arena's podium with one button that opens the page on that Pokémon. It waits until battles, danger and open screens are
+over, up to ten minutes. Players who had a level 100 Pokémon in their party before get the card once, after joining. A chat line with a **[Make a move]** button stays behind, so "Later" loses nothing. Somebody who used their
+free move and has no Master Disc only gets a line that says so.
+
 ## TMs and the library
 
 - **Make a TM**: the author prints their move on one of Cobblemon's own Blank TMs, as often as they like. The first TM, or sharing it, settles the move's name and power for good; its look can still change.

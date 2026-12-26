@@ -122,6 +122,7 @@ public final class SignatureWeb {
         on("share", (p, v, o) -> settle(p, v, "share", "1".equals(WebUi.str(o, "confirm", 1))));
         on("library", (p, v, o) -> TmWeb.open(p));
         TmWeb.register();
+        MasterCard.register();
     }
 
     private interface Action { void run(ServerPlayer player, View view, JsonObject message); }
@@ -148,6 +149,16 @@ public final class SignatureWeb {
     }
 
     public static boolean open(ServerPlayer player) { return WebUi.open(player, "signature.html", "signature", SignatureWeb::open); }
+
+    /** Opens the page on this Pokemon, past the first step; on whatever it showed last when that Pokemon cannot have a move. */
+    static boolean open(ServerPlayer player, Pokemon pokemon) {
+        if (pokemon != null && refusal(player, pokemon).isEmpty()) {
+            var view = VIEWS.computeIfAbsent(player.getUUID(), k -> new View());
+            if (!pokemon.getUuid().equals(view.pokemon)) load(player, view, pokemon);
+            view.tab = Tab.LOOK;
+        }
+        return open(player);
+    }
 
     static View view(ServerPlayer player) { return VIEWS.get(player.getUUID()); }
 

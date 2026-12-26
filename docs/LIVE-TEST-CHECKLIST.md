@@ -74,6 +74,8 @@ These rely on two things never yet checked on a real server. Do them first; if e
 - [ ] Battle another player: the old move is there instead, and the signature is back afterwards.
 - [ ] Write the script to a book, edit it there, read it back.
 - [ ] A level 99 Pokémon cannot make a move, a level 100 one can. A second move asks for a Master Disc (`/ascend admin` can give one), from the wallet or from your pockets.
+- [ ] Level a Pokémon from 99 to 100 with a Rare Candy, and another by winning a battle: the card opens a moment later, never during the battle. **Make a move** opens the page on that Pokémon; **Later** leaves the chat line.
+- [ ] Join with a level 100 Pokémon in the party and no move made: the card comes once, after the Welcome Back card is closed, and not on the next join.
 - [ ] **Make a TM** asks once, uses a Blank TM, and the TM shows the move's name. Right-click your own Pokémon of its type: it learns the move. The wrong type, another player's Pokémon and a second custom move are refused.
 - [ ] **Share** it. Another player finds it in `/ascend signature library`, watches it, gets the TM, and uses the move in a battle.
 - [ ] Finish Route Charters until a Master Disc drops (set `masterDiscPercentTier1` to 100 to test), and hold it: it has its own golden picture.
