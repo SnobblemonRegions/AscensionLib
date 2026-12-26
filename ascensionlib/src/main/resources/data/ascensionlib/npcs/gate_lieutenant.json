@@ -1,0 +1,84 @@
+{
+  "hitbox": "player",
+  "resourceIdentifier": "cobblemon:standard",
+  "presets": [],
+  "canDespawn": false,
+  "isInvulnerable": true,
+  "isMovable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Technician Imber",
+    "Technician Solano",
+    "Technician Wray"
+  ],
+  "skill": 4,
+  "party": {
+    "type": "pool",
+    "minPokemon": 3,
+    "maxPokemon": 4,
+    "isStatic": true,
+    "pool": [
+      {
+        "pokemon": "magnezone",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "electivire",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "magmortar",
+        "weight": 8,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "rotom",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "bronzong",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "claydol",
+        "weight": 6,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "centiskorch",
+        "weight": 5,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      },
+      {
+        "pokemon": "torkoal",
+        "weight": 5,
+        "selectableTimes": 1,
+        "npcLevels": "1-100",
+        "levelVariation": "8"
+      }
+    ]
+  }
+}

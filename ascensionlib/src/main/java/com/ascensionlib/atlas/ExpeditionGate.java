@@ -24,6 +24,8 @@ final class ExpeditionGate {
     private Direction facing;
     /** Set once the owner has been outside it, so that it never takes someone it opened around. */
     private boolean armed;
+    /** From farther off nobody sees its window turn. */
+    private static final double SEEN = 96;
 
     ExpeditionGate(ExpeditionRun run) { this.run = run; }
 
@@ -35,7 +37,7 @@ final class ExpeditionGate {
             return false;
         }
         if (run.ticks % 20 == 0 && level.isPositionEntityTicking(spot) && AtlasDisplays.missing(level, spot, id)) draw(level);
-        if (run.ticks % 10 == 0 && level.isLoaded(spot)) AtlasDisplays.animate(level, spot, id, 10);
+        if (run.ticks % 10 == 0 && level.isLoaded(spot) && player.blockPosition().closerThan(spot, SEEN)) AtlasDisplays.animate(level, spot, id, 10);
         boolean inside = Math.abs(player.getX() - (spot.getX() + 0.5)) < 0.45 && Math.abs(player.getZ() - (spot.getZ() + 0.5)) < 0.45
                 && player.getY() >= spot.getY() - 0.2 && player.getY() < spot.getY() + 1;
         if (!inside) armed = true;

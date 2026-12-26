@@ -11,7 +11,7 @@ value are protected.
 - Materials: Surveyor's Ink, Cartographer's Seal and Black Ink. They are voucher items only: spent on a Charter, never deposited.
 - Operator commands: `/ascend admin charter give <type> <tier>`, then `reroll [lock <n>]`, `upgrade` or `corrupt` on the Charter in hand.
   Materials come from `/ascend admin grant <player> <material> <amount>`, then `/ascend admin wallet withdraw <material> <amount>`.
-- The materials have no loot table and no row on the wallet page. Two things drop them (`domain/v1/CharterDrops`, paid by `charter/CharterMaterials`),
+- The materials have no loot table and no row on the wallet page. Three things drop them (`domain/v1/CharterDrops`, paid by `charter/CharterMaterials`),
   always as voucher items. A new drop joins the player's first batch of that material, so inks from different drops stack together:
 
   | From | Surveyor's Ink | Cartographer's Seal | Black Ink |
@@ -20,10 +20,18 @@ value are protected.
   | Celestial boss, medium | 2 | 25% | 15% |
   | Celestial boss, large | 4 | 1 | 50% |
   | Prestige reward box | 3 | 1 | 25% |
+  | Vault of a Nether or End place | 1 | 10% | 5% |
+  | Hidden chest of such a place | 20%: 1 | | |
+
+  Such a vault also holds a tier 1 Route Charter 5% of the time, of one of the place's own types (`docs/EXPEDITIONS-DESIGN.md`). **These numbers await the owner.**
 
   Every player a celestial boss pays rolls their own. A prestige from the Constellation page opens its box on the spot; a player is paid at most three
   a week (UTC, from Monday). An admin's `/snobbleprestige prestige` pays none.
 
+  - **Threat model: the chests of the places** (`payPlaceChest`)
+    - Opening a chest again, or a crash between its loot and this payment -> one operation for each chest and player; the next opening finds the same answer.
+    - Taking the ink without the fight -> a vault opens only once its boss is beaten; a hidden chest needs no fight, so it holds one ink in five and no Charter.
+    - **Accepted:** every new place pays again, so exploring pays; each vault costs a boss of level 58 to 62.
   - **Threat model: the materials**
     - A payout repeated, or repeated until it drops more → one store operation for each boss and player, and the roll is settled by the store's secret.
     - One rank of a Pokemon prestiged twice (a rollback, a trade back) → the box is keyed on the Pokemon and the rank, whoever holds it.
@@ -81,6 +89,18 @@ next one instead.
 
 **Later Charters:** every finished map pays one (below), and every celestial boss leaves each player it pays a tier 1 Route Charter one time in four
 (`payCelestialCharter`), the first boss included. That is the way back in for someone whose last run failed. The daily World Boss drops none.
+
+**While a season runs** (off by default):
+- A meteor boss drops a Charter 15, 30 or 60 times in 100 for a small, medium or large one, instead of 25.
+- The Atlas, crafting, the free Charter and the legends ask for level cap 85 on every request and at the portal, season or not.
+- The first Charter has the type its owner picked. A person hands it over at cap 85 (`AtlasPortals.claimFirstCharter`), or the first celestial boss
+  after the pick does. Both are the same payment, so there is one.
+- Below cap 85 a meteor pays one Star Core, eight times ever, and no Charter or material (`AscensionRewards.settleMeteor` with caps).
+- The Atlas page is told which parts to draw (`AtlasTabs`); no request is refused for a part that is not drawn.
+- The torn Charter (`TornCharters`) is a small trip from cap 32 on: five isles, six wilds, three landmarks and a prize. It is not an item. Its Pokemon are
+  rolled once for each player and saved whole, one of them may be kept, ever, and it closes when the prize is caught or beaten.
+- The second torn Charter opens at cap 52 from week 3 on: seven ice isles, eight wilds, three tracks and a prize, the only one that may be kept. Its short way
+  north is shut until its far side is reached by the long way. What each holds is in `TornKind`, the ground in `TornIsles`.
 
 - **Threat model: the shared Atlas and the first Charter**
   - Walking into someone else's portal → a portal only takes its owner.

@@ -36,7 +36,9 @@ public final class AltarWeb {
     private AltarWeb() {}
 
     public static void register() {
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> OPEN.remove(handler.getPlayer().getUUID()));
+        LandmarkProps.register();
+        ShrineRite.register();
+        com.ascensionlib.Departures.onLeave((server, player) -> OPEN.remove(player.getUUID()));
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
             tick++;
             for (var it = LATER.iterator(); it.hasNext(); ) {
@@ -47,10 +49,11 @@ public final class AltarWeb {
             }
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
+            if (com.ascensionlib.Departures.gone(handler.getPlayer())) return;
             try {
                 int n = deliver(handler.getPlayer());
-                if (n > 0) handler.getPlayer().sendSystemMessage(Component.literal("[Wager Altar] ").withStyle(ChatFormatting.GOLD)
-                        .append(Component.literal(n + " prize" + (n == 1 ? "" : "s") + " from an earlier play delivered.").withStyle(ChatFormatting.WHITE)));
+                if (n > 0) handler.getPlayer().sendSystemMessage(Component.literal("[Wishing Shrine] ").withStyle(ChatFormatting.GOLD)
+                        .append(Component.literal(n + " prize" + (n == 1 ? "" : "s") + " from an earlier wish delivered.").withStyle(ChatFormatting.WHITE)));
             } catch (RuntimeException failure) {
                 LOG.error("Delivering altar prizes to {} at login failed", handler.getPlayer().getGameProfile().getName(), failure);
             }
@@ -110,35 +113,56 @@ public final class AltarWeb {
 
     // ---- playing ------------------------------------------------------------------------------------------------------------------------------
 
-    static Result play(ServerPlayer player, String tierName, long revision) {
+    /** A play that was rolled and paid for, with nothing handed over yet; or why there was none ({@code refusal}, then the rest is empty). */
+    record Committed(String refusal, WagerAltar.Outcome outcome, List<String> prizes) {
+        static Committed refused(String why) { return new Committed(why, null, List.of()); }
+    }
+
+    /**
+     * One play in one store transaction: the stake goes, wallet prizes arrive, and everything else is written down undelivered. The caller hands it
+     * over with {@link #deliver} when the player has been shown the result.
+     */
+    static Committed commit(ServerPlayer player, WagerAltar.Tier tier, long revision) { return commit(player, tier, revision, false); }
+
+    /** {@link #commit(ServerPlayer, WagerAltar.Tier, long)} while Jirachi is {@code awake}: bright and great wishes are twice as likely. */
+    static Committed commit(ServerPlayer player, WagerAltar.Tier tier, long revision, boolean awake) {
         var store = AscensionApi.store().orElse(null);
-        if (store == null) return new Result(false, "Ascension progression is not running.", "", List.of());
-        if (Stations.near(player, OPEN.get(player.getUUID()), Station.ALTAR) == null) return new Result(false, "Stand by the Wager Altar to stake.", "", List.of());
+        if (store == null) return Committed.refused("Ascension progression is not running.");
+        var wallet = store.wallet(player.getUUID());
+        for (var cost : tier.stake().entrySet())
+            if (wallet.balance(cost.getKey()) < cost.getValue()) return Committed.refused("You cannot cover the " + title(tier) + " stake.");
+        boolean cd = CobbleDollarsBridge.available();
+        var op = UUID.randomUUID();
+        try {
+            store.playAltar(op, player.getUUID(), tier, cd, revision <= 0 ? com.cobbleascend.store.CraftRequest.ANY_REVISION : revision, awake);
+        } catch (StoreException refused) {
+            if (refused.code() == StoreException.Code.STALE_WALLET) return Committed.refused("Your wallet changed. Look again, then stake.");
+            throw refused;
+        } catch (com.cobbleascend.domain.v1.CraftException short_) {
+            if (short_.reason() == com.cobbleascend.domain.v1.CraftException.Reason.INSUFFICIENT_FUNDS)
+                return Committed.refused("You cannot cover the " + title(tier) + " stake.");
+            throw short_;
+        }
+        var outcome = com.cobbleascend.store.ProgressionStore.altarOutcome(op, player.getUUID(), tier, cd, awake);
+        var prizes = new ArrayList<String>();
+        for (var prize : outcome.prizes()) prizes.add(describe(prize));
+        return new Committed(null, outcome, List.copyOf(prizes));
+    }
+
+    static Result play(ServerPlayer player, String tierName, long revision) {
+        var altar = Stations.near(player, OPEN.get(player.getUUID()), Station.ALTAR);
+        if (altar == null) return new Result(false, "Stand by the Wager Altar to stake.", "", List.of());
         WagerAltar.Tier tier;
         try {
             tier = WagerAltar.Tier.valueOf(tierName.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException bad) {
             return new Result(false, "Choose a stake.", "", List.of());
         }
-        var wallet = store.wallet(player.getUUID());
-        for (var cost : tier.stake().entrySet())
-            if (wallet.balance(cost.getKey()) < cost.getValue()) return new Result(false, "You cannot cover the " + title(tier) + " stake.", "", List.of());
-        boolean cd = CobbleDollarsBridge.available();
-        var op = UUID.randomUUID();
-        try {
-            store.playAltar(op, player.getUUID(), tier, cd, revision <= 0 ? com.cobbleascend.store.CraftRequest.ANY_REVISION : revision);
-        } catch (StoreException refused) {
-            if (refused.code() == StoreException.Code.STALE_WALLET) return new Result(false, "Your wallet changed. Look again, then stake.", "", List.of());
-            throw refused;
-        } catch (com.cobbleascend.domain.v1.CraftException short_) {
-            if (short_.reason() == com.cobbleascend.domain.v1.CraftException.Reason.INSUFFICIENT_FUNDS)
-                return new Result(false, "You cannot cover the " + title(tier) + " stake.", "", List.of());
-            throw short_;
-        }
-        var outcome = com.cobbleascend.store.ProgressionStore.altarOutcome(op, player.getUUID(), tier, cd);
+        var committed = commit(player, tier, revision);
+        if (committed.refusal() != null) return new Result(false, committed.refusal(), "", List.of());
+        var outcome = committed.outcome();
+        var prizes = committed.prizes();
         deliver(player);
-        var prizes = new ArrayList<String>();
-        for (var prize : outcome.prizes()) prizes.add(describe(prize));
         String cls = outcome.prizeClass().name().toLowerCase(Locale.ROOT);
         LOG.info("{} staked {} at the Wager Altar: {} {}", player.getGameProfile().getName(), tier, cls, prizes);
         var level = player.level();
@@ -146,7 +170,9 @@ public final class AltarWeb {
         var server = player.getServer();
         String who = player.getGameProfile().getName();
         var kind = outcome.prizeClass();
+        var wishedIn = player.serverLevel();
         later(() -> {
+            LandmarkProps.cheer(wishedIn, altar.pos());               // Jirachi smiles at a wish, whatever it brought
             switch (kind) {
                 case NOTHING -> level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.5f, 1.2f);
                 case SMALL -> level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.8f, 1f);
@@ -158,8 +184,7 @@ public final class AltarWeb {
                 }
             }
         });
-        String text = outcome.prizes().isEmpty() ? "The Altar keeps your stake. Nothing this time."
-                : "You won " + String.join(", ", prizes) + ".";
+        String text = prizes.isEmpty() ? "The Altar keeps your stake. Nothing this time." : "You won " + String.join(", ", prizes) + ".";
         return new Result(true, text, cls, prizes, tier.name().toLowerCase(Locale.ROOT));
     }
 
@@ -203,12 +228,12 @@ public final class AltarWeb {
         return n;
     }
 
-    private static String describe(WagerAltar.Prize prize) {
+    static String describe(WagerAltar.Prize prize) {
         return switch (prize.kind()) {
             case MATERIAL -> String.format(Locale.ROOT, "%,d", prize.amount()) + " " + materialName(prize.material(), prize.amount());
             case CAPTURE_TICKET -> WagerAltar.ticketName(prize.floor()).replaceFirst("^an? ", "");
             case COBBLEDOLLARS -> String.format(Locale.ROOT, "%,d", prize.cobbleDollars()) + " CobbleDollars";
-            case ITEM -> (prize.amount() == 1 ? "a " : prize.amount() + " ") + WagerAltar.itemName(prize.item(), prize.amount());
+            case ITEM -> prize.amount() == 1 ? WagerAltar.article(WagerAltar.itemName(prize.item(), 1)) : prize.amount() + " " + WagerAltar.itemName(prize.item(), prize.amount());
         };
     }
 

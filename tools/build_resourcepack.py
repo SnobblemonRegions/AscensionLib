@@ -40,9 +40,18 @@ sys.modules['affix_art'] = affix_art   # pixel_art.charter_types() imports it by
 _spec_dome = importlib.util.spec_from_file_location('dome_art', pathlib.Path(__file__).resolve().parent / 'dome_art.py')
 dome_art = importlib.util.module_from_spec(_spec_dome)
 _spec_dome.loader.exec_module(dome_art)
+_spec_altar = importlib.util.spec_from_file_location('altar_art', pathlib.Path(__file__).resolve().parent / 'altar_art.py')
+altar_art = importlib.util.module_from_spec(_spec_altar)
+_spec_altar.loader.exec_module(altar_art)
 _spec_desk = importlib.util.spec_from_file_location('desk_art', pathlib.Path(__file__).resolve().parent / 'desk_art.py')
 desk_art = importlib.util.module_from_spec(_spec_desk)
 _spec_desk.loader.exec_module(desk_art)
+_spec_jirachi = importlib.util.spec_from_file_location('jirachi_art', pathlib.Path(__file__).resolve().parent / 'jirachi_art.py')
+jirachi_art = importlib.util.module_from_spec(_spec_jirachi)
+_spec_jirachi.loader.exec_module(jirachi_art)
+_spec_tags = importlib.util.spec_from_file_location('wish_tag_art', pathlib.Path(__file__).resolve().parent / 'wish_tag_art.py')
+wish_tag_art = importlib.util.module_from_spec(_spec_tags)
+_spec_tags.loader.exec_module(wish_tag_art)
 _spec_bench = importlib.util.spec_from_file_location('bench_art', pathlib.Path(__file__).resolve().parent / 'bench_art.py')
 bench_art = importlib.util.module_from_spec(_spec_bench)
 _spec_bench.loader.exec_module(bench_art)
@@ -58,6 +67,11 @@ ATLAS_PART_FIRST_MODEL = 8301
 ATLAS_PARTS = ['atlas_isle', 'atlas_glow', 'atlas_water', 'atlas_lid', 'atlas_globe', 'atlas_orbit', 'atlas_stars', 'atlas_beam', 'atlas_gate',
                'atlas_gate_glow', 'atlas_gate_shards', 'atlas_gate_vortex', 'atlas_gate_window',
                'atlas_isle_side', 'atlas_lid_side', 'atlas_gate_side']
+SKY_FIRST_MODEL = 8331                       # keep in step with ItemModelOverrides.SKY_FIRST_MODEL and its parts
+SKY_SHAPE = ['sky_shape_body', 'sky_shape_left', 'sky_shape_right']
+DIAL_BASE = 'snowball'                       # keep in step with ItemModelOverrides.DIAL_BASE, its first model number and MeridianGate.Symbol
+DIAL_FIRST_MODEL = 8341
+DIAL_BALLS = ['poke_ball', 'great_ball', 'ultra_ball', 'premier_ball', 'dusk_ball', 'luxury_ball']
 CROWN_FIRST_MODEL = 8321                     # keep in step with ItemModelOverrides.CROWN_FIRST_MODEL: the star burning, then out
 DOME_BASE = 'ender_eye'      # keep in step with ItemModelOverrides.DOME_BASE
 DOME_FIRST_MODEL = 8201      # and ItemModelOverrides.DOME_FIRST_MODEL; variants 0 to 2 swirl, the last is the crossing flash
@@ -65,6 +79,12 @@ DOME_FIRST_MODEL = 8201      # and ItemModelOverrides.DOME_FIRST_MODEL; variants
 
 def icon_png(name):
     return pixel_art.png_bytes(pixel_art.render(name))
+
+
+def sky_model(name):
+    face = {'texture': '#0'}
+    return json.dumps({'textures': {'0': f'{NS}:item/{name}', 'particle': f'{NS}:item/{name}'}, 'elements': [
+        {'from': [0, 8, 0], 'to': [16, 8, 16], 'faces': {'up': {'uv': [0, 0, 16, 16], **face}, 'down': {'uv': [0, 16, 16, 0], **face}}}]}, indent=2) + '\n'
 
 
 def write(path, data):
@@ -80,12 +100,7 @@ def component_text(text, color):
 
 # The stations' recipes: (pattern, key). The Request Desk is paper, a book and a lantern on a desk; the Altar is obsidian under an enchanting
 # table between two gold blocks. Drafts: tune them here and rebuild.
-STATION_RECIPES = {
-    # the Professor's Request Desk: paper, a book and a lantern on a spruce top over dark oak legs
-    'reclaimer': (['PBL', 'SSS', 'D D'], {'P': 'minecraft:paper', 'B': 'minecraft:book', 'L': 'minecraft:lantern', 'S': 'minecraft:spruce_slab',
-                                          'D': 'minecraft:dark_oak_log'}),
-    'altar': (['GEG', 'OOO', 'OOO'], {'G': 'minecraft:gold_block', 'E': 'minecraft:enchanting_table', 'O': 'minecraft:obsidian'}),
-}
+STATION_RECIPES = ('reclaimer', 'altar', 'bench')       # no longer crafted: see below
 
 
 def main():
@@ -139,15 +154,32 @@ def main():
         tool = DESIGN[key]
         image = icon_png(art)
         write(ICONS / f'{art}.png', image)
-        if key in ('reclaimer', 'bench'):
-            # the Professor's Request Desk (tools/desk_art.py) and the Research Bench (tools/bench_art.py) are 3D models: the item shows the model,
+        if key in ('reclaimer', 'bench', 'altar'):
+            # the Professor's Request Desk (tools/desk_art.py), the Research Bench (tools/bench_art.py) and the Wager Altar (tools/altar_art.py) are 3D models: the item shows the model,
             # and the placed station draws it with one display of the item (station/StationDisplays, research/BenchDisplays). Their own textures
             # sit with the block textures; the wood and the copper are vanilla's.
-            maker = desk_art if key == 'reclaimer' else bench_art
+            maker = {'reclaimer': desk_art, 'bench': bench_art, 'altar': altar_art}[key]
             (PACK / f'assets/{NS}/textures/item/{art}.png').unlink(missing_ok=True)
-            for name, grid in maker.textures().items():
-                write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
+            if not getattr(maker, 'baked', lambda: False)():          # a baked model ships the bake's textures (files()) instead of the drawn ones
+                for name, grid in maker.textures().items():
+                    write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(grid))
+            for name, data in getattr(maker, 'files', dict)().items():
+                write(PACK / f'assets/{NS}/textures/block/{name}.png', data)
+            for name, meta in getattr(maker, 'mcmetas', dict)().items():
+                write(PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta', json.dumps(meta, indent=2) + '\n')
+            if key == 'altar' and altar_art.BAKE_MAP.exists():
+                for name in altar_art.STALE:
+                    (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
             write(PACK / f'assets/{NS}/models/item/{art}.json', json.dumps(maker.model(NS), indent=1) + '\n')
+            if key == 'reclaimer' and desk_art.baked():
+                for name in desk_art.STALE:                       # the baked strips replace the first version's palette
+                    (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
+                    (PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta').unlink(missing_ok=True)
+            elif key == 'reclaimer':
+                # the desk's textures are animated (tools/desk_art.py): the same names, as strips of frames with a timing file
+                for name, (frames, meta) in desk_art.animated().items():
+                    write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(desk_art.strip(frames)))
+                    write(PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta', json.dumps(meta, indent=2) + '\n')
         elif key == 'atlas':
             # the Charting Atlas and its gate are modelled in Blockbench (tools/atlas_model.py, atlas_blockbench.py): the pack takes the
             # exports and their textures as they are
@@ -166,20 +198,10 @@ def main():
         }
         write(LOOT.parent / f'{art}.json', json.dumps({'type': 'minecraft:generic', 'pools': [{'rolls': 1, 'entries': [
             {'type': 'minecraft:item', 'name': tool['base'], 'functions': [{'function': 'minecraft:set_components', 'components': components}]}]}]}, indent=2) + '\n')
-        if key == 'bench':
-            # the Research Bench is crafted: a glass capsule over a tumblestone core set in copper, on an iron base (ResearchBench reads the tag)
-            recipe = {'type': 'minecraft:crafting_shaped', 'category': 'misc', 'pattern': ['GGG', 'CTC', 'III'],
-                      'key': {'G': {'item': 'minecraft:glass'}, 'C': {'item': 'minecraft:copper_ingot'}, 'T': {'item': 'cobblemon:tumblestone'},
-                              'I': {'item': 'minecraft:iron_ingot'}},
-                      'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
-            write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
         if key in STATION_RECIPES:
-            # the Reclaimer and the Wager Altar (docs/RECLAIMER-AND-ALTAR.md): vanilla ingredients only, since a recipe cannot match a custom item
-            pattern, ingredients = STATION_RECIPES[key]
-            recipe = {'type': 'minecraft:crafting_shaped', 'category': 'misc', 'pattern': pattern,
-                      'key': {k: {'item': v} for k, v in ingredients.items()},
-                      'result': {'id': tool['base'], 'count': 1, 'components': dict(components, **{'minecraft:max_stack_size': 1})}}
-            write(LOOT.parent.parent / 'recipe' / f'{art}.json', json.dumps(recipe, indent=2) + '\n')
+            # the Request Desk, the Wager Altar and the Research Bench stand only at their landmarks (the Professor's facility and the Wishing Shrine), placed by an operator:
+            # the crafting recipes the first versions shipped are gone
+            (LOOT.parent.parent / 'recipe' / f'{art}.json').unlink(missing_ok=True)
     # the Route Charter: a plain picture, then one per type with a ribbon in its colour. No loot table: a Charter is made with its record (charter/CharterItems), never by /loot
     charter = DESIGN['charter']
     image = icon_png('charter')
@@ -235,21 +257,53 @@ def main():
         write(PACK / f'assets/{NS}/models/item/{name}.json',
               json.dumps({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{name}'}}, indent=2) + '\n')
         overrides[ATLAS_PART_BASE].append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
+    # the dark shape over the second torn Charter (atlas/TornShadow): one lying picture for each part, the same seen from above and below
+    for number, name in enumerate(SKY_SHAPE, SKY_FIRST_MODEL):
+        write(PACK / f'assets/{NS}/textures/item/{name}.png', (ROOT / f'art/sky_shape/{name}.png').read_bytes())
+        write(PACK / f'assets/{NS}/models/item/{name}.json', sky_model(name))
+        overrides[ATLAS_PART_BASE].append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
+    # the balls on the dials of the Meridian Gate (expedition/GateConsoleMenu): Cobblemon's own models, no files of ours
+    for number, name in enumerate(DIAL_BALLS, DIAL_FIRST_MODEL):
+        overrides.setdefault(DIAL_BASE, []).append({'predicate': {'custom_model_data': number}, 'model': f'cobblemon:item/{name}'})
     for name, grid in bossbar_art.sprites().items():
         write(PACK / 'assets/minecraft/textures/gui/sprites/boss_bar' / name, pixel_art.png_bytes(grid))
     # the mod's own icon (shown by mod menus and launchers): the Ascension Sigil at 128x128 on the dark tablet colour
     write(ICON, pixel_art.png_bytes(pixel_art.mod_icon()))
     # the placed Research Bench's three states (tools/bench_art.py): animated screen and glow textures in child models of the Bench's model.
     # Last on the Bench's base item: model numbers match as "at least", so the highest numbers go at the end (ItemModelOverrides, the same order)
-    for name, (frames, meta) in bench_art.animated().items():
-        write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(bench_art.strip(frames)))
-        mcmeta = PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta'
-        if meta: write(mcmeta, json.dumps(meta, indent=2) + '\n')
-        else: mcmeta.unlink(missing_ok=True)
+    if bench_art.baked():                       # the baked strips were written with the model's other textures; the first versions' files are gone
+        for name in bench_art.STALE:
+            (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
+            (PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta').unlink(missing_ok=True)
+    else:
+        for name, (frames, meta) in bench_art.animated().items():
+            write(PACK / f'assets/{NS}/textures/block/{name}.png', pixel_art.png_bytes(bench_art.strip(frames)))
+            mcmeta = PACK / f'assets/{NS}/textures/block/{name}.png.mcmeta'
+            if meta: write(mcmeta, json.dumps(meta, indent=2) + '\n')
+            else: mcmeta.unlink(missing_ok=True)
     for i, state in enumerate(bench_art.STATES):
         write(PACK / f'assets/{NS}/models/item/research_bench_{state}.json', json.dumps(bench_art.state_model(NS, state), indent=1) + '\n')
         overrides.setdefault(DESIGN['bench']['base'].split(':', 1)[1], []).append(
             {'predicate': {'custom_model_data': bench_art.STATE_FIRST_MODEL + i}, 'model': f'{NS}:item/research_bench_{state}'})
+    # the Jirachi statue of the Wishing Shrine (tools/jirachi_art.py): a model with no item of its own, drawn by an item display of the knowledge book
+    # with this model number (station/LandmarkCommands); the number matches ItemModelOverrides.STATUE_MODEL
+    if jirachi_art.baked():
+        for name, data in jirachi_art.files().items():
+            write(PACK / f'assets/{NS}/textures/block/{name}.png', data)
+        for name in jirachi_art.STALE:
+            (PACK / f'assets/{NS}/textures/block/{name}.png').unlink(missing_ok=True)
+        for mood, number, name in (('calm', jirachi_art.MODEL_NUMBER, 'jirachi_statue'), ('happy', jirachi_art.HAPPY_MODEL_NUMBER, 'jirachi_statue_happy'),
+                                   ('present', jirachi_art.PRESENT_MODEL_NUMBER, 'jirachi_statue_present'),
+                                   ('cheer', jirachi_art.CHEER_MODEL_NUMBER, 'jirachi_statue_cheer')):
+            write(PACK / f'assets/{NS}/models/item/{name}.json', json.dumps(jirachi_art.model(NS, mood), indent=1) + '\n')
+            overrides.setdefault('knowledge_book', []).append({'predicate': {'custom_model_data': number}, 'model': f'{NS}:item/{name}'})
+    # the wish tags that hang from the statue's hands while a wish turns (tools/wish_tag_art.py); station/ShrineRite draws them with item displays
+    for paper, face in wish_tag_art.all_tags():
+        name = wish_tag_art.name(paper, face)
+        write(PACK / f'assets/{NS}/textures/item/{name}.png', pixel_art.png_bytes(wish_tag_art.texture(paper, face)))
+        write(PACK / f'assets/{NS}/models/item/{name}.json', json.dumps(wish_tag_art.model(NS, paper, face), indent=1) + '\n')
+        overrides.setdefault('knowledge_book', []).append(
+            {'predicate': {'custom_model_data': wish_tag_art.number(paper, face)}, 'model': f'{NS}:item/{name}'})
     # each base item's model gains the overrides; the base items are all plain generated items, so the override file is the whole model
     for base, entries in overrides.items():
         # Minecraft reads custom_model_data as "at least" and the last match wins, so the numbers must rise

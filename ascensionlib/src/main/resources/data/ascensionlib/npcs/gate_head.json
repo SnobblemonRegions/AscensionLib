@@ -1,0 +1,29 @@
+{
+  "hitbox": "player",
+  "resourceIdentifier": "cobblemon:standard",
+  "presets": [],
+  "canDespawn": false,
+  "isInvulnerable": true,
+  "isMovable": true,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": true,
+    "simultaneousBattles": false,
+    "healAfterwards": true
+  },
+  "names": [
+    "Director Voss"
+  ],
+  "skill": 5,
+  "party": {
+    "type": "simple",
+    "pokemon": [
+      "chandelure level=60",
+      "magnezone level=60",
+      "houndoom level=60",
+      "alakazam level=60",
+      "golurk level=58",
+      "metagross level=62"
+    ]
+  }
+}

@@ -14,21 +14,21 @@ class LaboratoryLootTest {
                     LaboratoryLoot.roll(container, "minecraft:overworld/10,40,-3", PLAYER));
     }
 
-    @Test void dustStaysInItsBandAndNoCoreOrApexEverDrops() {
+    @Test void dustStaysInItsBandAndNothingEpicEverDrops() {
         for (var container : LaboratoryLoot.Container.values()) {
             for (int i = 0; i < 5000; i++) {
                 var pile = LaboratoryLoot.roll(container, "key-" + i, new UUID(i, i * 31L));
                 long dust = pile.get(MaterialId.RESONANCE_DUST);
                 assertTrue(dust >= container.dustMin() && dust <= container.dustMax(), container + " dust " + dust);
-                assertFalse(pile.containsKey(MaterialId.ASCENSION_CORE));
-                assertFalse(pile.containsKey(MaterialId.APEX_SHARD));
+                for (var material : pile.keySet())
+                    assertTrue(java.util.Set.of("common", "uncommon", "rare").contains(CurrencyItems.spec(material).rarity()), container + " pays " + material);
             }
         }
     }
 
     @Test void chancesLandNearTheApprovedRates() {
         int samples = 20000;
-        int scouters = 0, lockerFacets = 0, terminalFragments = 0, sigils = 0;
+        int scouters = 0, lockerFacets = 0, terminalFragments = 0;
         long terminalFacets = 0;
         for (int i = 0; i < samples; i++) {
             var player = new UUID(i * 7919L, ~i);
@@ -37,13 +37,11 @@ class LaboratoryLootTest {
             var terminal = LaboratoryLoot.roll(LaboratoryLoot.Container.TERMINAL, "t" + i, player);
             terminalFacets += terminal.get(MaterialId.FACET);
             if (terminal.containsKey(MaterialId.UNIQUE_FRAGMENT)) terminalFragments++;
-            if (terminal.containsKey(MaterialId.ASCENSION_SIGIL)) sigils++;
         }
         assertEquals(0.20, scouters / (double) samples, 0.015);
         assertEquals(0.40, lockerFacets / (double) samples, 0.015);
         assertEquals(1.5, terminalFacets / (double) samples, 0.03);
         assertEquals(0.12, terminalFragments / (double) samples, 0.01);
-        assertEquals(0.03, sigils / (double) samples, 0.006);
     }
 
     @Test void eachPlayerHasTheirOwnClaim() {
@@ -57,6 +55,30 @@ class LaboratoryLootTest {
         assertEquals(LaboratoryLoot.Container.SUPPLY, LaboratoryLoot.Container.fromId("supply"));
         assertEquals(LaboratoryLoot.Container.SPECIMEN, LaboratoryLoot.Container.fromId("specimen"));
         assertEquals(LaboratoryLoot.Container.TERMINAL, LaboratoryLoot.Container.fromId("terminal"));
+        assertEquals(LaboratoryLoot.Container.VAULT, LaboratoryLoot.Container.fromId("vault"));
         assertThrows(IllegalArgumentException.class, () -> LaboratoryLoot.Container.fromId("core"));
+    }
+
+    @Test void theVaultPaysTheBestOfTheLaboratoryButNeverACore() {
+        int samples = 20000;
+        long facets = 0, minFacets = 99;
+        int fragments = 0;
+        for (int i = 0; i < samples; i++) {
+            var pile = LaboratoryLoot.roll(LaboratoryLoot.Container.VAULT, "v" + i, new UUID(i * 104729L, i));
+            long f = pile.get(MaterialId.FACET);
+            facets += f;
+            minFacets = Math.min(minFacets, f);
+            if (pile.containsKey(MaterialId.UNIQUE_FRAGMENT)) fragments++;
+            assertFalse(pile.containsKey(MaterialId.ASCENSION_CORE));
+            assertFalse(pile.containsKey(MaterialId.APEX_SHARD));
+        }
+        assertEquals(1, minFacets, "a vault locker always holds a Facet");
+        assertEquals(1.5, facets / (double) samples, 0.03);
+        assertEquals(0.30, fragments / (double) samples, 0.012);
+        // better than any other container on dust
+        for (var other : new LaboratoryLoot.Container[] {LaboratoryLoot.Container.SUPPLY, LaboratoryLoot.Container.SPECIMEN, LaboratoryLoot.Container.TERMINAL}) {
+            assertTrue(LaboratoryLoot.Container.VAULT.dustMin() > other.dustMin(), other + " dust floor");
+            assertTrue(LaboratoryLoot.Container.VAULT.dustMax() > other.dustMax(), other + " dust ceiling");
+        }
     }
 }

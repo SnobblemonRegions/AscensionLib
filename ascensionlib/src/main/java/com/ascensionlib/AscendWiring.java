@@ -44,14 +44,13 @@ final class AscendWiring {
     private static final Logger LOG = LoggerFactory.getLogger(AscensionLib.MOD_ID);
     private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V"};
 
-    private final Map<UUID, PendingAcquisition> pending = new LinkedHashMap<>();
+    private final Acquisitions<PendingAcquisition> pending = new Acquisitions<>();
     /** Pokemon waiting to be reconciled after a login: a PC of hundreds would otherwise cost one long tick (a store read each). */
-    private final java.util.ArrayDeque<SweepJob> sweepQueue = new java.util.ArrayDeque<>();
+    private final LoginSweep<Pokemon> sweep = new LoginSweep<>();
     private static final int SWEEP_PER_TICK = 30;
-    private static final int SWEEP_QUEUE_LIMIT = 20_000;
+    /** Most of them only cost a read. One that has to be written waits for the disk, and then the others wait for the next tick. */
+    private static final long SWEEP_NANOS = 5_000_000;
     private MinecraftServer server;
-
-    private record SweepJob(UUID player, Pokemon pokemon) {}
 
     /** {@code ticketable}: a wild catch (not a raid boss) that the catcher's armed capture ticket may raise. */
     private record PendingAcquisition(Pokemon pokemon, UUID owner, Origin origin, boolean rollRarity, int tier,
@@ -68,11 +67,13 @@ final class AscendWiring {
         ServerTickEvents.START_SERVER_TICK.register(BalanceLog::tickStart);
         ServerTickEvents.END_SERVER_TICK.register(BalanceLog::tickEnd);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, joined) -> joined.execute(() -> {
+            if (Departures.gone(handler.getPlayer())) return;
             BalanceLog.joined(handler.getPlayer());
             safely("overlay open", () -> com.ascensionlib.web.HudWeb.joined(handler.getPlayer()));
             enqueueSweep(handler.getPlayer());
             seedKnown(handler.getPlayer());
-            safely("voucher delivery", () -> com.ascensionlib.wallet.WalletItems.deliverPending(handler.getPlayer()));
+            com.ascensionlib.wallet.WalletItems.joined(handler.getPlayer().getUUID());
+            com.ascensionlib.wallet.WalletItems.deliverSoon(joined, handler.getPlayer().getUUID());
         }));
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.wallet.WalletItems::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.dex.PartyRarityFeed::tick);
@@ -92,10 +93,11 @@ final class AscendWiring {
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.BleedWatch::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.Participation::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.battle.BossFights::tick);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, left) -> {
-            sweepQueue.removeIf(job -> job.player().equals(handler.getPlayer().getUUID()));
-            known.remove(handler.getPlayer().getUUID());
-            com.ascensionlib.dex.PartyRarityFeed.forget(handler.getPlayer().getUUID());
+        Departures.onLeave((left, player) -> {
+            sweep.remove(player.getUUID());
+            pending.removeIf(item -> item.owner().equals(player.getUUID()));     // their Pokemon are unloaded; the notes on them stay
+            known.remove(player.getUUID());
+            com.ascensionlib.dex.PartyRarityFeed.forget(player.getUUID());
         });
         CobblemonEvents.POKEMON_CAPTURED.subscribe((Consumer<PokemonCapturedEvent>) event -> {
             // Every wild capture rolls a profile at its dimension's tier (1, the ordinary table, unless the configuration or a mod says otherwise); the
@@ -149,25 +151,32 @@ final class AscendWiring {
             if (serumCatchTest != null) dispatcher.register(serumCatchTest);
             var benchTest = com.ascensionlib.research.BenchTestCommand.node();
             if (benchTest != null) dispatcher.register(benchTest);
+            var goalTest = com.ascensionlib.research.GoalTestCommand.node();
+            if (goalTest != null) dispatcher.register(goalTest);
             var beaconTest = com.ascensionlib.research.BeaconTestCommand.node();
             if (beaconTest != null) dispatcher.register(beaconTest);
             var stationTest = com.ascensionlib.station.StationTestCommand.node();
             if (stationTest != null) dispatcher.register(stationTest);
-            var expeditionTest = com.ascensionlib.atlas.ExpeditionTestCommand.node();
+            var garrisonTest = com.ascensionlib.laboratory.GarrisonTestCommand.node();
+            if (garrisonTest != null) dispatcher.register(garrisonTest);
+            var expeditionTest = com.ascensionlib.expedition.ExpeditionTestCommand.node();
             if (expeditionTest != null) dispatcher.register(expeditionTest);
             var bossTest = com.ascensionlib.battle.BossFightCommand.node();
             if (bossTest != null) dispatcher.register(bossTest);
             var legendTest = com.ascensionlib.atlas.LegendTestCommand.node();
             if (legendTest != null) dispatcher.register(legendTest);
+            var charterRunTest = com.ascensionlib.atlas.ExpeditionTestCommand.node();
+            if (charterRunTest != null) dispatcher.register(charterRunTest);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }
 
     private void stop(MinecraftServer stopping) {
-        sweepQueue.clear();
+        sweep.clear();
+        com.ascensionlib.wallet.WalletItems.clear();
         known.clear();
         com.ascensionlib.battle.BossFights.clear();
-        pending.entrySet().removeIf(e -> e.getValue().server() == stopping);
+        pending.clear();                                                       // each carries its note, and is rated at the next login
         server = null;
     }
 
@@ -183,10 +192,9 @@ final class AscendWiring {
     /** Queues the player's party (first, so it is ready at once) and PC. Reading the lists costs memory only; the store reads happen in {@link #sweepSome}. */
     private void enqueueSweep(net.minecraft.server.level.ServerPlayer player) {
         if (service() == null) return;
+        pending.removeIf(item -> item.owner().equals(player.getUUID()));        // of a visit that ended as this one began
         var storage = Cobblemon.INSTANCE.getStorage();
-        UUID id = player.getUUID();
-        for (var pokemon : storage.getParty(player)) if (sweepQueue.size() < SWEEP_QUEUE_LIMIT) sweepQueue.add(new SweepJob(id, pokemon));
-        for (var pokemon : storage.getPC(player)) if (sweepQueue.size() < SWEEP_QUEUE_LIMIT) sweepQueue.add(new SweepJob(id, pokemon));
+        sweep.add(player.getUUID(), storage.getParty(player), storage.getPC(player));
     }
 
     // --- received-Pokemon scan -------------------------------------------------------------------------
@@ -209,14 +217,15 @@ final class AscendWiring {
     }
 
     /**
-     * Once a second, any Pokemon that is in an online player's party or PC now and was not at the last scan was received (a starter, a shop, a
+     * Once a second for each player, in a tick of their own (a full server's boxes in one tick would be felt), any Pokemon that is in an online player's party or PC now and was not at the last scan was received (a starter, a shop, a
      * crate, a command): queue it as a gift. Capture and hatch hooks override that entry; a Pokemon that already has a profile is skipped later.
      */
     private void scanReceived(MinecraftServer s) {
-        if (s.getTickCount() % SCAN_INTERVAL_TICKS != 0 || known.isEmpty() || service() == null) return;
+        if (known.isEmpty() || service() == null) return;
         for (var player : s.getPlayerList().getPlayers()) {
+            if (Math.floorMod(player.getUUID().hashCode() + s.getTickCount(), SCAN_INTERVAL_TICKS) != 0) continue;
             var before = known.get(player.getUUID());
-            if (before == null) continue;
+            if (before == null || Departures.gone(player)) continue;
             safely("received-pokemon scan", () -> {
                 var storage = Cobblemon.INSTANCE.getStorage();
                 Set<UUID> now = new HashSet<>();
@@ -235,10 +244,19 @@ final class AscendWiring {
     /** Reconciles a bounded number of queued Pokemon each tick; reconcile is idempotent, so a Pokemon that moved meanwhile is harmless. */
     private void sweepSome(MinecraftServer s) {
         var service = service();
-        if (service == null) { sweepQueue.clear(); return; }
-        for (int i = 0; i < SWEEP_PER_TICK && !sweepQueue.isEmpty(); i++) {
-            var job = sweepQueue.poll();
-            safely("login reconcile", () -> service.reconcile(job.pokemon()));
+        if (service == null) { sweep.clear(); return; }
+        long start = System.nanoTime();
+        for (int i = 0; i < SWEEP_PER_TICK && (i == 0 || System.nanoTime() - start < SWEEP_NANOS); i++) {
+            var pokemon = sweep.next();
+            if (pokemon == null) return;
+            safely("login reconcile", () -> {
+                boolean rated = service.reconcile(pokemon).isPresent();
+                if (!DueRating.on(pokemon)) return;
+                var due = DueRating.of(pokemon);
+                if (rated || due == null) DueRating.clear(pokemon);
+                else if (pokemon.getOwnerUUID() != null)                          // its player left, or the server stopped, before it was its turn
+                    queue(pokemon, pokemon.getOwnerUUID(), due.from(), due.rolled(), due.tier(), s, false, due.ticketable());
+            });
         }
     }
 
@@ -246,7 +264,11 @@ final class AscendWiring {
 
     /** Rarity tier for Pokemon received other than by capture or hatch (starters, shops, crates, commands). */
     private static final int GIFT_TIER = 2;
+    private static final String GIFT = "external_grant";
     private static final int GIFT_GRACE_TICKS = 5;
+    /** Far more than a full server can be given at once; whatever comes on top is rated at its owner's next login. */
+    private static final int MOST_WAITING = 16_384;
+    private final Seldom writeFailed = new Seldom();
 
     /** {@code overrides}: a capture or hatch replaces a waiting gift entry for the same Pokemon; a gift never replaces anything. */
     private void queue(Pokemon pokemon, UUID owner, Origin origin, boolean rollRarity, int tier, MinecraftServer s, boolean overrides) {
@@ -258,54 +280,91 @@ final class AscendWiring {
             LOG.error("Progression is disabled; no profile created for {}", pokemon.getUuid());
             return;
         }
-        if (pending.size() >= 1024) {
-            LOG.error("Acquisition queue full; profile not created for {}", pokemon.getUuid());
+        if (pending.size() >= MOST_WAITING) {
+            LOG.error("Acquisition queue full; {} gets its profile at its owner's next login", pokemon.getUuid());
+            if (!DueRating.on(pokemon) || overrides) new DueRating(origin.kind(), rollRarity, tier, ticketable).write(pokemon);
             return;
         }
-        var entry = new PendingAcquisition(pokemon, owner, origin, rollRarity, tier, s, s.getTickCount(), ticketable);
-        if (overrides) pending.put(pokemon.getUuid(), entry); else pending.putIfAbsent(pokemon.getUuid(), entry);
+        var waits = pending.get(pokemon.getUuid());
+        if (waits != null && !overrides) {
+            // traded, or stored away and back as another object, while it waits: still rated as what it was caught as
+            if (!waits.owner().equals(owner) || waits.pokemon() != pokemon) pending.replace(pokemon.getUuid(), new PendingAcquisition(pokemon, owner, waits.origin(), waits.rollRarity(),
+                    waits.tier(), s, s.getTickCount(), waits.ticketable()));
+            return;
+        }
+        var due = overrides ? null : DueRating.of(pokemon);
+        if (due == null) due = new DueRating(origin.kind(), rollRarity, tier, ticketable);
+        due.write(pokemon);
+        pending.put(pokemon.getUuid(), new PendingAcquisition(pokemon, owner, due.from(), due.rolled(), due.tier(), s, s.getTickCount(), due.ticketable()),
+                !due.origin().equals(GIFT));
     }
 
+    /** What one group registered, told once it is on the disk. */
+    private record Acquired(PendingAcquisition item, ProfileV1 profile) {}
+
     private void finishAcquisitions(MinecraftServer s) {
-        var iterator = pending.entrySet().iterator();
-        while (iterator.hasNext()) {
-            var item = iterator.next().getValue();
-            if (item.server() != s) continue;
-            boolean gift = item.origin().kind().equals("external_grant");
-            if (gift && s.getTickCount() - item.queuedTick() < GIFT_GRACE_TICKS) continue;
-            if (gift && (service() == null || service().reconcile(item.pokemon()).isPresent())) { iterator.remove(); continue; }
-            if (!item.owner().equals(item.pokemon().getOwnerUUID())) {
-                // Await explicit ownership; a timeout never treats an unsuccessful capture as owned.
-                if (s.getTickCount() - item.queuedTick() >= 200) {
-                    LOG.warn("No confirmed ownership for Pokemon {}; no profile assigned", item.pokemon().getUuid());
-                    iterator.remove();
-                }
-                continue;
-            }
-            iterator.remove();
-            var service = service();
-            if (service == null) continue;
-            try {
-                var owner = s.getPlayerList().getPlayer(item.owner());
-                // an armed capture ticket raises a wild catch below its floor (docs/RECLAIMER-AND-ALTAR.md); otherwise the usual rating
-                var profile = item.ticketable() && item.rollRarity() && owner != null
-                        ? com.ascensionlib.station.CaptureTickets.acquireWithTicket(service, owner, item.pokemon(), item.origin(), item.tier()) : null;
-                if (profile == null) profile = service.acquire(item.pokemon(), item.origin(), item.rollRarity(), item.tier());
-                BalanceLog.acquired(item.owner(), owner == null ? null : owner.level().dimension().location().toString(), item.tier(), item.pokemon(), profile);
-                LOG.info("acquired {} Pokemon {} ({}): {} slots {}", item.origin().kind(), item.pokemon().getUuid(),
-                        profile.rarity().id(), profile.ordinarySlots().size(),
-                        profile.ordinarySlots().stream().map(x -> x.slotId() + "=" + x.affixId() + "@" + x.rolledValue()).toList());
-                var player = owner;
-                if (player != null) {
-                    // One notice: the capture card for WebGUI clients, a chat fallback otherwise.
-                    boolean revealed = item.rollRarity() && com.ascensionlib.scout.CaptureRevealNet.send(player, item.pokemon(), service, profile);
-                    if (!revealed) player.sendSystemMessage(Component.literal("[Ascend] " + title(profile)
-                            + " ascension assigned. Open your AscensionDex to inspect it — modifiers act in battle only with CobbleRaids installed."));
-                }
-            } catch (RuntimeException exception) {
-                LOG.error("Acquisition failed for Pokemon {}; existing data preserved", item.pokemon().getUuid(), exception);
-            }
+        var service = service();
+        var store = AscensionApi.store().orElse(null);
+        if (service == null || store == null) return;
+        var acquired = new ArrayList<Acquired>();
+        try {
+            pending.run(s.getTickCount(), System::nanoTime, item -> stateOf(s, item),
+                    group -> store.together(() -> { group.run(); return null; }),
+                    item -> { var profile = acquire(s, service, item); if (profile != null) acquired.add(new Acquired(item, profile)); });
+        } catch (RuntimeException failure) {
+            if (writeFailed.now(System.nanoTime())) LOG.error("New Pokemon could not be written; they are tried again (said once a minute)", failure);
+            return;
         }
+        for (var each : acquired) safely("telling of a new Pokemon", () -> tell(s, service, each.item(), each.profile()));
+    }
+
+    private Acquisitions.State stateOf(MinecraftServer s, PendingAcquisition item) {
+        int waited = s.getTickCount() - item.queuedTick();
+        boolean gift = item.origin().kind().equals(GIFT);
+        if (gift && waited < GIFT_GRACE_TICKS) return Acquisitions.State.WAIT;
+        var owner = s.getPlayerList().getPlayer(item.owner());
+        if (owner != null && Departures.gone(owner)) return Acquisitions.State.WAIT;             // dropped as they leave; the note stays
+        if (item.owner().equals(item.pokemon().getOwnerUUID())) return Acquisitions.State.READY;
+        if (gift && item.pokemon().getPersistentData().contains(ProfileService.KEY)) return Acquisitions.State.DROP;
+        // Await explicit ownership; a timeout never treats an unsuccessful capture as owned.
+        if (waited < 200) return Acquisitions.State.WAIT;
+        LOG.warn("No confirmed ownership for Pokemon {}; no profile assigned", item.pokemon().getUuid());
+        var seen = known.get(item.owner());
+        if (seen != null) seen.remove(item.pokemon().getUuid());                                  // if it is with them after all, the next scan finds it
+        return Acquisitions.State.DROP;
+    }
+
+    /** The new profile, or null when there was one already or it failed; after a failure the note on the Pokemon stays for the next login. */
+    private static ProfileV1 acquire(MinecraftServer s, ProfileService service, PendingAcquisition item) {
+        try {
+            if (item.origin().kind().equals(GIFT) && service.reconcile(item.pokemon()).isPresent()) {
+                DueRating.clear(item.pokemon());
+                return null;
+            }
+            var owner = s.getPlayerList().getPlayer(item.owner());
+            // an armed capture ticket raises a wild catch below its floor (docs/RECLAIMER-AND-ALTAR.md); otherwise the usual rating
+            var profile = item.ticketable() && item.rollRarity() && owner != null
+                    ? com.ascensionlib.station.CaptureTickets.acquireWithTicket(service, owner, item.pokemon(), item.origin(), item.tier()) : null;
+            if (profile == null) profile = service.acquire(item.pokemon(), item.origin(), item.rollRarity(), item.tier());
+            DueRating.clear(item.pokemon());
+            return profile;
+        } catch (RuntimeException exception) {
+            LOG.error("Acquisition failed for Pokemon {}; existing data preserved", item.pokemon().getUuid(), exception);
+            return null;
+        }
+    }
+
+    private static void tell(MinecraftServer s, ProfileService service, PendingAcquisition item, ProfileV1 profile) {
+        var player = s.getPlayerList().getPlayer(item.owner());
+        BalanceLog.acquired(item.owner(), player == null ? null : player.level().dimension().location().toString(), item.tier(), item.pokemon(), profile);
+        LOG.info("acquired {} Pokemon {} ({}): {} slots {}", item.origin().kind(), item.pokemon().getUuid(),
+                profile.rarity().id(), profile.ordinarySlots().size(),
+                profile.ordinarySlots().stream().map(x -> x.slotId() + "=" + x.affixId() + "@" + x.rolledValue()).toList());
+        if (player == null) return;
+        // One notice: the capture card for WebGUI clients, a chat fallback otherwise.
+        boolean revealed = item.rollRarity() && com.ascensionlib.scout.CaptureRevealNet.send(player, item.pokemon(), service, profile);
+        if (!revealed) player.sendSystemMessage(Component.literal("[Ascend] " + title(profile)
+                + " ascension assigned. Open your AscensionDex to inspect it — modifiers act in battle only with CobbleRaids installed."));
     }
 
     // --- commands --------------------------------------------------------------------------------------
@@ -355,6 +414,7 @@ final class AscendWiring {
                                         .executes(ctx -> scoutUse(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "enemy"))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
                         .then(com.ascensionlib.research.ResearchCommands.admin())
+                        .then(com.ascensionlib.station.LandmarkCommands.admin())
                         .then(com.ascensionlib.charter.CharterCommands.admin())
                         // /ascend admin star give <star> | place|pry|corrupt <slot> ...: hand yourself a star item, or set, pry out or corrupt a star on a party Pokemon directly.
                         .then(Commands.literal("star")
@@ -1002,13 +1062,18 @@ final class AscendWiring {
     }
 
     private int backupNow(CommandSourceStack source) {
-        var path = com.ascensionlib.BackupJob.now(source.getServer());
-        if (path.isEmpty()) {
-            source.sendFailure(Component.literal("[Ascend] The backup could not be made (see the server log), or progression is disabled."));
+        var server = source.getServer();
+        var copying = com.ascensionlib.BackupJob.now(server).orElse(null);
+        if (copying == null) {
+            source.sendFailure(Component.literal("[Ascend] No backup: progression is disabled."));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("[Ascend] Backed up the progression store to " + path.get() + " (the newest "
-                + com.cobbleascend.store.StoreBackups.KEEP + " are kept)."), true);
+        source.sendSuccess(() -> Component.literal("[Ascend] Backing up the progression store. The game goes on meanwhile."), false);
+        copying.whenComplete((path, failure) -> server.execute(() -> {
+            if (failure != null) source.sendFailure(Component.literal("[Ascend] The backup could not be made (see the server log)."));
+            else source.sendSuccess(() -> Component.literal("[Ascend] Backed up the progression store to " + path + " (the newest "
+                    + com.cobbleascend.store.StoreBackups.KEEP + " are kept)."), true);
+        }));
         return 1;
     }
 

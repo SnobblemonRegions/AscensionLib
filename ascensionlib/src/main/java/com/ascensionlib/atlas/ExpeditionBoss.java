@@ -282,7 +282,10 @@ final class ExpeditionBoss implements Part {
         entity.addTag(run.tag);
         body = entity.getUUID();
         if (!level.addFreshEntity(entity)) body = null;
-        else LOG.info("Expedition hunt for slot {}: the boss {} stands on {} at {}", run.where.slot(), species.getName(), isle.name(), ExpeditionRun.at(at));
+        else {
+            LOG.info("Expedition hunt for slot {}: the boss {} stands on {} at {}", run.where.slot(), species.getName(), isle.name(), ExpeditionRun.at(at));
+            run.tell("island.boss", null);
+        }
     }
 
     /** A Pokemon was knocked out; true when it was this one. */

@@ -151,6 +151,7 @@ public final class WebUi {
             server.execute(() -> {
                 // "wait" is how long the message sat in the server thread's queue (a busy tick shows here); "run" is the handler itself.
                 Profiler.stop("page." + channel + ".wait", queued);
+                if (com.ascensionlib.Departures.gone(player)) return;                 // a click that waited in the queue while its player left
                 long started = Profiler.start();
                 try {
                     JsonElement parsed = JsonParser.parseString(raw);

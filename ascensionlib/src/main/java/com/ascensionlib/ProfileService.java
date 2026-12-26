@@ -189,6 +189,7 @@ public final class ProfileService {
         // Reconcile first: it imports a prototype profile and rewrites a stale projection, so only a truly unprofiled Pokemon proceeds.
         if (reconcile(pokemon).isPresent() || quarantined.contains(pokemon.getUuid()))
             throw new IllegalStateException("That Pokemon already has an ascension profile");
+        if (DueRating.on(pokemon)) throw new IllegalStateException("That Pokemon is already waiting for its own ascension profile. No Sigil was used");
         UUID id = pokemon.getUuid();
         var types = typesOf(pokemon);
         int level = Math.max(1, pokemon.getLevel());
@@ -508,6 +509,15 @@ public final class ProfileService {
     }
 
     /**
+     * The rating an opponent's Pokemon fights with in a battle: a wild Pokemon's, or an NPC trainer's (whose party Pokemon report the NPC as their
+     * owner, so {@link #previewWild} would refuse them). The rating only reads the Pokemon's uuid, types and level, so it is the same for a given
+     * Pokemon every time. Never for a player's own Pokemon: those have stored profiles.
+     */
+    public RankedProgression.WildRating previewOpponent(Pokemon opponent, int tier) {
+        return progression.rateWild(store.wildSecret(), opponent.getUuid(), typesOf(opponent), Math.max(1, opponent.getLevel()), Math.max(1, tier));
+    }
+
+    /**
      * Brings one Pokemon in line with the store: imports prototype data, rewrites a stale projection and
      * catches up level milestones. Returns the canonical profile, or empty when there is none (or quarantined).
      */
@@ -539,7 +549,7 @@ public final class ProfileService {
         int level = Math.max(1, pokemon.getLevel());
         try {
             var outcome = store.migrate(operationId("migrate", id + ":" + level), id, raw, level);
-            pokemon.getPersistentData().putString(LEGACY_KEY, raw);
+            PokemonData.change(pokemon, data -> data.putString(LEGACY_KEY, raw));
             project(pokemon, outcome.profile());
             LOG.info("Imported prototype profile for Pokemon {} (source preserved under {})", id, LEGACY_KEY);
             return Optional.of(outcome.profile());
@@ -561,6 +571,7 @@ public final class ProfileService {
         var outcome = store.craft(CraftRequest.observeLevel(
                 operationId("observe", profile.pokemonId() + ":" + profile.revision() + ":" + level),
                 profile.pokemonId(), level, profile.revision()));
+        SharedSave.soon();                                                     // a team levels together; what is lost is seen again at the next look
         project(pokemon, outcome.profile());
         return outcome.profile();
     }
@@ -836,7 +847,7 @@ public final class ProfileService {
 
     /** Writes the schema-1 projection and marks the Pokemon dirty; the store remains authoritative. */
     private void project(Pokemon pokemon, ProfileV1 profile) {
-        pokemon.getPersistentData().putString(KEY, codec.encode(profile));
+        PokemonData.change(pokemon, data -> data.putString(KEY, codec.encode(profile)));
         pokemon.onChange(null);
         store.markProjected(profile.profileId(), profile.revision());
     }

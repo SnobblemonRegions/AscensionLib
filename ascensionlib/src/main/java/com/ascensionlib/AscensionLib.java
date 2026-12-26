@@ -6,7 +6,6 @@ import com.cobbleascend.domain.v1.RankedRules;
 import com.cobbleascend.store.ProgressionStore;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
@@ -37,6 +36,10 @@ public final class AscensionLib implements ModInitializer {
         // Abandoned Laboratories: per-player container searches and guard tiers (the structure itself is datapack data in the jar).
         com.ascensionlib.laboratory.LabContainers.register();
         com.ascensionlib.laboratory.LabGuards.register();
+        com.ascensionlib.laboratory.GarrisonRuntime.register();
+        com.ascensionlib.laboratory.EntranceTidy.register();
+        // Expeditions: the goal, the tracker and the working blocks of the Nether and End structures.
+        com.ascensionlib.expedition.ExpeditionRuntime.register();
         // Field Research: the species catalog, raid and Laboratory research, the Bench locks.
         com.ascensionlib.research.FieldResearchRuntime.register();
         // Optional: with Polymer installed, the item art joins its server resource pack (the class is not loaded otherwise).
@@ -49,9 +52,9 @@ public final class AscensionLib implements ModInitializer {
         // After the stop has disconnected everyone, so each player's leave (and online time) is recorded before the stats close.
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.ascensionlib.stats.AscStats.close());
         // A player who leaves keeps neither their request throttles nor an "armed" battle: the encounter owner re-arms at the next battle.
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            var id = handler.getPlayer().getUUID();
-            BalanceLog.left(handler.getPlayer());
+        Departures.onLeave((server, player) -> {
+            var id = player.getUUID();
+            BalanceLog.left(player);
             com.ascensionlib.net.RateLimit.forget(id);
             com.ascensionlib.web.HudWeb.forget(id);
             com.ascensionlib.web.WebSprites.forget(id);
@@ -65,6 +68,7 @@ public final class AscensionLib implements ModInitializer {
                 com.ascensionlib.compat.bond.FuserBond.forget(id);
             com.ascensionlib.scout.ScoutEncounters.disarmBattle(java.util.List.of(id));
         });
+        com.ascensionlib.season.SeasonStart.register();
         new AscendWiring().register();
         LOG.info("AscensionLib: shared progression store ready to open with the world.");
     }
@@ -82,12 +86,14 @@ public final class AscensionLib implements ModInitializer {
         com.ascensionlib.stats.AscStats.open(server);   // developer stats (real players), beside the hashed balance telemetry
         if (runtime.enabled()) BalanceLog.attach(runtime.store());
         BalanceLog.serverStarted(server, changed);
+        com.ascensionlib.season.SeasonStart.start();
     }
 
     private void stop(MinecraftServer server) {
         BalanceLog.serverStopping(server);
         com.ascensionlib.net.RateLimit.clear();
         com.ascensionlib.scout.ScoutEncounters.detach();
+        com.ascensionlib.season.SeasonStart.stop();   // saves its last counts, so before the store closes
         AscensionApi.detach();
         if (runtime != null) runtime.close();
         runtime = null;

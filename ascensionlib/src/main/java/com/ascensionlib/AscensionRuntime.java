@@ -3,6 +3,7 @@ package com.ascensionlib;
 import com.cobbleascend.domain.v1.RankedRules;
 import com.cobbleascend.store.ProgressionStore;
 import com.cobbleascend.store.StoreException;
+import com.cobbleascend.store.StoreKeeper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -27,6 +28,7 @@ public final class AscensionRuntime implements AutoCloseable {
     static final String DATA_DIRECTORY = "cobbleascend";
 
     private final ProgressionStore store;
+    private final StoreKeeper keeper;
     private final UUID authority;
     private final String disabledReason;
 
@@ -34,6 +36,7 @@ public final class AscensionRuntime implements AutoCloseable {
         this.store = store;
         this.authority = authority;
         this.disabledReason = disabledReason;
+        this.keeper = store == null ? null : new StoreKeeper(store, LOG::warn).start(60);
     }
 
     public static AscensionRuntime open(MinecraftServer server, RankedRules rules) {
@@ -97,10 +100,13 @@ public final class AscensionRuntime implements AutoCloseable {
     public boolean enabled() { return store != null; }
     public String disabledReason() { return disabledReason; }
     public ProgressionStore store() { return store; }
+    /** The slow disk work of the store; null when progression is disabled. */
+    StoreKeeper keeper() { return keeper; }
     public UUID authority() { return authority; }
     SecureRandom newRandom() { return new SecureRandom(); }
 
     @Override public void close() {
+        if (keeper != null) keeper.close();
         if (store != null) store.close();
     }
 }

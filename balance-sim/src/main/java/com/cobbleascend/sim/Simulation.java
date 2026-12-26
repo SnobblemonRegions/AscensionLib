@@ -78,6 +78,12 @@ public final class Simulation {
         /** Sim-only: every research grant scaled to this percent (at least 1 point), to size the provisional numbers before the owner picks. */
         public int researchGrantPercent = 100;
         /**
+         * The Field (2 h, +5) and Overnight (14 h, +15) studies, both free: the night study is an Overnight one, and {@code fieldShare} of the play hours
+         * runs as Field studies (set and leave) instead of Quick ones.
+         */
+        public boolean studyLengths = false;
+        public double fieldShare = 0.3;
+        /**
          * Research Beacons (owner, 2026-12-08): on a play day a player with a fully researched raid species crafts and lights one with this chance
          * (at most one a day, the domain's rule), and wins it with {@code beaconWinRate}: a win pays one Boss Sample of the species.
          */
@@ -87,6 +93,7 @@ public final class Simulation {
     private final long seed;
     private final int days;
     private final Model model;
+    public boolean studyLengths() { return model.studyLengths; }
     private final Rules rules;
     private final RankedRules ranked;
     private final Tunables tunables;

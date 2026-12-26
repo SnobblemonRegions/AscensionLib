@@ -30,7 +30,7 @@ public final class LegendTestCommand {
         var player = Commands.argument("player", EntityArgument.player());
         step(player, "light", (who, legend) -> { store().chartAtlasStar(UUID.randomUUID(), who.getUUID(), "c1", "fire"); return "lit"; });
         step(player, "track", (who, legend) -> store().trackLegend(UUID.randomUUID(), who.getUUID(), legend).kind().name());
-        step(player, "mark", (who, legend) -> { LegendRuns.trail(who.getServer(), store(), UUID.randomUUID(), who.getUUID(), "normal", 3); return "marked"; });
+        step(player, "mark", (who, legend) -> { LegendRuns.trail(who.getServer(), store(), UUID.randomUUID(), who.getUUID(), "normal", 3).run(); return "marked"; });
         step(player, "win", (who, legend) -> {
             var battle = UUID.randomUUID();
             store().openLegendTry(battle, who.getUUID(), legend);

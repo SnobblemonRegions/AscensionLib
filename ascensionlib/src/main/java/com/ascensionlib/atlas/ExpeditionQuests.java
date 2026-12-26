@@ -81,6 +81,7 @@ final class ExpeditionQuests {
         final void step(ExpeditionRun run) {
             if (done >= total()) return;
             done++;
+            if (done == 1) run.tell("island.contract", null);
             for (var part : run.parts) part.stepped(run);
             if (done >= total()) reveal(run);
         }

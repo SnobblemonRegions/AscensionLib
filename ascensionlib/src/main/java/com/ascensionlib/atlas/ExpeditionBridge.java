@@ -76,7 +76,7 @@ final class ExpeditionBridge {
             case CONVEYORS -> new Look(List.of(b(Blocks.GRAY_CONCRETE), b(Blocks.YELLOW_CONCRETE)), b(Blocks.POLISHED_ANDESITE_STAIRS), b(Blocks.IRON_BLOCK), b(Blocks.IRON_BARS), p.light(), false);
             case CURRENTS -> new Look(List.of(b(Blocks.LIGHT_BLUE_STAINED_GLASS), b(Blocks.BLUE_STAINED_GLASS)), b(Blocks.PRISMARINE_STAIRS), b(Blocks.PRISMARINE_BRICKS), rail, p.light(), false);
             case WIND_LANES -> new Look(List.of(b(Blocks.WHITE_STAINED_GLASS), b(Blocks.LIGHT_BLUE_STAINED_GLASS)), b(Blocks.QUARTZ_STAIRS), b(Blocks.WHITE_WOOL), rail, p.light(), false);
-            default -> new Look(List.of(p.planks()), stair, p.planks(), rail, p.light(), false);
+            case null, default -> new Look(List.of(p.planks()), stair, p.planks(), rail, p.light(), false);
         };
     }
 

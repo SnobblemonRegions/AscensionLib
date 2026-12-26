@@ -34,6 +34,8 @@ final class SnobbleLink {
     /** Optional (Snobblemon GUI 2.21+): the party's rarities for the Snobblemon Client's party marks; null on an older bridge. */
     private static MethodHandle partyRarity;
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("ascensionlib");
+
     private SnobbleLink() {}
 
     /** Binds every method or none: throws when the bridge is missing one, so the caller can fall back. */
@@ -53,11 +55,13 @@ final class SnobbleLink {
             close = lookup.findStatic(api, "close", MethodType.methodType(void.class, ServerPlayer.class, String.class));
         } catch (NoSuchMethodException older) {
             close = null;
+            LOG.warn("This Snobblemon GUI is older and has no {}.close; pages are not closed from here", BRIDGE_CLASS);
         }
         try {
             partyRarity = lookup.findStatic(api, "partyRarity", MethodType.methodType(void.class, ServerPlayer.class, String.class));
         } catch (NoSuchMethodException older) {
             partyRarity = null;
+            LOG.warn("This Snobblemon GUI is older and has no {}.partyRarity; the party shows no rarity marks", BRIDGE_CLASS);
         }
     }
 

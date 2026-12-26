@@ -40,5 +40,14 @@ public enum Kind {
      * The legends track (docs/LEGENDS-TRACK.md): a legendary tracked, the marks a finished map leaves, a try begun and ended, a Calling Star made,
      * a legendary caught, and a free Charter taken.
      */
-    LEGEND_TRACK, LEGEND_MARKS, LEGEND_TRY, LEGEND_END, LEGEND_STAR, LEGEND_CATCH, FREE_CHARTER
+    LEGEND_TRACK, LEGEND_MARKS, LEGEND_TRY, LEGEND_END, LEGEND_STAR, LEGEND_CATCH, FREE_CHARTER,
+    /** A meteor paid a player below the last level cap (one Star Core, or nothing any more), and a torn Charter was finished. */
+    EARLY_CORE, TORN_CHARTER,
+    /**
+     * A season (docs/SEASON.md): counts saved together, a lamp's goal made or a lamp lit, the ending written, a chapter's task and its end, and a gift
+     * earned. They are not reported to the commit listener. The small ones are removed after a day.
+     */
+    SEASON, SEASON_SMALL, SEASON_LAMP, SEASON_ENDING, SEASON_CHAPTER, SEASON_GIFT,
+    /** A chest or vault of a place in the Nether or the End, opened once by each player. */
+    PLACE_CHEST
 }

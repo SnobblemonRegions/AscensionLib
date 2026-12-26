@@ -37,7 +37,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,7 +48,8 @@ import org.slf4j.LoggerFactory;
  */
 final class LegendIsland {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
-    private static final int SPACING = 1024, SET_PER_TICK = 6000, CHUNKS_PER_TICK = 12, CLEARED_PER_TICK = 8000, PATIENCE = 600;
+    private static final int SPACING = 1024, SET = 1000;
+    /** Ticks without anything getting done after which an island is given up, and how long its ground may take to come from the disk. */
     /** Players on islands of one legendary at a time, and so the most copies of it a world ever holds. */
     static final int COPIES = 16;
     private static final TicketType<ChunkPos> HOLD = TicketType.create("ascensionlib_legends", Comparator.comparingLong(ChunkPos::toLong), 1200);
@@ -80,6 +80,7 @@ final class LegendIsland {
         final List<ChunkPos> chunks = new ArrayList<>();
         CompletableFuture<List<Placed>> blocks;
         int chunk, block, ticks;
+        final Patience patience = new Patience();
         long worked, worst;
 
         Job(Copy copy) {
@@ -89,6 +90,10 @@ final class LegendIsland {
         }
     }
 
+    /** Copies that are whole, as far as is known, and whose ground is being read to see: since which tick. */
+    private static final Map<String, Integer> LOOKING = new java.util.HashMap<>();
+    /** Copies that could not be set, until whoever waits for one has been told. */
+    private static final Set<String> BROKEN = new HashSet<>();
     /** By {@link Copy#id}, oldest first. */
     private static final Map<String, Job> JOBS = new LinkedHashMap<>();
 
@@ -123,49 +128,73 @@ final class LegendIsland {
 
     private static BlockPos at(JsonArray a) { return new BlockPos(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt()); }
 
-    /** Whether this copy stands whole. One that does not is queued. */
+    /** Whether this copy stands whole. One that does not is queued; one whose ground is still being read is neither yet. */
     static boolean ready(MinecraftServer server, Copy copy) {
         if (JOBS.containsKey(copy.id())) return false;
-        if (Built.of(server).whole.contains(copy.mark()) && stands(server, copy)) return true;
+        if (Built.of(server).whole.contains(copy.mark())) {
+            var stands = stands(server, copy);
+            if (stands == null) return false;
+            LOOKING.remove(copy.id());
+            if (stands) return true;
+        }
         JOBS.put(copy.id(), new Job(copy));
         return false;
     }
 
-    /** Its floor is there where people and the boss will stand: a crash can save the mark and lose the ground. */
-    private static boolean stands(MinecraftServer server, Copy copy) {
+    /** Its floor is there where people and the boss will stand: a crash can save the mark and lose the ground. Null while that is still being read. */
+    private static Boolean stands(MinecraftServer server, Copy copy) {
         var level = server.getLevel(copy.plan().sky().dimension);
-        return level != null && List.of(copy.plan().arrival(), copy.plan().gate(), copy.plan().anchor()).stream()
-                .noneMatch(spot -> level.getBlockState(copy.at(spot).below()).isAir());
+        if (level == null) return false;
+        int now = server.getTickCount();
+        var since = LOOKING.get(copy.id());
+        boolean ask = since == null || now - since > 600;                           // or nobody has looked for a while
+        if (ask) LOOKING.put(copy.id(), now);
+        boolean there = true, whole = true;
+        for (var spot : List.of(copy.plan().arrival(), copy.plan().gate(), copy.plan().anchor())) {
+            var at = copy.at(spot).below();
+            var pos = new ChunkPos(at);
+            if (ask) level.getChunkSource().addRegionTicket(HOLD, pos, 0, pos);
+            var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+            if (chunk == null) there = false;
+            else if (chunk.getBlockState(at).isAir()) whole = false;
+        }
+        return there ? (Boolean) whole : null;
     }
 
     /** How far the copy has come, in percent. */
     static int progress(Copy copy) {
         var job = JOBS.get(copy.id());
-        if (job == null) return 100;
+        if (job == null) return LOOKING.containsKey(copy.id()) ? 0 : 100;
         int blocks = job.blocks != null && job.blocks.isDone() && !job.blocks.isCompletedExceptionally() ? 85 * job.block / Math.max(1, job.blocks.join().size()) : 0;
         return 15 * job.chunk / job.chunks.size() + blocks;
     }
+
+    /** Whether the copy could not be set; true once. */
+    static boolean broke(Copy copy) { return BROKEN.remove(copy.id()); }
 
     static boolean queued(Copy copy) { return JOBS.containsKey(copy.id()); }
 
     static void forget() {
         JOBS.clear();
+        LOOKING.clear();
+        BROKEN.clear();
         PLANS.clear();
     }
 
-    static void tick(MinecraftServer server) {
+    static void tick(MinecraftServer server, RaiseBudget budget) {
         if (JOBS.isEmpty()) return;
         var job = JOBS.values().iterator().next();
-        long started = System.nanoTime();
+        long before = budget.spent();
         boolean done;
         try {
-            done = work(server, job);
+            done = work(server, job, budget);
         } catch (RuntimeException failure) {
             LOG.error("The island {} could not be set", job.copy.id(), failure);
+            BROKEN.add(job.copy.id());
             JOBS.remove(job.copy.id());
             return;
         }
-        long took = System.nanoTime() - started;
+        long took = budget.spent() - before;
         job.worked += took;
         job.worst = Math.max(job.worst, took);
         if (!done) return;
@@ -177,7 +206,7 @@ final class LegendIsland {
         LOG.info("The island {} was set: {} blocks in {} ticks, {} ms of work, at most {} ms in one tick", job.copy.id(), job.block, job.ticks, job.worked / 1_000_000, job.worst / 1_000_000);
     }
 
-    private static boolean work(MinecraftServer server, Job job) {
+    private static boolean work(MinecraftServer server, Job job, RaiseBudget budget) {
         var plan = job.copy.plan();
         var level = server.getLevel(plan.sky().dimension);
         if (level == null) throw new IllegalStateException("The dimension " + plan.sky().dimension.location() + " is not loaded");
@@ -186,42 +215,49 @@ final class LegendIsland {
             job.blocks = CompletableFuture.supplyAsync(() -> read(server, plan, known), Util.ioPool());
         }
         if (job.ticks++ % 600 == 0) for (var pos : job.chunks) level.getChunkSource().addRegionTicket(HOLD, pos, 0, pos);
-        if (job.chunk < job.chunks.size()) {
-            clear(server, level, job);
-            return false;
+        while (true) {
+            boolean clearing = job.chunk < job.chunks.size();
+            var kind = clearing ? RaiseBudget.Kind.LEGEND_CLEARING : RaiseBudget.Kind.LEGEND;
+            if (!clearing && !job.blocks.isDone()) {
+                job.patience.stuck("waiting for the island's file");
+                return false;
+            }
+            if (!budget.allows(kind)) return false;
+            long started = System.nanoTime();
+            if (clearing ? !clear(server, level, job) : !set(level, job)) {
+                job.patience.stuck((job.chunks.size() - job.chunk) + " chunks to clear, waiting for the disk");
+                return false;
+            }
+            budget.did(kind, System.nanoTime() - started);
+            job.patience.moved();
+            if (!clearing && job.block == job.blocks.join().size()) return true;
         }
-        if (!job.blocks.isDone()) return false;
+    }
+
+    /** The next blocks of the island. */
+    private static boolean set(ServerLevel level, Job job) {
         var blocks = job.blocks.join();
         var at = new BlockPos.MutableBlockPos();
         var origin = job.copy.at(BlockPos.ZERO);
-        int end = Math.min(blocks.size(), job.block + SET_PER_TICK);
+        int end = Math.min(blocks.size(), job.block + SET);
         for (; job.block < end; job.block++) {
             var set = blocks.get(job.block);
             level.setBlock(at.set(origin.getX() + set.x, set.y, origin.getZ() + set.z), set.state, AtlasExpedition.QUIET);
         }
-        return job.block == blocks.size();
+        return true;
     }
 
-    /** Whatever an older or half-made copy left goes, and the ground gets the island's own colours. */
-    private static void clear(MinecraftServer server, ServerLevel level, Job job) {
+    /** The next chunk: whatever an older or half-made copy left goes, and the ground gets the island's own colours. False while it is not there yet. */
+    private static boolean clear(MinecraftServer server, ServerLevel level, Job job) {
+        var pos = job.chunks.get(job.chunk);
+        var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+        if (chunk == null) return false;
         var biome = server.registryAccess().registryOrThrow(Registries.BIOME)
                 .getHolder(ResourceKey.create(Registries.BIOME, AtlasIsland.id("legend_" + job.copy.plan().island())));
-        var painted = new ArrayList<ChunkAccess>();
-        int cleared = 0;
-        while (job.chunk < job.chunks.size() && painted.size() < CHUNKS_PER_TICK && cleared < CLEARED_PER_TICK) {
-            var pos = job.chunks.get(job.chunk);
-            var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
-            if (chunk == null) {
-                if (job.ticks < PATIENCE) break;
-                chunk = level.getChunk(pos.x, pos.z);
-            }
-            job.chunk++;
-            cleared += AtlasExpedition.empty(level, chunk);
-            if (biome.isPresent()) chunk.fillBiomesFromNoise((x, y, z, sampler) -> biome.get(), level.getChunkSource().randomState().sampler());
-            chunk.setUnsaved(true);
-            painted.add(chunk);
-        }
-        level.getChunkSource().chunkMap.resendBiomesForChunks(painted);
+        if (biome.isPresent()) AtlasExpedition.clean(level, chunk, biome.get());
+        else if (AtlasExpedition.empty(level, chunk) > 0) chunk.setUnsaved(true);
+        job.chunk++;
+        return true;
     }
 
     /** Every block of the island, liquids last, so that each finds its basin whole and stays in it. */

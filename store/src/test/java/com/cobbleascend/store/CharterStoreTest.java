@@ -374,8 +374,8 @@ class CharterStoreTest {
         int fell = 0, bosses = 2000;
         for (int i = 0; i < bosses; i++) {
             var op = run("celestial|" + i);
-            var paid = store.payCelestialCharter(op, PLAYER);
-            var again = store.payCelestialCharter(op, PLAYER);
+            var paid = store.payCelestialCharter(op, PLAYER, CharterRules.CELESTIAL_CHARTER_PERCENT);
+            var again = store.payCelestialCharter(op, PLAYER, CharterRules.CELESTIAL_CHARTER_PERCENT);
             assertEquals(paid.isPresent(), again.isPresent(), "a retry has the same answer");
             if (paid.isEmpty()) { assertTrue(store.charter(ProgressionStore.charterId(op)).isEmpty()); continue; }
             fell++;
@@ -392,12 +392,12 @@ class CharterStoreTest {
         UUID op = null;
         for (int i = 0; op == null; i++) {
             var next = run("celestial|crash|" + i);
-            try { crashing.payCelestialCharter(next, PLAYER); } catch (RuntimeException crash) { op = next; }
+            try { crashing.payCelestialCharter(next, PLAYER, CharterRules.CELESTIAL_CHARTER_PERCENT); } catch (RuntimeException crash) { op = next; }
         }
         crashing.close();
         var store = open(Faults.NONE);
         assertTrue(store.atlasReturning(PLAYER).isEmpty());
-        assertFalse(store.payCelestialCharter(op, PLAYER).orElseThrow().replayed());
+        assertFalse(store.payCelestialCharter(op, PLAYER, CharterRules.CELESTIAL_CHARTER_PERCENT).orElseThrow().replayed());
         assertEquals(1, store.atlasReturning(PLAYER).size());
     }
 
@@ -420,6 +420,52 @@ class CharterStoreTest {
             assertEquals(paid.cost(), waiting(store, player), "each once, as items");
             for (var material : CharterRules.MATERIALS) assertEquals(0, store.wallet(player).balance(material), "and none in the wallet");
         }
+    }
+
+    // ---- the chests of the Nether and End places ---------------------------------------------------------------------------------------------------
+
+    @Test void aVaultHoldsItsMaterialsAndOneInTwentyATierOneCharterOfThePlacesTypesAndNeverTwice() {
+        var store = open(Faults.NONE);
+        var types = java.util.List.of("electric", "ghost");
+        int vaults = 2000, charters = 0;
+        for (int i = 0; i < vaults; i++) {
+            var op = run("vault|" + i);
+            var paid = store.payPlaceChest(op, PLAYER, com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT, types).orElseThrow();
+            assertEquals(Kind.PLACE_CHEST, paid.kind());
+            assertEquals(1L, paid.cost().get(MaterialId.SURVEYORS_INK));
+            assertTrue(store.payPlaceChest(op, PLAYER, com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT, types).orElseThrow().replayed());
+            var charter = store.charter(ProgressionStore.charterId(op));
+            if (charter.isEmpty()) continue;
+            charters++;
+            assertEquals(1, charter.get().charter().tier());
+            assertTrue(types.contains(charter.get().charter().type()), charter.get().charter().type());
+        }
+        assertTrue(charters > vaults * 0.03 && charters < vaults * 0.07, charters + " Charters from " + vaults);
+        assertEquals(charters, store.atlasReturning(PLAYER).size(), "each waits to be handed over, once");
+        assertEquals((long) vaults, waiting(store, PLAYER).get(MaterialId.SURVEYORS_INK), "the ink too");
+    }
+
+    @Test void aHiddenChestHoldsAnInkOneTimeInFiveAndNeverACharter() {
+        var store = open(Faults.NONE);
+        int inks = 0;
+        for (int i = 0; i < 2000; i++) {
+            var op = run("hidden|" + i);
+            var paid = store.payPlaceChest(op, PLAYER, com.cobbleascend.domain.v1.CharterDrops.PlaceChest.HIDDEN, java.util.List.of("ghost"));
+            if (paid.isPresent()) { inks++; assertEquals(Map.of(MaterialId.SURVEYORS_INK, 1L), paid.get().cost()); }
+        }
+        assertTrue(inks > 320 && inks < 480, inks + " inks from 2000");
+        assertTrue(store.atlasReturning(PLAYER).isEmpty());
+    }
+
+    @Test void aCrashWhileAVaultIsPaidLeavesNothingAndTheNextOpeningPaysIt() {
+        var crashing = open(point -> { if (point == Faults.Point.AFTER_VALIDATION) throw new IllegalStateException("crash"); });
+        var op = run("vault|crash");
+        assertThrows(RuntimeException.class, () -> crashing.payPlaceChest(op, PLAYER, com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT, java.util.List.of("ghost")));
+        crashing.close();
+        var store = open(Faults.NONE);
+        assertTrue(waiting(store, PLAYER).isEmpty());
+        assertFalse(store.payPlaceChest(op, PLAYER, com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT, java.util.List.of("ghost")).orElseThrow().replayed());
+        assertEquals(1L, waiting(store, PLAYER).get(MaterialId.SURVEYORS_INK));
     }
 
     @Test void inkFromACelestialBossPaysForAReroll() {

@@ -71,6 +71,12 @@ class IsleForgeTest {
         }
     }
 
+    /** The isle that stands in when a seed is so unlucky that nothing comes of it: found once in every type's colours, it is found always. */
+    @Test void everyPaletteHasAPlainIsleToFallBackOn() {
+        for (var type : Rules.TYPES)
+            for (var palette : IslePalettes.of(type)) check(IsleForge.plain(palette), type + " plain");
+    }
+
     @Test void theSameSeedMakesTheSameIsleAndAnotherMakesAnother() {
         var palette = IslePalettes.of("grass").get(0);
         for (var kind : IsleForge.Kind.values()) {

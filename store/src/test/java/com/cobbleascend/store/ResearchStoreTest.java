@@ -147,6 +147,17 @@ class ResearchStoreTest {
 
     // ---- Bench studies ----------------------------------------------------------------------------------------------------------------
 
+    @Test void everyStudyLengthIsFreeSoAnEmptyWalletCanResearch() {
+        var store = open();
+        for (var kind : BenchStudies.Kind.values()) {
+            if (kind == BenchStudies.Kind.ANALYSIS) continue;                    // an analysis spends a Boss Sample, which only a raid gives
+            store.startResearchStudy(UUID.randomUUID(), alice, CATALOG, kind, UUID.randomUUID(), "gabite", 0, UUID.randomUUID());
+            assertEquals(kind, store.researchStudy(alice).orElseThrow().kind());
+            store.recallResearchStudy(UUID.randomUUID(), alice);
+        }
+        assertEquals(0, store.wallet(alice).balance(MaterialId.RESONANCE_DUST));
+    }
+
     @Test void aStudyPaysOnceWhenItFinishesOnTheServerClock() {
         var store = open();
         var mon = UUID.randomUUID();
@@ -524,5 +535,123 @@ class ResearchStoreTest {
             assertTrue(rows.next());
             assertEquals(Integer.toString(ProgressionStore.SCHEMA_VERSION), rows.getString(1));
         }
+    }
+
+    @Test void leadersAreRankedByTotalPointsAcrossSpecies() {
+        var store = open();
+        var carol = UUID.randomUUID();
+        store.grantResearch(UUID.randomUUID(), alice, CATALOG, "gible", 20, "t");
+        store.grantResearch(UUID.randomUUID(), alice, CATALOG, "garchomp", 30, "t");
+        store.grantResearch(UUID.randomUUID(), bob, CATALOG, "gible", 40, "t");
+        store.grantResearch(UUID.randomUUID(), carol, CATALOG, "voltorb", 10, "t");
+        var leaders = store.researchLeaders(10);
+        assertEquals(List.of(alice, bob, carol), leaders.stream().map(ProgressionStore.ResearchLeader::player).toList(), "50, 40 and 10 points");
+        assertEquals(50, leaders.get(0).points());
+        assertEquals(2, store.researchLeaders(2).size(), "the limit is respected");
+        assertTrue(store.researchLeaders(0).isEmpty());
+        assertTrue(open().researchLeaders(5).stream().noneMatch(l -> l.player().equals(UUID.randomUUID())), "a stranger is not on it");
+    }
+
+    // ---- the Professor's daily goal ---------------------------------------------------------------------------------------------------
+
+    private static final List<String> SPOT = List.of("gible", "voltorb");
+
+    private void study(ProgressionStore store, UUID player, String species) {
+        store.startResearchStudy(UUID.randomUUID(), player, CATALOG, BenchStudies.Kind.QUICK, UUID.randomUUID(), species, 0, UUID.randomUUID());
+        clock.advance(20 * 60_000L);
+        store.collectResearchStudy(player, CATALOG);
+    }
+
+    @Test void aGoalIsCreatedOnceADayWithTheMinimumTargetOnAQuietServer() {
+        var store = open();
+        var goal = store.researchGoal(SPOT);
+        assertEquals(DailyGoal.dayOf(clock.millis), goal.day());
+        assertEquals(DailyGoal.MIN_TARGET, goal.target());
+        assertEquals(0, goal.progress());
+        assertTrue(SPOT.contains(goal.spotlight()));
+        assertFalse(goal.complete());
+        assertEquals(goal, store.researchGoal(List.of("zzz")), "the day keeps the spotlight and target it started with");
+    }
+
+    @Test void everyCollectedStudyCountsOnceAndASpotlightStudyCountsDouble() {
+        var store = open();
+        var spotlight = store.researchGoal(SPOT).spotlight();
+        var other = spotlight.equals("gible") ? "voltorb" : "gible";
+        study(store, alice, other);
+        assertEquals(1, store.researchGoal(SPOT).progress());
+        study(store, bob, spotlight);
+        assertEquals(3, store.researchGoal(SPOT).progress(), "1 + 2 for the spotlight family");
+        var mon = UUID.randomUUID();
+        store.startResearchStudy(UUID.randomUUID(), alice, CATALOG, BenchStudies.Kind.QUICK, mon, "gible", 0, UUID.randomUUID());
+        store.recallResearchStudy(UUID.randomUUID(), alice);
+        assertEquals(3, store.researchGoal(SPOT).progress(), "a recall counts for nothing");
+    }
+
+    @Test void oneTrainerGivesAtMostTheCapAndCannotFillTheGoalAlone() {
+        var store = open();
+        store.researchGoal(SPOT);
+        for (int i = 0; i < DailyGoal.PLAYER_CAP + 4; i++) study(store, alice, "gible");
+        var goal = store.researchGoal(SPOT);
+        assertTrue(goal.progress() <= DailyGoal.PLAYER_CAP * DailyGoal.SPOTLIGHT_WEIGHT, "capped: " + goal.progress());
+        assertFalse(goal.complete());
+        assertTrue(goal.boostFamily().isEmpty());
+        study(store, bob, "voltorb");
+        assertTrue(store.researchGoal(SPOT).progress() > goal.progress(), "someone else's study still counts");
+    }
+
+    @Test void fillingTheGoalBoostsTheMostStudiedFamilyForADay() {
+        var store = open();
+        store.researchGoal(SPOT);
+        var players = new ArrayList<UUID>();
+        for (int i = 0; i < 5; i++) players.add(UUID.randomUUID());
+        for (var player : players) for (int i = 0; i < 4; i++) study(store, player, i < 3 ? "voltorb" : "gible");   // 15 voltorb, 5 gible, 20 studies
+        var goal = store.researchGoal(SPOT);
+        assertTrue(goal.complete(), "progress " + goal.progress() + " of " + goal.target());
+        assertEquals("voltorb", goal.boostFamily(), "the family with the most studies");
+        long until = goal.boostUntilMillis();
+        assertTrue(goal.boostActive(clock.millis));
+        assertTrue(until - clock.millis <= DailyGoal.BOOST_MILLIS);
+        assertTrue(store.claimGoalAnnouncement(goal.day()), "the first claim announces it");
+        assertFalse(store.claimGoalAnnouncement(goal.day()), "and nobody announces it again");
+        study(store, UUID.randomUUID(), "gible");
+        assertEquals("voltorb", store.researchGoal(SPOT).boostFamily(), "more studies do not move the boost");
+        assertEquals(until, store.researchGoal(SPOT).boostUntilMillis());
+    }
+
+    @Test void theBoostRunsOnPastMidnightAndTheNextDayStartsAgainFromYesterdaysResearchers() {
+        var store = open();
+        store.researchGoal(SPOT);
+        for (int p = 0; p < 6; p++) { var who = UUID.randomUUID(); for (int i = 0; i < 4; i++) study(store, who, "voltorb"); }
+        var won = store.researchGoal(SPOT);
+        assertTrue(won.complete());
+        clock.millis = DailyGoal.endOf(won.day()) + 60_000;                      // a minute into the next UTC day, the boost has hours left
+        var next = store.researchGoal(SPOT);
+        assertEquals(won.day() + 1, next.day());
+        assertEquals(0, next.progress(), "a new day, a new count");
+        assertFalse(next.complete());
+        assertEquals(DailyGoal.targetFor(6), next.target(), "six researchers collected yesterday");
+        assertEquals("voltorb", next.boostFamily(), "yesterday's boost still runs");
+        assertTrue(next.boostActive(clock.millis));
+        clock.millis = won.boostUntilMillis();
+        assertFalse(store.researchGoal(SPOT).boostActive(clock.millis));
+        assertEquals("", store.researchGoal(SPOT).boostFamily(), "an ended boost is gone");
+    }
+
+    @Test void theTargetGrowsWithYesterdaysResearchers() {
+        var store = open();
+        store.researchGoal(SPOT);
+        for (int p = 0; p < 8; p++) study(store, UUID.randomUUID(), "gible");
+        clock.millis = DailyGoal.endOf(DailyGoal.dayOf(clock.millis)) + 1;
+        assertEquals(Math.max(DailyGoal.MIN_TARGET, 8 * DailyGoal.TARGET_PER_RESEARCHER), store.researchGoal(SPOT).target());
+    }
+
+    @Test void theGoalSurvivesAReopenedStore() {
+        var store = open();
+        store.researchGoal(SPOT);
+        study(store, alice, "gible");
+        var before = store.researchGoal(SPOT);
+        store.close();
+        var again = open();
+        assertEquals(before, again.researchGoal(SPOT));
     }
 }

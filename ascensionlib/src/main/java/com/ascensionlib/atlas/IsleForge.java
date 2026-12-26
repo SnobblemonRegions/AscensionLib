@@ -73,7 +73,16 @@ final class IsleForge {
             var isle = new IsleForge(Kind.MEADOW, palette, seed + i).make(TRIES);
             if (isle != null) return isle;
         }
-        throw new IllegalStateException("No " + kind + " isle from seed " + seed);
+        return plain(palette);                             // so unlucky a seed has not been seen; a meadow known to work is still an isle
+    }
+
+    /** The same meadow for everyone, in these colours: every palette has one, which IsleForgeTest makes sure of. */
+    static Isle plain(Palette palette) {
+        for (long seed = 1; seed <= 500; seed++) {
+            var isle = new IsleForge(Kind.MEADOW, palette, seed).make(TRIES);
+            if (isle != null) return isle;
+        }
+        throw new IllegalStateException("No plain isle in these colours");
     }
 
     // ------------------------------------------------------------------------------------------------------------------------- the canvas

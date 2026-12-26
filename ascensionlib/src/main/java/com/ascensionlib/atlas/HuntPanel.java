@@ -36,7 +36,7 @@ final class HuntPanel {
         var out = new JsonObject();
         out.addProperty("on", f != null);
         if (f == null) return out;
-        out.addProperty("chip", (f.starId() == null ? "Visit" : "Star " + f.starId()) + " \u00b7 " + ExpeditionRun.capital(f.type()));
+        out.addProperty("chip", (f.starId() == null ? "Visit" : "Island " + f.starId()) + " \u00b7 " + ExpeditionRun.capital(f.type()));
         out.addProperty("title", f.map());
         out.addProperty("noun", f.prize());
         out.addProperty("twist", f.twist());
@@ -71,8 +71,8 @@ final class HuntPanel {
             case HUNTING -> "dark";
         });
         out.addProperty("starText", switch (f.outcome()) {
-            case CAUGHT, BEATEN -> f.charts() ? "Star charted" : "Contract complete";
-            case LOST -> f.line() + (f.charts() ? " The star stays dark." : "");
+            case CAUGHT, BEATEN -> f.charts() ? "Island charted" : "Contract complete";
+            case LOST -> f.line() + (f.charts() ? " The island stays dark." : "");
             case HUNTING -> f.line();
         });
         return out;

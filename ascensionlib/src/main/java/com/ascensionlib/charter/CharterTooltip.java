@@ -21,6 +21,9 @@ public final class CharterTooltip {
     /** Where a row's words start: after the level bars. */
     static final int ROW_TEXT = 16;
 
+    /** The level cap from which the Charting Atlas is open to a player. */
+    public static final int OPENS_AT = 85;
+
     private CharterTooltip() {}
 
     public static List<Component> charter(Charter charter, CharterRun run, CharterRules rules) {
@@ -65,29 +68,43 @@ public final class CharterTooltip {
     /** The last row of a free Charter. */
     static Component bound() { return new TooltipLine().text(0, "Free: works only for its owner", GOLD).build(); }
 
+    /** A Charter's last rows for whoever has not beaten the Elite Four, or has beaten it ({@code cap}) and never opened a gate; nothing for everybody else. */
+    static List<Component> hint(int cap, boolean opened) {
+        return cap < OPENS_AT ? words("Opens after the Elite Four.", GOLD) : opened ? List.of() : words("Goes on the Charting Atlas in the Observatory.", GOLD);
+    }
+
+    private static List<Component> words(String text, int color) {
+        return ItemTooltip.wrap(text, TooltipLine.WIDTH).stream().map(line -> new TooltipLine().text(0, line, color).build()).toList();
+    }
+
     /** A material's tooltip: what each use spends and what it does. Only for {@link CharterRules#MATERIALS}. */
     public static List<Component> material(MaterialId material) {
         var rules = Rules.INSTANCE;
         var lore = new ArrayList<Component>();
         lore.add(new TooltipLine().picture(0, "chip_" + CurrencyItems.spec(material).rarity()).build());
         lore.add(new TooltipLine().picture(0, "chip_spend").pictureRight("chip_get").build());
+        String gist;
         var notes = switch (material) {
             case SURVEYORS_INK -> {
                 lore.add(use(0, rules.rerollCost(null), "ink", "all new modifiers"));
                 lore.add(use(1, rules.rerollCost(0), "ink", "keep one of them"));
+                gist = "Rolls a Charter's rules again. The map stays the same.";
                 yield List.<String>of();
             }
             case CARTOGRAPHERS_SEAL -> {
                 lore.add(use(0, rules.upgradeCost(), "seal", "one tier higher"));
+                gist = "Lifts a Charter one tier. Higher tiers reach further islands.";
                 yield List.of("Adds one more modifier.");
             }
             case BLACK_INK -> {
                 lore.add(use(0, rules.corruptCost(), "ink", "one last gamble"));
+                gist = "A gamble. It can destroy the Charter.";
                 yield List.of("It may warp, even out,", "ascend or be destroyed.");
             }
             default -> throw new IllegalArgumentException("Not a Charter material: " + material.id());
         };
         for (var note : notes) lore.add(new TooltipLine().text(0, note, MUTED).build());
+        lore.addAll(words(gist, GOLD));
         lore.add(new TooltipLine().text(0, "Tradable · spent from the stack", FAINT).build());
         return lore;
     }

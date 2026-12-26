@@ -26,6 +26,15 @@ public final class AscensionRewards {
     private AscensionRewards() {}
 
     /**
+     * One wait for the disk for a whole payout instead of one for each player and item ({@link com.cobbleascend.store.ProgressionStore#together}).
+     * Every payment in it keeps its own fixed ID, so a payout cut short is completed by settling the encounter again. Hand items over outside.
+     */
+    private static <T> T together(java.util.function.Supplier<T> payout) {
+        var store = AscensionApi.store().orElse(null);
+        return store == null ? payout.get() : store.together(payout);
+    }
+
+    /**
      * Pays a CobbleTowers boss victory from the library's own bands ({@code TowerRewardBands}), flat per player, so
      * the caller supplies no amounts. Same exactly-once rules and result statuses as {@link #settle}; reward kind
      * {@code tower_boss}. Amounts are seeded by (encounter, player, boss floor), so a retry recomputes the same.
@@ -38,6 +47,10 @@ public final class AscensionRewards {
      */
     public static Map<UUID, String> settleTowerBoss(UUID encounterId, String outcome, int fromFloor, int bossFloor,
                                                     java.util.Collection<UUID> players) {
+        return together(() -> settleTowerBossNow(encounterId, outcome, fromFloor, bossFloor, players));
+    }
+
+    private static Map<UUID, String> settleTowerBossNow(UUID encounterId, String outcome, int fromFloor, int bossFloor, java.util.Collection<UUID> players) {
         var payouts = new LinkedHashMap<UUID, Map<String, Long>>();
         for (var player : players) {
             var amounts = new LinkedHashMap<String, Long>();
@@ -85,10 +98,12 @@ public final class AscensionRewards {
         }
         BalanceLog.encounter("tower_completion", encounterId, Map.of("bossFloor", bossFloor, "cycle", cycle, "cards", challengeCards,
                 "flawless", flawless, "players", players.size()), players);
-        var result = settleBudgeted(encounterId, outcome, "tower_completion", payouts);
-        var paid = paidPlayers(result);
         int attunement = bands.tierFor(TowerCompletionBands.score(challengeCards, cycle, flawless)).attunement();
-        awardAttunement("tower_completion:" + encounterId, paid, attunement);
+        var result = together(() -> {
+            var settled = settleBudgeted(encounterId, outcome, "tower_completion", payouts);
+            awardAttunement("tower_completion:" + encounterId, paidPlayers(settled), attunement);
+            return settled;
+        });
         var fresh = new java.util.ArrayList<UUID>();
         result.forEach((player, status) -> { if (status.equals("GRANTED")) fresh.add(player); });
         reveal(fresh, completions, cycle, challengeCards, flawless, attunement, players);
@@ -132,10 +147,12 @@ public final class AscensionRewards {
         }
         BalanceLog.encounter("tower_completion", encounterId, Map.of("bossFloor", bossFloor, "cycle", cycle, "cards", challengeCards,
                 "flawless", flawless, "players", players.size(), "threat", threat), players);
-        var result = settleBudgeted(encounterId, outcome, "tower_completion", payouts, CORE_COUNTER);
-        var paid = paidPlayers(result);
         int attunement = bands.tierFor(TowerCompletionBands.score(challengeCards, cycle, flawless)).attunement();
-        awardAttunement("tower_completion:" + encounterId, paid, attunement);
+        var result = together(() -> {
+            var settled = settleBudgeted(encounterId, outcome, "tower_completion", payouts, CORE_COUNTER);
+            awardAttunement("tower_completion:" + encounterId, paidPlayers(settled), attunement);
+            return settled;
+        });
         var fresh = new java.util.ArrayList<UUID>();
         result.forEach((player, status) -> { if (status.equals("GRANTED")) fresh.add(player); });
         reveal(fresh, completions, cycle, challengeCards, flawless, attunement, players);
@@ -180,10 +197,15 @@ public final class AscensionRewards {
      *         {@code DISABLED} or {@code THREAT_OFF}
      */
     public static Map<UUID, String> settleRaid(String encounterId, String outcome, String raidTier, Map<UUID, Double> shares) {
+        return together(() -> settleRaidNow(encounterId, outcome, raidTier, shares));
+    }
+
+    private static Map<UUID, String> settleRaidNow(String encounterId, String outcome, String raidTier, Map<UUID, Double> shares) {
         if (encounterId == null || encounterId.isBlank() || encounterId.contains("|")) throw new IllegalArgumentException("Invalid encounter ID");
         var tier = com.cobbleascend.domain.v1.RaidRewardBands.Tier.fromId(raidTier);
         var settings = com.cobbleascend.domain.v1.Tunables.current().threat();
         var players = new java.util.ArrayList<>(shares.keySet());
+        if ("VICTORY".equals(outcome)) com.ascensionlib.season.counters.SeasonCounters.raidWon(encounterId, raidTier, shares);
         if (!settings.enabled()) {
             settleRaidAttunement(encounterId, outcome, players);
             var off = new LinkedHashMap<UUID, String>();
@@ -237,8 +259,81 @@ public final class AscensionRewards {
      */
     public static Map<UUID, String> settleMeteor(String encounterId, String size, Map<UUID, Double> shares) {
         if (encounterId == null || encounterId.isBlank() || encounterId.contains("|")) throw new IllegalArgumentException("Invalid encounter ID");
+        return together(() -> settleMeteor(encounterId, com.cobbleascend.domain.v1.MeteorRewards.Size.fromId(size), shares, shares.size()));
+    }
+
+    /** The level cap from which a meteor pays in full while a season runs. */
+    private static final int METEOR_CAP = 85;
+
+    /**
+     * The same while a season runs, for players of any level cap. Whoever has cap 85 is paid as {@link #settleMeteor(String, String, Map)} pays them.
+     * Below it a meteor pays one Star Core, eight times ever ({@link com.cobbleascend.store.ProgressionStore#payEarlyCore}), to who took a real part,
+     * and always for the first meteor they helped with; no Charter and no Charter materials.
+     *
+     * @param caps   each player's level cap; a missing one counts as the lowest
+     * @param fought who took a real part whatever their share says (a minute in the fight, or five hits)
+     * @return as the other form, and for those below the cap {@code EARLY} (one Star Core), {@code EARLY_FULL} (a real part, but all eight are used up)
+     *         or {@code TOO_SMALL}; a repeat gives the same answer
+     */
+    public static Map<UUID, String> settleMeteor(String encounterId, String size, Map<UUID, Double> shares, Map<UUID, Integer> caps, java.util.Collection<UUID> fought) {
+        return together(() -> settleMeteorNow(encounterId, size, shares, caps, fought));
+    }
+
+    private static Map<UUID, String> settleMeteorNow(String encounterId, String size, Map<UUID, Double> shares, Map<UUID, Integer> caps, java.util.Collection<UUID> fought) {
+        if (encounterId == null || encounterId.isBlank() || encounterId.contains("|")) throw new IllegalArgumentException("Invalid encounter ID");
         var meteor = com.cobbleascend.domain.v1.MeteorRewards.Size.fromId(size);
-        int n = shares.size();
+        var encounter = meteorEncounterUuid(encounterId);
+        var kind = "meteor_" + meteor.id();
+        var full = new LinkedHashMap<UUID, Double>();
+        var result = new LinkedHashMap<UUID, String>();
+        var everyone = new java.util.LinkedHashSet<>(shares.keySet());
+        if (fought != null) everyone.addAll(fought);
+        for (var player : everyone) {
+            Integer cap = caps == null ? null : caps.get(player);
+            var store = AscensionApi.store().orElse(null);
+            if (store == null) { result.put(player, "DISABLED"); continue; }
+            try {
+                // the cap may have risen since the first try: what was answered then stands
+                String before = store.earlyAnswer(encounter, player);
+                if (before != null) { result.put(player, before); continue; }
+                if (cap != null && cap >= METEOR_CAP) {
+                    if (shares.containsKey(player)) full.put(player, shares.get(player));
+                    continue;
+                }
+                Double share = shares.get(player);
+                boolean part = fought != null && fought.contains(player)
+                        || !com.cobbleascend.domain.v1.RaidRewardBands.tooSmall(share == null ? -1 : share, shares.size());
+                String answer = store.payEarlyCore(encounter, kind, player, part);
+                result.put(player, answer);
+                if (answer.equals("EARLY")) earlyCore(player, store.earlyCores(player));
+            } catch (RuntimeException failure) {
+                LOG.error("Meteor {} could not pay {} their early Star Core", encounterId, player, failure);
+                result.put(player, "REFUSED");
+            }
+        }
+        if (!full.isEmpty()) result.putAll(settleMeteor(encounterId, meteor, full, shares.size()));
+        return result;
+    }
+
+    /** Hands an early Star Core over; it waits among the vouchers when that is not possible now. */
+    private static void earlyCore(UUID owner, int count) {
+        var server = AscensionApi.server();
+        if (server == null) return;
+        com.ascensionlib.wallet.HandOvers.soon(owner, () -> {
+            var player = server.getPlayerList().getPlayer(owner);
+            if (player == null) return;
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("The meteor left you a Star Core. That is " + count + " of "
+                    + com.cobbleascend.store.ProgressionStore.EARLY_CORES + " before the Elite Four.").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
+            com.ascensionlib.wallet.WalletItems.deliverPending(player);
+            com.ascensionlib.web.SeasonLink.post(player, "core.early", com.ascensionlib.web.SeasonLink.with("count", count));
+        });
+    }
+
+    private static UUID meteorEncounterUuid(String encounterId) {
+        return UUID.nameUUIDFromBytes(("ascensionlib:meteor|" + encounterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static Map<UUID, String> settleMeteor(String encounterId, com.cobbleascend.domain.v1.MeteorRewards.Size meteor, Map<UUID, Double> shares, int n) {
         var payouts = new LinkedHashMap<UUID, Map<String, Long>>();
         var result = new LinkedHashMap<UUID, String>();
         for (var entry : shares.entrySet()) {
@@ -250,7 +345,7 @@ public final class AscensionRewards {
             payouts.put(entry.getKey(), amounts);
         }
         if (!payouts.isEmpty()) {
-            result.putAll(settle(UUID.nameUUIDFromBytes(("ascensionlib:meteor|" + encounterId).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+            result.putAll(settle(meteorEncounterUuid(encounterId),
                     "VICTORY", "meteor_" + meteor.id(), payouts));
             var server = AscensionApi.server();
             if (server != null) for (var player : paidPlayers(result)) {
@@ -260,7 +355,7 @@ public final class AscensionRewards {
                     LOG.error("The first Charter of {} could not be paid", player, failure);
                 }
                 try {
-                    AscensionApi.store().ifPresent(store -> com.ascensionlib.atlas.AtlasPortals.payCelestialCharter(server, store, encounterId, player));
+                    AscensionApi.store().ifPresent(store -> com.ascensionlib.atlas.AtlasPortals.payCelestialCharter(server, store, encounterId, meteor, player));
                 } catch (RuntimeException failure) {
                     LOG.error("The Charter meteor {} dropped for {} could not be paid", encounterId, player, failure);
                 }
@@ -389,6 +484,10 @@ public final class AscensionRewards {
      */
     public static Map<UUID, String> settleDungeonRun(UUID runId, String outcome, int tier, int arenaWins, boolean bossDefeated,
                                                      java.util.Collection<UUID> players) {
+        return together(() -> settleDungeonRunNow(runId, outcome, tier, arenaWins, bossDefeated, players));
+    }
+
+    private static Map<UUID, String> settleDungeonRunNow(UUID runId, String outcome, int tier, int arenaWins, boolean bossDefeated, java.util.Collection<UUID> players) {
         var payouts = new LinkedHashMap<UUID, Map<String, Long>>();
         for (var player : players) {
             var amounts = new LinkedHashMap<String, Long>();
@@ -423,6 +522,10 @@ public final class AscensionRewards {
      * @param rank        1-3; {@code TrialRewardBands.rankForFloorLimit} maps a trial's floor limit to it
      */
     public static Map<UUID, String> settleTrial(UUID encounterId, String outcome, int rank, java.util.Collection<UUID> players) {
+        return together(() -> settleTrialNow(encounterId, outcome, rank, players));
+    }
+
+    private static Map<UUID, String> settleTrialNow(UUID encounterId, String outcome, int rank, java.util.Collection<UUID> players) {
         var amounts = new LinkedHashMap<String, Long>();
         com.cobbleascend.domain.v1.TrialRewardBands.payout(rank).forEach((material, amount) -> amounts.put(material.id(), amount));
         var payouts = new LinkedHashMap<UUID, Map<String, Long>>();
@@ -449,7 +552,7 @@ public final class AscensionRewards {
         if (validId) BalanceLog.encounter("raid", encounterId, Map.of("outcome", String.valueOf(outcome), "players", players.size()), players);
         if (!"VICTORY".equals(outcome)) return 0;
         if (!validId) throw new IllegalArgumentException("Invalid encounter ID");
-        int awarded = awardAttunement("raid:" + encounterId, players);
+        int awarded = together(() -> awardAttunement("raid:" + encounterId, players));
         // Field Research: research and a Boss Sample for the boss's species (one per boss and player; never throws).
         com.ascensionlib.research.FieldResearchRuntime.raidWon(encounterId, players);
         return awarded;
@@ -469,7 +572,7 @@ public final class AscensionRewards {
         var server = AscensionApi.server();
         if (service == null || server == null) return count;
         var online = server.getPlayerList().getPlayer(player);
-        if (online == null) return count;
+        if (online == null || Departures.gone(online)) return count;
         int percent = service.itemRewardPercent(online);
         return percent <= 0 ? count : com.cobbleascend.domain.v1.ItemQuantityBonus.scale(count, player + "|" + key, percent);
     }
@@ -485,10 +588,14 @@ public final class AscensionRewards {
         var service = AscensionApi.service().orElse(null);
         var server = AscensionApi.server();
         if (service == null || server == null) return 0;
+        return together(() -> awardAttunement(service, server, key, players, points));
+    }
+
+    private static int awardAttunement(ProfileService service, net.minecraft.server.MinecraftServer server, String key, java.util.Collection<UUID> players, int points) {
         int handled = 0;
         for (var player : players) {
             var online = server.getPlayerList().getPlayer(player);
-            if (online == null) continue;
+            if (online == null || Departures.gone(online)) continue;
             service.awardPartyAttunement(online, key, points);
             handled++;
         }
@@ -530,7 +637,7 @@ public final class AscensionRewards {
         if (rewards.isEmpty()) return disabled(settlement);
         var result = new LinkedHashMap<UUID, String>();
         var budget = com.cobbleascend.domain.v1.Tunables.current().budget();
-        rewards.get().settleBudgeted(settlement, budget, threatCounter).forEach((player, answer) -> {
+        together(() -> rewards.get().settleBudgeted(settlement, budget, threatCounter)).forEach((player, answer) -> {
             result.put(player, answer.status().name());
             if (answer.reduced() && answer.status() == EncounterRewards.Status.GRANTED) tellReduced(player, budget);
         });
@@ -592,7 +699,7 @@ public final class AscensionRewards {
         var rewards = AscensionApi.encounterRewards();
         if (rewards.isEmpty()) return disabled(settlement);
         var result = new LinkedHashMap<UUID, String>();
-        rewards.get().settle(settlement).forEach((player, status) -> result.put(player, status.name()));
+        together(() -> rewards.get().settle(settlement)).forEach((player, status) -> result.put(player, status.name()));
         BalanceLog.settlement(rewardKind, encounterId, outcome, result);
         return result;
     }

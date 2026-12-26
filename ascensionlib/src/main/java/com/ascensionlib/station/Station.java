@@ -35,7 +35,7 @@ public enum Station {
             new StationDisplays.Part("ball_high", "minecraft:red_concrete", 0.18f, 0.87f, 0.12f, 0.18f, 0.09f, 0.18f, false),
             new StationDisplays.Part("ball_band", "minecraft:black_concrete", 0.175f, 0.86f, 0.115f, 0.19f, 0.02f, 0.19f, false)), null,
             // with the resource pack: the modelled desk (tools/desk_art.py), drawn by one display of the station's own item
-            true, 1.85f),
+            true, 1.85f, 1.85f),
     ALTAR("wager_altar", "Wager Altar", CurrencyItems::altar, "ascensionlib_altar", 0xf2c14e,
             "Right-click it to stake surplus materials on a prize.", List.of(
             new StationDisplays.Part("base", "minecraft:obsidian", -0.46f, 0f, -0.46f, 0.92f, 0.16f, 0.92f, false),
@@ -45,9 +45,11 @@ public enum Station {
             new StationDisplays.Part("gem", "minecraft:redstone_block", -0.05f, 0.41f, 0.375f, 0.10f, 0.05f, 0.02f, true),
             new StationDisplays.Part("candle_l", "minecraft:white_candle", -0.40f, 0.66f, -0.40f, 0.22f, 0.30f, 0.22f, false),
             new StationDisplays.Part("candle_r", "minecraft:white_candle", 0.18f, 0.66f, 0.18f, 0.22f, 0.30f, 0.22f, false)),
-            new StationDisplays.Spin("orb", "minecraft:gold_block", 0.98f, 0.26f), false, 1.35f),
+            // the orb hovers over the offering bowl, which the pack's model (tools/altar_art.py: a wishing shrine under a bamboo gate with the
+            // wish tags, 1.9 blocks tall) puts at 0.8 blocks; the name floats above the gate when the model is drawn
+            new StationDisplays.Spin("orb", "minecraft:gold_block", 0.98f, 0.26f), true, 1.35f, 2.1f),
     ATLAS("charting_atlas", "Charting Atlas", CurrencyItems::atlas, "ascensionlib_atlas", 0x8fb4ff,
-            "Right-click it to set a Route Charter in a star.", List.of(
+            "Right-click it to set a Route Charter on an island.", List.of(
             // a stepped stone plinth, a brass-rimmed table of night sky, and a few stars on it
             new StationDisplays.Part("step", "minecraft:polished_deepslate", -0.46f, 0f, -0.46f, 0.92f, 0.14f, 0.92f, false),
             new StationDisplays.Part("pillar", "minecraft:deepslate_tiles", -0.24f, 0.14f, -0.24f, 0.48f, 0.48f, 0.48f, false),
@@ -65,7 +67,7 @@ public enum Station {
             new StationDisplays.Part("ring_top", "minecraft:gold_block", -0.43f, 1.18f, -0.02f, 0.86f, 0.035f, 0.04f, false)),
             new StationDisplays.Spin("armillary", "minecraft:nether_star", 1.04f, 0.34f),
             // with the resource pack: the floating isle and its open Ball (atlas/AtlasModels), in place of all of the above
-            true, 1.62f);
+            true, 1.62f, 2.45f);
 
     /** The tag key on the station's item and its saved id. */
     public final String id;
@@ -80,11 +82,12 @@ public enum Station {
     final StationDisplays.Spin spin;
     /** Whether the resource pack has a model of the whole station (its item's model, see {@link StationDisplays#modelled}). */
     final boolean modelled;
-    /** How high the name floats above the block. */
+    /** How high the name floats above the block, and how high when the pack's model is drawn (it can be taller than the block parts). */
     final float labelY;
+    final float modelLabelY;
 
     Station(String id, String title, Supplier<CurrencyItems.DexSpec> item, String page, int color, String hint, List<StationDisplays.Part> parts,
-            StationDisplays.Spin spin, boolean modelled, float labelY) {
+            StationDisplays.Spin spin, boolean modelled, float labelY, float modelLabelY) {
         this.id = id;
         this.title = title;
         this.item = item;
@@ -95,6 +98,7 @@ public enum Station {
         this.spin = spin;
         this.modelled = modelled;
         this.labelY = labelY;
+        this.modelLabelY = modelLabelY;
     }
 
     public CurrencyItems.DexSpec spec() { return item.get(); }
@@ -102,11 +106,6 @@ public enum Station {
     /** The models that draw a modelled station part by part, or none when one model of its own item does. */
     List<com.ascensionlib.atlas.AtlasModels.Part> pieces() {
         return this == ATLAS ? com.ascensionlib.atlas.AtlasModels.DEVICE : List.of();
-    }
-
-    /** How high the name floats above the block: the modelled atlas stands taller than its plinth of blocks. */
-    float labelHeight(boolean modelled) {
-        return this == ATLAS && modelled ? 2.45f : labelY;
     }
 
     static Station byId(String id) {

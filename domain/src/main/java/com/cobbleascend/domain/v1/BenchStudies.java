@@ -30,7 +30,11 @@ public final class BenchStudies {
     /** The kinds of study. Points come from {@link FieldResearch.Source}; an analysis pays boss research instead. */
     public enum Kind {
         QUICK(20L * 60_000, 20L * 60_000, FieldResearch.Source.BENCH_QUICK.points),
+        /** A couple of hours: for a trainer who will be back after a battle or a build session. */
+        FIELD(2L * 3_600_000, 90L * 60_000, FieldResearch.Source.BENCH_FIELD.points),
         STANDARD(8L * 3_600_000, 6L * 3_600_000, FieldResearch.Source.BENCH_STANDARD.points),
+        /** Left running overnight. Pays the most in one study and the least per hour. */
+        OVERNIGHT(14L * 3_600_000, 10L * 3_600_000, FieldResearch.Source.BENCH_OVERNIGHT.points),
         ANALYSIS(20L * 60_000, 20L * 60_000, 0);
 
         /** How long the study takes, and how long for a Pokemon caught in a Laboratory. */

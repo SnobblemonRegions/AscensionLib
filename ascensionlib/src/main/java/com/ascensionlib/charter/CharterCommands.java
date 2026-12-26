@@ -32,7 +32,7 @@ import org.slf4j.LoggerFactory;
 /**
  * {@code /ascend admin charter give <type> <tier>}, and {@code reroll [lock <n>]}, {@code upgrade} and {@code corrupt} on the Charter in hand,
  * paid with the material stacks carried; {@code visit <type>} goes to that type's island. Operator commands: players set Charters in stars at the Charting Atlas, which {@code charter atlas}
- * gives and only operators place. {@code charter atlas portal} makes its portals stand where the operator does, {@code portal reset} beside it.
+ * gives and only operators place. {@code torn start <n>} sets out on a torn Charter, {@code torn reset <player> <n>} makes it new again. {@code charter atlas portal} makes its portals stand where the operator does, {@code portal reset} beside it.
  */
 public final class CharterCommands {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Charters");
@@ -54,6 +54,16 @@ public final class CharterCommands {
                         .then(Commands.argument("type", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(Rules.TYPES, builder))
                                 .executes(ctx -> visit(ctx.getSource(), StringArgumentType.getString(ctx, "type")))))
+                .then(Commands.literal("torn")
+                        .then(Commands.literal("start").then(Commands.argument("number", IntegerArgumentType.integer(1, 2)).executes(ctx -> {
+                            String answer = com.ascensionlib.atlas.TornCharters.start(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "number"));
+                            return answer.equals("ok") ? done(ctx.getSource(), "The islands are forming.") : fail(ctx.getSource(), "Not now: " + answer);
+                        })))
+                        .then(Commands.literal("reset").then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player()).then(Commands.argument("number", IntegerArgumentType.integer(1, 2)).executes(ctx -> {
+                            var who = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player");
+                            return com.ascensionlib.atlas.TornCharters.reset(who.getUUID(), IntegerArgumentType.getInteger(ctx, "number")) ? done(ctx.getSource(), "Their torn Charter is as if never opened.")
+                                    : fail(ctx.getSource(), "They have not opened it, or are on it now.");
+                        })))))
                 .then(Commands.literal("give")
                         .then(Commands.argument("type", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(Rules.TYPES, builder))

@@ -35,7 +35,8 @@ final class ExpeditionMarks {
 
     /** A shaft of light with a ring turning at its foot. The ring reads in daylight from far away, the shaft at night. */
     static void beam(ServerLevel level, ServerPlayer player, Vec3 at, Look look, int ticks, boolean calm) {
-        for (int h = 0; h < BEAM; h += calm ? 3 : 1)
+        // a speck of the shaft lives 12 ticks at the least and this is called every 4: every other one in turn leaves no gap
+        for (int h = calm ? 0 : ticks / 4 % 2; h < BEAM; h += calm ? 3 : 2)
             level.sendParticles(player, h < BEAM / 2 ? look.foot() : look.top(), true, at.x, at.y + h, at.z, 1, 0.08, 0, 0.08, 0);
         ring(level, player, at, look, ticks, calm ? 6 : 12, 1.2);
     }

@@ -39,17 +39,27 @@ class ItemModelOverridesTest {
     @Test void everyMaterialVoucherTheDexAndTheDomePanelsAreCovered() {
         var required = ItemModelOverrides.required();
         var numbers = new HashSet<Integer>();
-        required.values().forEach(list -> list.forEach(e -> assertTrue(numbers.add(e.getAsJsonObject().getAsJsonObject("predicate").get("custom_model_data").getAsInt()),
-                "a custom model number is used twice")));
-        // the Dex, the Research Journal, the Research Bench, the Reclaimer, the Wager Altar, the Charting Atlas, the Route Charter (plain and one per type) and the
-        // capture tickets, the dome panels, and every material with its voucher, and the placed Bench's state models, the atlas's and its gate's parts, and a boss's two stars
-        int expected = 7 + com.cobbleascend.domain.Rules.TYPES.size() + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + ItemModelOverrides.BENCH_STATES.size() + ItemModelOverrides.ATLAS_PARTS.size() + ItemModelOverrides.CROWN_STARS.size() + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
-        assertEquals(expected, numbers.size());
+        // twice on ONE base item: the shrine's models (knowledge book, released) and the Atlas's parts (leather horse armour) share 8301 and up, harmlessly
+        var drawn = new HashSet<String>();
+        required.forEach((base, list) -> list.forEach(e -> {
+            int number = e.getAsJsonObject().getAsJsonObject("predicate").get("custom_model_data").getAsInt();
+            numbers.add(number);
+            assertTrue(drawn.add(base + " " + number), "a custom model number is used twice");
+        }));
+        // the Dex, the Research Journal, the Research Bench, the Reclaimer, the Wager Altar, the Jirachi statue's four poses, its wish tags and the capture tickets, the dome panels, and every
+        // material with its voucher, and the placed Bench's state models; then the Charting Atlas, the Route Charter (plain and one per type), the atlas's and its gate's parts, a boss's two stars, the shape in the sky and the balls on the gate's dials
+        int tags = ItemModelOverrides.WISH_TAG_PAPERS.size() * ItemModelOverrides.WISH_TAG_FACES.size();
+        int expected = 11 + com.cobbleascend.domain.Rules.TYPES.size() + ItemModelOverrides.ATLAS_PARTS.size() + ItemModelOverrides.CROWN_STARS.size() + ItemModelOverrides.SKY_SHAPE.size() + com.cobbleascend.domain.v1.MeridianGate.Symbol.values().length + tags + CurrencyItems.tickets().size() + ItemModelOverrides.DOME_VARIANTS + ItemModelOverrides.BENCH_STATES.size() + CurrencyItems.all().values().stream().mapToInt(spec -> spec.tradable() ? 2 : 1).sum();
+        assertEquals(expected, drawn.size());
         assertTrue(numbers.contains(CurrencyItems.dex().model()));
         assertTrue(numbers.contains(CurrencyItems.journal().model()));
         assertTrue(numbers.contains(CurrencyItems.bench().model()));
         assertTrue(numbers.contains(CurrencyItems.reclaimer().model()));
         assertTrue(numbers.contains(CurrencyItems.altar().model()));
+        assertTrue(numbers.contains(ItemModelOverrides.STATUE_MODEL));
+        assertTrue(numbers.contains(ItemModelOverrides.STATUE_HAPPY_MODEL));
+        assertTrue(numbers.contains(ItemModelOverrides.STATUE_PRESENT_MODEL) && numbers.contains(ItemModelOverrides.STATUE_CHEER_MODEL));
+        for (int i = 0; i < tags; i++) assertTrue(numbers.contains(ItemModelOverrides.WISH_TAG_FIRST_MODEL + i), "a wish tag has no model");
         assertTrue(numbers.contains(CurrencyItems.atlas().model()));
         assertEquals(3, CurrencyItems.tickets().size(), "Rare, Epic and Legendary: no Mythical ticket");
         CurrencyItems.tickets().values().forEach(t -> assertTrue(numbers.contains(t.model())));
@@ -115,6 +125,15 @@ class ItemModelOverridesTest {
         assertNull(ItemModelOverrides.baseOf("assets/minecraft/models/item/sub/dir.json"));
         assertNull(ItemModelOverrides.baseOf("assets/minecraft/textures/item/glowstone_dust.png"));
         assertNull(ItemModelOverrides.baseOf("assets/ascensionlib/models/item/facet.json"));
+    }
+
+    @Test void theGatesDialsShowCobblemonsOwnBalls() {
+        var dials = ItemModelOverrides.required().get(ItemModelOverrides.DIAL_BASE);
+        for (var symbol : com.cobbleascend.domain.v1.MeridianGate.Symbol.values()) {
+            var entry = dials.get(symbol.ordinal()).getAsJsonObject();
+            assertEquals(ItemModelOverrides.DIAL_FIRST_MODEL + symbol.ordinal(), entry.getAsJsonObject("predicate").get("custom_model_data").getAsInt());
+            assertEquals("cobblemon:item/" + symbol.item(), entry.get("model").getAsString());
+        }
     }
 
     /** The checked-in pack (tools/build_resourcepack.py) and the runtime merge must agree on every base item's entries. */

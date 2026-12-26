@@ -3,6 +3,8 @@ package com.ascensionlib.atlas;
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.battle.BossFights;
 import com.ascensionlib.battle.ProfileZones;
+import com.ascensionlib.season.AscensionSeason;
+import com.ascensionlib.web.SeasonLink;
 import com.cobbleascend.domain.Rarity;
 import com.cobbleascend.domain.v1.CraftException;
 import com.cobbleascend.domain.v1.LegendRules;
@@ -134,7 +136,25 @@ public final class LegendRuns {
 
     private static final Map<UUID, Run> RUNS = new HashMap<>();
     /** Handed over and not yet known to be saved: the Pokemon, whose it is and when. */
-    private record Given(UUID player, int at) {}
+    private static final class Given {
+        final UUID player;
+        final int at;
+        Pokemon pokemon;
+        /** Not with its player at the last look, while they were here: released, listed or traded. */
+        boolean letGo;
+
+        Given(UUID player, int at, Pokemon pokemon) {
+            this.player = player;
+            this.at = at;
+            this.pokemon = pokemon;
+        }
+
+        /** Whose party or boxes it says it is in; the storage itself is not asked. */
+        UUID lies() {
+            var place = pokemon.getStoreCoordinates().get();
+            return place == null ? null : place.getStore().getUuid();
+        }
+    }
     private static final Map<UUID, Given> GIVEN = new HashMap<>();
     /** Whose try came back because the server stopped, until they are told. */
     private static final Set<UUID> TRY_BACK = new HashSet<>();
@@ -144,6 +164,18 @@ public final class LegendRuns {
     private LegendRuns() {}
 
     static String name(Legend legend) { return legend.name().charAt(0) + legend.id().substring(1); }
+
+    /** Whether this player has stood on its island. A win or a catch says so too, for players from before the first step was noted. */
+    static boolean met(ProgressionStore store, UUID owner, Legend legend) {
+        return store.marks(owner).contains(Keepers.of(legend).mark()) || met(store.legends(owner).progress().get(legend));
+    }
+
+    static boolean met(ProgressionStore.LegendProgress progress) { return progress.wins() > 0 || progress.owned() > 0 || progress.tries() > 0; }
+
+    /** Its name for a player who has met it, and its title for one who has not: the name is what they are to find out. */
+    private static String called(ProgressionStore store, UUID owner, Legend legend) { return Keepers.of(legend).spoken(met(store, owner, legend)); }
+
+    private static String capital(String line) { return Character.toUpperCase(line.charAt(0)) + line.substring(1); }
 
     static void register() {
         CobblemonEvents.BATTLE_STARTED_PRE.subscribe(Priority.LOWEST, (Consumer<BattleStartedEvent.Pre>) LegendRuns::starting);
@@ -177,23 +209,28 @@ public final class LegendRuns {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
             var player = handler.getPlayer();
-            if (player.hasDisconnected()) return;
+            if (com.ascensionlib.Departures.gone(player)) return;
+            leaving(player.getUUID());                                                         // of a visit that ended as this one began
             AscensionApi.store().ifPresent(store -> {
                 deliver(player, store);
-                if (store.legends(player.getUUID()).freeCharters() > 0)
+                if (store.legends(player.getUUID()).freeCharters() > 0) {
                     say(player, "A free Route Charter is waiting for you at the Charting Atlas.", ChatFormatting.AQUA);
+                    SeasonLink.post(player, "L16");
+                }
             });
             if (TRY_BACK.remove(player.getUUID())) say(player, "The server restarted during your fight, so that try was not used.", ChatFormatting.YELLOW);
         }));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            var id = handler.getPlayer().getUUID();
-            end(id);
-            leaving(server, id);
+        com.ascensionlib.Departures.onLeave((server, player) -> {
+            try {
+                end(player.getUUID());
+            } finally {
+                leaving(player.getUUID());
+            }
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             // before anybody is disconnected: a stop is nobody's loss
             AscensionApi.store().ifPresent(store -> RUNS.values().forEach(run -> { if (run.trying != null) store.voidLegendBattle(run.trying); run.trying = null; }));
-            for (var player : server.getPlayerList().getPlayers()) leaving(server, player.getUUID());
+            for (var player : server.getPlayerList().getPlayers()) leaving(player.getUUID());
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             RUNS.clear();
@@ -214,17 +251,27 @@ public final class LegendRuns {
         var state = store.legends(player.getUUID());
         var progress = state.progress().get(legend);
         if (!state.open()) return "Light a tier III star to follow their trail.";
-        if (kind == Kind.SUPER && progress.charters() < 1) return "You need a Super Charter for " + name(legend) + ".";
-        if (kind == Kind.CALLING && progress.stars() < 1 || kind == Kind.GOLDEN && progress.golden() < 1) return "You need a Calling Star for " + name(legend) + ".";
+        if (kind == Kind.SUPER && progress.charters() < 1) return "You need a Super Charter for " + called(store, player.getUUID(), legend) + ".";
+        if (kind == Kind.CALLING && progress.stars() < 1 || kind == Kind.GOLDEN && progress.golden() < 1) return "You need a Calling Star for " + called(store, player.getUUID(), legend) + ".";
         var plan = LegendIsland.plan(player.getServer(), legend);
-        if (plan == null || BossFights.create(legend.id()) == null) return name(legend) + " has not been seen yet.";
+        if (plan == null || BossFights.create(legend.id()) == null) return capital(called(store, player.getUUID(), legend)) + " has not been seen yet.";
         for (int number = 0; number < LegendIsland.COPIES; number++) {
             var copy = new LegendIsland.Copy(plan, number);
             if (RUNS.values().stream().anyMatch(run -> run.copy.id().equals(copy.id()))) continue;
             RUNS.put(player.getUUID(), new Run(player, legend, kind, copy));
+            SeasonLink.post(player, "legend.leaving", SeasonLink.and(SeasonLink.with("call", kind != Kind.SUPER), "healing", carriesHealing(player)));
             return null;
         }
         return "Too many trainers are on that trail right now. Try again in a few minutes.";
+    }
+
+    /** Whether this player is on a legend's trip, or about to be. */
+    static boolean away(UUID player) { return RUNS.containsKey(player); }
+
+    /** Whether the player carries anything this fight will not let them use. */
+    private static boolean carriesHealing(ServerPlayer player) {
+        for (var stack : player.getInventory().items) if (!stack.isEmpty() && restores(stack.getItem().getClass())) return true;
+        return false;
     }
 
     /** A tier III star was lit for the first time. */
@@ -233,35 +280,59 @@ public final class LegendRuns {
         if (player == null) return;
         say(player, "A trail leads off the map. The Legends tab is open at the Charting Atlas, and a Super Charter is waiting.", ChatFormatting.LIGHT_PURPLE);
         sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f);
+        SeasonLink.post(player, "legend.near");
     }
 
-    /** A finished map leaves marks of the tracked legendary's trail: once for each Charter. */
-    static void trail(MinecraftServer server, ProgressionStore store, UUID charterId, UUID owner, String type, int tier) {
+    /** A finished map leaves marks of the tracked legendary's trail: once for each Charter. Returns what its owner is to be told once it is saved. */
+    static Runnable trail(MinecraftServer server, ProgressionStore store, UUID charterId, UUID owner, String type, int tier) {
         var before = store.legends(owner);
         var operation = UUID.nameUUIDFromBytes(("trail|" + charterId).getBytes(StandardCharsets.UTF_8));
         var paid = store.payTrailMarks(operation, owner, type, tier).orElse(null);
-        if (paid == null || paid.replayed()) return;
-        var player = server.getPlayerList().getPlayer(owner);
+        if (paid == null || paid.replayed()) return () -> {};
         var tracked = before.tracked();
         var now = store.legends(owner).progress().get(tracked);
+        String whose = called(store, owner, tracked);
         LOG.info("{} found the trail of {}: {}", owner, tracked.id(), now);
-        if (player == null) return;
-        say(player, now.charters() > before.progress().get(tracked).charters() ? "You found " + name(tracked) + "'s trail, and it leads all the way. A Super Charter is waiting at the Atlas."
-                : "You found " + name(tracked) + "'s trail. " + now.marks() + " of " + LegendRules.MARKS_PER_CHARTER + " marks.", ChatFormatting.LIGHT_PURPLE);
+        boolean whole = now.charters() > before.progress().get(tracked).charters();
+        return () -> {
+            var player = server.getPlayerList().getPlayer(owner);
+            if (player == null) return;
+            SeasonLink.post(player, "legend.trail", SeasonLink.with("marks", whole ? LegendRules.MARKS_PER_CHARTER : now.marks()));
+            say(player, whole ? "You found the trail of " + whose + ", and it leads all the way. A Super Charter is waiting at the Atlas."
+                    : "You found the trail of " + whose + ". " + now.marks() + " of " + LegendRules.MARKS_PER_CHARTER + " marks.", ChatFormatting.LIGHT_PURPLE);
+        };
     }
 
     private static void arrive(Run run, ServerPlayer player, ServerLevel level) {
-        AscensionApi.store().orElseThrow().atlasIsland(run.owner, run.leftWorld, player.getX(), player.getY(), player.getZ(), player.getYRot());
+        var store = AscensionApi.store().orElseThrow();
+        String locked = AtlasCap.locked(AscensionSeason.levelCap(run.owner));
+        if (!locked.isEmpty()) {                                                                // the cap fell while the island formed
+            RUNS.remove(run.owner);
+            say(player, locked, ChatFormatting.RED);
+            return;
+        }
+        store.atlasIsland(run.owner, run.leftWorld, player.getX(), player.getY(), player.getZ(), player.getYRot());
         var plan = run.copy.plan();
         gate(run, level, run.copy.at(plan.gate()));
         run.stage = Stage.THERE;
         run.safe = run.safer = Vec3.atBottomCenterOf(run.copy.at(plan.arrival()));
         player.teleportTo(level, run.safe.x, run.safe.y, run.safe.z, Set.of(), 180f, 0f);
         player.fallDistance = 0;
+        note(store, run);
+        SeasonLink.post(player, "legend.arrive", SeasonLink.with("keeper", Keepers.of(run.legend).id()));
         title(player, plan.name(), run.kind == Kind.SUPER ? name(run.legend) + " waits at the far end" : name(run.legend) + " hears your call", 70);
         say(player, "Healing items do not work in this fight. Held items and healing moves do.", ChatFormatting.GRAY);
         sound(player, SoundEvents.PORTAL_TRAVEL, 1.6f, 0.25f);
         LOG.info("{} set out to {} ({}) on {}", player.getGameProfile().getName(), run.legend.id(), run.kind, run.copy.id());
+    }
+
+    /** From here on the page and the chat may call it by its name. A note that fails is only a name learned later: the trip goes on. */
+    private static void note(ProgressionStore store, Run run) {
+        try {
+            store.mark(run.owner, Keepers.of(run.legend).mark());
+        } catch (RuntimeException failure) {
+            LOG.error("Could not note that {} met {}", run.owner, run.legend.id(), failure);
+        }
     }
 
     private static String home(Run run, int gate) { return "home_" + run.copy.id() + (gate == 0 ? "" : "_" + gate); }
@@ -305,6 +376,7 @@ public final class LegendRuns {
         if (run.ball != null && !run.ball.isRemoved()) run.ball.discard();
         for (int i = 0; i < run.gates.size(); i++) AtlasDisplays.remove(level, run.gates.get(i), home(run, i));
         var player = server.getPlayerList().getPlayer(owner);
+        SeasonLink.post(player, "legend.leave");
         if (run.stage == Stage.CAUGHT && player != null && store != null) deliver(player, store);
     }
 
@@ -316,12 +388,14 @@ public final class LegendRuns {
         if (store == null) return;
         if (!recovered) {
             recovered = true;
-            for (var cut : store.openLegendBattles()) {
-                store.voidLegendBattle(cut.id());
-                if (!cut.calling()) TRY_BACK.add(cut.playerId());
-            }
+            store.together(() -> {
+                for (var cut : store.openLegendBattles()) {
+                    store.voidLegendBattle(cut.id());
+                    if (!cut.calling()) TRY_BACK.add(cut.playerId());
+                }
+                return null;
+            });
         }
-        LegendIsland.tick(server);
         for (var run : List.copyOf(RUNS.values())) {
             try {
                 step(server, store, run);
@@ -334,6 +408,7 @@ public final class LegendRuns {
                 if (player != null && LegendIsland.in(player.level())) AtlasIsland.home(player);
             }
         }
+        look(server);
         if (ticks % 20 == 0) {
             int saved = (Cobblemon.INSTANCE.getConfig().getPokemonSaveIntervalSeconds() + 15) * 20;
             saved(given -> ticks - given.at > saved);
@@ -374,6 +449,11 @@ public final class LegendRuns {
             player.displayClientMessage(Component.literal("You walked away, so the trip was called off.").withStyle(ChatFormatting.YELLOW), true);
             return;
         }
+        if (LegendIsland.broke(run.copy) && run.ticks > 1) {
+            RUNS.remove(run.owner);
+            player.displayClientMessage(Component.literal("The island could not form. Nothing was used. Tell an admin: this is logged.").withStyle(ChatFormatting.RED), true);
+            return;
+        }
         if (run.ticks == 1 || !LegendIsland.queued(run.copy)) {
             if (LegendIsland.ready(server, run.copy)) {
                 if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) == null) arrive(run, player, level);
@@ -381,7 +461,7 @@ public final class LegendRuns {
             }
         }
         if (run.ticks % 10 == 1)
-            player.displayClientMessage(Component.literal(run.copy.plan().name() + " is coming into view... " + LegendIsland.progress(run.copy) + "%").withStyle(ChatFormatting.AQUA), true);
+            player.displayClientMessage(Component.literal((met(AscensionApi.store().orElseThrow(), run.owner, run.legend) ? run.copy.plan().name() : "The island") + " is coming into view... " + LegendIsland.progress(run.copy) + "%").withStyle(ChatFormatting.AQUA), true);
     }
 
     /** Keeps the boss, or what it left to be caught, where it belongs, and greets whoever comes near. */
@@ -476,7 +556,10 @@ public final class LegendRuns {
         var run = battle == null ? null : facing(battle);
         if (run == null) return false;
         player.containerMenu.sendAllDataToRemote();
-        if (run.ticks - run.toldAt >= 10 || run.toldAt > run.ticks) say(player, "Healing items do not work in this fight. Yours was not used.", ChatFormatting.RED);
+        if (run.ticks - run.toldAt >= 10 || run.toldAt > run.ticks) {
+            say(player, "Healing items do not work in this fight. Yours was not used.", ChatFormatting.RED);
+            SeasonLink.post(player, "legend.barred");
+        }
         run.toldAt = run.ticks;
         return true;
     }
@@ -491,6 +574,8 @@ public final class LegendRuns {
         LOG.info("{} beat {}: {} fragments{}", run.owner, run.legend.id(), result.fragments(), result.lucky() ? " and a Calling Star" : "");
         var player = player(run);
         if (player == null) return;
+        SeasonLink.post(player, "legend.won", SeasonLink.and(SeasonLink.with("keeper", Keepers.of(run.legend).id()), "shards", now.fragments()));
+        SeasonRecords.changed(run.owner);
         title(player, name(run.legend) + " is beaten", "+" + result.fragments() + " fragments", 80);
         say(player, name(run.legend) + " is beaten. " + result.fragments() + " fragments, " + now.fragments() + " of " + LegendRules.FRAGMENTS_PER_STAR + ".", ChatFormatting.GOLD);
         if (result.lucky()) say(player, "A whole Calling Star falls from the sky!", ChatFormatting.LIGHT_PURPLE);
@@ -508,7 +593,9 @@ public final class LegendRuns {
             run.boss.heal();
             run.boss.setForcedAspects(Set.of());
         }
-        Cobblemon.INSTANCE.getStorage().getParty(player).heal();
+        if (!com.ascensionlib.Departures.gone(player)) Cobblemon.INSTANCE.getStorage().getParty(player).heal();
+        SeasonRecords.changed(run.owner);
+        if (run.kind == Kind.SUPER) SeasonLink.post(player, "legend.lost", SeasonLink.with("left", result.fragments() == 0 ? LegendRules.TRIES - now.tries() : 0));
         if (run.kind != Kind.SUPER) {
             say(player, "The Calling Star still shines. Your team is healed: try again when you are ready.", ChatFormatting.YELLOW);
             return;
@@ -537,6 +624,7 @@ public final class LegendRuns {
         run.boss.setScaleModifier(BossFights.size(run.legend.id()));
         set(run, level, run.boss, at, 0f);
         title(player, name(run.legend) + " bows its head", "Throw a Poké Ball", 80);
+        SeasonLink.post(player, "legend.offer");
         sound(player, SoundEvents.BELL_RESONATE, 0.8f);
     }
 
@@ -590,23 +678,28 @@ public final class LegendRuns {
         var store = AscensionApi.store().orElse(null);
         if (player == null || store == null) return;
         deliver(player, store);
+        SeasonLink.post(player, "legend.caught");
+        SeasonRecords.changed(run.owner);
         title(player, name(run.legend) + " is yours", run.boss.getShiny() ? "And it shines" : "It will never leave you", 100);
         sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f);
         wayOut(run, player);
-        player.getServer().getPlayerList().broadcastSystemMessage(Component.literal(player.getGameProfile().getName() + " answered the call and caught "
-                + (run.boss.getShiny() ? "a shiny " : "") + name(run.legend) + "!").withColor(GOLD), false);
+        for (var hears : player.getServer().getPlayerList().getPlayers())                      // told by its title to those who have yet to meet it
+            hears.sendSystemMessage(Component.literal(player.getGameProfile().getName() + " answered the call and caught "
+                    + (run.boss.getShiny() ? "a shiny " : "") + called(store, hears.getUUID(), run.legend) + "!").withColor(GOLD));
         LOG.info("{} caught {}{} ({})", player.getGameProfile().getName(), run.boss.getShiny() ? "a shiny " : "", run.legend.id(), run.boss.getUuid());
     }
 
     /** Puts every legendary that is this player's and not with them yet in their party or boxes. */
     static void deliver(ServerPlayer player, ProgressionStore store) {
+        if (com.ascensionlib.Departures.gone(player)) return;                                  // at their next login
         var storage = Cobblemon.INSTANCE.getStorage();
         for (var due : store.undeliveredLegends(player.getUUID())) {
             if (GIVEN.containsKey(due.pokemonId())) continue;
             var running = RUNS.get(player.getUUID());
             if (running != null && running.stage == Stage.CAUGHT && running.boss.getUuid().equals(due.pokemonId())) continue;
-            if (storage.getParty(player).get(due.pokemonId()) == null && storage.getPC(player).get(due.pokemonId()) == null) {
-                var pokemon = made(due.pokemonId(), due.legend(), due.shiny());
+            var pokemon = with(player, due.pokemonId());
+            if (pokemon == null) {
+                pokemon = made(due.pokemonId(), due.legend(), due.shiny());
                 pokemon.setOriginalTrainer(player.getUUID());
                 if (!storage.getParty(player).add(pokemon)) {
                     say(player, name(due.legend()) + " is waiting for you. Make room in your PC and log in again.", ChatFormatting.RED);
@@ -614,21 +707,42 @@ public final class LegendRuns {
                 }
                 say(player, name(due.legend()) + " joined you.", ChatFormatting.GREEN);
             }
-            GIVEN.put(due.pokemonId(), new Given(player.getUUID(), ticks));
+            GIVEN.put(due.pokemonId(), new Given(player.getUUID(), ticks, pokemon));
+        }
+    }
+
+    /** The Pokemon in this player's party or boxes, or null. Slot by slot, because Cobblemon's own index can keep one that has left. */
+    private static Pokemon with(ServerPlayer player, UUID id) {
+        var storage = Cobblemon.INSTANCE.getStorage();
+        for (var each : storage.getParty(player)) if (each.getUuid().equals(id)) return each;
+        for (var each : storage.getPC(player)) if (each.getUuid().equals(id)) return each;
+        return null;
+    }
+
+    /** Whether those handed over are still with their players, seen each tick while it can be known. The boxes are only read when one has lost its place. */
+    private static void look(MinecraftServer server) {
+        for (var entry : GIVEN.entrySet()) {
+            var given = entry.getValue();
+            var player = server.getPlayerList().getPlayer(given.player);
+            if (player == null || com.ascensionlib.Departures.gone(player)) continue;
+            if (given.player.equals(given.lies())) { given.letGo = false; continue; }
+            if (given.letGo && ticks % 20 != 0) continue;
+            var found = with(player, entry.getKey());
+            given.letGo = found == null;
+            if (found != null) given.pokemon = found;
         }
     }
 
     /**
-     * Their party is only written after this, so one that is still with them stays on record as due: the next login finds it there and settles it. One they
-     * let go of in the meantime was theirs, and must not be given again.
+     * Their party is only written after this and must not be asked for any more, so the Pokemon itself is asked where it is. One that is still with them
+     * stays on record as due: the next login finds it there and settles it. One they let go of was theirs, and must not be given again.
      */
-    private static void leaving(MinecraftServer server, UUID owner) {
-        var storage = Cobblemon.INSTANCE.getStorage();
-        for (var id : List.copyOf(GIVEN.keySet())) {
-            if (!GIVEN.get(id).player.equals(owner)) continue;
-            boolean with = storage.getParty(owner, server.registryAccess()).get(id) != null || storage.getPC(owner, server.registryAccess()).get(id) != null;
-            GIVEN.remove(id);
-            if (!with) AscensionApi.store().ifPresent(store -> store.legendDelivered(id));
+    private static void leaving(UUID owner) {
+        for (var entry : List.copyOf(GIVEN.entrySet())) {
+            var given = entry.getValue();
+            if (!given.player.equals(owner)) continue;
+            GIVEN.remove(entry.getKey());
+            if (HandedOver.settledOnLeaving(owner, given.lies(), given.letGo)) AscensionApi.store().ifPresent(store -> store.legendDelivered(entry.getKey()));
         }
     }
 
@@ -703,7 +817,8 @@ public final class LegendRuns {
 
     private static ServerPlayer player(Run run) {
         var server = AscensionApi.server();
-        return server == null ? null : server.getPlayerList().getPlayer(run.owner);
+        var player = server == null ? null : server.getPlayerList().getPlayer(run.owner);
+        return player == null || com.ascensionlib.Departures.gone(player) ? null : player;
     }
 
     private static void say(ServerPlayer player, String line, ChatFormatting colour) { player.sendSystemMessage(Component.literal(line).withStyle(colour)); }

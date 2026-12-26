@@ -68,8 +68,9 @@ public final class ReclaimerWeb {
     private ReclaimerWeb() {}
 
     public static void register() {
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> OPEN.remove(handler.getPlayer().getUUID()));
+        com.ascensionlib.Departures.onLeave((server, player) -> OPEN.remove(player.getUUID()));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
+            if (com.ascensionlib.Departures.gone(handler.getPlayer())) return;
             try {
                 int n = deliver(handler.getPlayer());
                 if (n > 0) handler.getPlayer().sendSystemMessage(Component.literal("[Professor] ").withStyle(ChatFormatting.AQUA)
@@ -157,7 +158,7 @@ public final class ReclaimerWeb {
     // ---- the species a request may name -----------------------------------------------------------------------------------------------------
 
     /** Species that spawn in the wild, have a research family, and are not Legendary, Mythical, Ultra Beasts or Paradox. Built once species load. */
-    static List<ProfessorRequests.SpeciesInfo> pool() {
+    public static List<ProfessorRequests.SpeciesInfo> pool() {
         var have = pool;
         if (have != null && !have.isEmpty()) return have;
         var catalog = ResearchCatalog.get();

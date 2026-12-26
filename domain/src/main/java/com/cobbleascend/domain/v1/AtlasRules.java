@@ -78,8 +78,8 @@ public final class AtlasRules {
     /** Refuses a Charter of {@code charterTier} for this star, saying why. */
     public void check(String starId, int charterTier, Set<String> lit) {
         var star = star(starId);
-        if (!reachable(starId, lit)) throw new CraftException(CraftException.Reason.ATLAS_UNREACHABLE, "Chart a star next to this one first");
+        if (!reachable(starId, lit)) throw new CraftException(CraftException.Reason.ATLAS_UNREACHABLE, "Chart an island next to this one first");
         if (charterTier < star.tier())
-            throw new CraftException(CraftException.Reason.ATLAS_TIER, "This star needs a tier " + "I".repeat(star.tier()) + " Charter");
+            throw new CraftException(CraftException.Reason.ATLAS_TIER, "This island needs a tier " + "I".repeat(star.tier()) + " Charter");
     }
 }

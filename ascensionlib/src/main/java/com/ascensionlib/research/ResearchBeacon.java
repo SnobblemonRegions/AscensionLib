@@ -29,7 +29,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.ClickEvent;
@@ -109,7 +108,7 @@ public final class ResearchBeacon {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(ResearchBeacon::tick);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> left(handler.getPlayer()));
+        com.ascensionlib.Departures.onLeave((server, player) -> left(player));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> { LOBBIES.clear(); FIGHTS.clear(); definitionsFor = null; });
     }
 
@@ -504,7 +503,7 @@ public final class ResearchBeacon {
                         requestType.getConstructor(ResourceLocation.class, UUID.class, List.class, ResourceLocation.class, ServerLevel.class, Vec3.class,
                                 int.class, OptionalLong.class, policyType),
                         policy, listenerType, refused, refused.getMethod("reason"));
-            } catch (ClassNotFoundException | NoSuchMethodException | NoSuchFieldException absent) {
+            } catch (ClassNotFoundException absent) {
                 LOG.debug("CobbleRaids has no encounter API here ({}); Research Beacons cannot be lit.", absent.toString());
                 return null;
             } catch (ReflectiveOperationException | LinkageError unexpected) {

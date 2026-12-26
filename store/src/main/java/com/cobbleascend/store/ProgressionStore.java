@@ -83,6 +83,9 @@ public final class ProgressionStore implements AutoCloseable {
     private final Connection db;
     private byte[] wildSecret;
     private final LegendTable legends;
+    private final SeasonTable season;
+    private final SeasonLedger ledger;
+    private final AtlasSeasonTable atlasSeason;
     private final ImprintRules imprintRules = ImprintRules.defaults();
     private final StarRules starRules = StarRules.defaults();
     private final CharterRules charterRules = CharterRules.defaults();
@@ -96,6 +99,9 @@ public final class ProgressionStore implements AutoCloseable {
         this.codec = new ProfileV1Codec(rules);
         this.db = db;
         this.legends = new LegendTable(db);
+        this.season = new SeasonTable(db);
+        this.ledger = new SeasonLedger(season, this::unknownSeasonTarget);
+        this.atlasSeason = new AtlasSeasonTable(db);
     }
 
     public static ProgressionStore open(Path file, RankedRules rules, UUID authorityId) {
@@ -118,6 +124,8 @@ public final class ProgressionStore implements AutoCloseable {
                 statement.execute("PRAGMA foreign_keys=ON");
                 statement.execute("PRAGMA journal_mode=WAL");
                 statement.execute("PRAGMA synchronous=FULL");
+                // StoreKeeper writes the log back on a thread of its own; this is only the net under it (64 MB)
+                statement.execute("PRAGMA wal_autocheckpoint=16384");
             }
             // An existing store about to be upgraded is copied first: a newer store cannot be opened by an older mod, so this copy is the way back.
             if (existed) backupBeforeUpgrade(connection, file, options);
@@ -167,21 +175,24 @@ public final class ProgressionStore implements AutoCloseable {
     }
 
     /**
-     * Writes a consistent copy of the live store to {@code target} (a new file), safe while the server runs: SQLite makes the copy itself, so it holds every
-     * committed operation and none of an unfinished one. See {@link StoreBackups} for the dated snapshots the mod keeps.
+     * Writes a consistent copy of the live store to {@code target} (a new file), safe while the server runs and from any thread: SQLite makes the copy
+     * through a connection of its own, so it holds every operation committed before it began and none of an unfinished one, and the store stays free
+     * meanwhile. The file gets its name only when it is whole. See {@link StoreBackups} for the dated snapshots the mod keeps.
      */
-    public synchronized void backupTo(Path target) {
+    public void backupTo(Path target) {
+        Path part = target.resolveSibling(target.getFileName() + ".part");
         try {
+            if (Files.exists(target)) throw new java.io.IOException("Backup target already exists: " + target);
             if (target.getParent() != null) Files.createDirectories(target.getParent());
-            db.commit();
-            boolean was = db.getAutoCommit();
-            db.setAutoCommit(true);   // VACUUM cannot run inside a transaction
-            try {
-                snapshot(db, target);
-            } finally {
-                db.setAutoCommit(was);
+            Files.deleteIfExists(part);
+            try (var own = new org.sqlite.JDBC().connect("jdbc:sqlite:" + file.toAbsolutePath(), new Properties())) {
+                try (var statement = own.createStatement()) { statement.execute("PRAGMA busy_timeout=5000"); }
+                snapshot(own, part);
             }
+            try (var whole = java.nio.channels.FileChannel.open(part, java.nio.file.StandardOpenOption.WRITE)) { whole.force(true); }
+            Files.move(part, target);
         } catch (SQLException | java.io.IOException exception) {
+            try { Files.deleteIfExists(part); } catch (java.io.IOException ignored) { }
             throw new StoreException(Code.STORE_UNAVAILABLE, "Could not back up the progression store", exception);
         }
     }
@@ -272,16 +283,35 @@ public final class ProgressionStore implements AutoCloseable {
             // Charting Atlas: likewise extra tables with no version bump.
             createAtlasTables();
             legends.create();
+            season.create();
+            atlasSeason.create();
             if (meta("wild_secret") == null) {
                 byte[] secret = new byte[32];
                 new SecureRandom().nextBytes(secret);
                 putMeta("wild_secret", HexFormat.of().formatHex(secret));
             }
             wildSecret = HexFormat.of().parseHex(meta("wild_secret"));
+            forgetSpentOperations();
             db.commit();
         } catch (RuntimeException | SQLException exception) {
             db.rollback();
             throw exception;
+        }
+    }
+
+    /** How long the record of an operation that can never be asked again is kept. */
+    static final java.time.Duration SPENT = java.time.Duration.ofDays(14);
+
+    /**
+     * Drops old records of the two kinds that are only ever written under a fresh random ID which nobody keeps: batches of small season counts, and
+     * vouchers turned in. Such an ID cannot come again, so its record protects nothing. Every operation with a derived ID stays for good: the record is
+     * what stops a second payment.
+     */
+    private void forgetSpentOperations() throws SQLException {
+        try (var statement = db.prepareStatement("DELETE FROM operations WHERE kind IN ('SEASON', 'SEASON_SMALL', 'REDEEM_VOUCHER') "
+                + "AND substr(operation_id, 15, 1) = '4' AND committed_at < ?")) {
+            statement.setLong(1, options.clock().millis() - SPENT.toMillis());
+            statement.executeUpdate();
         }
     }
 
@@ -340,6 +370,20 @@ public final class ProgressionStore implements AutoCloseable {
                         created_at INTEGER NOT NULL,
                         PRIMARY KEY(play_id, idx)) STRICT""");
             statement.execute("CREATE INDEX IF NOT EXISTS altar_undelivered ON altar_plays(player_id, delivered)");
+            // Jirachi's waking meter (WishingHour): one row per UTC day with its target, charge and, once it fills, when the hour ends; who gave how much.
+            // Like the table above, an extra table with no version bump.
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS wishing_days(
+                        day INTEGER PRIMARY KEY,
+                        target INTEGER NOT NULL CHECK(target > 0),
+                        charge INTEGER NOT NULL DEFAULT 0 CHECK(charge >= 0),
+                        awake_until INTEGER NOT NULL DEFAULT 0) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS wishing_players(
+                        day INTEGER NOT NULL,
+                        player_id TEXT NOT NULL,
+                        n INTEGER NOT NULL CHECK(n >= 0),
+                        PRIMARY KEY(day, player_id)) STRICT""");
         }
     }
 
@@ -652,6 +696,7 @@ public final class ProgressionStore implements AutoCloseable {
     public byte[] wildSecret() { return wildSecret.clone(); }
 
     @Override public synchronized void close() {
+        try { saveNow(); } catch (RuntimeException left) { /* it is in the log all the same */ }
         try { db.close(); } catch (SQLException exception) {
             throw new StoreException(Code.STORE_UNAVAILABLE, "Cannot close progression store", exception);
         }
@@ -695,8 +740,9 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    /** Does not wait for the disk: if a power cut takes the mark back, the profile is only projected once more. */
     public synchronized void markProjected(UUID profileId, long revision) {
-        transaction(() -> {
+        withoutWaiting(() -> {
             try (var statement = db.prepareStatement("""
                     UPDATE profiles SET projected_revision = ?
                     WHERE profile_id = ? AND ? <= revision AND ? > projected_revision""")) {
@@ -1572,14 +1618,17 @@ public final class ProgressionStore implements AutoCloseable {
 
     /**
      * The Route Charter a player's first celestial boss leaves them: tier 1, of any type, waiting to be handed over. The operation ID is made from
-     * the player alone, so it happens once however many bosses they beat.
+     * the player alone, so it happens once however many bosses they beat, and whether a boss or a person hands it over. A type the player has
+     * chosen for it counts when it is paid.
      */
     public synchronized Outcome payFirstCharter(UUID playerId) {
         Objects.requireNonNull(playerId);
         var operationId = UUID.nameUUIDFromBytes(("first-charter|" + playerId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         var id = charterId(operationId);
         var random = charterRandom(operationId, id);
-        var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var any = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
+        var chosen = savedCharterType(playerId);
+        var type = chosen != null && com.cobbleascend.domain.Rules.TYPES.contains(chosen) ? chosen : any;
         var charter = charterRules.roll(type, 1, random);
         return run(operationId, "FIRST_CHARTER|" + playerId, () -> {
             options.faults().at(Faults.Point.AFTER_VALIDATION);
@@ -1589,16 +1638,117 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
+    // --- al-atlas: the Atlas's part of a season (rows: AtlasSeasonTable) -----------------------------------
+
+    /** The type the player chose for their first Charter, or null. */
+    private String savedCharterType(UUID playerId) {
+        String type = seasonChoice(playerId, FIRST_CHARTER_CHOICE);
+        return type.isEmpty() ? null : type;
+    }
+
+    /** Whether the player's first Charter was paid, by whichever way. */
+    public synchronized boolean firstCharterPaid(UUID playerId) {
+        return read(() -> lookupOperation(UUID.nameUUIDFromBytes(("first-charter|" + playerId).getBytes(StandardCharsets.UTF_8)))) != null;
+    }
+
+    /** Small things noted once per player, such as having stood on an island. They pay nothing. */
+    public synchronized Set<String> marks(UUID playerId) { return read(() -> atlasSeason.marks(playerId)); }
+
+    /** Notes one; true when it is new. */
+    public synchronized boolean mark(UUID playerId, String mark) {
+        if (mark == null || !mark.matches("[a-z0-9_:-]{1,64}")) throw new IllegalArgumentException("Not a mark: " + mark);
+        return transaction(() -> atlasSeason.mark(Objects.requireNonNull(playerId), mark));
+    }
+
+    /** The most Star Cores meteors ever pay one player below the last level cap. */
+    public static final int EARLY_CORES = 8;
+
     /**
-     * What a celestial boss drops for one player: {@link CharterRules#CELESTIAL_CHARTER_PERCENT} times in a hundred a tier 1 Route Charter of any
+     * What a meteor pays someone who has not reached the last level cap: one Star Core, {@link #EARLY_CORES} times ever, when they took a real part or
+     * when it is the first meteor they helped with. {@code encounter} and {@code rewardKind} are those its full payment would have, so that nobody is
+     * paid both for one meteor.
+     *
+     * @return {@code EARLY}, {@code EARLY_FULL} (a real part, but all of them are used up), {@code TOO_SMALL}, or {@code ALREADY_GRANTED} when it was
+     *         paid in full before; a repeat gives the first answer
+     */
+    public synchronized String payEarlyCore(UUID encounter, String rewardKind, UUID playerId, boolean part) {
+        var operationId = earlyOperation(encounter, playerId);
+        if (read(() -> lookupOperation(EncounterRewards.operationId(encounter.toString(), playerId, rewardKind))) != null) return "ALREADY_GRANTED";
+        run(operationId, "EARLY_CORE|" + encounter + "|" + playerId, () -> {
+            boolean counts = part || atlasSeason.early(playerId, (String) null) == 0;
+            var answer = !counts ? "TOO_SMALL" : atlasSeason.early(playerId, "EARLY") < EARLY_CORES ? "EARLY" : "EARLY_FULL";
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            atlasSeason.early(operationId, playerId, answer);
+            var gained = answer.equals("EARLY") ? Map.of(MaterialId.STAR_CORE, 1L) : Map.<MaterialId, Long>of();
+            if (!gained.isEmpty()) insertVoucher(rewardBatchId(operationId, MaterialId.STAR_CORE), playerId, MaterialId.STAR_CORE, 1);
+            return new Fresh(Kind.EARLY_CORE, playerId, null, null, null, gained, 0).moved(Map.of(), gained, answer);
+        });
+        return read(() -> atlasSeason.early(operationId));
+    }
+
+    private static UUID earlyOperation(UUID encounter, UUID playerId) {
+        return UUID.nameUUIDFromBytes(("early-core|" + encounter + "|" + playerId).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** What this meteor paid the player early ({@link #payEarlyCore}), or null when it did not. */
+    public synchronized String earlyAnswer(UUID encounter, UUID playerId) { return read(() -> atlasSeason.early(earlyOperation(encounter, playerId))); }
+
+    /** How many early Star Cores a player has had. */
+    public synchronized int earlyCores(UUID playerId) { return read(() -> atlasSeason.early(playerId, "EARLY")); }
+
+    /** A player's torn Charter: what is on it, settled the first time it is opened, how much was caught there, and whether it is finished for good. */
+    public record Torn(int number, String contents, int caught, boolean finished) {}
+
+    public synchronized Optional<Torn> torn(UUID playerId, int number) { return read(() -> Optional.ofNullable(atlasSeason.torn(playerId, number))); }
+
+    /** Saves what a torn Charter holds, unless something is saved already; that is what comes back, so nobody can roll twice. */
+    public synchronized Torn rollTorn(UUID playerId, int number, String contents) {
+        Objects.requireNonNull(contents);
+        return transaction(() -> {
+            var there = atlasSeason.torn(playerId, number);
+            if (there != null) return there;
+            var fresh = new Torn(number, contents, 0, false);
+            atlasSeason.torn(playerId, fresh);
+            return fresh;
+        });
+    }
+
+    /** Notes a catch on a torn Charter; false when its {@code limit} was used already. */
+    public synchronized boolean tornCaught(UUID playerId, int number, int limit) {
+        return transaction(() -> {
+            var there = atlasSeason.torn(playerId, number);
+            if (there == null || there.finished() || there.caught() >= limit) return false;
+            atlasSeason.torn(playerId, new Torn(number, there.contents(), there.caught() + 1, false));
+            return true;
+        });
+    }
+
+    /** Ends a torn Charter for good. It is one operation for the player and the number, so what hangs on it is paid once, whatever is reset later. */
+    public synchronized Outcome finishTorn(UUID playerId, int number) {
+        return run(UUID.nameUUIDFromBytes(("torn-charter|" + playerId + "|" + number).getBytes(StandardCharsets.UTF_8)), "TORN_CHARTER|" + playerId + "|" + number, () -> {
+            var there = atlasSeason.torn(playerId, number);
+            if (there == null) throw new CraftException(CraftException.Reason.CHARTER_UNKNOWN, "That torn Charter was never opened");
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            atlasSeason.torn(playerId, new Torn(number, there.contents(), there.caught(), true));
+            return new Fresh(Kind.TORN_CHARTER, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), String.valueOf(number));
+        });
+    }
+
+    /** For an operator: the torn Charter is as if never opened. What finishing it paid is not paid again. */
+    public synchronized boolean resetTorn(UUID playerId, int number) { return transaction(() -> atlasSeason.forgetTorn(playerId, number)); }
+
+    // --- end of al-atlas -----------------------------------------------------------------------------------
+
+    /**
+     * What a celestial boss drops for one player: {@code percent} times in a hundred a tier 1 Route Charter of any
      * type, waiting to be handed over; otherwise nothing, and empty. The caller passes one operation ID for each boss and player. The ID and the
      * store's secret settle the roll, so a second call finds the same answer.
      */
-    public synchronized Optional<Outcome> payCelestialCharter(UUID operationId, UUID playerId) {
+    public synchronized Optional<Outcome> payCelestialCharter(UUID operationId, UUID playerId, int percent) {
         Objects.requireNonNull(playerId);
         var id = charterId(operationId);
         var random = charterRandom(operationId, id);
-        if (random.nextInt(100) >= CharterRules.CELESTIAL_CHARTER_PERCENT) return Optional.empty();
+        if (random.nextInt(100) >= percent) return Optional.empty();
         var type = com.cobbleascend.domain.Rules.TYPES.stream().sorted().toList().get(random.nextInt(com.cobbleascend.domain.Rules.TYPES.size()));
         var charter = charterRules.roll(type, 1, random);
         return Optional.of(run(operationId, "CELESTIAL_CHARTER|" + playerId, () -> {
@@ -1621,6 +1771,33 @@ public final class ProgressionStore implements AutoCloseable {
             for (var drop : drops.entrySet()) insertVoucher(rewardBatchId(operationId, drop.getKey()), playerId, drop.getKey(), drop.getValue());
             return new Fresh(Kind.CELESTIAL_MATERIALS, playerId, null, null, null, drops, 0).moved(Map.of(), drops, size.id());
         });
+    }
+
+    /**
+     * What one chest of a Nether or End place holds for one player's Charters ({@link com.cobbleascend.domain.v1.CharterDrops#place}): materials, and
+     * from a vault now and then a tier 1 Route Charter of one of {@code types}. Empty when it holds nothing. One commit, and everything waits to be
+     * handed over. The caller passes one operation ID for each chest and player, which settles the roll with the store's secret: asking again
+     * finds the same answer and pays nothing more. The outcome's detail is the Charter's type, or empty.
+     */
+    public synchronized Optional<Outcome> payPlaceChest(UUID operationId, UUID playerId, com.cobbleascend.domain.v1.CharterDrops.PlaceChest chest, java.util.List<String> types) {
+        Objects.requireNonNull(playerId);
+        var random = charterRandom(operationId, operationId);
+        var drops = com.cobbleascend.domain.v1.CharterDrops.place(chest, random);
+        boolean found = chest == com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT && !types.isEmpty()
+                && random.nextInt(100) < com.cobbleascend.domain.v1.CharterDrops.VAULT_CHARTER_PERCENT;
+        if (drops.isEmpty() && !found) return Optional.empty();
+        var id = charterId(operationId);
+        var type = found ? types.get(random.nextInt(types.size())) : "";
+        var charter = found ? charterRules.roll(type, 1, random) : null;
+        return Optional.of(run(operationId, "PLACE_CHEST|" + playerId + "|" + chest, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            for (var drop : drops.entrySet()) insertVoucher(rewardBatchId(operationId, drop.getKey()), playerId, drop.getKey(), drop.getValue());
+            if (found) {
+                insertCharter(id, charter, operationId);
+                insertWaiting(id, playerId, "place");
+            }
+            return new Fresh(Kind.PLACE_CHEST, playerId, null, null, null, drops, 0).moved(Map.of(), drops, type);
+        }));
     }
 
     /** How many prestige reward boxes this player has been paid this UTC week. */
@@ -1662,7 +1839,8 @@ public final class ProgressionStore implements AutoCloseable {
     /**
      * What a wild Pokemon beaten in a Charter's run drops: {@link CharterRules#SHARD_PERCENT} times in a hundred an Imprint Shard, which waits among
      * the vouchers ({@link #undeliveredVouchers}); otherwise nothing, and empty. The caller passes one operation ID for each wild. The ID and the
-     * store's secret settle the roll, so a second call finds the same answer: a drop is not paid again, and a miss needs no record.
+     * store's secret settle the roll, so a second call finds the same answer: a drop is not paid again, and a miss needs no record. A drop does not
+     * wait for the disk: call {@link #saveNow} before anything is handed over.
      */
     public synchronized Optional<Outcome> payWildShard(UUID operationId, UUID playerId) {
         Objects.requireNonNull(playerId);
@@ -1672,7 +1850,7 @@ public final class ProgressionStore implements AutoCloseable {
             var gained = Map.of(MaterialId.IMPRINT_SHARD, 1L);
             insertVoucher(rewardBatchId(operationId, MaterialId.IMPRINT_SHARD), playerId, MaterialId.IMPRINT_SHARD, 1);
             return new Fresh(Kind.WILD_SHARD, playerId, null, null, null, gained, 0).moved(Map.of(), gained, "");
-        }));
+        }, true));
     }
 
     /** One Cosmic Candy out of the batch it came from. Only a committed result may feed anything; a copied stack is refused here. */
@@ -1873,9 +2051,12 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
-    /** Something was taken from the run, or it ended: its Charter is spent for good. Harmless to repeat. */
+    /**
+     * Something was taken from the run, or it ended: its Charter is spent for good. Harmless to repeat. Does not wait for the disk (many are beaten in
+     * the same moment): the caller asks for {@link #saveNow} soon after. If a power cut comes first, the Charter is given back.
+     */
     public synchronized void settleAtlasRun(UUID charterId) {
-        transaction(() -> { deleteRun(charterId); return null; });
+        withoutWaiting(() -> { deleteRun(charterId); return null; });
     }
 
     /**
@@ -1957,10 +2138,10 @@ public final class ProgressionStore implements AutoCloseable {
 
     /**
      * The Charter item is back in the player's hands. Handing it out and calling this are not one step, and need not be: a second item for the
-     * same record is worthless, since only one can ever be set.
+     * same record is worthless, since only one can ever be set. For the same reason this does not wait for the disk.
      */
     public synchronized void atlasReturned(UUID playerId, UUID charterId) {
-        transaction(() -> {
+        withoutWaiting(() -> {
             try (var delete = db.prepareStatement("DELETE FROM atlas_portals WHERE charter_id = ? AND player_id = ? AND state = 'returning'")) {
                 delete.setString(1, charterId.toString());
                 delete.setString(2, playerId.toString());
@@ -2722,7 +2903,7 @@ public final class ProgressionStore implements AutoCloseable {
             }
             if (after != null && after != before) saveWallet(request.playerId(), before, after);
             return new Fresh(request.kind(), request.playerId(), request.pokemonId(), next, after, cost, credits).moved(cost, Map.of(), "");
-        });
+        }, request.kind() == Kind.OBSERVE_LEVEL);
     }
 
     /** The fusion that made this Pokemon a Transcendent, if any. */
@@ -2943,6 +3124,29 @@ public final class ProgressionStore implements AutoCloseable {
                         kind TEXT NOT NULL,
                         started_at INTEGER NOT NULL,
                         ends_at INTEGER NOT NULL CHECK(ends_at > started_at)) STRICT""");
+            // The Professor's daily goal (DailyGoal): one row per UTC day with its target, spotlight family and, once the goal fills, the boosted family; who gave how much; how
+            // many studies each family got. All written inside the study's own collect transaction, so a study is counted once.
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS research_goal_days(
+                        day INTEGER PRIMARY KEY,
+                        target INTEGER NOT NULL CHECK(target > 0),
+                        spotlight TEXT NOT NULL,
+                        progress INTEGER NOT NULL DEFAULT 0 CHECK(progress >= 0),
+                        boost_family TEXT NOT NULL DEFAULT '',
+                        boost_until INTEGER NOT NULL DEFAULT 0,
+                        announced INTEGER NOT NULL DEFAULT 0) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS research_goal_players(
+                        day INTEGER NOT NULL,
+                        player_id TEXT NOT NULL,
+                        n INTEGER NOT NULL CHECK(n > 0),
+                        PRIMARY KEY(day, player_id)) STRICT""");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS research_goal_families(
+                        day INTEGER NOT NULL,
+                        family TEXT NOT NULL,
+                        n INTEGER NOT NULL CHECK(n > 0),
+                        PRIMARY KEY(day, family)) STRICT""");
             // One armed serum per (player, family).
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS research_armed(
@@ -2981,6 +3185,136 @@ public final class ProgressionStore implements AutoCloseable {
     /** The player's running Bench study, if any. */
     public synchronized Optional<BenchStudies.Study> researchStudy(UUID playerId) {
         return read(() -> loadStudy("player_id", playerId));
+    }
+
+    /** A trainer and the research points they have earned over every species (the facility's board). */
+    public record ResearchLeader(UUID player, int points) {}
+
+    /** The trainers with the most research points, most first (ties by player id, so the board never flickers); only those with any. */
+    public synchronized List<ResearchLeader> researchLeaders(int limit) {
+        return read(() -> {
+            var out = new ArrayList<ResearchLeader>();
+            try (var statement = db.prepareStatement("SELECT player_id, SUM(points) AS total FROM research_awards GROUP BY player_id HAVING total > 0 "
+                    + "ORDER BY total DESC, player_id LIMIT ?")) {
+                statement.setInt(1, Math.max(0, Math.min(limit, 50)));
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) out.add(new ResearchLeader(UUID.fromString(rows.getString(1)), rows.getInt(2)));
+                }
+            }
+            return out;
+        });
+    }
+
+    // ---- the Professor's daily goal (DailyGoal) ----------------------------------------------------------------------------------------
+
+    /**
+     * Today's goal, created if this is the first call of the UTC day: its target comes from how many trainers collected a study yesterday, its spotlight from
+     * {@code spotlightCandidates} (the families that can spawn in the wild; every family of the catalog when a collect creates the day first). The boost is the latest
+     * one still running, which may have been won yesterday.
+     */
+    public synchronized DailyGoal.State researchGoal(List<String> spotlightCandidates) {
+        return read(() -> {
+            long now = options.clock().millis(), day = DailyGoal.dayOf(now);
+            ensureGoalDay(day, spotlightCandidates);
+            return goalState(day, now);
+        });
+    }
+
+    /** True once per boosted goal, for whoever should announce that it filled (so a restart or a second caller does not announce it again). */
+    public synchronized boolean claimGoalAnnouncement(long day) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("UPDATE research_goal_days SET announced = 1 WHERE day = ? AND announced = 0 AND boost_family <> ''")) {
+                statement.setLong(1, day);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    /** How many counted studies each family got on a UTC day (the family that leads it wins the boost). */
+    public synchronized Map<String, Integer> researchGoalFamilies(long day) {
+        return read(() -> goalFamilies(day));
+    }
+
+    private void ensureGoalDay(long day, List<String> candidates) throws SQLException {
+        int yesterday = 0;
+        try (var statement = db.prepareStatement("SELECT COUNT(*) FROM research_goal_players WHERE day = ?")) {
+            statement.setLong(1, day - 1);
+            try (var rows = statement.executeQuery()) { if (rows.next()) yesterday = rows.getInt(1); }
+        }
+        try (var statement = db.prepareStatement("INSERT OR IGNORE INTO research_goal_days(day, target, spotlight) VALUES(?, ?, ?)")) {
+            statement.setLong(1, day);
+            statement.setInt(2, DailyGoal.targetFor(yesterday));
+            statement.setString(3, DailyGoal.spotlight(candidates, day));
+            statement.executeUpdate();
+        }
+    }
+
+    private DailyGoal.State goalState(long day, long now) throws SQLException {
+        int target = DailyGoal.MIN_TARGET, progress = 0;
+        String spotlight = "";
+        try (var statement = db.prepareStatement("SELECT target, progress, spotlight FROM research_goal_days WHERE day = ?")) {
+            statement.setLong(1, day);
+            try (var rows = statement.executeQuery()) {
+                if (rows.next()) { target = rows.getInt(1); progress = rows.getInt(2); spotlight = rows.getString(3); }
+            }
+        }
+        String boost = "";
+        long until = 0;
+        try (var statement = db.prepareStatement("SELECT boost_family, boost_until FROM research_goal_days WHERE boost_family <> '' AND boost_until > ? ORDER BY boost_until DESC LIMIT 1")) {
+            statement.setLong(1, now);
+            try (var rows = statement.executeQuery()) { if (rows.next()) { boost = rows.getString(1); until = rows.getLong(2); } }
+        }
+        return new DailyGoal.State(day, target, progress, spotlight, progress >= target, boost, until);
+    }
+
+    private Map<String, Integer> goalFamilies(long day) throws SQLException {
+        var out = new TreeMap<String, Integer>();
+        try (var statement = db.prepareStatement("SELECT family, n FROM research_goal_families WHERE day = ?")) {
+            statement.setLong(1, day);
+            try (var rows = statement.executeQuery()) { while (rows.next()) out.put(rows.getString(1), rows.getInt(2)); }
+        }
+        return out;
+    }
+
+    /** Counts one collected study toward today's goal (inside the collect's transaction): at most {@link DailyGoal#PLAYER_CAP} a trainer a day. */
+    private void recordGoalStudy(UUID playerId, ResearchFamilies.Catalog catalog, String species) throws SQLException {
+        var family = catalog.familyOf(species).map(ResearchFamilies.Family::id).orElse(null);
+        if (family == null) return;
+        long now = options.clock().millis(), day = DailyGoal.dayOf(now);
+        ensureGoalDay(day, new ArrayList<>(catalog.families().keySet()));
+        int given = 0;
+        try (var statement = db.prepareStatement("SELECT n FROM research_goal_players WHERE day = ? AND player_id = ?")) {
+            statement.setLong(1, day);
+            statement.setString(2, playerId.toString());
+            try (var rows = statement.executeQuery()) { if (rows.next()) given = rows.getInt(1); }
+        }
+        if (!DailyGoal.counts(given)) return;
+        var before = goalState(day, now);
+        int weight = DailyGoal.weight(family, before.spotlight());
+        try (var statement = db.prepareStatement("INSERT INTO research_goal_players(day, player_id, n) VALUES(?, ?, 1) ON CONFLICT(day, player_id) DO UPDATE SET n = n + 1")) {
+            statement.setLong(1, day);
+            statement.setString(2, playerId.toString());
+            statement.executeUpdate();
+        }
+        try (var statement = db.prepareStatement("INSERT INTO research_goal_families(day, family, n) VALUES(?, ?, 1) ON CONFLICT(day, family) DO UPDATE SET n = n + 1")) {
+            statement.setLong(1, day);
+            statement.setString(2, family);
+            statement.executeUpdate();
+        }
+        try (var statement = db.prepareStatement("UPDATE research_goal_days SET progress = progress + ? WHERE day = ?")) {
+            statement.setInt(1, weight);
+            statement.setLong(2, day);
+            statement.executeUpdate();
+        }
+        if (!before.complete() && before.progress() + weight >= before.target()) {                // this study filled it: the most studied family wins the boost
+            String leader = DailyGoal.leadingFamily(goalFamilies(day), before.spotlight());
+            try (var statement = db.prepareStatement("UPDATE research_goal_days SET boost_family = ?, boost_until = ? WHERE day = ?")) {
+                statement.setString(1, leader);
+                statement.setLong(2, now + DailyGoal.BOOST_MILLIS);
+                statement.setLong(3, day);
+                statement.executeUpdate();
+            }
+        }
     }
 
     /** The study a Pokemon is in, if any: the runtime refuses battle, trade, release, fusion and listings while one exists. */
@@ -3127,6 +3461,7 @@ public final class ProgressionStore implements AutoCloseable {
             } else if (catalog.knows(study.species())) {
                 creditResearch(playerId, catalog, study.species(), study.kind().points);
             }
+            recordGoalStudy(playerId, catalog, study.species());
             deleteStudy(study.jobId());
             return new Fresh(Kind.RESEARCH_STUDY, playerId, study.pokemon(), null, null, Map.of(), 0).moved(Map.of(), Map.of(), "collect:" + study.kind() + ":" + study.species());
         });
@@ -3233,12 +3568,20 @@ public final class ProgressionStore implements AutoCloseable {
      * marks them ({@link #markAltarPrizeDelivered}). {@code cobbleDollars} says whether this server can pay CobbleDollars; it is part of the request.
      */
     public synchronized Outcome playAltar(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars, long expectedWalletRevision) {
+        return playAltar(operationId, playerId, tier, cobbleDollars, expectedWalletRevision, false);
+    }
+
+    /**
+     * {@link #playAltar(UUID, UUID, WagerAltar.Tier, boolean, long)} while Jirachi is {@code awake} ({@link WishingHour}): the roll gives bright and great wishes
+     * twice the chance. Whether it was awake is part of the request, so a repeat of the same operation rolls the same way.
+     */
+    public synchronized Outcome playAltar(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars, long expectedWalletRevision, boolean awake) {
         Objects.requireNonNull(tier);
-        return run(operationId, "ALTAR|" + playerId + "|" + tier + "|" + cobbleDollars + "|" + expectedWalletRevision, () -> {
+        return run(operationId, "ALTAR|" + playerId + "|" + tier + "|" + cobbleDollars + "|" + expectedWalletRevision + (awake ? "|awake" : ""), () -> {
             var before = loadWallet(playerId);
             if (expectedWalletRevision != CraftRequest.ANY_REVISION && before.revision() != expectedWalletRevision)
                 throw new StoreException(Code.STALE_WALLET, "Wallet changed since it was shown");
-            var outcome = altarOutcome(operationId, playerId, tier, cobbleDollars);
+            var outcome = altarOutcome(operationId, playerId, tier, cobbleDollars, awake);
             var won = new EnumMap<MaterialId, Long>(MaterialId.class);
             for (var prize : outcome.prizes()) if (prize.kind() == WagerAltar.Kind.MATERIAL) won.merge(prize.material(), prize.amount(), Long::sum);
             var after = before.debit(tier.stake());
@@ -3267,7 +3610,91 @@ public final class ProgressionStore implements AutoCloseable {
 
     /** The outcome of the altar play with this operation id: the same seeded roll {@link #playAltar} made. */
     public static WagerAltar.Outcome altarOutcome(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars) {
-        return WagerAltar.roll(operationId.toString(), playerId, tier, cobbleDollars);
+        return altarOutcome(operationId, playerId, tier, cobbleDollars, false);
+    }
+
+    /** {@link #altarOutcome(UUID, UUID, WagerAltar.Tier, boolean)} for a play made while Jirachi was awake or not. */
+    public static WagerAltar.Outcome altarOutcome(UUID operationId, UUID playerId, WagerAltar.Tier tier, boolean cobbleDollars, boolean awake) {
+        return WagerAltar.roll(operationId.toString(), playerId, tier, cobbleDollars, awake);
+    }
+
+    // ---- Jirachi's waking (WishingHour) -----------------------------------------------------------------------------------------------
+
+    /** Today's meter, created if this is the first call of the UTC day: its target comes from how many trainers wished yesterday. */
+    public synchronized WishingHour.State wishingHour() {
+        return read(() -> {
+            long now = options.clock().millis(), day = DailyGoal.dayOf(now);
+            ensureWishingDay(day);
+            return wishingState(day, now);
+        });
+    }
+
+    /**
+     * One wish at the shrine adds its charge to today's meter (at most {@link WishingHour#PLAYER_CAP} a trainer a day), unless Jirachi is awake or the meter is
+     * already full. The wish that fills it wakes Jirachi for {@link WishingHour#AWAKE_MILLIS}; {@code woke} is true for that wish only, so one caller announces it.
+     */
+    public synchronized WishingHour.Update chargeWishingHour(UUID playerId, WagerAltar.Tier tier) {
+        Objects.requireNonNull(tier);
+        return transaction(() -> {
+            long now = options.clock().millis(), day = DailyGoal.dayOf(now);
+            ensureWishingDay(day);
+            try (var statement = db.prepareStatement("INSERT OR IGNORE INTO wishing_players(day, player_id, n) VALUES(?, ?, 0)")) {   // a wisher counts for tomorrow's target even when nothing is added
+                statement.setLong(1, day);
+                statement.setString(2, playerId.toString());
+                statement.executeUpdate();
+            }
+            var before = wishingState(day, now);
+            if (before.awake(now) || before.full()) return new WishingHour.Update(before, 0, false);
+            int given = 0;
+            try (var statement = db.prepareStatement("SELECT n FROM wishing_players WHERE day = ? AND player_id = ?")) {
+                statement.setLong(1, day);
+                statement.setString(2, playerId.toString());
+                try (var rows = statement.executeQuery()) { if (rows.next()) given = rows.getInt(1); }
+            }
+            int added = Math.min(WishingHour.counted(given, WishingHour.charge(tier)), before.target() - before.charge());
+            if (added <= 0) return new WishingHour.Update(before, 0, false);
+            try (var statement = db.prepareStatement("UPDATE wishing_players SET n = n + ? WHERE day = ? AND player_id = ?")) {
+                statement.setInt(1, added);
+                statement.setLong(2, day);
+                statement.setString(3, playerId.toString());
+                statement.executeUpdate();
+            }
+            boolean woke = before.charge() + added >= before.target();
+            try (var statement = db.prepareStatement("UPDATE wishing_days SET charge = charge + ?, awake_until = MAX(awake_until, ?) WHERE day = ?")) {
+                statement.setInt(1, added);
+                statement.setLong(2, woke ? now + WishingHour.AWAKE_MILLIS : 0);
+                statement.setLong(3, day);
+                statement.executeUpdate();
+            }
+            return new WishingHour.Update(wishingState(day, now), added, woke);
+        });
+    }
+
+    private void ensureWishingDay(long day) throws SQLException {
+        int yesterday = 0;
+        try (var statement = db.prepareStatement("SELECT COUNT(*) FROM wishing_players WHERE day = ?")) {
+            statement.setLong(1, day - 1);
+            try (var rows = statement.executeQuery()) { if (rows.next()) yesterday = rows.getInt(1); }
+        }
+        try (var statement = db.prepareStatement("INSERT OR IGNORE INTO wishing_days(day, target) VALUES(?, ?)")) {
+            statement.setLong(1, day);
+            statement.setInt(2, WishingHour.targetFor(yesterday));
+            statement.executeUpdate();
+        }
+    }
+
+    private WishingHour.State wishingState(long day, long now) throws SQLException {
+        int target = WishingHour.MIN_TARGET, charge = 0;
+        try (var statement = db.prepareStatement("SELECT target, charge FROM wishing_days WHERE day = ?")) {
+            statement.setLong(1, day);
+            try (var rows = statement.executeQuery()) { if (rows.next()) { target = rows.getInt(1); charge = rows.getInt(2); } }
+        }
+        long until = 0;
+        try (var statement = db.prepareStatement("SELECT COALESCE(MAX(awake_until), 0) FROM wishing_days WHERE awake_until > ?")) {
+            statement.setLong(1, now);
+            try (var rows = statement.executeQuery()) { if (rows.next()) until = rows.getLong(1); }
+        }
+        return new WishingHour.State(day, target, charge, until);
     }
 
     /** The player's altar prizes never confirmed delivered (a crash, or CobbleDollars missing at the time), oldest first. */
@@ -3419,8 +3846,12 @@ public final class ProgressionStore implements AutoCloseable {
             var cost = Map.of(MaterialId.RESONANCE_DUST, ProfessorRequests.rerollCost(period, counter(playerId, counter, number)));
             var after = before.debit(cost);
             int rank = loadStanding(playerId).rank();
-            var request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, have.reroll() + 1), period,
-                    ProfessorRequests.targetTier(period, slot, rank), pool);
+            var tier = ProfessorRequests.targetTier(period, slot, rank);
+            var request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, have.reroll() + 1), period, tier, pool);
+            // another seed can still draw the request being replaced (few species, a broad tier): draw again rather than charge for no change
+            for (int again = 1; again <= 32 && request.equals(have.request()); again++)
+                request = ProfessorRequests.generate(ProfessorRequests.seed(playerId, period, number, slot, have.reroll() + 1 + 1000 * again), period,
+                        tier, pool);
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             saveWallet(playerId, before, after);
             bumpCounter(playerId, counter, number, 1);
@@ -4025,14 +4456,361 @@ public final class ProgressionStore implements AutoCloseable {
         return out;
     }
 
+    // --- a season (rows: SeasonTable, counting: SeasonLedger, rules: SeasonRules) -----------------------------------------------------------
+
+    /** The {@link #seasonChoice} that holds the type of a player's first Charter. */
+    public static final String FIRST_CHARTER_CHOICE = "first_charter";
+    private static final int MOST_CHOICES = 64;
+
+    private volatile Supplier<SeasonDates.Moment> seasonClock;
+    private volatile java.util.function.Function<SeasonFact, List<SeasonTick>> seasonMapper;
+    private volatile java.util.function.BiConsumer<String, String> seasonListener;
+    private volatile Consumer<String> seasonProblems = problem -> {};
+    private final Set<String> seasonProblemsSaid = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Tells the store what time it is in the season; null, the start value, means there is no season and nothing is counted. */
+    public void seasonClock(Supplier<SeasonDates.Moment> clock) { this.seasonClock = clock; }
+
+    /** Turns an operation being committed into counts for the season, saved with it in the same commit; null for none. */
+    public void seasonMapper(java.util.function.Function<SeasonFact, List<SeasonTick>> mapper) { this.seasonMapper = mapper; }
+
+    /** Hears what happened in the season (a name and a small JSON object) once it is saved. It announces only: nothing may be paid from it. */
+    public void onSeason(java.util.function.BiConsumer<String, String> listener) { this.seasonListener = listener; }
+
+    /** Hears each kind of problem with the season's counting once. */
+    public void onSeasonProblem(Consumer<String> listener) { this.seasonProblems = listener; }
+
+    /** The marks and lanterns this server really has; until told otherwise, all of them. */
+    public synchronized void seasonPlaces(SeasonRules.Places places) { ledger.places(places); }
+
+    /** Brings a player's record in line with the places there are now: what they have done already may be enough since the last time. */
+    public synchronized void settleSeasonPlayer(UUID playerId) {
+        var moment = seasonNow();
+        if (moment == null) return;
+        seasonTransaction(() -> { ledger.settle(playerId, moment, options.clock().millis()); return null; });
+    }
+
+    /** Removes the records of small counts older than a day: only a retry within moments ever asks for one. Returns how many. */
+    public synchronized int forgetSmallSeasonCounts() {
+        return transaction(() -> season.forgetOperations(Kind.SEASON_SMALL, options.clock().millis() - 86_400_000L));
+    }
+
+    /** As {@link #finishSeasonChapter}, with the Starlight it really gave; empty when it did not end now. */
+    public synchronized java.util.OptionalInt endSeasonChapter(UUID playerId, SeasonRules.Chapter chapter) {
+        var moment = seasonNow();
+        if (moment == null || moment.phase() == SeasonDates.Phase.BEFORE) return java.util.OptionalInt.empty();
+        var row = read(() -> season.chapters(playerId).get(chapter.id()));
+        if (row == null || row.paid() || !row.done() && !chapter.taskless()) return java.util.OptionalInt.empty();
+        int[] given = {0};
+        boolean again = run(seasonOperation(playerId, "chapter|" + chapter.id()), "SEASON_CHAPTER|" + playerId + "|" + chapter.id(), () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            given[0] = ledger.finish(playerId, chapter, moment, options.clock().millis());
+            return seasonChange(Kind.SEASON_CHAPTER, playerId, chapter.id() + " end");
+        }).replayed();
+        return again ? java.util.OptionalInt.empty() : java.util.OptionalInt.of(given[0]);
+    }
+
+    private SeasonDates.Moment seasonNow() {
+        var clock = seasonClock;
+        return clock == null ? null : clock.get();
+    }
+
+    private void unknownSeasonTarget(String target) { seasonProblem("Nothing in the season counts '" + target + "'"); }
+
+    private void seasonProblem(String problem) {
+        if (seasonProblemsSaid.size() < 100 && seasonProblemsSaid.add(problem)) seasonProblems.accept(problem);
+    }
+
+    /** The season's part of any other operation. It sits in a savepoint: if it fails, the operation itself is still paid. */
+    private void countForSeason(Fresh fresh, UUID operationId) throws SQLException {
+        var mapper = seasonMapper;
+        if (mapper == null || fresh.playerId() == null || fresh.kind().name().startsWith("SEASON")) return;
+        int before = ledger.eventCount();
+        try (var statement = db.createStatement()) {
+            statement.execute("SAVEPOINT season");
+            try {
+                var moment = seasonNow();
+                var ticks = moment == null ? null : mapper.apply(new SeasonFact(fresh.kind(), fresh.playerId(), operationId, fresh.pokemonId(), fresh.detail()));
+                if (ticks != null && !ticks.isEmpty()) ledger.record(ticks, moment, options.clock().millis());
+            } catch (RuntimeException | SQLException failure) {
+                statement.execute("ROLLBACK TO season");
+                ledger.dropEvents(before);
+                seasonProblem("The season's part of " + fresh.kind() + " failed and was left out: " + failure);
+            }
+            statement.execute("RELEASE season");
+        }
+    }
+
+    private void tellSeason() {
+        if (together) { settled = ledger.eventCount(); return; }              // told once everything is on the disk
+        var happened = ledger.takeEvents();
+        var listener = seasonListener;
+        if (listener == null) return;
+        for (var event : happened) try {
+            listener.accept(event.name(), event.json());
+        } catch (RuntimeException failure) {
+            seasonProblem("A season listener failed: " + failure);
+        }
+    }
+
+    private <T> T seasonTransaction(Work<T> work) {
+        T result = transaction(work);
+        tellSeason();
+        return result;
+    }
+
+    private static Fresh seasonChange(Kind kind, UUID playerId, String detail) {
+        return new Fresh(kind, playerId, null, null, null, Map.of(), 0).moved(Map.of(), Map.of(), detail);
+    }
+
+    /**
+     * The fixed operation ID of something in this season. It holds how often the player was reset by staff, so that a reset player can earn
+     * everything again. {@code playerId} may be null.
+     */
+    public synchronized UUID seasonOperation(UUID playerId, String what) {
+        long resets = playerId == null ? 0 : read(() -> season.stateNumber("resets:" + playerId));
+        return SeasonLedger.operation((playerId == null ? "" : playerId + "|") + (resets == 0 ? "" : resets + "|") + what);
+    }
+
+    /**
+     * Counts any number of things for any number of players in one commit, with everything they lead to. A repeat changes nothing, whatever it
+     * holds. An empty list only uses the ID up. Outside a season nothing is counted.
+     */
+    public synchronized Outcome seasonRecord(UUID operationId, List<SeasonTick> ticks) { return seasonRecord(operationId, ticks, false); }
+
+    /**
+     * The same for small counts that are saved often, without waiting for the disk (a tenth of a second on a slow one). A crash of the game loses
+     * nothing; a power cut can lose the last of them, whole operations only. The next ordinary commit makes them durable, so nothing is ever handed
+     * over on the strength of a count that could still be lost.
+     */
+    public synchronized Outcome seasonRecordSmall(UUID operationId, List<SeasonTick> ticks) { return seasonRecord(operationId, ticks, true); }
+
+    private Outcome seasonRecord(UUID operationId, List<SeasonTick> ticks, boolean quick) {
+        var copy = List.copyOf(ticks);
+        return run(operationId, "SEASON", () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            var moment = seasonNow();
+            if (moment != null) ledger.record(copy, moment, options.clock().millis());
+            return seasonChange(quick ? Kind.SEASON_SMALL : Kind.SEASON, null, Integer.toString(copy.size()));
+        }, quick);
+    }
+
+    /** The marks counted for a challenge or another target of {@link SeasonTick}. */
+    public synchronized Set<String> seasonMarks(UUID playerId, String target) { return read(() -> season.marks(playerId, target)); }
+
+    /** What the calendar alone brings about: goals made, a lamp lit whose week has come, chapters opened, a new week. Cheap when nothing is due. */
+    public synchronized void seasonTick() {
+        var moment = seasonNow();
+        if (moment == null) return;
+        seasonTransaction(() -> { ledger.world(moment, options.clock().millis()); return null; });
+    }
+
+    /** Ends the count of the lamps and writes the ending. The first call decides; every later one gives the same answer. */
+    public synchronized SeasonRules.Ending closeSeason() {
+        var moment = seasonNow();
+        String written = read(() -> season.state("ending"));
+        if (!written.isEmpty()) return SeasonRules.Ending.valueOf(written.toUpperCase(java.util.Locale.ROOT));
+        if (moment == null) throw new IllegalStateException("There is no season");
+        return seasonTransaction(() -> {
+            long now = options.clock().millis();
+            var ending = ledger.close(moment, now);
+            season.note(seasonEndingOperation(), Kind.SEASON_ENDING, now);
+            return ending;
+        });
+    }
+
+    private static UUID seasonEndingOperation() { return SeasonLedger.operation("ending"); }
+
+    public synchronized SeasonView.World seasonWorld() { return read(this::loadSeasonWorld); }
+
+    private SeasonView.World loadSeasonWorld() throws SQLException {
+        var open = new java.util.LinkedHashSet<String>();
+        for (var chapter : SeasonRules.CHAPTERS) if (ledger.isOpen(chapter)) open.add(chapter.id());
+        return new SeasonView.World(season.lamps(), season.stateNumber("pool"), open, season.state("ending"));
+    }
+
+    /** Everything the season holds of one player. */
+    public synchronized SeasonView season(UUID playerId) {
+        var moment = seasonNow();
+        return read(() -> new SeasonView(season.counts(playerId), season.finished(playerId), moment == null ? 0 : season.light(playerId, moment.lightDay()),
+                season.light(playerId), season.gifts(playerId), season.chapters(playerId), season.active(playerId), season.joined(playerId), loadSeasonWorld()));
+    }
+
+    // chapters
+
+    /**
+     * Notes a player's first moment in the season, in the given week. True only the first time. {@code welcome} (items and amounts) is theirs then.
+     */
+    public synchronized boolean joinSeason(UUID playerId, int week, Map<String, Integer> welcome) {
+        if (read(() -> season.joined(playerId)) >= 0) return false;
+        return seasonTransaction(() -> {
+            long now = options.clock().millis();
+            if (!season.join(playerId, week)) return false;
+            int n = 0;
+            for (var item : welcome.entrySet()) season.gift(playerId, "welcome:" + n++, item.getKey(), item.getValue(), now, true);
+            return true;
+        });
+    }
+
+    /** Whether this chapter is open; if so it becomes the one the player is in, and its small task counts from now on. */
+    public synchronized boolean openSeasonChapter(UUID playerId, SeasonRules.Chapter chapter) {
+        var moment = seasonNow();
+        if (moment == null || moment.phase() == SeasonDates.Phase.BEFORE || !read(() -> ledger.isOpen(chapter))) return false;
+        var row = read(() -> season.chapters(playerId).get(chapter.id()));
+        if (row != null && (row.paid() || read(() -> season.active(playerId)).equals(chapter.id()))) return true;
+        return seasonTransaction(() -> {
+            season.join(playerId, Math.max(0, moment.week()));
+            ledger.enter(playerId, chapter, options.clock().millis());
+            return true;
+        });
+    }
+
+    /**
+     * Counts for the small task of the chapter the player is in. False, using nothing up, when they are not in it, its task is done, or this
+     * operation was counted before.
+     */
+    public synchronized boolean seasonTask(UUID operationId, UUID playerId, SeasonRules.Chapter chapter, int amount) {
+        if (amount < 1 || seasonNow() == null) return false;
+        var row = read(() -> season.chapters(playerId).get(chapter.id()));
+        if (row == null || row.done() || !read(() -> season.active(playerId)).equals(chapter.id())) return false;
+        return !run(operationId, "SEASON_TASK|" + playerId + "|" + chapter.id(), () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            ledger.task(playerId, chapter, amount, options.clock().millis());
+            return seasonChange(Kind.SEASON_CHAPTER, playerId, chapter.id());
+        }, true).replayed();
+    }
+
+    /** Remembers that a chapter's task is done already, for something that can be done only once and may come before the chapter opens. */
+    public synchronized void seasonTaskEarly(UUID playerId, SeasonRules.Chapter chapter) {
+        seasonTransaction(() -> season.mark(playerId, "early:" + chapter.id(), "done"));
+    }
+
+    /** Ends a chapter whose task is done (or that has none) and pays it. True only the first time; false when it cannot end yet. */
+    public synchronized boolean finishSeasonChapter(UUID playerId, SeasonRules.Chapter chapter) {
+        return endSeasonChapter(playerId, chapter).isPresent();
+    }
+
+    // gifts and choices
+
+    /** Owes a player some of an item. It is handed over when they are online and have room. Works without a season. A repeat changes nothing. */
+    public synchronized Outcome giveSeasonItem(UUID operationId, UUID playerId, String item, int amount) {
+        Objects.requireNonNull(playerId);
+        if (item == null || item.isBlank() || amount < 1) throw new IllegalArgumentException("Nothing to give: " + item + " x" + amount);
+        return run(operationId, "SEASON_GIFT|" + playerId + "|" + item + "|" + amount, () -> {
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            season.gift(playerId, "item:" + operationId, item, amount, options.clock().millis(), true);
+            return seasonChange(Kind.SEASON_GIFT, playerId, item);
+        });
+    }
+
+    public synchronized List<SeasonView.Gift> seasonGifts(UUID playerId) { return read(() -> season.gifts(playerId)); }
+
+    /** The player asks for the reward of a step. False when it is not earned; asking again is fine. */
+    public synchronized boolean claimSeasonStep(UUID playerId, int step) {
+        return transaction(() -> season.claim(playerId, "step:" + step, options.clock().millis()));
+    }
+
+    /** The gift has reached the player. */
+    public synchronized void seasonGiftHanded(UUID playerId, String gift) {
+        transaction(() -> { season.handed(playerId, gift, options.clock().millis()); return null; });
+    }
+
+    /** A small saved choice, "" when there is none. */
+    public synchronized String seasonChoice(UUID playerId, String name) { return read(() -> season.choice(playerId, name)); }
+
+    /** Saves a choice over the old one. False when this player has too many different ones. */
+    public synchronized boolean chooseForSeason(UUID playerId, String name, String value) {
+        return transaction(() -> {
+            if (season.choice(playerId, name).isEmpty() && season.choices(playerId) >= MOST_CHOICES) return false;
+            season.choose(playerId, name, value);
+            return true;
+        });
+    }
+
+    // the finale
+
+    /** The gift of the finale in {@link #seasonGifts}: a look, so it has no item. */
+    public static final String FINALE_GIFT = "finale";
+
+    /** These players took part in the finale; it stays so. Many come in the same moment, so it does not wait for the disk, as {@link #seasonStateSmall}. */
+    public synchronized void joinFinale(java.util.Collection<UUID> players) {
+        withoutWaiting(() -> { for (var player : players) season.mark(player, FINALE_GIFT, "part"); return null; });
+    }
+
+    /** Everybody who took part in a show of the finale. */
+    public synchronized List<UUID> finalePlayers() { return read(() -> season.marked(FINALE_GIFT, "part")); }
+
+    /**
+     * Gives the finale's gift to these players, all in one commit, and returns those who did not have it yet: once for each player, whichever way they
+     * saw the finale. Nobody gets it before an ending is written.
+     */
+    public synchronized List<UUID> payFinale(java.util.Collection<UUID> players) {
+        var operations = new LinkedHashMap<UUID, UUID>();       // before the transaction: each needs a read of its own
+        for (var player : players) operations.put(player, seasonOperation(player, "season-finale-gift"));
+        return transaction(() -> {
+            var paid = new ArrayList<UUID>();
+            if (season.state("ending").isEmpty()) return paid;
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            long now = options.clock().millis();
+            for (var player : operations.keySet()) {
+                if (!season.giftOnce(player, FINALE_GIFT, now)) continue;
+                season.note(operations.get(player), Kind.SEASON_GIFT, now);
+                paid.add(player);
+            }
+            return paid;
+        });
+    }
+
+    /** As {@link #seasonState(String, String)} for something saved often: a crash of the game loses nothing, a power cut can lose the last ones. */
+    public synchronized void seasonStateSmall(String name, String value) { withoutWaiting(() -> { season.state(name, value); return null; }); }
+
+    // staff
+
+    public synchronized String seasonState(String name) { return read(() -> season.state(name)); }
+    /** An empty value removes it. */
+    public synchronized void seasonState(String name, String value) { transaction(() -> { season.state(name, value); return null; }); }
+
+    /** Staff: lights a lamp without using any light up, or makes it dark again (its goal stays). */
+    public synchronized void setSeasonLamp(int lamp, boolean lit) {
+        seasonTransaction(() -> {
+            if (lit) ledger.light(lamp, options.clock().millis());
+            else season.saveLit(lamp, null);
+            return null;
+        });
+    }
+
+    /** Staff: sets a lamp's goal by hand. */
+    public synchronized void setSeasonGoal(int lamp, long goal) {
+        transaction(() -> { season.saveGoal(lamp, goal, -1, options.clock().millis()); return null; });
+    }
+
+    /** Staff: opens a chapter for everyone now. */
+    public synchronized void openSeasonChapterForAll(SeasonRules.Chapter chapter) {
+        seasonTransaction(() -> {
+            if (!ledger.isOpen(chapter)) ledger.openForAll(chapter, options.clock().millis());
+            return null;
+        });
+    }
+
+    /** Staff: forgets a player's season, except items owed to them. Light they gave stays in the lamps. */
+    public synchronized void resetSeasonPlayer(UUID playerId) {
+        transaction(() -> {
+            season.forget(playerId);
+            season.state("resets:" + playerId, Long.toString(season.stateNumber("resets:" + playerId) + 1));
+            return null;
+        });
+    }
+
     // --- transaction machinery ------------------------------------------------------------------------
 
-    private Outcome run(UUID operationId, String canonicalRequest, Work<Fresh> work) {
+    private Outcome run(UUID operationId, String canonicalRequest, Work<Fresh> work) { return run(operationId, canonicalRequest, work, false); }
+
+    private Outcome run(UUID operationId, String canonicalRequest, Work<Fresh> work, boolean quick) {
         Objects.requireNonNull(operationId);
         String hash = sha256(canonicalRequest);
         long started = System.nanoTime();
         var committed = new Fresh[1];
-        var outcome = transaction(() -> {
+        Work<Outcome> body = () -> {
             var prior = lookupOperation(operationId);
             if (prior != null) {
                 if (!prior.hash().equals(hash))
@@ -4041,6 +4819,7 @@ public final class ProgressionStore implements AutoCloseable {
             }
             var fresh = work.run();
             committed[0] = fresh;
+            countForSeason(fresh, operationId);
             String result = encodeOutcome(fresh);
             try (var statement = db.prepareStatement("""
                     INSERT INTO operations(operation_id, request_hash, kind, pokemon_id, committed_at, result)
@@ -4055,8 +4834,11 @@ public final class ProgressionStore implements AutoCloseable {
             }
             return new Outcome(operationId, fresh.kind(), fresh.profile(), fresh.wallet(), fresh.cost(),
                     fresh.creditsSpent(), false);
-        });
+        };
+        var outcome = quick ? withoutWaiting(body) : transaction(body);   // listeners below may write too, and those wait for the disk again
+        if (waits && !quick && committed[0] != null) loose = false;       // it wrote and waited, which takes all before it along
         notifyCommitted(committed[0], operationId, System.nanoTime() - started);
+        tellSeason();
         return outcome;
     }
 
@@ -4071,7 +4853,7 @@ public final class ProgressionStore implements AutoCloseable {
 
     private void notifyCommitted(Fresh fresh, UUID operationId, long nanos) {
         var listener = commitListener;
-        if (listener == null || fresh == null) return;
+        if (listener == null || fresh == null || fresh.kind().name().startsWith("SEASON")) return;
         try {
             listener.accept(new Committed(fresh.kind(), operationId, fresh.playerId(), fresh.pokemonId(), fresh.detail(), fresh.spent(), fresh.gained(),
                     fresh.creditsSpent(), fresh.profile(), fresh.wallet(), nanos));
@@ -4116,6 +4898,8 @@ public final class ProgressionStore implements AutoCloseable {
             result = work.run();
             options.faults().at(Faults.Point.BEFORE_COMMIT);
             db.commit();
+            unflushed = true;
+            loose |= !waits;
         } catch (RuntimeException | Error exception) {
             rollbackQuietly();
             throw exception;
@@ -4127,7 +4911,81 @@ public final class ProgressionStore implements AutoCloseable {
         return result;
     }
 
+    /** True while {@link #together} runs. Guarded by this store's lock, like the connection. */
+    private boolean together;
+    /** The season events of the operations that are committed in the running group. */
+    private int settled;
+    private boolean unflushed;
+    /** Whether commits wait for the disk now, and whether something was committed without since the last that surely did (one that writes nothing may not). */
+    private boolean waits = true, loose;
+
+    /**
+     * What was committed without waiting for the disk is on it when this returns: one wait for all of it, and none when a later commit took it along.
+     * A crash of the game loses nothing of it either way; this is against a power cut.
+     */
+    public synchronized void saveNow() { if (loose && !together) flush(); }
+
+    /**
+     * Runs many operations and waits for the disk once, at the end, instead of after each. Every operation is still its own transaction with its own ID:
+     * whatever stops the server in the middle, those that are recorded are whole, and doing the work again pays only the rest. When this returns
+     * everything is on the disk. So show or hand over nothing from inside; do that afterwards. If it throws, treat the work as not done and repeat it.
+     */
+    public synchronized <T> T together(java.util.function.Supplier<T> work) {
+        if (together) return work.get();
+        waitForDisk(false);
+        together = true;
+        settled = 0;
+        unflushed = false;
+        try {
+            return work.get();
+        } finally {
+            together = false;
+            settled = 0;
+            waitForDisk(true);
+            if (unflushed) flush();
+            tellSeason();
+        }
+    }
+
+    /** A commit that waits for the disk takes every commit before it along: they are in the same log. */
+    private void flush() {
+        transaction(() -> {
+            try (var statement = db.prepareStatement("INSERT INTO meta(key, value) VALUES('flushed', '1') "
+                    + "ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)")) {
+                statement.executeUpdate();
+            }
+            return null;
+        });
+        loose = false;
+    }
+
+    /** One transaction whose commit does not wait for the disk. The setting cannot change inside a transaction, so both changes stand around it. */
+    private <T> T withoutWaiting(Work<T> work) {
+        if (together) return transaction(work);
+        waitForDisk(false);
+        try {
+            return transaction(work);
+        } finally {
+            waitForDisk(true);
+        }
+    }
+
+    private void waitForDisk(boolean wait) {
+        try {
+            db.setAutoCommit(true);
+            try (var statement = db.createStatement()) {
+                statement.execute("PRAGMA synchronous=" + (wait ? "FULL" : "NORMAL"));
+            } finally {
+                db.setAutoCommit(false);
+            }
+            waits = wait;
+        } catch (SQLException exception) {
+            throw new StoreException(Code.STORE_UNAVAILABLE, "Could not set how the progression store waits for the disk", exception);
+        }
+    }
+
     private void rollbackQuietly() {
+        ledger.dropEvents(settled);                                          // what earlier operations of the same group did still stands
         try { db.rollback(); } catch (SQLException ignored) { }
     }
 

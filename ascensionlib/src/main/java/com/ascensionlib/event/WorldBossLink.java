@@ -62,7 +62,7 @@ public final class WorldBossLink {
             registered = proxy;
             LOG.info("Listening for the CobbleRaids World Boss: while Halloween is on, a defeat pays {} Spooky Essence to each participant.",
                     WorldBossEssence.PER_PARTICIPANT);
-        } catch (ClassNotFoundException | NoSuchMethodException | NoSuchFieldException absent) {
+        } catch (ClassNotFoundException absent) {
             LOG.debug("CobbleRaids has no World Boss API here ({}); World Boss rewards are off.", absent.toString());
         } catch (ReflectiveOperationException | LinkageError unexpected) {
             LOG.warn("CobbleRaids' World Boss API could not be reached ({}); World Boss rewards are off.", unexpected.toString());

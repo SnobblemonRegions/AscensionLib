@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "AIBattleActorAccessor",
+    "AtlasRandomTicksMixin",
     "PlayerListAccessor",
     "ProjectFusionServiceMixin",
     "ProjectFusionBondMixin",

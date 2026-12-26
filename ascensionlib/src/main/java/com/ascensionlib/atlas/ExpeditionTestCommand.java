@@ -212,7 +212,7 @@ public final class ExpeditionTestCommand {
                         for (var link : plan.layout().bridges()) bridges.put(link, ExpeditionBridge.of(plan, link));
                         var ground = AtlasExpedition.Ground.of(plan, spots, bridges);
                         long begun = System.nanoTime();
-                        var run = new ExpeditionRun(new UUID(0, runs), where, ground, habitats, corrupted(seed), 1 + seed % 5, null, null, null, null, null);
+                        var run = new ExpeditionRun(new UUID(0, runs), where, ground, habitats, corrupted(seed), 1 + seed % 5, null, null, null, null, null, null);
                         run.begin();
                         worst = Math.max(worst, System.nanoTime() - begun);
                         if (run.unique instanceof ExpeditionStalker hunter) hunters.computeIfAbsent(map.type(), t -> new java.util.TreeSet<>()).add(hunter.name());

@@ -2,6 +2,7 @@ package com.ascensionlib.atlas;
 
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -10,11 +11,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -24,7 +29,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -32,10 +36,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Raises an expedition a little each tick, from when its portal opens until it is whole: the player's ground is emptied of whatever the last
+ * Raises expeditions a little each tick, from when a portal opens until its islands are whole: the player's ground is emptied of whatever the last
  * Charter left there, then the isles are set as the Charter's {@link AtlasDirector.Plan} has them, then the bridges between them. The landmarks are
- * structure files; the wild isles are forged on another thread meanwhile. Nobody is let through before it is done. One expedition is worked on at a
- * time, however many are waiting.
+ * structure files; the wild isles are forged on another thread meanwhile. Nobody is let through before it is done.
+ *
+ * <p>Whoever asked first is served first ({@link RaiseQueue}), and however many are waiting, one tick's work on all of them stays within one
+ * {@link RaiseBudget}. No chunk is ever read from disk in the middle of a tick. A job that breaks is logged once and dropped: whoever waits for it finds it
+ * neither {@link #ready} nor {@link #ahead} of anything, and gives the Charter back.
  */
 final class AtlasExpedition {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Atlas");
@@ -48,13 +55,13 @@ final class AtlasExpedition {
     static final BlockPos ORIGIN = new BlockPos(-32, -32, -32);
     private static final BlockPos PIVOT = new BlockPos(32, 32, 32);
 
-    private static final int CHUNKS_PER_TICK = 16, CLEARED_PER_TICK = 8000, SET_PER_TICK = 5000, BRIDGES_PER_TICK = 2;
-    /** An island is set a strip at a time, this many to an island, so that no tick takes all of its blocks. */
+    /** Blocks of a wild isle set in one piece of work. */
+    private static final int SET = 1000;
+    /** A landmark is set a strip at a time, this many to an island, so that no tick takes all of its blocks. */
     private static final int SLICES = 6, SLICE = 11;
     /** Holds the expedition's chunks in memory while it is raised, so none is read from disk in the middle of a tick. It lapses by itself. */
     private static final TicketType<ChunkPos> HOLD = TicketType.create("ascensionlib_expedition", Comparator.comparingLong(ChunkPos::toLong), 1200);
-    /** How long to wait for a chunk to arrive in the background before reading it there and then. */
-    private static final int PATIENCE = 400;
+    /** Ticks without anything getting done after which a job is given up: its chunks or files do not come. */
 
     static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
@@ -72,32 +79,50 @@ final class AtlasExpedition {
     private static final class Job {
         final AtlasIsland.Island where;
         final AtlasDirector.Plan plan;
-        final ArrayList<long[]> chunks = new ArrayList<>();
+        final long asked = System.nanoTime();
+        /** Every chunk that is held in memory for it, and those of them still to be emptied. */
+        final List<ChunkPos> held = new ArrayList<>();
+        final ArrayDeque<ChunkPos> sweep = new ArrayDeque<>();
+        /** Chunks further out that something was left standing in, as they are found on the disk; null once they are among the others. */
+        CompletableFuture<List<ChunkPos>> leftovers;
         /** The wild isles, by their id, as they come from the forge. */
         final Map<String, CompletableFuture<IsleForge.Isle>> forged = new HashMap<>();
         /** The landmarks' files, each read into the server's own store of structures before its turn comes. */
         final Map<String, CompletableFuture<?>> files = new HashMap<>();
         final List<ExpeditionBridge> bridges = new ArrayList<>();
-        Ground ground;
+        final Map<String, List<ExpeditionHunt.Spot>> spots = new HashMap<>();
         /** An operator waiting to be taken there, with no portal. */
         UUID visitor;
-        int chunk, island, slice, bridge, ticks, waited;
+        int island, slice, bridge, ticks, waited;
+        final Patience patience = new Patience();
         long worked, worst;
         String worstAt = "";
-        boolean done;
+        boolean begun;
 
         Job(AtlasDirector.Plan plan, AtlasIsland.Island where) {
             this.where = where;
             this.plan = plan;
-            var camp = where.centre();
-            int east = ExpeditionLayout.WIDE * SPACING + 32, north = ExpeditionLayout.DEEP * SPACING + 32;
-            for (int x = (camp.getX() - east) >> 4; x <= (camp.getX() + east) >> 4; x++)
-                for (int z = (camp.getZ() - north) >> 4; z <= (camp.getZ() + 32) >> 4; z++) chunks.add(new long[] {x, z});
-            for (var placed : plan.layout().islands())
-                if (placed.wild()) forged.put(placed.island(), forge(plan, placed));
-            for (var link : plan.layout().bridges()) bridges.add(ExpeditionBridge.of(plan, link));
         }
+
+        String stage() {
+            var islands = plan.layout().islands();
+            return leftovers != null || !sweep.isEmpty() ? "clearing" : island < islands.size() ? "placing " + islands.get(island).name() : "bridging";
+        }
+
+        RaiseBudget.Kind kind() {
+            var islands = plan.layout().islands();
+            return leftovers != null || !sweep.isEmpty() ? RaiseBudget.Kind.CLEARING : island == islands.size() ? RaiseBudget.Kind.BRIDGE
+                    : islands.get(island).wild() ? RaiseBudget.Kind.ISLE : RaiseBudget.Kind.LANDMARK;
+        }
+
+        boolean done() { return begun && leftovers == null && sweep.isEmpty() && island == plan.layout().islands().size() && bridge == bridges.size(); }
     }
+
+    /** Ground that is whole and waits for its player. */
+    private record Raised(AtlasDirector.Plan plan, Ground ground) {}
+
+    /** The chunks of a ground that may have blocks in them. {@code all} is false while others may have some too, from before the server started. */
+    private record Stood(LongOpenHashSet chunks, boolean all) {}
 
     static IsleForge.Isle forgeNow(AtlasDirector.Plan plan, ExpeditionLayout.Placed placed) {
         return IsleForge.forge(placed.kind(), IslePalettes.of(plan.map(), placed.region()), plan.seed() * 31 + placed.cell().x() * 1009L + placed.cell().z() * 9176L);
@@ -107,30 +132,48 @@ final class AtlasExpedition {
         return CompletableFuture.supplyAsync(() -> forgeNow(plan, placed), Util.backgroundExecutor());
     }
 
-    /** By the player's slot, oldest first. */
-    private static final Map<Integer, Job> JOBS = new LinkedHashMap<>();
+    private static final RaiseQueue<Job> QUEUE = new RaiseQueue<>();
+    /** By the player's slot. */
+    private static final Map<Integer, Raised> RAISED = new HashMap<>();
+    private static final Map<AtlasIsland.Island, Stood> STOOD = new HashMap<>();
 
     private AtlasExpedition() {}
 
-    /** Starts raising this slot's expedition for this plan, unless that is already under way or done. */
+    /** Asks for this slot's expedition to be raised for this plan, unless that is already under way or done. */
     static void prepare(AtlasIsland.Island where, AtlasDirector.Plan plan, UUID visitor) {
-        var job = JOBS.get(where.slot());
-        if (job == null || !job.plan.equals(plan)) {
-            JOBS.remove(where.slot());
-            JOBS.put(where.slot(), job = new Job(plan, where));
+        if (ready(where.slot(), plan) && visitor == null) return;
+        var job = QUEUE.get(where.slot());
+        if (job == null || !job.plan.equals(plan) || !job.where.equals(where)) {
+            RAISED.remove(where.slot());
+            QUEUE.add(where.slot(), job = new Job(plan, where));
         }
         job.visitor = visitor;
     }
 
     static boolean ready(int slot, AtlasDirector.Plan plan) {
-        var job = JOBS.get(slot);
-        return job != null && job.plan.equals(plan) && job.done;
+        var raised = RAISED.get(slot);
+        return raised != null && raised.plan.equals(plan);
     }
 
-    /** The ground that stands on a slot, or null when none has been raised there since the server started. */
-    static Ground ground(int slot) {
-        var job = JOBS.get(slot);
-        return job == null || !job.done ? null : job.ground;
+    /** How many expeditions are raised before this one, or -1 when it is not among those to be raised: it is ready, or it broke. */
+    static int ahead(int slot, AtlasDirector.Plan plan) {
+        var job = QUEUE.get(slot);
+        return job == null || !job.plan.equals(plan) ? -1 : QUEUE.ahead(slot);
+    }
+
+    /** What someone who waits is told, from their place in the line. */
+    static String waiting(int ahead) { return "The islands are forming." + (ahead <= 0 ? "" : " " + ahead + " ahead of you."); }
+
+    /** Nobody waits for it any more. One that is under way is finished all the same, since the same Charter asks for the same ground. */
+    static void drop(int slot, AtlasDirector.Plan plan) {
+        var job = QUEUE.get(slot);
+        if (job != null && !job.begun && job.plan.equals(plan)) QUEUE.remove(slot, job);
+    }
+
+    /** Hands over the ground that stands on a slot, to the one run it was raised for; null when none does. */
+    static Ground take(int slot) {
+        var raised = RAISED.remove(slot);
+        return raised == null ? null : raised.ground;
     }
 
     /** An expedition worked out without a world, for tests: every isle's places to stand. */
@@ -142,78 +185,182 @@ final class AtlasExpedition {
         return Ground.of(plan, spots, bridges);
     }
 
-    static void forget() { JOBS.clear(); }
+    static void forget() {
+        QUEUE.clear();
+        RAISED.clear();
+        STOOD.clear();
+    }
 
-    static void tick(MinecraftServer server) {
-        var job = JOBS.values().stream().filter(j -> !j.done).findFirst().orElse(null);
-        if (job == null) return;
+    static void tick(MinecraftServer server, RaiseBudget budget) {
+        if (QUEUE.size() == 0) return;
+        var front = QUEUE.front();
+        for (var job : front) guarded(server, job, () -> tend(server, job));
+        for (var job : front)
+            if (QUEUE.get(job.where.slot()) == job) guarded(server, job, () -> work(server, job, budget));
+    }
+
+    private static void guarded(MinecraftServer server, Job job, Runnable part) {
+        try {
+            part.run();
+        } catch (RuntimeException failure) {
+            LOG.error("The expedition \"{}\" for slot {} could not be raised and was dropped ({})", job.plan.map().name(), job.where.slot(), job.stage(), failure);
+            QUEUE.remove(job.where.slot(), job);
+            var visitor = job.visitor == null ? null : server.getPlayerList().getPlayer(job.visitor);
+            if (visitor != null) visitor.displayClientMessage(net.minecraft.network.chat.Component.literal("The islands could not form."), true);
+        }
+    }
+
+    private static ServerLevel level(MinecraftServer server, Job job) {
         var level = server.getLevel(job.where.sky().dimension);
+        if (level == null) throw new IllegalStateException("The world " + job.where.sky().dimension.location() + " is not loaded");
+        return level;
+    }
+
+    /** What a job under way needs each tick, whether or not its turn to be worked on comes. */
+    private static void tend(MinecraftServer server, Job job) {
+        var level = level(server, job);
+        if (!job.begun) begin(server, level, job);
+        if (job.leftovers != null && job.leftovers.isDone()) {
+            var more = job.leftovers.join();
+            job.leftovers = null;
+            job.sweep.addAll(more);
+            job.held.addAll(more);
+            hold(level, more);
+            for (var pos : more) STOOD.get(job.where).chunks.add(pos.toLong());
+        }
+        if (++job.ticks % 600 == 0) hold(level, job.held);                               // should it ever take that long
+    }
+
+    private static void hold(ServerLevel level, List<ChunkPos> chunks) { for (var pos : chunks) level.getChunkSource().addRegionTicket(HOLD, pos, 0, pos); }
+
+    private static void begin(MinecraftServer server, ServerLevel level, Job job) {
+        job.begun = true;
+        ExpeditionWilds.endSlot(server, job.where.slot());                               // the ground is about to go
+        var camp = job.where.centre();
+        var needed = chunks(job.plan.layout(), camp);
+        var before = STOOD.get(job.where);
+        var touched = new LongOpenHashSet(needed);
+        if (before != null) touched.addAll(before.chunks);
+        boolean all = before != null && before.all;
+        STOOD.put(job.where, new Stood(touched, all));                                   // until it is done, what stood there may still be there
+        for (long at : touched) {
+            job.held.add(new ChunkPos(at));
+            job.sweep.add(new ChunkPos(at));
+        }
+        hold(level, job.held);
+        if (!all) job.leftovers = leftovers(level, camp, touched);
+        var store = level.getStructureManager();
+        for (var placed : job.plan.layout().islands())
+            if (placed.wild()) job.forged.put(placed.island(), forge(job.plan, placed));
+            else job.files.put(placed.island(), CompletableFuture.runAsync(() -> store.get(file(job, placed)), Util.backgroundExecutor()));
+        for (var link : job.plan.layout().bridges()) job.bridges.add(ExpeditionBridge.of(job.plan, link));
+    }
+
+    /** The chunks a layout's isles and bridges lie in, and one more all round so that nobody on them stands under another sky. */
+    static LongOpenHashSet chunks(ExpeditionLayout layout, BlockPos camp) {
+        var out = new LongOpenHashSet();
+        int reach = 32 + 16;
+        for (var placed : layout.islands()) {
+            var centre = centre(camp, placed);
+            for (int x = (centre.getX() - reach) >> 4; x <= (centre.getX() + reach) >> 4; x++)
+                for (int z = (centre.getZ() - reach) >> 4; z <= (centre.getZ() + reach) >> 4; z++) out.add(ChunkPos.asLong(x, z));
+        }
+        return out;
+    }
+
+    /** Every chunk any layout can reach. */
+    static LongOpenHashSet grid(BlockPos camp) {
+        var out = new LongOpenHashSet();
+        int east = ExpeditionLayout.WIDE * SPACING + 32, north = ExpeditionLayout.DEEP * SPACING + 32;
+        for (int x = (camp.getX() - east) >> 4; x <= (camp.getX() + east) >> 4; x++)
+            for (int z = (camp.getZ() - north) >> 4; z <= (camp.getZ() + 32) >> 4; z++) out.add(ChunkPos.asLong(x, z));
+        return out;
+    }
+
+    /**
+     * Which of the other chunks have something standing in them from before the server started. The saved chunks are looked into in the background,
+     * and one that is empty or was never made is not loaded at all.
+     */
+    private static CompletableFuture<List<ChunkPos>> leftovers(ServerLevel level, BlockPos camp, LongOpenHashSet known) {
+        var found = new ArrayList<CompletableFuture<ChunkPos>>();
+        for (long at : grid(camp)) {
+            if (known.contains(at)) continue;
+            var pos = new ChunkPos(at);
+            if (level.getChunkSource().getChunkNow(pos.x, pos.z) != null) found.add(CompletableFuture.completedFuture(pos));
+            else found.add(level.getChunkSource().chunkMap.read(pos).handle((saved, failure) -> failure != null || saved.isPresent() && !bare(saved.get()) ? pos : null));
+        }
+        return CompletableFuture.allOf(found.toArray(CompletableFuture[]::new))
+                .thenApply(nothing -> found.stream().map(CompletableFuture::join).filter(java.util.Objects::nonNull).toList());
+    }
+
+    /** Whether a chunk as it is saved holds nothing but air. */
+    static boolean bare(CompoundTag chunk) {
+        for (var section : chunk.getList("sections", Tag.TAG_COMPOUND))
+            for (var state : ((CompoundTag) section).getCompound("block_states").getList("palette", Tag.TAG_COMPOUND))
+                if (!((CompoundTag) state).getString("Name").equals("minecraft:air")) return false;
+        return true;
+    }
+
+    /** Works on one job until it is done, has to wait, or the tick's time is up. */
+    private static void work(MinecraftServer server, Job job, RaiseBudget budget) {
+        var level = level(server, job);
         var biome = server.registryAccess().registryOrThrow(Registries.BIOME)
-                .getHolder(ResourceKey.create(Registries.BIOME, AtlasIsland.id("atlas_" + job.where.type())));
-        if (level == null || biome.isEmpty()) {
-            LOG.error("The {} expedition's world or biome is missing", job.where.type());
-            JOBS.remove(job.where.slot());
-            return;
-        }
-        if (job.ticks % 600 == 0)                          // asked for at the start, and again should it ever take that long
-            for (var at : job.chunks) {
-                var pos = new ChunkPos((int) at[0], (int) at[1]);
-                level.getChunkSource().addRegionTicket(HOLD, pos, 0, pos);
+                .getHolder(ResourceKey.create(Registries.BIOME, AtlasIsland.id("atlas_" + job.where.type())))
+                .orElseThrow(() -> new IllegalStateException("The biome of the " + job.where.type() + " islands is missing"));
+        long before = budget.spent(), collecting = collected();
+        var stage = job.stage();
+        while (!job.done()) {
+            var kind = job.kind();
+            if (!budget.allows(kind)) break;
+            long started = System.nanoTime();
+            boolean moved = switch (kind) {
+                case CLEARING -> sweep(level, job, biome);
+                case ISLE -> scatter(level, job, job.plan.layout().islands().get(job.island));
+                case LANDMARK -> landmark(level, job, job.plan.layout().islands().get(job.island));
+                default -> bridge(level, job);
+            };
+            long took = System.nanoTime() - started;
+            if (!moved) {
+                budget.looked(took);
+                job.waited++;
+                job.patience.stuck(job.sweep.size() + " chunks to clear, waiting for the disk or the forge");
+                break;
             }
-        long started = System.nanoTime();
-        long collecting = collected();
-        if (job.ticks++ == 0) {
-            ExpeditionWilds.endSlot(server, job.where.slot());                           // the ground is about to go
-            var store = level.getStructureManager();
-            for (var placed : job.plan.layout().islands())
-                if (!placed.wild()) job.files.put(placed.island(), CompletableFuture.runAsync(() -> store.get(file(job, placed)), Util.backgroundExecutor()));
+            job.patience.moved();
+            budget.did(kind, took);
         }
-        var islands = job.plan.layout().islands();
-        String stage = job.chunk < job.chunks.size() ? "clearing" : job.island < islands.size() ? "placing " + islands.get(job.island).name() : "bridging";
-        if (job.chunk < job.chunks.size()) sweep(level, job, biome.get());
-        else if (job.island < islands.size()) {
-            var placed = islands.get(job.island);
-            if (placed.wild()) {
-                if (!scatter(level, job, placed)) return;                            // still in the forge
-            } else {
-                if (!job.files.get(placed.island()).isDone()) {
-                    job.waited++;
-                    return;
-                }
-                if (!slice(level, job, placed, job.slice)) { JOBS.remove(job.where.slot()); return; }
-                if (++job.slice == SLICES) { job.slice = 0; job.island++; }
-            }
-        } else {
-            for (int i = 0; i < BRIDGES_PER_TICK && job.bridge < job.bridges.size(); i++) {
-                var bridge = job.bridges.get(job.bridge++);
-                set(level, job.where.centre(), bridge.build());
-                bridge.up = true;
-            }
-            job.done = job.bridge == job.bridges.size();
-        }
-        long took = System.nanoTime() - started;
+        long took = budget.spent() - before;
         job.worked += took;
         if (took > job.worst) {
             job.worst = took;
             job.worstAt = stage + ", " + (collected() - collecting) + " ms of it Java's memory clean-up";
         }
-        if (!job.done) return;
+        if (job.done()) finish(server, job);
+    }
+
+    private static void finish(MinecraftServer server, Job job) {
         var spots = new HashMap<>(ExpeditionHunt.spots(job.where.type()));
-        job.forged.forEach((name, isle) -> spots.put(name, isle.join().spots()));
+        spots.putAll(job.spots);
         var bridges = new LinkedHashMap<ExpeditionLayout.Bridge, ExpeditionBridge>();
         for (var bridge : job.bridges) bridges.put(bridge.link, bridge);
-        job.ground = Ground.of(job.plan, spots, bridges);
-        job.forged.clear();
-        LOG.info("Expedition \"{}\" ({}, {} isles) for slot {} raised in {} ticks ({} waiting on the background): {} ms of work, at most {} ms in one tick ({})",
-                job.plan.map().name(), job.plan.map().shape(), islands.size(), job.where.slot(), job.ticks, job.waited, job.worked / 1_000_000,
-                job.worst / 1_000_000, job.worstAt);
-        if (job.visitor != null) {
-            var player = server.getPlayerList().getPlayer(job.visitor);
-            job.visitor = null;
-            // an operator's visit hunts as a Charter with no modifiers would
-            if (player != null && AtlasIsland.arrive(player, job.where.slot(), job.where.type()))
-                ExpeditionWilds.start(player, job.where, job.ground, ExpeditionWilds.PLAIN);
-        }
+        RAISED.put(job.where.slot(), new Raised(job.plan, Ground.of(job.plan, spots, bridges)));
+        QUEUE.remove(job.where.slot(), job);
+        STOOD.put(job.where, new Stood(chunks(job.plan.layout(), job.where.centre()), true));
+        LOG.info("Expedition \"{}\" ({}, {} isles) for slot {} raised in {} ticks ({} waiting on the background), {} s after it was asked for, {} still in line: {} ms of work, at most {} ms in one tick ({})",
+                job.plan.map().name(), job.plan.map().shape(), job.plan.layout().islands().size(), job.where.slot(), job.ticks, job.waited,
+                (System.nanoTime() - job.asked) / 1_000_000_000, QUEUE.size(), job.worked / 1_000_000, job.worst / 1_000_000, job.worstAt);
+        var player = job.visitor == null ? null : server.getPlayerList().getPlayer(job.visitor);
+        // an operator's visit hunts as a Charter with no modifiers would
+        if (player != null && AtlasIsland.arrive(player, job.where.slot(), job.where.type()))
+            ExpeditionWilds.start(player, job.where, take(job.where.slot()), ExpeditionWilds.PLAIN);
+    }
+
+    private static boolean bridge(ServerLevel level, Job job) {
+        var bridge = job.bridges.get(job.bridge);
+        set(level, job.where.centre(), bridge.build());
+        bridge.up = true;
+        job.bridge++;
+        return true;
     }
 
     /** Sets blocks given relative to the camp. */
@@ -221,18 +368,16 @@ final class AtlasExpedition {
         for (var part : parts) level.setBlock(camp.offset(part.at()), part.state(), QUIET);
     }
 
-    /** The next few thousand blocks of a wild isle; false while the forge still has it. */
+    /** The next blocks of a wild isle; false while the forge still has it. */
     private static boolean scatter(ServerLevel level, Job job, ExpeditionLayout.Placed placed) {
         var forged = job.forged.get(placed.island());
-        if (!forged.isDone()) {
-            job.waited++;
-            return false;
-        }
-        var pieces = forged.join().pieces();
+        if (!forged.isDone()) return false;
+        var isle = forged.join();
+        var pieces = isle.pieces();
         var centre = centre(job.where.centre(), placed);
         var at = new BlockPos.MutableBlockPos();
-        int end = Math.min(pieces.size(), (job.slice + 1) * SET_PER_TICK);
-        for (int i = job.slice * SET_PER_TICK; i < end; i++) {
+        int end = Math.min(pieces.size(), (job.slice + 1) * SET);
+        for (int i = job.slice * SET; i < end; i++) {
             var piece = pieces.get(i);
             int x = piece.x(), z = piece.z();
             switch (placed.turn()) {
@@ -245,7 +390,12 @@ final class AtlasExpedition {
             level.setBlock(at, piece.state().rotate(placed.turn()), QUIET);
         }
         job.slice++;
-        if (end == pieces.size()) { job.slice = 0; job.island++; }
+        if (end == pieces.size()) {
+            job.spots.put(placed.island(), isle.spots());
+            job.forged.remove(placed.island());                                          // its blocks are in the world now, and need not be kept as well
+            job.slice = 0;
+            job.island++;
+        }
         return true;
     }
 
@@ -254,24 +404,30 @@ final class AtlasExpedition {
         return ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(GarbageCollectorMXBean::getCollectionTime).sum();
     }
 
-    /** Empties the next few chunks and gives them the expedition's biome. */
-    private static void sweep(ServerLevel level, Job job, Holder<Biome> biome) {
-        var painted = new ArrayList<ChunkAccess>();
-        int cleared = 0;
-        while (job.chunk < job.chunks.size() && painted.size() < CHUNKS_PER_TICK && cleared < CLEARED_PER_TICK) {
-            var at = job.chunks.get(job.chunk);
-            var chunk = level.getChunkSource().getChunkNow((int) at[0], (int) at[1]);
-            if (chunk == null) {
-                if (job.ticks < PATIENCE) break;                                       // still loading; carry on next tick
-                chunk = level.getChunk((int) at[0], (int) at[1]);
+    /** Empties the next chunk that is there and gives it the expedition's biome; false while none of them is. */
+    private static boolean sweep(ServerLevel level, Job job, Holder<Biome> biome) {
+        for (int i = job.sweep.size(); i > 0; i--) {
+            var pos = job.sweep.poll();
+            var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+            if (chunk == null) {                                                         // still loading: the others first
+                job.sweep.add(pos);
+                continue;
             }
-            job.chunk++;
-            cleared += empty(level, chunk);
-            chunk.fillBiomesFromNoise((qx, qy, qz, sampler) -> biome, level.getChunkSource().randomState().sampler());
-            chunk.setUnsaved(true);
-            painted.add(chunk);
+            clean(level, chunk, biome);
+            return true;
         }
-        level.getChunkSource().chunkMap.resendBiomesForChunks(painted);
+        return false;
+    }
+
+    /** Leaves a chunk with nothing in it and this biome all over. One that is like that already is left alone, and so not saved again. */
+    static void clean(ServerLevel level, LevelChunk chunk, Holder<Biome> biome) {
+        int cleared = empty(level, chunk);
+        // it is always painted whole, so one corner tells
+        boolean painted = chunk.getNoiseBiome(QuartPos.fromBlock(chunk.getPos().getMinBlockX()), QuartPos.fromBlock(level.getMinBuildHeight()), QuartPos.fromBlock(chunk.getPos().getMinBlockZ())).equals(biome);
+        if (cleared == 0 && painted) return;
+        if (!painted) chunk.fillBiomesFromNoise((x, y, z, sampler) -> biome, level.getChunkSource().randomState().sampler());
+        chunk.setUnsaved(true);
+        if (!painted) level.getChunkSource().chunkMap.resendBiomesForChunks(List.of(chunk));
     }
 
     static int empty(ServerLevel level, LevelChunk chunk) {
@@ -299,20 +455,24 @@ final class AtlasExpedition {
 
     private static ResourceLocation file(Job job, ExpeditionLayout.Placed placed) { return AtlasIsland.id("atlas/" + job.where.type() + "/" + placed.island()); }
 
+    /** The next strip of a landmark; false while its file is still being read. */
+    private static boolean landmark(ServerLevel level, Job job, ExpeditionLayout.Placed placed) {
+        if (!job.files.get(placed.island()).isDone()) return false;
+        slice(level, job, placed, job.slice);
+        if (++job.slice == SLICES) { job.slice = 0; job.island++; }
+        return true;
+    }
+
     /** The part of one island that lies in one strip of its cell, west to east. */
-    private static boolean slice(ServerLevel level, Job job, ExpeditionLayout.Placed placed, int slice) {
+    private static void slice(ServerLevel level, Job job, ExpeditionLayout.Placed placed, int slice) {
         var id = file(job, placed);
         var template = level.getStructureManager().get(id);
-        if (template.isEmpty()) {
-            LOG.error("The island {} is missing from the jar", id);
-            return false;
-        }
+        if (template.isEmpty()) throw new IllegalStateException("The island " + id + " is missing from the jar");
         var centre = centre(job.where.centre(), placed);
         var origin = centre.offset(ORIGIN);
         int west = origin.getX() + slice * SLICE;
         var strip = new BoundingBox(west, origin.getY(), origin.getZ(), west + SLICE - 1, level.getMaxBuildHeight(), centre.getZ() + 32);
         var settings = new StructurePlaceSettings().setRotation(placed.turn()).setRotationPivot(PIVOT).setKnownShape(true).setBoundingBox(strip);
         template.get().placeInWorld(level, origin, origin, settings, level.getRandom(), Block.UPDATE_CLIENTS);
-        return true;
     }
 }

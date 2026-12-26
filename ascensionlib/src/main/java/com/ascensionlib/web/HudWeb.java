@@ -185,6 +185,7 @@ public final class HudWeb {
     private static List<Views.TeamView> team(ServerPlayer player) {
         var service = AscensionApi.service().orElse(null);
         var out = new ArrayList<Views.TeamView>();
+        if (com.ascensionlib.Departures.gone(player)) return out;
         for (var pokemon : Cobblemon.INSTANCE.getStorage().getParty(player)) {
             if (pokemon.isBattleClone()) continue;
             String rarity = service == null ? "" : service.canonical(pokemon).map(p -> p.rarity().id()).orElse("");

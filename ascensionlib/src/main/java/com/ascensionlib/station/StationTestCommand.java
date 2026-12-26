@@ -24,6 +24,8 @@ import org.slf4j.LoggerFactory;
  *   <li>{@code /ascendteststation <player> <reclaimer|altar> <action> [json]} runs that page's handler {@code ascension_<kind>_<action>} as if the page
  *   at the nearest station of that kind within reach had sent the JSON. {@code "slots":"1,3"} stands for those party slots' Pokemon in {@code ids}.
  *   The handlers log their answers.</li>
+ *   <li>{@code /ascendteststation <player> rite <tier>} right-clicks that offering stone at the Wishing Shrine within reach;
+ *   {@code rite show_<nothing|small|big|jackpot>} plays the show for a made-up result, spending and giving nothing; {@code rite show_wake} plays Jirachi's waking show.</li>
  * </ul>
  */
 public final class StationTestCommand {
@@ -74,6 +76,21 @@ public final class StationTestCommand {
         return 1;
     }
 
+    /** {@code /ascendteststation <player> rite <bronze|silver|gold>}: a right-click on that offering stone at the shrine within reach. */
+    private static int rite(CommandSourceStack source, ServerPlayer player, String tierName) {
+        for (var prize : com.cobbleascend.domain.v1.WagerAltar.PrizeClass.values())
+            if (tierName.equalsIgnoreCase("show_" + prize.name()) && ShrineRite.preview(player, prize)) return 1;
+        if (tierName.equalsIgnoreCase("show_wake") && ShrineRite.previewWaking(player)) return 1;
+        for (var tier : com.cobbleascend.domain.v1.WagerAltar.Tier.values())
+            if (tier.name().equalsIgnoreCase(tierName) && ShrineRite.clickNearest(player, tier)) {
+                LoggerFactory.getLogger("AscensionLib/Test").info("Station test: {} clicked the {} stone", player.getGameProfile().getName(), tierName);
+                return 1;
+            }
+        source.sendFailure(Component.literal("No " + tierName + " offering stone within reach"));
+        LoggerFactory.getLogger("AscensionLib/Test").info("Station test: no {} stone for {}", tierName, player.getGameProfile().getName());
+        return 0;
+    }
+
     private static int give(CommandSourceStack source, ServerPlayer player, String what, int count) {
         switch (what.toLowerCase(Locale.ROOT)) {
             case "reclaimer" -> Stations.give(player, Station.RECLAIMER);
@@ -90,6 +107,7 @@ public final class StationTestCommand {
     }
 
     private static int run(CommandSourceStack source, ServerPlayer player, String kindName, String action, String json) {
+        if (kindName.equals("rite")) return rite(source, player, action);
         Station kind = switch (kindName) {
             case "reclaimer" -> Station.RECLAIMER;
             case "altar" -> Station.ALTAR;

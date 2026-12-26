@@ -1,5 +1,228 @@
 # Changelog
 
+## 1.23.0+fabric (unreleased)
+
+### Added
+- **The Meridian Gate, the first Nether expedition.** A burst ring gate between worlds stands in a cavern on the lava sea, held by its guards. A title tells you the goal as you arrive, and a
+  tracker at the top of the screen always shows the next step: restart the two generators, find the gate's four symbols, set the gate, defeat Director Voss and open the vault. Whatever you can use has a glowing sign and
+  sparkles while you need it, a briefing post at the entrance repeats the goal, and a hint comes if you are stuck. Progress, the symbol code and every chest are your own. Three chests are hidden. The Gate has loot of its own:
+  Beast Balls, Dusk Stones, Reaper Cloths, ghost and electric card packs, and the TMs Trick Room, Shadow Ball, Poltergeist and Phantom Force. New terrain only.
+- **The Deep Campus.** A new, rare underground laboratory: a ruined surface pavilion, then a 60-rung ladder down into the Meridian Resonance Institute's Deep Campus, about 175 blocks across. A grand concourse with a Poke Ball floor, a mezzanine and a gallery opens onto four wings, each in its own colour. Down the corridors are greenhouses, server halls, dormitories, a canteen, a medical bay, workshops, archives, a containment block, hangars, an auditorium and the Reactor hall below. It holds about fifteen Supply Crates, five Specimen Lockers and two Research Terminals, each of which you can search once. Its wild guards are tier 4. Only newly generated terrain gets one.
+- **The Security Lab.** A new, uncommon underground laboratory held by trainers: a fenced yard with a guard booth, a shaft down to an atrium, then a barracks, an armory and a command centre, with a vault behind it. Fourteen security trainers (guards, lieutenants and the Head of Security, Hale) stand watch or walk short patrols. A trainer who sees you shouts, walks up and challenges you to a battle, tier 4. They pay nothing. Beat the Head of Security once and the lab's three vault lockers open to you for good: each pays once with Resonance Dust, Facets, sometimes a Unique Fragment, never a Core.
+- **The Research Annex is new inside and out.** The common laboratory has been built again in the dark deepslate and copper of the other two, in rooms three times the size: a walled yard round a bunker that is a Poke Ball with its dome split by lightning, a reception with a healing machine that still works, and a core lab where the Resonance pod stands open. Something lives in the screens of the server room, and somebody left the Voltorb alone. What you find in it is the same as before. Annexes that are already in your world stay as they are.
+- **Laboratory chests are your own.** Every chest and crate in a laboratory now opens like a chest, with loot rolled just for you: take what you want, leave the rest for later, and
+  nobody else can touch it. Everyone who finds a laboratory can loot all of it. Click any currency in a chest and all of it goes to your wallet.
+- **Project Fusion loot in laboratories.** Nucleotides, DNA Helixes, Chimerite, Fusion Balls and now and then a Golden Helix or a Gene Harvest book. Ascension Sigils no longer drop there.
+- **Laboratory gates meet the ground.** Where a laboratory stands on a slope, steps with kerbs and lanterns lead from its gate to the land, and trees no longer hang over its yard or block the way in. New terrain only.
+- **Jirachi wakes.** Every wish at the shrine, won or lost, adds to one server-wide meter for the UTC day: a Bronze wish adds 1, a Silver 3, a Gold 8, and one trainer adds at most 12 a day, so it takes company to fill it. The meter's target is 6 for each trainer who wished yesterday (never under 30).
+  When it fills, Jirachi wakes for an hour and says so to everyone: the six crystals light one after another, a comet falls through the skylight, and for the hour every wish at the shrine is twice as likely to be a bright or a great one (Great 0.2% to 0.4%, Bright 4% to 8%; the small wish and every prize stay as they are).
+  It wakes at most once a day. The meter shows over your hotbar for fifteen seconds when you walk up to the pool, and in the stone's text, a trainer who logs in during the hour is told, and while Jirachi is awake the cavern shines, chimes and drops stars more often.
+- **The star cavern sounds and moves.** Every so often a crystal chimes, one of six notes that always agree with each other, and now and then a star slips down through the skylight and lands in the pool with a sparkle and a high chime. They happen between wishes, near the shrine only.
+
+### Fixed
+- **NPC trainers' Pokemon now fight with ascension effects.** Rating an NPC's party Pokemon was refused because they report the NPC as their owner, so every trainer battle started without effects.
+- **A wish always pays out.** The prizes are now booked before the show is drawn, so if the show ever failed to draw, the wish still paid out on time.
+
+## 1.22.0+fabric (2026-12-16)
+
+### Added
+- **Wishes are made in the world.** Three offering stones (Bronze, Silver, Gold) stand at the shrine's pool. Right-click one to see its cost, every prize and the odds; click again (after a moment, so a
+  double click cannot spend) to make the wish. Your wish tag flies out over the water, the crystals light one by one, and Jirachi opens its eyes and holds out a golden cord with three paper wish tags. They flip and stop one by one: three Wishing Stars are a great wish,
+  three Comet Shards a bright one, three Crescent Moons a small one. Prizes arrive when the tags stop, everyone in the cavern can watch, and a great wish drops a comet through the roof and is told to
+  the whole server. Stakes, prizes and odds are unchanged.
+
+### Changed
+- **Jirachi floats.** While it waits, the statue slowly rises and falls on its own power. It comes down to rest before a wish's show and floats again once it lets the cord go.
+- **The shrine shimmers.** A few motes circle Jirachi and rise beneath it, and the pool and crystals glimmer. They pause while a wish plays.
+- **Jirachi teases a lost wish.** It giggles, hops and says "Maybe next time!" from a bubble over its head, and in your chat.
+- **The Jirachi Wishing Shrine is rebuilt** as a narrow canyon that opens into a ruined star cavern: what is left of an old shrine, a pool under a skylight, and Jirachi among crystal spires. The
+  offering stones replace the Altar station there. Build it again on open flat ground (`/ascend admin build shrine`, 61 x 40 x 100); Wager Altars players placed earlier keep their page.
+- **Lighter station models.** The Research Bench, the Professor's desk, the Wishing Shrine altar and the Jirachi statue are brighter with much softer painted shadow: Minecraft shades their faces again, and the two together
+  looked far darker than the world around them. A server with a resource pack needs the new one.
+- **A rounder Jirachi statue.** Its torso is now built as one rounded shape instead of four square slabs, with a subtle pixel texture, warmer shadows on the yellow and soft shade under the hood and head.
+- **Jirachi reacts to a wish.** The statue waits in meditation: legs crossed, palms together, eyes closed. For 45 seconds after anyone wishes or stakes at a Wager Altar nearby it stands up with a smile, an open grin and pink cheeks. The teal marks
+  moved out to the cheeks, where they no longer look like tears.
+
+### Fixed
+- **A Professor's Request reroll always changes the request.** A reroll could draw the request it replaced and still charge the dust.
+- **Rebuilding a landmark from far away no longer leaves two statues.** A build into chunks that were still loading could not remove the old statue.
+- "an Ability Patch" and "an Unbinding Prism" no longer read "a Ability Patch".
+- **The Professor's boards keep their text inside the black panel.** With several studies running, the title and first names rose above it. The text is now centred on the panel however many lines it has;
+  boards already placed move by themselves, no rebuild needed.
+
+## 1.21.1+fabric (2026-12-15)
+
+### Changed
+- **All studies are free.** Field and Overnight no longer cost Resonance Dust to start, so a new trainer with no dust can use every length. Serum crafting keeps its cost.
+
+## 1.21.0+fabric (2026-12-15)
+
+### Added
+- **The Professor's daily goal.** Every study a trainer collects adds to one server-wide target for the UTC day (3 for each trainer who collected a study yesterday, at least 15). Each day a different
+  family is in the spotlight and its studies count double; one trainer can add at most 6 studies a day, so a goal needs company. When the target fills, the family with the most studies that day gets a
+  boost: wild Pokemon of that family are 3 times as likely to be shiny for the next 24 hours, announced to everyone. See it on the facility's studies board or with `/ascend research goal`.
+- The facility's boards are taller (four blocks) to fit the goal; rebuild the facility (`/ascend admin build facility`) to get the new boards.
+
+## 1.20.0+fabric (2026-12-15)
+
+### Added
+- **Field and Overnight studies.** Two more ways to use a Bench, between the 20-minute Quick study and the 8-hour Standard one: **Field** (2 hours, +5 research) and **Overnight** (14 hours, +15 research).
+  The longer you commit, the more you earn in total and the less per hour, so Quick studies stay the best use of a Bench you are standing at.
+  A Pokemon caught in a Laboratory studies faster (Field 90 minutes, Overnight 10 hours). The Bench page gets a length selector (needs SnobbleGUIOverhaul's matching page; the Bench commands accept `field` and `overnight` already).
+- The balance sim can model them (`-PsimStudyLengths=true`): the first family reaches level 4 about six days sooner (day 15 instead of 21).
+
+## 1.19.0+fabric (2026-12-15)
+
+### Added
+- **The Professor's boards.** Two black-and-red boards on the facility atrium's side walls, filled in live: the west one lists the studies running on the server (trainer, Pokemon,
+  time left or READY, the soonest to finish first), the east one the seven trainers with the most research points. They refresh every five seconds while someone is within 32 blocks.
+  Placed by `/ascend admin build facility`; an existing facility needs rebuilding to get them.
+
+## 1.18.2+fabric (2026-12-15)
+
+### Added
+- **Study alerts.** A trainer is told when a Bench study finishes: a chat line naming the Bench to collect at, an action-bar line and a soft chime, the moment it ends.
+  If it ended while they were away, the alert comes a few seconds after they log in; logging in during a study says how much time is left. One alert per study,
+  nothing once it is collected or recalled.
+
+## 1.18.1+fabric (2026-12-15)
+
+### Changed
+- **A Research Bench can hold any number of studies.** With Benches only at the facility and an 8-hour standard study, one study per capsule would have capped the whole
+  server at four studies at a time. Now every trainer can start a study at any Bench, whoever is already using it: the capsule shows them in turn (six seconds each,
+  labelled "1 of 3 studies") and the lamp follows the study shown. A trainer still has one study at a time, and collects it at any Bench. A world saved with 1.18.0 loads
+  its single occupant unchanged. An operator can pick up a Bench while studies show at it; they go on.
+
+## 1.18.0+fabric (2026-12-15)
+
+### Changed
+- **The Research Bench is operator-placed, like the Desk and the Altar.** The Professor's facility now has four Benches in its east wing bays (`/ascend admin build
+  facility` places them), and players study there and nowhere else. A player can no longer place a Bench, the crafting recipe is gone, and a Bench a player placed
+  earlier keeps working but only an operator can pick it up. A facility Bench has no owner: any trainer may study at one that is free (one study per capsule, as before),
+  collects their result at any Bench, and a Bench's label shows only its title. Operators can still hand one out with `/ascend admin research item <player> bench`.
+
+## 1.17.2+fabric (2026-12-15)
+
+### Changed
+- **The Jirachi statue has legs:** two stubby legs with little feet that turn forward, in place of the pointed tip below the body (the vanilla-block fallback too).
+
+## 1.17.1+fabric (2026-12-15)
+
+### Changed
+- **The Jirachi statue looks like Jirachi.** Remodelled in Blockbench after the anime: a small white body, a big white face with large dark eyes, teal tear marks
+  and a little open mouth, a yellow star hood with a pointed top, long flat flaps that sweep out to the sides, three teal wish strips and four wish sparkles.
+  The gold hands, gold belly plate and blue strips are gone. Same model number (8301) and the same placement; the vanilla-block fallback was redrawn to match.
+
+## 1.17.0+fabric (2026-12-15)
+
+### Changed
+- **The Jirachi statue is a Blockbench model, not a block statue.** It is one item display of a model made in Blockbench (`art/blockbench/jirachi_statue.bbmodel`):
+  a small white body, a wide head with closed eyes and blush, a three-pointed star crown, swept side points hung with blue wish tags, gold
+  hands, a gold-framed glowing third eye on its belly and four wish sparkles. It has baked texture and shading like the desk and the altar, and it stands over the
+  plinth at about five and a half blocks tall. Servers without the resource pack get a small statue of vanilla block displays in its place. `/ascend admin build
+  shrine` places it with the rest of the shrine and replaces it on a rebuild. New model number 8301 (the knowledge book), frozen like the others.
+- **The shrine's red gates are taller:** the clearance under the crossbar is 8 blocks at the gate on the approach, 7 at the second, and 8 at the gate halfway up the
+  stair (it was 4 or 5).
+- **The Professor's research facility looks like a Cobblemon building.** White quartz walls with a red band under red roofs, a Poke Ball dome (red shell, black seam,
+  white button on the front), a Poke Ball set in the atrium floor with a red carpet to it, iron doors and a red porch roof with the name on its lintel. The wooden gate
+  across the forecourt is gone.
+
+### Added
+- `tools/jirachi_art.py` and `tools/jirachi_bake.py`: the statue's palette, model and bake (`py -3`), with a preview that needs no game client.
+
+## 1.16.0+fabric (2026-12-15)
+
+### Added
+- Two generated structures, the **Jirachi Wishing Shrine** (the Wager Altar) and the **Professor's research facility** (the Request Desk, a gallery and four
+  bays for Research Benches). An operator places one with `/ascend admin build shrine` or `/ascend admin build facility` (optionally a rotation of 0 to 3 quarter
+  turns), standing where the entrance should be; a repeat build over it replaces its stations instead of doubling them.
+- `tools/structures/` generates the structure templates, with a preview renderer that needs no game client.
+
+### Changed
+- **The Wager Altar and the Professor's desk are operator-placed.** Players reach them at the two landmarks and nowhere else. Their crafting recipes are gone, a
+  player can no longer place one, and a station a player placed earlier keeps working but only an operator can pick it up. A landmark's label shows only its title.
+
+## 1.15.0+fabric (2026-12-15)
+
+### Changed
+- The Research Bench has texture and shading, as the Wager Altar and the Professor's desk have. The housing is brushed steel with vents and rivets, the plinth
+  and deck have a diamond tread, the deck band is cut copper with grout, the brass and copper are hammered and the dome is shaded round, the buttons are glossy
+  and the label has print. The glass capsule is translucent with a frosted rim, streaks and a bright edge. The console is green phosphor with glowing pixels, scan
+  lines and bloom, and the gauge has a brass rim, glare and a shadow under its needle. Every part carries baked shadow. The emitter's glow is a radial glow with
+  ripples while studying, and the three states keep their timings. The details are four times finer than vanilla blocks.
+- `tools/bench_bake.py` makes the new textures from the Blockbench model and can preview the Bench, in any state, without a game client. The preview shows
+  translucent glass.
+
+## 1.14.0+fabric (2026-12-15)
+
+### Changed
+- The Professor's Request Desk has texture and shading, as the Wager Altar has. The oak is grained, with plank seams and joints; the desk top has tooled green
+  leather with a dotted gold line; the brass is brushed; the Poke Ball is round and glossy; the lamp is green glass with a streak of light; the books have cloth
+  covers and page edges; the corkboard has fibre, cards that catch the light along their edges, writing on the ruled lines and round pins; and every part carries baked shadow,
+  so the desk is darker under the top, in the drawers and where parts meet. The details are four times finer than vanilla blocks.
+- The lamp, the Poke Ball's button, the corkboard and the clipboard's form are animated as before (the same timings), now from three strips that come from the same bake.
+- `tools/desk_bake.py` makes the new textures from the Blockbench model and can preview the desk without a game client.
+
+## 1.13.0+fabric (2026-12-15)
+
+### Added
+- The Wager Altar is animated on servers with the resource pack, as the Professor's desk is. The lantern glass flickers (each lantern on its own, and amber when it
+  dims), the incense embers flicker faster, the offering bowl's gem pulses with a glint crossing it, the star on the stele breathes, and a glint sweeps across the
+  gold of the star and of the crest on the altar's front, the crest half a loop after the star. The loop is 4.8 seconds and closes without a jump. The same animation
+  shows in the hand and in inventories.
+
+### Changed
+- The parts that move are baked into a second texture, an animated strip, so the rest of the Altar's texture stays one still atlas (`tools/altar_bake.py` makes both).
+
+## 1.12.0+fabric (2026-12-15)
+
+### Changed
+- The Wager Altar's model has texture and shading, so it no longer looks flat. Its stone is laid in courses with joints, tints, flecks, cracks and a little moss
+  low down; the obsidian is glossy with violet sheen; the gold is hammered, with a bright rim; the bamboo has fibre and is shaded round; the leaves have
+  veins; the cushion is twilled; the coin stacks have edges and rims; the lantern glass has a mullion; and the star, crest and paper tags are inlaid with a
+  lit rim. Every face also carries baked shadow: it is darker under the cornice, behind the lanterns and where the bamboo meets its planters. The details are
+  four times finer than vanilla blocks.
+- Four small details were added: dentils under the cornice, raised panels on the sides of the altar, pilasters beside the star panel, and gold caps on the back
+  corners of the plinth.
+- `tools/altar_bake.py` makes the new texture (one 512x480 atlas) from the Blockbench model, and can preview the model without a game client.
+
+## 1.11.0+fabric (2026-12-15)
+
+### Added
+- The Wager Altar is a 3D model on servers with the resource pack, made in Blockbench, as the Research Bench and the Professor's desk are: Jirachi's
+  Wishing Shrine. A stepped obsidian and blackstone plinth with gold trim carries the altar, which has a gold crest on its front, a gold offering
+  bowl with a red cushion and a pink gem, three coin stacks for the Bronze, Silver and Gold stakes, an incense burner and an offering bundle. A star
+  stele stands behind the bowl and two stone lanterns flank the front. A bamboo gate with leaves and red cord holds the three paper wish tags over
+  it. The golden orb still turns above the bowl. The same model shows in the hand and in inventories. Without the pack the Altar looks as before.
+- `tools/model_zfight.py` found no overlapping faces in the model; the 63 faces hidden against a neighbour were removed.
+
+### Changed
+- The Altar's name floats higher (above the gate) when the model is shown.
+
+## 1.10.0+fabric (2026-12-15)
+
+### Added
+- The Professor's Request Desk is animated (servers with the resource pack), with animated textures, as the Research Bench is:
+  - **The lamp** breathes and flickers: the bulb and the green glass of the shade brighten and dim together.
+  - **The Poke Ball's button** gives a red double heartbeat every few seconds.
+  - **The corkboard:** pins catch the light in turn, and now and then a fresh request card is pinned in the empty corner and taken down again.
+  - **The clipboard:** a pen writes a new entry in the form, ticks it and initials it, then a fresh page turns over.
+  The same animation plays on the desk item in the inventory and in the hand. It needs no new models or settings.
+
+## 1.9.0+fabric (2026-12-15)
+
+### Changed
+- The Professor's Request Desk gets a detail pass, made in Blockbench (`art/blockbench/professor_desk.bbmodel` is now the source; 37 cubes became 138):
+  - **The desk:** raised panels on the drawer fronts with bar pulls, a lock and a label holder, a stepped panel on the pedestal's side and back,
+    a plinth and a crown moulding, aprons under the top, a stretcher between the legs and brass feet, gold tooling round the leather.
+  - **The corkboard:** real pins and brass studs, a cornice and two braces on the back.
+  - **The Poke Ball** is round now: a stack of nine octagonal layers with a black band and a button on the face turned to the room.
+  - **The lamp:** a rounded, five-step shade with brass rims, a finial and a pull chain.
+  - **On the desk:** a pen on the clipboard, gilt spines and a ribbon on the books, a brass ferrule on the stamp, and two new props, an ink
+    pot with a quill and a brass desk bell.
+- `tools/model_zfight.py` now checks every face of cubes turned to any angle, works with any model, and lists faces hidden against a neighbour
+  (the desk's 75 were culled). The desk has no z-fighting, found by that check.
+
 ## 1.8.0+fabric (2026-12-10)
 
 ### Added

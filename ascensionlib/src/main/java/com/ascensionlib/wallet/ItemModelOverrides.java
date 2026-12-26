@@ -35,6 +35,25 @@ public final class ItemModelOverrides {
     public static final java.util.List<String> BENCH_STATES = java.util.List.of("idle", "studying", "ready");
 
     /**
+     * The Jirachi statue of the Wishing Shrine: no item of its own, one model (tools/jirachi_art.py) that station/LandmarkCommands draws with an
+     * item display of this base item, scaled up. Frozen like the other numbers.
+     */
+    public static final String STATUE_BASE = "knowledge_book";
+    public static final int STATUE_MODEL = 8301;
+    /** The statue standing and smiling (it otherwise meditates): it wears this for a while after a wish. A pack from before it shows the other one (numbers match "at least"). */
+    public static final int STATUE_HAPPY_MODEL = 8302;
+    /** The statue holding the cord of wish tags out while a wish turns, eyes open; then the same, smiling. */
+    public static final int STATUE_PRESENT_MODEL = 8303;
+    public static final int STATUE_CHEER_MODEL = 8304;
+    /**
+     * The wish tags that hang from that cord (tools/wish_tag_art.py): a model per paper (left, middle, right) and face (the five symbols in
+     * station/RiteScript's order, then the blank one), numbered {@code FIRST + paper * faces + face}. Frozen; after the statue, as higher numbers go last.
+     */
+    public static final int WISH_TAG_FIRST_MODEL = 8311;
+    public static final java.util.List<String> WISH_TAG_PAPERS = java.util.List.of("teal", "gold", "rose");
+    public static final java.util.List<String> WISH_TAG_FACES = java.util.List.of("star", "comet", "moon", "cloud", "spark", "blank");
+
+    /**
      * The models of the Charting Atlas and its gate (tools/atlas_model.py), one per part that is drawn or moved by itself, as item displays of
      * this item (atlas/AtlasModels). Leather horse armour because the game colours its model by the item's dye: the gate's grey parts take the
      * Charter's colour. Frozen numbers, in this order.
@@ -48,6 +67,18 @@ public final class ItemModelOverrides {
     /** The stars over a Starcrowned boss (atlas/ExpeditionCrown), burning and out: more models of {@link #ATLAS_PART_BASE}, after its last number. */
     public static final int CROWN_FIRST_MODEL = 8321;
     public static final java.util.List<String> CROWN_STARS = java.util.List.of("crown_star", "crown_star_out");
+
+    /** The dark shape that crosses the sky of the second torn Charter (atlas/TornShadow), one flat picture for each part that moves by itself. */
+    public static final int SKY_FIRST_MODEL = 8331;
+    public static final java.util.List<String> SKY_SHAPE = java.util.List.of("sky_shape_body", "sky_shape_left", "sky_shape_right");
+
+    /**
+     * The balls on the dials of the Meridian Gate (expedition/GateConsoleMenu), in {@link com.cobbleascend.domain.v1.MeridianGate.Symbol}'s order: Cobblemon's
+     * own item models on a vanilla item. A real ball would do but for its tooltip: Cobblemon's client writes the catch rate under every item of its own, and
+     * no component turns that off. Without the pack the dial shows a snowball.
+     */
+    public static final String DIAL_BASE = "snowball";
+    public static final int DIAL_FIRST_MODEL = 8341;
 
     private ItemModelOverrides() {}
 
@@ -82,9 +113,24 @@ public final class ItemModelOverrides {
         for (int variant = 0; variant < DOME_VARIANTS; variant++) dome.add(entry(DOME_FIRST_MODEL + variant, "world_event_dome_" + variant));
         var states = byBase.computeIfAbsent(baseName(bench.baseItem()), k -> new JsonArray());
         for (int i = 0; i < BENCH_STATES.size(); i++) states.add(entry(BENCH_STATE_FIRST_MODEL + i, "research_bench_" + BENCH_STATES.get(i)));
+        byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_MODEL, "jirachi_statue"));
+        byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_HAPPY_MODEL, "jirachi_statue_happy"));
+        byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_PRESENT_MODEL, "jirachi_statue_present"));
+        byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray()).add(entry(STATUE_CHEER_MODEL, "jirachi_statue_cheer"));
+        var tags = byBase.computeIfAbsent(STATUE_BASE, k -> new JsonArray());
+        for (int paper = 0; paper < WISH_TAG_PAPERS.size(); paper++) {
+            for (int face = 0; face < WISH_TAG_FACES.size(); face++) {
+                tags.add(entry(WISH_TAG_FIRST_MODEL + paper * WISH_TAG_FACES.size() + face,
+                        "wish_tag_" + WISH_TAG_PAPERS.get(paper) + "_" + WISH_TAG_FACES.get(face)));
+            }
+        }
         var parts = byBase.computeIfAbsent(ATLAS_PART_BASE, k -> new JsonArray());
         for (int i = 0; i < ATLAS_PARTS.size(); i++) parts.add(entry(ATLAS_PART_FIRST_MODEL + i, ATLAS_PARTS.get(i)));
         for (int i = 0; i < CROWN_STARS.size(); i++) parts.add(entry(CROWN_FIRST_MODEL + i, CROWN_STARS.get(i)));
+        for (int i = 0; i < SKY_SHAPE.size(); i++) parts.add(entry(SKY_FIRST_MODEL + i, SKY_SHAPE.get(i)));
+        var dials = byBase.computeIfAbsent(DIAL_BASE, k -> new JsonArray());
+        for (var symbol : com.cobbleascend.domain.v1.MeridianGate.Symbol.values())
+            dials.add(entry(DIAL_FIRST_MODEL + symbol.ordinal(), "cobblemon", symbol.item()));
         return byBase;
     }
 
@@ -150,11 +196,15 @@ public final class ItemModelOverrides {
     }
 
     private static JsonObject entry(int number, String model) {
+        return entry(number, NAMESPACE, model);
+    }
+
+    private static JsonObject entry(int number, String namespace, String model) {
         var predicate = new JsonObject();
         predicate.addProperty("custom_model_data", number);
         var entry = new JsonObject();
         entry.add("predicate", predicate);
-        entry.addProperty("model", NAMESPACE + ":item/" + model);
+        entry.addProperty("model", namespace + ":item/" + model);
         return entry;
     }
 
