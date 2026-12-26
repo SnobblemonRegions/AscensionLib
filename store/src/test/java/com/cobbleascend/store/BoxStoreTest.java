@@ -147,4 +147,15 @@ class BoxStoreTest {
         for (int i = 0; i < 2000; i++) if (store.payMasterDisc(UUID.nameUUIDFromBytes(("run" + i).getBytes()), friend, 5)) found++;
         assertTrue(found > 55 && found < 155, "" + found);
     }
+
+    @Test void theArenaRemembersTheWayBackAndTheRun() {
+        assertTrue(store.arenaPlayer(player).isEmpty());
+        assertFalse(store.arenaRun(player, "{}"));                             // never been there
+        store.arenaEntered(player, "minecraft:overworld", 1.5, 70, -3.25, 90f);
+        assertEquals("", store.arenaPlayer(player).orElseThrow().run());
+        assertTrue(store.arenaRun(player, "{\"hearts\":2}"));
+        store.arenaEntered(player, "minecraft:the_nether", 8, 40, 9, 0f);
+        assertEquals(new ProgressionStore.ArenaPlayer("minecraft:the_nether", 8, 40, 9, 0f, "{\"hearts\":2}"), store.arenaPlayer(player).orElseThrow());
+        assertTrue(store.arenaPlayer(friend).isEmpty());
+    }
 }

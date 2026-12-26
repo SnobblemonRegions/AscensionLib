@@ -644,6 +644,15 @@ public final class ProgressionStore implements AutoCloseable {
                         created_at INTEGER NOT NULL) STRICT""");
             statement.execute("CREATE INDEX IF NOT EXISTS custom_moves_by_author ON custom_moves(author_id)");
             statement.execute("CREATE TABLE IF NOT EXISTS custom_move_told(player_id TEXT PRIMARY KEY) STRICT");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS arena_players(
+                        player_id TEXT PRIMARY KEY,
+                        return_dim TEXT NOT NULL,
+                        return_x REAL NOT NULL,
+                        return_y REAL NOT NULL,
+                        return_z REAL NOT NULL,
+                        return_yaw REAL NOT NULL,
+                        run TEXT NOT NULL DEFAULT '') STRICT""");
             statement.execute("CREATE TABLE IF NOT EXISTS custom_move_discs(player_id TEXT PRIMARY KEY, used INTEGER NOT NULL) STRICT");
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS last_seen(
@@ -2109,6 +2118,51 @@ public final class ProgressionStore implements AutoCloseable {
                     return rows.next() ? Optional.of(new AtlasIsland(rows.getInt(1), rows.getString(2), rows.getDouble(3), rows.getDouble(4),
                             rows.getDouble(5), rows.getFloat(6))) : Optional.<AtlasIsland>empty();
                 }
+            }
+        });
+    }
+
+    /** Where a player came into The Arena from, and their Gym League run as the mod wrote it ("" for none). */
+    public record ArenaPlayer(String returnDim, double returnX, double returnY, double returnZ, float returnYaw, String run) {}
+
+    public synchronized Optional<ArenaPlayer> arenaPlayer(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT return_dim, return_x, return_y, return_z, return_yaw, run FROM arena_players WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() ? Optional.of(new ArenaPlayer(rows.getString(1), rows.getDouble(2), rows.getDouble(3), rows.getDouble(4), rows.getFloat(5), rows.getString(6)))
+                            : Optional.<ArenaPlayer>empty();
+                }
+            }
+        });
+    }
+
+    /** Remembers where the player steps into The Arena from; their run stays as it is. */
+    public synchronized void arenaEntered(UUID playerId, String dim, double x, double y, double z, float yaw) {
+        transaction(() -> {
+            try (var upsert = db.prepareStatement("""
+                    INSERT INTO arena_players(player_id, return_dim, return_x, return_y, return_z, return_yaw) VALUES(?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(player_id) DO UPDATE SET return_dim = excluded.return_dim, return_x = excluded.return_x,
+                        return_y = excluded.return_y, return_z = excluded.return_z, return_yaw = excluded.return_yaw""")) {
+                upsert.setString(1, playerId.toString());
+                upsert.setString(2, dim);
+                upsert.setDouble(3, x);
+                upsert.setDouble(4, y);
+                upsert.setDouble(5, z);
+                upsert.setDouble(6, yaw);
+                upsert.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    /** Saves the run of a player who has been in The Arena; false when they never were. */
+    public synchronized boolean arenaRun(UUID playerId, String run) {
+        return transaction(() -> {
+            try (var update = db.prepareStatement("UPDATE arena_players SET run = ? WHERE player_id = ?")) {
+                update.setString(1, run);
+                update.setString(2, playerId.toString());
+                return update.executeUpdate() == 1;
             }
         });
     }

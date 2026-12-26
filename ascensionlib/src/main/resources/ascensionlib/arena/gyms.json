@@ -1,0 +1,5 @@
+[
+  {"id": "blossom", "name": "Blossom", "leader": "Clover", "skin": "tree_clover", "leads": "easy", "type": "grass", "badge": "moss", "place": "blossom", "team": ["venusaur", "sylveon", "breloom", "roserade", "florges", "rillaboom"]},
+  {"id": "glacier", "name": "Glacier", "leader": "Otto", "skin": "mirror_otto", "leads": "medium", "type": "ice", "badge": "frost", "place": "glacier", "team": ["glaceon", "lapras", "beartic", "froslass", "blastoise", "mamoswine"]},
+  {"id": "volcano", "name": "Volcano", "leader": "Hild", "skin": "foundry_hild", "leads": "hard", "type": "fire", "badge": "ember", "place": "volcano", "team": ["arcanine", "ninetales", "houndoom", "rhyperior", "chandelure", "blaziken"]}
+]

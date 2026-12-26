@@ -145,4 +145,18 @@ class TunablesTest {
             assertEquals(1, problems.size(), bad + " -> " + problems);
         }
     }
+
+    @Test
+    void theArenaIsClosedUntilTheOwnerOpensIt() {
+        assertFalse(Tunables.defaults().arena().open());
+        assertEquals(3, Tunables.defaults().arena().hearts());
+        var problems = new ArrayList<String>();
+        assertEquals(new ArenaSettings(true, 2), Tunables.parse(json("{\"arena\": {\"open\": true, \"hearts\": 2}}"), problems).arena());
+        assertTrue(problems.isEmpty(), problems.toString());
+        for (String bad : new String[] {"{\"open\": 1}", "{\"hearts\": 0}", "{\"hart\": 3}"}) {
+            var wrong = new ArrayList<String>();
+            assertEquals(ArenaSettings.DEFAULTS, Tunables.parse(json("{\"arena\": " + bad + "}"), wrong).arena());
+            assertEquals(1, wrong.size(), bad);
+        }
+    }
 }

@@ -52,7 +52,7 @@ public final class TrainerLooks {
     }
 
     /** Dresses a trainer. The same trainer always gets the same skin. A skin that cannot be read leaves a plain Cobblemon trainer. */
-    static void dress(NPCEntity npc, String kind) {
+    public static void dress(NPCEntity npc, String kind) {
         npc.setForcedResourceIdentifier(PERSON);
         String file = file(kind, npc.getUUID().hashCode());
         try {

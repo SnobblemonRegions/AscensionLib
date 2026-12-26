@@ -80,6 +80,19 @@ These rely on two things never yet checked on a real server. Do them first; if e
 - [ ] **Share** it. Another player finds it in `/ascend signature library`, watches it, gets the TM, and uses the move in a battle.
 - [ ] Finish Route Charters until a Master Disc drops (set `masterDiscPercentTier1` to 100 to test), and hold it: it has its own golden picture.
 
-## 8. Both Cobblemon versions
+## 8. The Arena (not yet run live)
+
+- [ ] As an operator, `/arena` builds the island and takes you there. The page opens on its own once; a player without permission is told that it is not open yet.
+- [ ] The island looks like the picture, the four signs can be read, and stepping onto the white step in front of the purple gate opens the page.
+- [ ] Nothing can be broken, placed, hurt or caught there. Jumping off puts you back. No wild Pokémon appear.
+- [ ] Pick an Ace and a team. Every picture, type and move symbol shows, and hovering a move symbol names it. Esc goes back a page.
+- [ ] Fight each of the three leaders. The leader wears their skin, the lent Pokémon's move menus work, potions are refused, and the Ace's signature move plays.
+- [ ] **Judge the leaders:** is Easy easy, is Hard hard but fair, and does the leader's swapping feel clever or annoying?
+- [ ] Win: the badge screen. Lose: one heart less. Give up in the battle menu: one heart less. Log out in the middle of a fight: one heart less, and you stand on the island when you join again.
+- [ ] Your own Pokémon have the same health, items, experience and friendship as before. Your money has not changed: another mod may pay for won battles.
+- [ ] `/arena leave` puts you back exactly where you were. Try it from the Nether too.
+- [ ] Two players fight at the same time, each on a pitch of their own.
+
+## 9. Both Cobblemon versions
 
 Repeat sections 1 to 4 and 6 on **1.8.1** and on **1.8.2**. Record the result, the date and the versions in `docs/BUILD-STATUS.md`.

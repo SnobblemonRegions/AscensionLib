@@ -13,7 +13,7 @@ In order of the owner's preference. New ideas sit below the favourites until ran
 | 7 | Heist | Show your rarest Pokemon in a museum that rivals can break into, without anyone losing a real Pokemon | Not chosen by the owner |
 | 8 | Rewind | Every battle on the server can be reopened at any turn and played from there, so each loss becomes a puzzle | Core tested. Not chosen by the owner |
 | 9 | Signature Moves | Craft one personal move for a Pokemon from parts, within a budget, and animate it yourself in Lua | Built, see SIGNATURE-MOVES.md |
-| 10 | Gym League | Players open their own gyms in The Arena, a separate world; others draft a team, bring one Ace and try to beat eight of them | Design and computer test done, see gym-league/README.md |
+| 10 | Gym League | Players open their own gyms in The Arena, a separate world; others draft a team, bring one Ace and try to beat eight of them | A small version can be played (three gyms, three hearts), see gym-league/README.md |
 
 **Quality of life**, in recommended order. Details are at the end.
 

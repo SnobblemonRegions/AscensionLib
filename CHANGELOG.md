@@ -10,6 +10,8 @@
 - **A card at level 100.** When your Pokémon reaches level 100, a card tells you that it can have a move of your own and takes you straight there. If you have one already, you see it once when you join.
 - **TMs of your own moves, and a library to share them.** Print your move on a Blank TM, or share it in the TM library (`/ascend signature library`), where every player can watch it play and get its TM. Any Pokémon of the
   move's type can learn it. Your first move is free; a **Master Disc**, a rare find in Route Charters, lets you make another.
+- **The Arena, a first small version.** `/arena` takes you to a stadium island in a world of its own. Bring one Pokémon as your Ace, pick five lent ones from packs, and beat three gym leaders with three hearts.
+  Every leader plays smarter than the last. Only copies fight, so your own Pokémon stay safe. Closed until staff open it (`arena.open`).
 - **Smart Box.** `/ascend box` shows every Pokémon in your party and PC in one searchable list, by modifiers, themes, rarity, IVs and more. It tells you what is worth keeping, locks what you never want to lose, and
   clears out spares in two presses. Released Pokémon can be taken back for 7 days.
 - **Welcome Back.** After some time away, a short note tells you what happened meanwhile. `/ascend welcome` shows it again; `/ascend welcome off` turns it off.

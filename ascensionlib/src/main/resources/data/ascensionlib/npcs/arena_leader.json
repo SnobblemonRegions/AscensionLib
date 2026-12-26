@@ -1,0 +1,19 @@
+{
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "presets": [],
+  "canDespawn": false,
+  "invulnerable": true,
+  "movable": false,
+  "randomizePartyOrder": false,
+  "ai": [],
+  "battleConfiguration": {
+    "canChallenge": false,
+    "simultaneousBattles": false,
+    "healAfterwards": false
+  },
+  "names": [
+    "Gym Leader"
+  ],
+  "skill": 5
+}

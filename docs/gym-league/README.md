@@ -1,11 +1,38 @@
 # Gym League and The Arena
 
-Status: design and first test. Nothing is built in the mod yet.
+Status: a small version can be played (three gyms, three hearts), closed to players until the owner opens it. Nobody has tried it in the real game client yet.
 
 ## Decided (owner, 2026-12-26)
 - A separate world for The Arena, with its own hub.
 - A drafted team of five lent Pokemon plus one Ace of the player's own.
 - The hub menu is the stadium island (`pictures/1-look-A-stadium-island.png`).
+
+- The small version comes first, with three kinds of leader and three hearts, so the owner can judge the leaders before the rest is built.
+
+## The small version
+**For players.** `/arena` (or the gate on the island) opens the menu. Pick one Pokemon of your own as your Ace, then keep 2, 2 and 1 lent Pokemon from three packs of five cards. Beat the three
+gyms in any order. A lost fight costs a heart, and so does leaving in the middle of one. No hearts left ends the run. `/arena leave` or "Back to survival" puts you back exactly where you were.
+
+| Gym | Leader | How they play |
+|---|---|---|
+| Blossom, 1 star | Clover, grass | Cobblemon's own computer at skill 5. Never swaps out by choice |
+| Glacier, 2 stars | Otto, ice | Our gym brain: works out who wins the race and swaps out of bad match-ups |
+| Volcano, 3 stars | Hild, fire | The same brain, and it knows the challenger's whole team |
+
+**Safe by design.** Only copies fight, all at level 50, so no health, item or experience of an own Pokemon changes. Lent Pokemon cannot be kept, touched or caught. No bag items, no modifiers or uniques. The Ace
+keeps its own moves, a signature move included. There are no rewards: badges only count within a run. Another mod that pays for won battles could still pay for these; check that before opening.
+
+**For staff.** Closed to players at first; operators can always enter. Open it with `"arena": {"open": true, "hearts": 3}` in `config/ascensionlib.json` (hearts 1 to 5, for new runs), then reload.
+`/arena rebuild` mends the island. The world is `ascensionlib:arena`; the island builds itself in about two seconds the first time somebody enters.
+
+**Where things are.** `arena/` in the mod: `ArenaRun` (the rules), `ArenaFight`, `ArenaWorld`, `ArenaHub` and `ArenaPitch` (the buildings), `LeaderMind` and `BattleMath` (the brain, a port of `test-rig/Planner.java`
+and `Calc.java` that gave the same answer in all 144 choices compared), `ArenaWeb` (the page). Data: `ascensionlib/arena/gyms.json` and `lent.json` (CobbleTowers' 136 rental sets). The page is `ascensionlib_arena` in
+SnobbleGUIOverhaul (`tools/gen_ui_arena.py`, art `tools/gen_arena_art.py`).
+
+**Not in it yet:** a gym of your own, the badge maker, Hall of Fame, Watch, the weekly reset, house rules.
+
+**Tested on a real server** with stand-in players: three fights at once, a full run, leaving mid-fight, a restart, own Pokemon unchanged, nothing left behind. Found on the way: Minecraft never finishes stopping while
+new ground is half made, so The Arena finishes its own first (`ArenaWorld.finishGround`).
 
 ## Proposed, not decided
 - A gym is set up once a week and its owner must beat it before it opens.

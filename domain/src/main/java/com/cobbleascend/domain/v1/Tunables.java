@@ -10,7 +10,7 @@ import java.util.List;
  * the mod reads; the defaults are the owner-approved numbers.
  */
 public record Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int respecMarksPrice, int attunementPerVictory,
-                       TowerCompletionBands towerCompletion, MiniChest miniChest, ZoneSettings zones, ThreatSettings threat, CustomMoveSettings customMoves) {
+                       TowerCompletionBands towerCompletion, MiniChest miniChest, ZoneSettings zones, ThreatSettings threat, CustomMoveSettings customMoves, ArenaSettings arena) {
     public static final int DEFAULT_FEE_PERCENT = 3;
     public static final int DEFAULT_RESPEC_MARKS_PRICE = 90;
     public static final int DEFAULT_ATTUNEMENT_PER_VICTORY = 3;
@@ -40,7 +40,7 @@ public record Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int r
     /** Every setting before the players' own moves, with those at their defaults. */
     public Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int respecMarksPrice, int attunementPerVictory,
                     TowerCompletionBands towerCompletion, MiniChest miniChest, ZoneSettings zones, ThreatSettings threat) {
-        this(budget, withdrawalFeePercent, respecMarksPrice, attunementPerVictory, towerCompletion, miniChest, zones, threat, CustomMoveSettings.DEFAULTS);
+        this(budget, withdrawalFeePercent, respecMarksPrice, attunementPerVictory, towerCompletion, miniChest, zones, threat, CustomMoveSettings.DEFAULTS, ArenaSettings.DEFAULTS);
     }
 
     public static Tunables defaults() {
@@ -80,6 +80,7 @@ public record Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int r
         root.add("zones", zones.toJson());
         root.add("threat", threat.toJson());
         root.add("customMoves", customMoves.toJson());
+        root.add("arena", arena.toJson());
         return root;
     }
 
@@ -148,11 +149,20 @@ public record Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int r
                 problems.add("customMoves: " + bad.getMessage() + " (using the default)");
             }
         }
+        var arenaSettings = base.arena;
+        var ar = obj(root, "arena");
+        if (ar != null) {
+            try {
+                arenaSettings = ArenaSettings.fromJson(ar, base.arena);
+            } catch (RuntimeException bad) {
+                problems.add("arena: " + bad.getMessage() + " (using the default)");
+            }
+        }
         for (var key : root.keySet()) {
-            if (!List.of("dailyBudget", "withdrawalFeePercent", "hourglassMarksPrice", "attunementPerVictory", "towerCompletion", "towerMiniChest", "zones", "threat", "customMoves").contains(key) && !key.startsWith("_"))
+            if (!List.of("dailyBudget", "withdrawalFeePercent", "hourglassMarksPrice", "attunementPerVictory", "towerCompletion", "towerMiniChest", "zones", "threat", "customMoves", "arena").contains(key) && !key.startsWith("_"))
                 problems.add("unknown setting \"" + key + "\" (ignored)");
         }
-        return new Tunables(budget, fee, price, attunement, towers, mini, zoneSettings, threatSettings, custom);
+        return new Tunables(budget, fee, price, attunement, towers, mini, zoneSettings, threatSettings, custom, arenaSettings);
     }
 
     static JsonObject obj(JsonObject parent, String key) {
