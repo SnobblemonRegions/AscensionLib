@@ -14,6 +14,7 @@ import com.ascensionlib.atlas.ExpeditionLayout.Bridge;
 import com.ascensionlib.atlas.ExpeditionLayout.Cell;
 import com.ascensionlib.atlas.Habitats.Traits;
 import com.cobbleascend.domain.Rarity;
+import com.cobbleascend.domain.v1.CharterModifier;
 import com.cobbleascend.domain.v1.CharterRun;
 import com.cobbleascend.domain.v1.CharterUnique;
 import java.util.ArrayList;
@@ -123,15 +124,15 @@ class ExpeditionRulesTest {
         var rumors = List.of(Rumor.CRYSTAL, Rumor.HIDDEN_ISLE, Rumor.GLYPH_TRAIL);
         for (var map : AtlasMaps.ALL) {
             var plan = AtlasDirector.plan(77, map, null, null, rumors, Dials.NONE);
-            var first = SurveyCard.of(plan, PLAIN, 1, 0);
+            var first = SurveyCard.of(plan, PLAIN, List.of(), 1, 0);
             assertEquals(List.of("Crystal"), first.rumors().stream().map(SurveyCard.Fact::name).toList());
             assertEquals(2, first.unread());
             assertTrue(first.chart().stream().noneMatch(i -> i.kind().equals("hidden")), "an unread rumor's isle is not on the chart");
             int secrets = plan.layout().secrets().size();
             assertEquals(plan.layout().islands().size() - secrets, first.chart().size());
             long told = plan.layout().secrets().stream().filter(s -> s.rumor() == Rumor.HIDDEN_ISLE).count();
-            assertEquals(told, SurveyCard.of(plan, PLAIN, 1, 1).chart().stream().filter(i -> i.kind().equals("hidden")).count());
-            var all = SurveyCard.of(plan, PLAIN, 1, 9);
+            assertEquals(told, SurveyCard.of(plan, PLAIN, List.of(), 1, 1).chart().stream().filter(i -> i.kind().equals("hidden")).count());
+            var all = SurveyCard.of(plan, PLAIN, List.of(), 1, 9);
             assertEquals(0, all.unread());
             var known = new HashSet<List<Integer>>();
             for (var isle : first.chart()) assertTrue(known.add(List.of(isle.x(), isle.z())));
@@ -190,12 +191,15 @@ class ExpeditionRulesTest {
             for (boolean evened : new boolean[]{false, true}) {
                 var charter = new CharterRun(20, 5, 2, 0, 1, -1, 0, 0, 0, 0, evened, unique);
                 assertEquals(evened ? 2 : 1, ExpeditionUniques.costs(charter).size());
-                assertEquals(evened ? 2 : 1, SurveyCard.face(charter).size());
-                // the four modifiers that take the most words
-                var worst = new CharterRun(20, 5, 2, 0, 2, -1, 4, 3, 0, 30, evened, unique);
-                assertEquals(evened ? 6 : 5, SurveyCard.face(worst).size());
-                var line = String.join(" ", SurveyCard.face(worst));
-                assertTrue(line.length() <= SurveyCard.FACE_ROOM, line.length() + ": " + line);
+                assertEquals(evened ? 2 : 1, SurveyCard.face(charter, List.of()).size());
+                // a tier III Charter's four modifiers, and the clock high stakes add
+                var held = List.of(new CharterModifier("blind", 1), new CharterModifier("spooked", 4), new CharterModifier("skittish", 2),
+                        new CharterModifier("few_balls", 3));
+                var worst = SurveyCard.face(new CharterRun(20, 5, 2, 0, 2, -1, 4, 3, 12, 20, evened, unique), held);
+                assertEquals(evened ? SurveyCard.MOST_DANGERS : SurveyCard.MOST_DANGERS - 1, worst.size());
+                for (var danger : worst) assertTrue(danger.name().length() <= SurveyCard.NAME_ROOM, danger.name());
+                assertEquals(List.of(-1, 3, 2, 4, 1), worst.stream().map(SurveyCard.Danger::level).filter(l -> l != SurveyCard.CORRUPTED).toList(),
+                        "each danger has the level of its own modifier, and one from a dial has none");
                 assertEquals(unique, AtlasDirector.terms(charter, plan).unique(), "a plan never takes the unique away");
             }
         assertTrue(ExpeditionUniques.costs(PLAIN).isEmpty());

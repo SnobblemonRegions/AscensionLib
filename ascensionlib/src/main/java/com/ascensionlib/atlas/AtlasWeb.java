@@ -201,7 +201,8 @@ public final class AtlasWeb {
             if (record == null || !AtlasIsland.DESIGNED.containsKey(record.charter().type())) return;
             var plan = AtlasDirector.plan(AtlasMaps.seed(id), record.charter().type(), dials);
             WebUi.emit(player, "atlasChart", new ChartView(charterText, record.revision(), record.charter().tier(), record.charter().type(),
-                    store.charterRules().surveyCost().count(), SurveyCard.of(plan, store.charterRules().run(record.charter()), record.charter().tier(), store.charterSurveys(id))));
+                    store.charterRules().surveyCost().count(), SurveyCard.of(plan, store.charterRules().run(record.charter()),
+                            record.charter().modifiers(), record.charter().tier(), store.charterSurveys(id))));
         } catch (IllegalArgumentException malformed) {
             // not an id: nothing to show
         } catch (RuntimeException failure) {
