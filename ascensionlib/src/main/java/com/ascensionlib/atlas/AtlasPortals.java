@@ -373,6 +373,7 @@ public final class AtlasPortals {
 
     /** What finishing a map pays: a Charter of its own tier, so the next trip never depends on a boss. Recorded first, then handed over. */
     static void payMap(MinecraftServer server, ProgressionStore store, UUID operation, UUID owner, int tier) {
+        CharterFinished.EVENT.invoker().finished(server, operation, owner, tier);
         var paid = store.payMapCharter(operation, owner, tier);
         if (paid.replayed()) return;
         LOG.info("{} finished a Charter's map: charter {}, tier {}", owner, ProgressionStore.charterId(operation), tier);
