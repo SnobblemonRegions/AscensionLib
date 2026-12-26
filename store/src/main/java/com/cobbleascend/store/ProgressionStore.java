@@ -653,6 +653,18 @@ public final class ProgressionStore implements AutoCloseable {
                         return_z REAL NOT NULL,
                         return_yaw REAL NOT NULL,
                         run TEXT NOT NULL DEFAULT '') STRICT""");
+            // moves that only work in The Arena, one for each Pokemon; they share numbers and names with custom_moves and cost nothing
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS arena_moves(
+                        num INTEGER PRIMARY KEY,
+                        author_id TEXT NOT NULL,
+                        pokemon_id TEXT NOT NULL UNIQUE,
+                        name TEXT NOT NULL UNIQUE,
+                        spec TEXT NOT NULL,
+                        script TEXT NOT NULL,
+                        replaced TEXT NOT NULL,
+                        disabled INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL) STRICT""");
             statement.execute("CREATE TABLE IF NOT EXISTS custom_move_discs(player_id TEXT PRIMARY KEY, used INTEGER NOT NULL) STRICT");
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS last_seen(
@@ -2547,21 +2559,24 @@ public final class ProgressionStore implements AutoCloseable {
         }
     }
 
-    private boolean customNameTaken(String name, int num) throws SQLException {
-        try (var statement = db.prepareStatement("SELECT 1 FROM custom_moves WHERE name = ? AND num <> ?")) {
+    /** Whether a move other than number {@code num}, and other than the Arena move of this Pokemon, has the name. */
+    private boolean customNameTaken(String name, int num, UUID pokemonId) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT 1 FROM custom_moves WHERE name = ?1 AND num <> ?2 UNION ALL SELECT 1 FROM arena_moves WHERE name = ?1 AND pokemon_id <> ?3")) {
             statement.setString(1, name);
             statement.setInt(2, num);
+            statement.setString(3, pokemonId == null ? "" : pokemonId.toString());
             try (var rows = statement.executeQuery()) { return rows.next(); }
         }
     }
 
     /**
      * Records a new move. Past the {@code free} ones and the discs used so far it takes a Master Disc from the wallet, in the same transaction; a
-     * {@link CraftException} when there is none, and nothing has changed. Empty when the name is taken. The Pokemon must not be another move's.
+     * {@link CraftException} when there is none, and nothing has changed. Empty when the name is taken. The Pokemon must not be another move's. The move it had
+     * for The Arena becomes this one: its name is free for it, and a takedown by staff stays.
      */
     public synchronized Optional<CustomMove> createCustomMove(UUID operationId, UUID author, UUID pokemonId, String name, String spec, String script, String replaced, int free) {
         var count = customMoveCount(author);
-        if (read(() -> customNameTaken(name, 0))) return Optional.empty();
+        if (read(() -> customNameTaken(name, 0, pokemonId))) return Optional.empty();
         if (count.made() < free + count.discs()) return transaction(() -> insertCustomMove(author, pokemonId, name, spec, script, replaced));
         var disc = Map.of(MaterialId.MASTER_DISC, 1L);
         run(operationId, "CUSTOM_MOVE|" + author + "|" + pokemonId + "|" + name, () -> {
@@ -2580,6 +2595,28 @@ public final class ProgressionStore implements AutoCloseable {
     }
 
     private Optional<CustomMove> insertCustomMove(UUID author, UUID pokemonId, String name, String spec, String script, String replaced) throws SQLException {
+        int num = nextCustomMove();
+        boolean disabled;
+        try (var statement = db.prepareStatement("DELETE FROM arena_moves WHERE pokemon_id = ? RETURNING disabled")) {
+            statement.setString(1, pokemonId.toString());
+            try (var rows = statement.executeQuery()) { disabled = rows.next() && rows.getInt(1) != 0; }
+        }
+        try (var statement = db.prepareStatement("INSERT INTO custom_moves(num, author_id, pokemon_id, name, spec, script, replaced, created_at, disabled) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            statement.setInt(1, num);
+            statement.setString(2, author.toString());
+            statement.setString(3, pokemonId.toString());
+            statement.setString(4, name);
+            statement.setString(5, spec);
+            statement.setString(6, script);
+            statement.setString(7, replaced);
+            statement.setLong(8, options.clock().millis());
+            statement.setInt(9, disabled ? 1 : 0);
+            statement.executeUpdate();
+        }
+        return customMove(num);
+    }
+
+    private int nextCustomMove() throws SQLException {
         int num;
         // numbers are never used twice, not even after the newest move was deleted: an old TM or Pokemon must not come to mean another move
         try (var statement = db.prepareStatement("SELECT COALESCE(MAX(num) + 1, ?) FROM custom_moves")) {
@@ -2592,24 +2629,79 @@ public final class ProgressionStore implements AutoCloseable {
             statement.setString(1, "" + num);
             statement.executeUpdate();
         }
-        try (var statement = db.prepareStatement("INSERT INTO custom_moves(num, author_id, pokemon_id, name, spec, script, replaced, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)")) {
-            statement.setInt(1, num);
-            statement.setString(2, author.toString());
-            statement.setString(3, pokemonId.toString());
-            statement.setString(4, name);
-            statement.setString(5, spec);
-            statement.setString(6, script);
-            statement.setString(7, replaced);
-            statement.setLong(8, options.clock().millis());
-            statement.executeUpdate();
+        return num;
+    }
+
+    // --- moves for The Arena only -------------------------------------------------------------------------
+
+    /** A move that only works in The Arena: {@code move} without a Pokemon of its own outside, and the Pokemon it is for. */
+    public record ArenaMove(UUID pokemonId, CustomMove move) {}
+
+    private static final String ARENA_MOVE_COLUMNS = "num, author_id, NULL, name, spec, script, replaced, disabled, 0, 0, 0, created_at, pokemon_id";
+
+    public synchronized List<ArenaMove> arenaMoves() {
+        return read(() -> {
+            var out = new ArrayList<ArenaMove>();
+            try (var statement = db.prepareStatement("SELECT " + ARENA_MOVE_COLUMNS + " FROM arena_moves ORDER BY num"); var rows = statement.executeQuery()) {
+                while (rows.next()) out.add(new ArenaMove(UUID.fromString(rows.getString(13)), customMove(rows)));
+            }
+            return out;
+        });
+    }
+
+    private Optional<ArenaMove> arenaMove(UUID pokemonId) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT " + ARENA_MOVE_COLUMNS + " FROM arena_moves WHERE pokemon_id = ?")) {
+            statement.setString(1, pokemonId.toString());
+            try (var rows = statement.executeQuery()) { return rows.next() ? Optional.of(new ArenaMove(pokemonId, customMove(rows))) : Optional.empty(); }
         }
-        return customMove(num);
+    }
+
+    /** Records this Pokemon's Arena move, new or changed, for whoever has it now. A takedown by staff stays. Empty when the name is taken. */
+    public synchronized Optional<ArenaMove> saveArenaMove(UUID author, UUID pokemonId, String name, String spec, String script, String replaced) {
+        return transaction(() -> {
+            if (customNameTaken(name, 0, pokemonId)) return Optional.<ArenaMove>empty();
+            var had = arenaMove(pokemonId);
+            int num = had.isPresent() ? had.get().move().num() : nextCustomMove();
+            try (var statement = db.prepareStatement("INSERT INTO arena_moves(num, author_id, pokemon_id, name, spec, script, replaced, created_at) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) "
+                    + "ON CONFLICT(pokemon_id) DO UPDATE SET author_id = ?2, name = ?4, spec = ?5, script = ?6, replaced = ?7")) {
+                statement.setInt(1, num);
+                statement.setString(2, author.toString());
+                statement.setString(3, pokemonId.toString());
+                statement.setString(4, name);
+                statement.setString(5, spec);
+                statement.setString(6, script);
+                statement.setString(7, replaced);
+                statement.setLong(8, options.clock().millis());
+                statement.executeUpdate();
+            }
+            return arenaMove(pokemonId);
+        });
+    }
+
+    public synchronized boolean dropArenaMove(int num) {
+        return transaction(() -> {
+            try (var statement = db.prepareStatement("DELETE FROM arena_moves WHERE num = ?")) {
+                statement.setInt(1, num);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    /** Staff take an Arena move down or put it back. */
+    public synchronized void disableArenaMove(int num, boolean disabled) {
+        transaction(() -> {
+            try (var statement = db.prepareStatement("UPDATE arena_moves SET disabled = ? WHERE num = ?")) {
+                statement.setInt(1, disabled ? 1 : 0);
+                statement.setInt(2, num);
+                return statement.executeUpdate();
+            }
+        });
     }
 
     /** Changes a move; once locked only its script does. Empty when the name is taken or the move is gone. A takedown by staff stays. */
     public synchronized Optional<CustomMove> changeCustomMove(int num, String name, String spec, String script) {
         return transaction(() -> {
-            if (customNameTaken(name, num)) return Optional.<CustomMove>empty();
+            if (customNameTaken(name, num, null)) return Optional.<CustomMove>empty();
             try (var statement = db.prepareStatement("UPDATE custom_moves SET script = ?1, name = CASE locked WHEN 0 THEN ?2 ELSE name END, spec = CASE locked WHEN 0 THEN ?3 ELSE spec END WHERE num = ?4")) {
                 statement.setString(1, script);
                 statement.setString(2, name);

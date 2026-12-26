@@ -1,5 +1,6 @@
 package com.ascensionlib.arena;
 
+import com.ascensionlib.signature.AceMoves;
 import com.cobblemon.mod.common.api.battles.interpreter.BattleContext;
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle;
 import com.cobblemon.mod.common.api.moves.MoveTemplate;
@@ -116,7 +117,7 @@ record BattleMath(boolean knows, double fear) {
             double most = .04;
             for (var move : foe.getMoveSet()) {
                 var template = move.getTemplate();
-                if (move.getCurrentPp() > 0) most = Math.max(most, damage(battle, foe, mine, template, false) * accuracy(template) * (CHARGE.contains(template.getName()) ? .5 : 1));
+                if (move.getCurrentPp() > 0) most = Math.max(most, damage(battle, foe, mine, template, false) * accuracy(template) * (CHARGE.contains(template.getName()) || AceMoves.rests(template.getName()) ? .5 : 1));
             }
             return most;
         }

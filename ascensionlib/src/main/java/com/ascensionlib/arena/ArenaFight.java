@@ -2,6 +2,7 @@ package com.ascensionlib.arena;
 
 import com.ascensionlib.battle.BattleNormalization;
 import com.ascensionlib.laboratory.TrainerLooks;
+import com.ascensionlib.signature.AceMoves;
 import com.cobblemon.mod.common.Cobblemon;
 import com.cobblemon.mod.common.api.Priority;
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle;
@@ -49,7 +50,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * One gym fight. The player's side is made of copies: five lent Pokemon and a level {@value LentPokemon#LEVEL} double of their Ace, so nothing that happens here,
- * hurt, item or experience, reaches a Pokemon anybody owns. Neither side fights with anything of this mod's; the Ace keeps its own moves.
+ * hurt, item or experience, reaches a Pokemon anybody owns. Neither side fights with anything of this mod's except a signature move on each Ace
+ * ({@link AceMoves}).
  */
 final class ArenaFight {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Arena");
@@ -218,9 +220,15 @@ final class ArenaFight {
         if (ace == null) return "Your Ace is gone. Pick another.";
 
         var mine = new ArrayList<BattlePokemon>();
-        for (String slot : run.order()) mine.add(double50(slot.equals(ArenaRun.ACE) ? ace : LentPokemon.of(slot).make()));
+        for (String slot : run.order()) {
+            boolean own = slot.equals(ArenaRun.ACE);
+            var copy = double50(own ? ace : LentPokemon.of(slot).make());
+            if (own) AceMoves.bring(this.player, ace, copy.getEffectedPokemon());
+            mine.add(copy);
+        }
         var theirs = new ArrayList<BattlePokemon>();
         for (String species : gym.team()) theirs.add(double50(LentPokemon.of(species).make()));
+        AceMoves.give(theirs.getLast().getEffectedPokemon(), gym.move().name(), gym.move().instead());
         // a Pokemon in no party counts as wild: it would drop what it holds when it faints
         var party = new LentParty(player.getUUID(), mine);
         var others = new NPCPartyStore(leader);

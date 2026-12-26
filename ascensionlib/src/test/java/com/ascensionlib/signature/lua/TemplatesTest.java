@@ -76,15 +76,37 @@ class TemplatesTest {
         assertEquals("teal", Knob.of(Templates.redress(s, "fire", "water", c), c).get(0).value());
     }
 
+    /** Any particle can go into any template, and stays when the template or the type changes, unless it was still the type's own. */
+    @ParameterizedTest @MethodSource("ids") void particlesArePicked(String id) {
+        var c = catalog();
+        String s = Templates.of(id, "fire");
+        var k = Knob.of(s, c).stream().filter(x -> x.kind() == Knob.Kind.SHAPE).findFirst().orElseThrow();
+        assertEquals("fire", k.value());
+        assertTrue(Knob.of(s, c).size() <= Knob.MOST);
+        for (var shape : Sprites.SHAPES) assertTrue(Script.run(k.set(s, shape.id(), c), c, false, 7).ok());
+        assertEquals(s, k.set(s, "nothing", c));
+        String hearts = k.set(s, "love", c);
+        assertEquals(id, Templates.which(hearts));
+        for (var t : List.of(Templates.carry("nova", "fire", hearts, c), Templates.redress(hearts, "fire", "water", c))) assertTrue(t.contains("shape = \"love\""));
+    }
+
     /** What the page draws stays small enough to send, inside the stage, and shows something for every template. */
     @ParameterizedTest @MethodSource("ids") void previewsFitThePage(String id) {
         var t = Script.run(Templates.of(id, "fire"), catalog(), false, 7).timeline();
         for (boolean self : new boolean[]{false, true}) {
             var p = Preview.of(t, 1, self);
-            assertTrue(p.dots().size() > 40 && p.dots().size() <= Preview.MOST, id + " " + p.dots().size());
-            assertTrue(new com.google.gson.Gson().toJson(p).length() < 12_000);
+            var all = p.g().values().stream().flatMap(List::stream).toList();
+            assertTrue(all.size() > 40 && all.size() <= Preview.MOST, id + " " + all.size());
+            assertEquals(java.util.Set.copyOf(Preview.GROUPS), p.g().keySet());
+            assertTrue(p.g().entrySet().stream().anyMatch(e -> !e.getKey().startsWith("dust") && !e.getValue().isEmpty()), id + " shows its drawn particles");
+            int long_ = new com.google.gson.Gson().toJson(p).length();
+            assertTrue(long_ < 12_000, id + " " + long_);
             assertTrue(p.hit() < 0 && p.hit() > -p.loop(), id + " " + p.hit());
-            for (var d : p.dots()) assertTrue((int) d[0] >= -11 && (int) d[0] < Preview.WIDTH && (int) d[1] >= -11 && (int) d[1] < Preview.HEIGHT);
+            for (var d : all) {
+                assertTrue((int) d[0] >= -16 && (int) d[0] < Preview.WIDTH && (int) d[1] >= -16 && (int) d[1] < Preview.HEIGHT);
+                var name = ((String) d[2]).split("_");
+                assertTrue((name[0].equals("dot") || Sprites.shape(name[0]) != null) && Sprites.PALETTE.containsKey(name[1]), (String) d[2]);
+            }
         }
         assertEquals(0x38B000, Preview.tint("impact_grass"));
     }

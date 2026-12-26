@@ -31,7 +31,7 @@ public final class Templates {
     public static String carry(String id, String type, String before, Catalog catalog) {
         String out = of(id, type);
         var had = Knob.of(before, catalog);
-        for (var kind : new Knob.Kind[]{Knob.Kind.COLOR, Knob.Kind.EFFECT, Knob.Kind.SOUND}) {
+        for (var kind : new Knob.Kind[]{Knob.Kind.COLOR, Knob.Kind.EFFECT, Knob.Kind.SOUND, Knob.Kind.SHAPE}) {
             var values = had.stream().filter(k -> k.kind() == kind).map(Knob::value).toList();
             var knobs = Knob.of(out, catalog).stream().filter(k -> k.kind() == kind).toList();
             for (int i = 0; i < Math.min(values.size(), knobs.size()); i++) out = knobs.get(i).set(out, values.get(i), catalog);
@@ -46,6 +46,7 @@ public final class Templates {
                 case COLOR -> k.value().equals(color(from)) ? color(to) : k.value();
                 case EFFECT -> k.value().equals("impact_" + from) ? "impact_" + to : k.value();
                 case SOUND -> k.value().equals("impact." + from) ? "impact." + to : k.value();
+                case SHAPE -> k.value().equals(Sprites.ofType(from)) ? Sprites.ofType(to) : k.value();
                 case NUMBER -> k.value();
             };
             if (!now.equals(k.value())) script = k.set(script, now, catalog);
@@ -59,7 +60,7 @@ public final class Templates {
         try (var in = Templates.class.getResourceAsStream("/ascensionlib/signature/" + id + ".lua")) {
             if (in == null) throw new IllegalStateException("The animation template " + id + " is missing from the jar");
             return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r", "").stripTrailing().replace("@COLOR", TYPE_COLORS.getOrDefault(type, "white"))
-                    .replace("@HIT", "impact_" + (known ? type : "normal")).replace("@SOUND", "impact." + (known ? type : "normal"));
+                    .replace("@SHAPE", Sprites.ofType(type)).replace("@HIT", "impact_" + (known ? type : "normal")).replace("@SOUND", "impact." + (known ? type : "normal"));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

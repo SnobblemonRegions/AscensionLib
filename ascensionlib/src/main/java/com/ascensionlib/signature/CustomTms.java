@@ -59,7 +59,8 @@ public final class CustomTms {
     static SignatureBook.Entry on(ItemStack stack) {
         if (!stack.is(CobblemonItems.TECHNICAL_MACHINE)) return null;
         var move = stack.get(CobblemonItemComponents.TM_MOVE);
-        return move == null ? null : SignatureBook.named(move.getMoveName());
+        var entry = move == null ? null : SignatureBook.named(move.getMoveName());
+        return entry != null && entry.real() ? entry : null;
     }
 
     /** Why this Pokemon cannot learn the move, or "". {@code short}er than a sentence: the page shows it under the Pokemon. */

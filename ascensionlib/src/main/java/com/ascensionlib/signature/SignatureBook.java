@@ -64,7 +64,23 @@ public final class SignatureBook {
         final MoveTemplate template;
         private CompletableFuture<Script.Result> hit, miss;
 
-        Entry(CustomMove row, SignatureMoves.Spec spec) { this.row = row; this.spec = spec; this.template = template(row, spec); }
+        /** The Pokemon a move for The Arena is for; null for every other move. */
+        final UUID ace;
+        /** A gym leader's ({@link AceMoves}). */
+        final boolean house;
+
+        Entry(CustomMove row, SignatureMoves.Spec spec) { this(row, spec, null, false); }
+
+        Entry(CustomMove row, SignatureMoves.Spec spec, UUID ace, boolean house) {
+            this.row = row;
+            this.spec = spec;
+            this.ace = ace;
+            this.house = house;
+            this.template = template(row, spec);
+        }
+
+        /** A player's signature move, to be learned from TMs; not one that only The Arena knows. */
+        boolean real() { return ace == null && !house; }
 
         String id() { return SignatureNames.id(row.name()); }
 
@@ -76,6 +92,8 @@ public final class SignatureBook {
 
     /** By the Pokemon each was designed on, as long as that one still knows it. */
     private static final Map<UUID, Entry> BY_ORIGIN = new HashMap<>();
+    /** Moves for The Arena, by the Pokemon each is for. */
+    private static final Map<UUID, Entry> BY_ACE = new HashMap<>();
     private static final Map<Integer, Entry> BY_NUM = new java.util.TreeMap<>();
     private static final Map<String, Entry> BY_MOVE = new HashMap<>();
     private static ExecutorService worker;
@@ -99,13 +117,20 @@ public final class SignatureBook {
     private static void open(MinecraftServer server) {
         BY_ORIGIN.clear();
         BY_NUM.clear();
+        BY_ACE.clear();
         BY_MOVE.clear();
         run(GameCatalog::load);
+        for (var leader : AceMoves.house()) index(leader);
         AscensionApi.store().ifPresent(store -> {
             for (var row : store.customMoves()) {
                 var spec = SignatureMoves.Spec.decode(row.spec());
                 if (spec == null || !SignatureNames.valid(row.name())) LOG.error("The signature move {} of {} could not be read and is left out", row.name(), row.authorId());
-                else index(row, spec);
+                else index(new Entry(row, spec));
+            }
+            for (var made : store.arenaMoves()) {
+                var spec = SignatureMoves.Spec.decode(made.move().spec());
+                if (spec == null || !SignatureNames.valid(made.move().name())) LOG.error("The Arena move {} of {} could not be read and is left out", made.move().name(), made.move().authorId());
+                else index(new Entry(made.move(), spec, made.pokemonId(), false));
             }
         });
         registerAll(server);
@@ -114,6 +139,7 @@ public final class SignatureBook {
     private static void close() {
         BY_ORIGIN.clear();
         BY_NUM.clear();
+        BY_ACE.clear();
         BY_MOVE.clear();
         GIVE_BACK.clear();
         SignatureStage.clear();
@@ -152,19 +178,23 @@ public final class SignatureBook {
     // ---- the registries -------------------------------------------------------------------------------------------------------------------------
 
     /** Puts a move, new or changed, into the lists in place of what they had under its number. */
-    private static Entry index(CustomMove row, SignatureMoves.Spec spec) {
-        var entry = new Entry(row, spec);
+    private static Entry index(CustomMove row, SignatureMoves.Spec spec) { return index(new Entry(row, spec)); }
+
+    private static Entry index(Entry entry) {
+        var row = entry.row;
         forget(row.num());
         BY_NUM.put(row.num(), entry);
         BY_MOVE.put(entry.id(), entry);
         if (row.pokemonId() != null) BY_ORIGIN.put(row.pokemonId(), entry);
+        if (entry.ace != null) BY_ACE.put(entry.ace, entry);
         return entry;
     }
 
     private static void forget(int num) {
         var old = BY_NUM.remove(num);
         if (old == null) return;
-        BY_MOVE.remove(old.id());
+        BY_MOVE.remove(old.id(), old);
+        if (old.ace != null) BY_ACE.remove(old.ace, old);
         if (old.row.pokemonId() != null) BY_ORIGIN.remove(old.row.pokemonId(), old);
     }
 
@@ -231,8 +261,35 @@ public final class SignatureBook {
     // ---- on Pokemon -----------------------------------------------------------------------------------------------------------------------------
 
     static Entry named(String name) { return BY_MOVE.get(SignatureNames.id(name)); }
+    static Entry byId(String move) { return BY_MOVE.get(move); }
     static Entry numbered(int num) { return BY_NUM.get(num); }
-    static List<Entry> all() { return List.copyOf(BY_NUM.values()); }
+    /** Every player's move, those for The Arena too. */
+    static List<Entry> all() { return BY_NUM.values().stream().filter(e -> !e.house).toList(); }
+
+    /** The move this player made for this Pokemon in The Arena; null for none. */
+    static Entry arena(UUID player, Pokemon pokemon) {
+        var entry = BY_ACE.get(pokemon.getUuid());
+        return entry != null && entry.row.authorId().equals(player) ? entry : null;
+    }
+
+    /** The one that would go to make room for another Arena move of this player: the oldest, once they have {@link AceMoves#MOST}. Null while there is room. */
+    static Entry crowdedOut(UUID player, Pokemon pokemon) {
+        if (arena(player, pokemon) != null) return null;
+        var mine = BY_NUM.values().stream().filter(e -> e.ace != null && e.row.authorId().equals(player)).toList();
+        return mine.size() < AceMoves.MOST ? null : mine.getFirst();
+    }
+
+    /** Records a checked design as this Pokemon's move for The Arena. The Pokemon itself learns nothing. False when the name was taken meanwhile. */
+    static boolean saveArena(MinecraftServer server, UUID author, Pokemon pokemon, String name, SignatureMoves.Spec spec, String script, int slot) {
+        var store = AscensionApi.store().orElseThrow();
+        var out = crowdedOut(author, pokemon);
+        var before = pokemon.getMoveSet().get(Math.clamp(slot, 0, 3));
+        var made = store.saveArenaMove(author, pokemon.getUuid(), name, spec.encode(), script, before == null ? "" : before.getName()).orElse(null);
+        if (made == null) return false;
+        if (out != null && store.dropArenaMove(out.row.num())) forget(out.row.num());
+        register(server, List.of(index(new Entry(made.move(), spec, made.pokemonId(), false))));
+        return true;
+    }
 
     /** The custom move this Pokemon knows, in a slot or not; null for none. It never knows two. */
     static Entry known(Pokemon pokemon) {
@@ -282,6 +339,8 @@ public final class SignatureBook {
         String replaced = other != null ? substitute(pokemon) : before == null ? "" : before.getName();
         var row = store.createCustomMove(UUID.randomUUID(), author, pokemon.getUuid(), name, spec.encode(), script, replaced, Tunables.current().customMoves().freeMoves()).orElse(null);
         if (row == null) return false;
+        var arena = BY_ACE.get(pokemon.getUuid());                     // the store turned it into this one
+        if (arena != null) forget(arena.row.num());
         var entry = index(row, spec);
         register(server, List.of(entry));
         put(pokemon, entry, other, at);
@@ -354,6 +413,11 @@ public final class SignatureBook {
 
     /** Makes one change to a move in the store and here. */
     static Entry changed(Entry entry, MoveChange change) {
+        if (entry.ace != null) {
+            if (change != MoveChange.DISABLE && change != MoveChange.ENABLE) return entry;
+            AscensionApi.store().orElseThrow().disableArenaMove(entry.row.num(), change == MoveChange.DISABLE);
+            return AscensionApi.store().orElseThrow().arenaMoves().stream().filter(m -> m.move().num() == entry.row.num()).findFirst().map(m -> index(new Entry(m.move(), entry.spec, m.pokemonId(), false))).orElse(entry);
+        }
         return AscensionApi.store().orElseThrow().customMove(entry.row.num(), change).map(row -> index(row, entry.spec)).orElse(entry);
     }
 

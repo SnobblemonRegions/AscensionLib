@@ -1,5 +1,6 @@
 package com.ascensionlib.arena;
 
+import com.ascensionlib.signature.AceMoves;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -13,6 +14,7 @@ public final class ArenaCommands {
         ArenaWorld.register();
         ArenaFight.register();
         ArenaWeb.register();
+        for (var gym : Gym.ALL) AceMoves.house(gym.move().name(), gym.move().spec(), gym.script());
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(Commands.literal("arena")
                 .executes(ctx -> {
                     ArenaWorld.enter(ctx.getSource().getPlayerOrException());

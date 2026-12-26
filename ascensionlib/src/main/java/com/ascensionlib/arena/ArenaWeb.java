@@ -3,6 +3,7 @@ package com.ascensionlib.arena;
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.box.BoxWeb;
 import com.ascensionlib.net.RateLimit;
+import com.ascensionlib.signature.AceMoves;
 import com.ascensionlib.web.WebUi;
 import com.cobbleascend.domain.v1.Tunables;
 import com.cobblemon.mod.common.Cobblemon;
@@ -60,8 +61,35 @@ final class ArenaWeb {
             var run = run(p);
             var mon = ArenaFight.owned(p, WebUi.id(o, "id"));
             if (run == null || mon == null || !choosingAce(p, run)) return;
-            run.bring(mon.getUuid().toString(), species(mon), mon.getDisplayName(false).getString(), BoxWeb.sprite(mon), ThreadLocalRandom.current());
+            run.bring(mon.getUuid().toString(), species(mon), mon.getDisplayName(false).getString(), BoxWeb.sprite(mon));
             save(p.getUUID(), run);
+        });
+        on("other", (p, v, o) -> change(p, ArenaRun::anotherAce));
+        on("draft", (p, v, o) -> { if (run(p) instanceof ArenaRun run && ArenaFight.owned(p, run.ace) != null) change(p, r -> r.draft(ThreadLocalRandom.current())); });
+        on("build", (p, v, o) -> {
+            var run = run(p);
+            var mon = run == null || run.stage != ArenaRun.Stage.MOVE ? null : ArenaFight.owned(p, run.ace);
+            if (mon == null) return;
+            var known = AceMoves.of(p.getUUID(), mon);
+            if (known == null || !known.real()) AceMoves.open(p, mon);
+        });
+        AceMoves.host(new AceMoves.Host() {
+            @Override public String closed(ServerPlayer player, UUID pokemon) {
+                var run = run(player);
+                boolean now = ArenaWorld.here(player.level()) && run != null && run.stage == ArenaRun.Stage.MOVE && run.ace.equals(pokemon.toString());
+                return now ? "" : "Pick this Pokemon as your Ace first.";
+            }
+
+            @Override public boolean settled(ServerPlayer player, UUID pokemon) {
+                // with The Arena closed a player could not end the run
+                if (!ArenaWorld.allowed(player)) return false;
+                var run = run(player);
+                return run != null && run.settled() && run.ace.equals(pokemon.toString());
+            }
+
+            @Override public com.cobblemon.mod.common.pokemon.Pokemon find(ServerPlayer player, UUID pokemon) { return ArenaFight.owned(player, pokemon.toString()); }
+
+            @Override public void back(ServerPlayer player) { ArenaWeb.open(player); }
         });
         on("mark", (p, v, o) -> change(p, run -> run.mark(WebUi.str(o, "s", 32))));
         on("keep", (p, v, o) -> change(p, run -> run.keep(ThreadLocalRandom.current())));
@@ -99,7 +127,7 @@ final class ArenaWeb {
             if (!name.equals("ready")) view.note = null;
             if (!name.equals("quit")) view.asking = false;
             action.run(player, view, o);
-            if (ArenaWorld.here(player.level()) && ArenaFight.of(player.getUUID()) == null) WebUi.emit(player, "arenaView", page(player, view));
+            if (!name.equals("build") && ArenaWorld.here(player.level()) && ArenaFight.of(player.getUUID()) == null) WebUi.emit(player, "arenaView", page(player, view));
         };
         HANDLERS.put("ascension_arena_" + name, handler);
         WebUi.listen("ascension_arena_" + name, handler);
@@ -164,9 +192,9 @@ final class ArenaWeb {
     record Card(String id, String sprite, String name, List<Kind> types, String word, String rarity, List<Kind> moves, boolean on) {}
     /** {@code kind}: ace, kept, fresh (marked just now) or none. */
     record Slot(String id, String sprite, String name, String kind, boolean lead) {}
-    record GymCard(String id, String name, String leader, String face, String badge, String scene, String place, String leads, String line, String type, String aceSprite, String aceName, boolean won, boolean on) {}
+    record GymCard(String id, String name, String leader, String face, String badge, String scene, String place, String leads, String line, String type, String aceSprite, String aceName, boolean won, boolean on, AceMoves.Shown move) {}
     record Page(String at, int hearts, List<Boolean> lives, boolean started, String button, Slot ace, int badges, List<GymCard> gyms, GymCard gym, List<Mon> party, List<Card> cards, int pack,
-                List<String> packs, int keeps, int marked, List<Slot> slots, Result result, boolean asking, Note note) {}
+                List<String> packs, int keeps, int marked, List<Slot> slots, Result result, boolean asking, Note note, AceMoves.Shown move) {}
 
     private static String name(String species) {
         var found = PokemonSpecies.INSTANCE.getByName(species);
@@ -186,7 +214,7 @@ final class ArenaWeb {
 
     private static GymCard gym(Gym gym, ArenaRun run, boolean on) {
         return new GymCard(gym.id(), gym.name(), gym.leader(), gym.leader().toLowerCase(java.util.Locale.ROOT), gym.badge(), gym.place().name().toLowerCase(java.util.Locale.ROOT), gym.place().word, gym.leads().word, gym.leads().line,
-                gym.type(), sprite(gym.ace()), name(gym.ace()), run != null && run.beaten.contains(gym.id()), on);
+                gym.type(), sprite(gym.ace()), name(gym.ace()), run != null && run.beaten.contains(gym.id()), on, AceMoves.of(gym.move().name()));
     }
 
     static Page page(ServerPlayer player, View view) {
@@ -195,6 +223,7 @@ final class ArenaWeb {
         if (run == null) view.league = false;
         String at = view.result != null ? "result" : !view.league ? "home" : pickAce ? "ace" : switch (run.stage) {
             case ACE -> "ace";
+            case MOVE -> "move";
             case DRAFT -> "draft";
             case GYMS -> "gyms";
             case WON, OVER -> "over";
@@ -208,6 +237,8 @@ final class ArenaWeb {
         String button = run == null || run.finished() ? "New run" : "Continue run";
 
         var ace = run == null || run.ace.isEmpty() ? null : new Slot(ArenaRun.ACE, run.aceSprite, run.aceName, "ace", run.lead.equals(ArenaRun.ACE));
+        var own = at.equals("move") ? ArenaFight.owned(player, run.ace) : null;
+        var move = own == null ? null : AceMoves.of(player.getUUID(), own);
         var party = new ArrayList<Mon>();
         if (at.equals("ace")) for (var mon : Cobblemon.INSTANCE.getStorage().getParty(player))
             if (mon != null) party.add(new Mon(mon.getUuid().toString(), BoxWeb.sprite(mon), mon.getDisplayName(false).getString(), mon.getLevel()));
@@ -224,7 +255,7 @@ final class ArenaWeb {
             for (int i = 0; i < ArenaRun.KEEP.size(); i++) packs.add(i < run.pack ? "done" : i == run.pack ? "now" : "later");
         }
         return new Page(at, left, lives, run != null && !run.finished(), button, ace, run == null ? 0 : run.beaten.size(), gyms, gym(shown, run, true), party, cards, run == null ? 0 : run.pack + 1, packs,
-                run == null ? 0 : run.keeps(), run == null ? 0 : run.marked.size(), slots, view.result, view.asking, view.note);
+                run == null ? 0 : run.keeps(), run == null ? 0 : run.marked.size(), slots, view.result, view.asking, view.note, move);
     }
 
     static Page page(ServerPlayer player) { return page(player, VIEWS.computeIfAbsent(player.getUUID(), k -> new View())); }

@@ -93,12 +93,12 @@ public final class TmWeb {
         return new Note(true, on ? e.row.name() + " is in the TM library now!" : e.row.name() + " is out of the library. TMs of it still work.");
     }
 
-    private static boolean visible(ServerPlayer p, SignatureBook.Entry e) { return e.row.authorId().equals(p.getUUID()) || e.row.shared() && !e.row.disabled(); }
+    private static boolean visible(ServerPlayer p, SignatureBook.Entry e) { return e.real() && (e.row.authorId().equals(p.getUUID()) || e.row.shared() && !e.row.disabled()); }
 
     /** The picked move, if the player may still see it. */
     private static SignatureBook.Entry seen(ServerPlayer p, View v) { var e = SignatureBook.numbered(v.num); return e != null && visible(p, e) ? e : null; }
 
-    private static SignatureBook.Entry own(ServerPlayer p, View v) { var e = SignatureBook.numbered(v.num); return e != null && e.row.authorId().equals(p.getUUID()) ? e : null; }
+    private static SignatureBook.Entry own(ServerPlayer p, View v) { var e = SignatureBook.numbered(v.num); return e != null && e.real() && e.row.authorId().equals(p.getUUID()) ? e : null; }
 
     private static String author(ServerPlayer p, UUID id) {
         if (id.equals(p.getUUID())) return "You";
@@ -119,7 +119,7 @@ public final class TmWeb {
 
     static Page page(ServerPlayer p, View v) {
         var order = v.popular ? Comparator.<SignatureBook.Entry>comparingInt(e -> -e.row.learned()).thenComparing(e -> -e.row.num()) : Comparator.<SignatureBook.Entry>comparingInt(e -> -e.row.num());
-        var all = SignatureBook.all().stream().filter(e -> v.mine ? e.row.authorId().equals(p.getUUID()) : e.row.shared() && !e.row.disabled()).filter(e -> v.type.isEmpty() || e.spec.type().equals(v.type))
+        var all = SignatureBook.all().stream().filter(SignatureBook.Entry::real).filter(e -> v.mine ? e.row.authorId().equals(p.getUUID()) : e.row.shared() && !e.row.disabled()).filter(e -> v.type.isEmpty() || e.spec.type().equals(v.type))
                 .filter(e -> v.find.isEmpty() || e.row.name().toLowerCase(Locale.ROOT).contains(v.find) || author(p, e.row.authorId()).toLowerCase(Locale.ROOT).contains(v.find)).sorted(order).toList();
         int pages = Math.max(1, (all.size() + CARDS - 1) / CARDS);
         v.page = Math.clamp(v.page, 0, pages - 1);

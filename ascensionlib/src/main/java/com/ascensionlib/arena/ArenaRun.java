@@ -8,11 +8,11 @@ import java.util.List;
 import java.util.random.RandomGenerator;
 
 /**
- * One try at the Gym League: bring an Ace, keep five lent Pokemon out of three packs, beat every gym before the hearts are gone. Only the rules are here, so they
+ * One try at the Gym League: bring an Ace, settle its move, keep five lent Pokemon out of three packs, beat every gym before the hearts are gone. Only the rules are here, so they
  * can be tested without a server; it is saved as it stands after every step, so closing the page or losing the connection never deals a new pack.
  */
 final class ArenaRun {
-    enum Stage { ACE, DRAFT, GYMS, WON, OVER }
+    enum Stage { ACE, MOVE, DRAFT, GYMS, WON, OVER }
 
     static final int PACK = 5;
     /** How many to keep from each pack. */
@@ -59,7 +59,7 @@ final class ArenaRun {
         for (var list : List.of(cards, team)) for (String species : list) if (LentPokemon.of(species) == null) return false;
         for (String gym : beaten) if (Gym.of(gym) == null) return false;
         return switch (stage) {
-            case ACE -> true;
+            case ACE, MOVE -> true;
             case DRAFT -> pack >= 0 && pack < KEEP.size() && cards.size() == PACK && team.size() == kept(pack) && cards.containsAll(marked);
             case GYMS -> team.size() == kept(KEEP.size()) && hearts > 0;
             case WON, OVER -> true;
@@ -71,15 +71,26 @@ final class ArenaRun {
     boolean finished() { return stage == Stage.WON || stage == Stage.OVER; }
 
     /** Chooses the Ace. Later in the run it only replaces one that is gone. */
-    void bring(String id, String species, String name, String sprite, RandomGenerator random) {
+    void bring(String id, String species, String name, String sprite) {
         ace = id;
         aceSpecies = species;
         aceName = name;
         aceSprite = sprite;
-        if (stage != Stage.ACE) return;
+        if (stage == Stage.ACE) stage = Stage.MOVE;
+    }
+
+    /** Back to choosing the Ace, while no card has been shown. */
+    void anotherAce() { if (stage == Stage.MOVE) stage = Stage.ACE; }
+
+    /** The Ace and its move are settled from here on. The first cards are only dealt now, so that nobody makes a move to go with them. */
+    void draft(RandomGenerator random) {
+        if (stage != Stage.MOVE) return;
         stage = Stage.DRAFT;
         deal(random);
     }
+
+    /** Whether the Ace's move can still change. */
+    boolean settled() { return stage == Stage.DRAFT || stage == Stage.GYMS; }
 
     private void deal(RandomGenerator random) {
         cards = new ArrayList<>();

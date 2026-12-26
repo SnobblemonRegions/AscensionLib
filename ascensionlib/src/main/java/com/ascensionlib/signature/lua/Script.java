@@ -36,6 +36,8 @@ public final class Script {
 
     public static final int MAX_SOURCE = 16_000, STEPS = 300_000, DEPTH = 100, TEXT = 2_000;
     public static final int MAX_EVENTS = 900, MAX_PER_TICK = 60, MAX_SOUNDS = 20, MAX_POSES = 6, MAX_TICKS = 100, MAX_IMPACT = 60;
+    /** Drawn particles cost a client more than dust; a pop counts as {@value #POP_COUNTS}. */
+    public static final int MAX_DRAWN = 320, MAX_DRAWN_PER_TICK = 24, POP_COUNTS = 4;
     public static final double MAX_OFFSET = 8;
 
     /** @param error what to tell the author, or ""; with an error there is no timeline */
@@ -145,7 +147,8 @@ public final class Script {
         private final List<Event> events = new ArrayList<>();
         private final int[] perTick = new int[MAX_TICKS + 1];
         private final List<String> printed = new ArrayList<>();
-        private int now, end, impact = -1, sounds, poses;
+        private final int[] drawnPerTick = new int[MAX_TICKS + 1];
+        private int now, end, impact = -1, sounds, poses, drawn;
 
         Run(Catalog catalog, Random random) { this.catalog = catalog; this.random = random; }
 
@@ -195,6 +198,9 @@ public final class Script {
                 for (var p : places(a.arg(3))) add(new Event(now, Kind.DUST, "", p, color, size, count, spread));
                 return LuaValue.NONE;
             });
+            // show(shape, colour, size, place): one drawn particle at each place; pop(...): a handful that fly apart
+            def(env, "show", a -> drawn(a, Kind.SHOW));
+            def(env, "pop", a -> drawn(a, Kind.POP));
             def(env, "sound", a -> {
                 String s = known(a.checkjstring(1), catalog.sounds(), "sound");
                 if (++sounds > MAX_SOUNDS) throw new LuaError("at most " + MAX_SOUNDS + " sounds");
@@ -229,6 +235,20 @@ public final class Script {
                 if (printed.size() < 10) printed.add(clip(a.arg(1).tojstring()));
                 return LuaValue.NONE;
             });
+        }
+
+        private Varargs drawn(Varargs a, Kind kind) {
+            String shape = a.checkjstring(1), c = a.checkjstring(2);
+            if (Sprites.shape(shape) == null) throw new LuaError("there is no particle \"" + clip(shape) + "\"; use one like \"star\", \"fire\" or \"leaf\"");
+            int color = Catalog.color(c), counts = kind == Kind.POP ? POP_COUNTS : 1;
+            if (color < 0) throw new LuaError("there is no colour \"" + clip(c) + "\"; use a name like \"gold\" or \"#ffcc00\"");
+            double size = in(a.checkdouble(3), 0.2, 4, "size");
+            for (var p : places(a.arg(4))) {
+                if ((drawn += counts) > MAX_DRAWN) throw new LuaError("too many drawn particles; at most " + MAX_DRAWN + ", and each pop counts as " + POP_COUNTS);
+                if ((drawnPerTick[now] += counts) > MAX_DRAWN_PER_TICK) throw new LuaError("too many drawn particles at once; at most " + MAX_DRAWN_PER_TICK + ", and each pop counts as " + POP_COUNTS);
+                add(new Event(now, kind, shape, p, color, size, 1, 0));
+            }
+            return LuaValue.NONE;
         }
 
         private void shapes(LuaTable env) {

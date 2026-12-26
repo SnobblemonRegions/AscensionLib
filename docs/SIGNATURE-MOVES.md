@@ -22,6 +22,19 @@ Pages in SnobbleGUIOverhaul: `ascensionlib_signature` (`tools/gen_ui_signature.p
 
 Staff: `/ascend signature off <name>` takes a move down (it also says who made it), `on` puts it back. The move stays off when its author changes it.
 
+## Drawn particles
+
+Every template has a **Particles** row: 14 small pictures (sparkles, stars, fire, water, bubbles, snow, crystals, leaves, petals, zaps, stones, smoke, hearts, skulls) in the move's colours. Fire rises, petals flutter, stones drop.
+
+- `tools/signature_fx_art.py` draws them, for the game and for the maker's stage alike: `python tools/signature_fx_art.py "<GUI repo>/.../ascensionlib/sig/fx"`. Shapes and colours must match `signature/lua/Sprites`.
+- In the game Cobblemon's own particle player shows them. `Sprites.files()` writes the 966 effect files into the server's resource pack when Polymer builds it, so **a restart and a fresh pack are needed** after an update.
+- A player who declined the pack still sees the dust, the game's own effects, the poses and the sounds.
+- A colour that is not drawn (a `#rrggbb` in a script) takes the nearest one that is.
+
+## In The Arena
+
+The same builder also makes **Ace Moves**, which any Pokemon can have but which only work in The Arena; see `gym-league/README.md`. At level 100 one becomes a real signature move with one press.
+
 ## How players find it
 
 When a Pokémon reaches level 100, a card (`ascensionlib_master`, `signature/MasterCard`) shows it on the arena's podium with one button that opens the page on that Pokémon. It waits until battles, danger and open screens are
@@ -83,6 +96,8 @@ end
 |---|---|
 | `wait(ticks)` | Waits; 20 ticks are a second |
 | `dust(colour, size, place, count, spread)` | Coloured dust. Colour: a name or `"#rrggbb"`. Size 0.2 to 4. Count and spread may be left out |
+| `show(particle, colour, size, place)` | One drawn particle at each place: `sparkle`, `star`, `fire`, `drop`, `bubble`, `snow`, `crystal`, `leaf`, `petal`, `zap`, `stone`, `puff`, `love` or `skull`. Each moves in its own way. At most 24 at once and 320 in all |
+| `pop(particle, colour, size, place)` | A handful of them that fly apart. Counts as 4 |
 | `spark(effect, place)` | One of about 700 Cobblemon and Minecraft effects; browse them with **+ Effect** |
 | `sound(name, pitch, volume)` | One of about 200 sounds; browse and hear them with **+ Sound** |
 | `animate(who, pose)` | `user` or `target`, and `"physical"`, `"special"`, `"status"`, `"recoil"` or `"cry"` |

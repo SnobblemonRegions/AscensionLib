@@ -35,7 +35,7 @@ public final class SignatureCommands {
                 .suggests((ctx, b) -> SharedSuggestionProvider.suggest(SignatureBook.all().stream().filter(e -> e.row.disabled() != off).map(e -> e.row.name()), b))
                 .executes(ctx -> {
                     var entry = SignatureBook.named(StringArgumentType.getString(ctx, "move"));
-                    if (entry == null) { ctx.getSource().sendFailure(Component.literal("There is no signature move with that name.")); return 0; }
+                    if (entry == null || entry.house) { ctx.getSource().sendFailure(Component.literal("There is no signature move with that name.")); return 0; }
                     SignatureBook.changed(entry, off ? com.cobbleascend.store.ProgressionStore.MoveChange.DISABLE : com.cobbleascend.store.ProgressionStore.MoveChange.ENABLE);
                     String who = ctx.getSource().getServer().getProfileCache() == null ? "" : ctx.getSource().getServer().getProfileCache().get(entry.row.authorId()).map(p -> p.getName()).orElse(entry.row.authorId().toString());
                     ctx.getSource().sendSuccess(() -> Component.literal(entry.row.name() + " by " + who + (off ? " is taken down. The move it replaced is used instead from the next battle." : " may be used again.")), true);

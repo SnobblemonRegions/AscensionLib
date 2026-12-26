@@ -86,6 +86,12 @@ These rely on two things never yet checked on a real server. Do them first; if e
 - [ ] The island looks like the picture, the four signs can be read, and stepping onto the white step in front of the purple gate opens the page.
 - [ ] Nothing can be broken, placed, hurt or caught there. Jumping off puts you back. No wild Pokémon appear.
 - [ ] Pick an Ace and a team. Every picture, type and move symbol shows, and hovering a move symbol names it. Esc goes back a page.
+- [ ] After the Ace, **Make your Ace Move** opens the builder on it, whatever its level. **Watch** shows the move on the island and the builder comes back. **Save!** leads back to The Arena, which shows the move.
+- [ ] The drawn particles (fire, leaves, hearts and so on) show in the world, not only on the maker's stage, with **Watch** and in a battle. Look at their size next to a small and a large Pokémon, and at the frame rate with a Storm or Bolts at full sliders.
+- [ ] A player without the resource pack still sees the move's dust and hears it.
+- [ ] In a fight the Ace Move has its name and description, plays its animation for you and your opponent, and is gone from the Pokémon outside.
+- [ ] Each leader uses their own move sooner or later: Jungle Encore, Whiteout Stampede, Caldera Comet. The animation looks good on that pitch and the hit lands in time.
+- [ ] Raise a Pokémon with an Ace Move to level 100: the card opens the builder with that move ready, and **Teach!** makes it the real one.
 - [ ] Fight each of the three leaders. The leader wears their skin, the lent Pokémon's move menus work, potions are refused, and the Ace's signature move plays.
 - [ ] **Judge the leaders:** is Easy easy, is Hard hard but fair, and does the leader's swapping feel clever or annoying?
 - [ ] Win: the badge screen. Lose: one heart less. Give up in the battle menu: one heart less. Log out in the middle of a fight: one heart less, and you stand on the island when you join again.

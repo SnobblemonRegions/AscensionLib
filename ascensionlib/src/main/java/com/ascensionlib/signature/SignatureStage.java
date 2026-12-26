@@ -1,6 +1,7 @@
 package com.ascensionlib.signature;
 
 import com.ascensionlib.signature.lua.Catalog;
+import com.ascensionlib.signature.lua.Sprites;
 import com.ascensionlib.signature.lua.Timeline;
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
 import com.cobblemon.mod.common.net.messages.client.animation.PlayPosableAnimationPacket;
@@ -120,6 +121,10 @@ final class SignatureStage {
                     var packet = new SpawnSnowstormParticlePacket(ResourceLocation.fromNamespaceAndPath("cobblemon", e.what()), at);
                     for (var v : viewers) packet.sendToPlayer(v);
                 }
+            }
+            case SHOW, POP -> {
+                var packet = new SpawnSnowstormParticlePacket(ResourceLocation.fromNamespaceAndPath("ascensionlib", Sprites.effect(e)), at);
+                for (var v : viewers) packet.sendToPlayer(v);
             }
             case SOUND -> {
                 var id = ResourceLocation.fromNamespaceAndPath(Catalog.VANILLA_SOUNDS.contains(e.what()) ? "minecraft" : "cobblemon", e.what());

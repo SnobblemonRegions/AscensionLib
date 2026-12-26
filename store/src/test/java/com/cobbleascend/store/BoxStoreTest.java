@@ -135,6 +135,29 @@ class BoxStoreTest {
         assertEquals(1, store.customMove(made.num(), ProgressionStore.MoveChange.LEARN).orElseThrow().learned());
     }
 
+    @Test void anArenaMoveIsFreeAndBecomesTheRealOne() {
+        var other = UUID.randomUUID();
+        var first = store.saveArenaMove(player, mon, "Ember Nova", "{}", "wait(1)", "tackle").orElseThrow();
+        assertEquals(mon, first.pokemonId());
+        assertEquals(0, store.customMoveCount(player).made(), "it is no signature move yet");
+        assertTrue(store.saveArenaMove(friend, other, "Ember Nova", "{}", "", "").isEmpty(), "the name is taken in The Arena");
+        assertTrue(store.createCustomMove(UUID.randomUUID(), friend, other, "Ember Nova", "{}", "", "", 1).isEmpty(), "and outside");
+        var changed = store.saveArenaMove(player, mon, "Ember Dirge", "{1}", "wait(2)", "growl").orElseThrow().move();
+        assertEquals(List.of(first.move().num(), "Ember Dirge", "{1}", "growl"), List.of(changed.num(), changed.name(), changed.spec(), changed.replaced()));
+        store.disableArenaMove(changed.num(), true);
+        assertTrue(store.saveArenaMove(player, mon, "Ember Dirge", "{1}", "wait(2)", "growl").orElseThrow().move().disabled(), "a takedown stays");
+        var real = make(player, mon, "Ember Dirge");
+        assertTrue(real.disabled(), "also when it becomes a real one");
+        assertTrue(real.num() > changed.num());
+        assertTrue(store.arenaMoves().isEmpty());
+        assertTrue(store.saveArenaMove(player, other, "Ember Dirge", "{}", "", "").isEmpty());
+        var last = store.saveArenaMove(player, other, "Iron Waltz", "{}", "", "").orElseThrow().move();
+        assertTrue(last.num() > real.num(), "numbers are shared");
+        assertTrue(store.changeCustomMove(real.num(), "Iron Waltz", "{}", "").isEmpty());
+        assertTrue(store.dropArenaMove(last.num()));
+        assertFalse(store.dropArenaMove(last.num()));
+    }
+
     @Test void aCharterPaysItsMasterDiscOnce() {
         var disc = com.cobbleascend.domain.v1.MaterialId.MASTER_DISC;
         var op = UUID.randomUUID();

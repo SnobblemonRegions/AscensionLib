@@ -30,6 +30,9 @@ public final class SignatureNames {
     /** Pairs that are official moves (Cobblemon 1.8.2's own list was checked). */
     private static final Set<String> OFFICIAL = Set.of("Astral Barrage", "Dire Claw", "Glacial Lance", "Infernal Parade", "Noble Roar", "Phantom Force", "Quick Guard", "Raging Fury");
 
+    /** Moves of The Arena's gym leaders. Their words are in neither list, so no player's move can have one of these names. */
+    public static final List<String> HOUSE = List.of("Jungle Encore", "Whiteout Stampede", "Caldera Comet");
+
     /** Two different pairs, or a pair and an official move, may never share an id; built once and checked by the tests. */
     private static final Map<String, String> BY_ID = byId();
 
@@ -42,13 +45,17 @@ public final class SignatureNames {
     /** The move id of a name: letters only, lower case, as the simulator and the client both make it. */
     public static String id(String name) { return name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); }
 
-    public static boolean valid(String name) { return name != null && name.equals(BY_ID.get(id(name))); }
+    public static boolean valid(String name) { return name != null && (name.equals(BY_ID.get(id(name))) || HOUSE.contains(name)); }
 
     /** The proper spelling of what a player typed ("ember  NOVA"), or null when it is not one of the names. */
     public static String find(String typed) { return typed == null ? null : BY_ID.get(id(typed)); }
 
     /** Every id and its name, for the resource pack. */
-    public static Map<String, String> all() { return BY_ID; }
+    public static Map<String, String> all() {
+        var out = new HashMap<>(BY_ID);
+        for (var name : HOUSE) out.put(id(name), name);
+        return out;
+    }
 
     /** Up to {@code most} free names for what has been typed so far: names starting with it, then names containing its words. Empty text suggests a mix. */
     public static List<String> suggest(String typed, int most, Predicate<String> free, RandomGenerator random) {

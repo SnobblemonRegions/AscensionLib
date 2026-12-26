@@ -73,6 +73,11 @@ class SignatureMovesTest {
         assertNull(SignatureNames.find("Phantom Force"), "an official move");
         assertNull(SignatureNames.find(""));
         assertTrue(SignatureNames.valid("Ember Nova"));
+        for (var name : SignatureNames.HOUSE) {
+            assertTrue(SignatureNames.valid(name));
+            assertNull(SignatureNames.find(name), "no player can take a gym leader's");
+            assertEquals(name, SignatureNames.all().get(SignatureNames.id(name)));
+        }
         assertFalse(SignatureNames.valid("ember nova"));
         assertTrue(SignatureNames.all().size() > 9000, "" + SignatureNames.all().size());
         assertEquals(SignatureNames.FIRST.size(), SignatureNames.FIRST.stream().distinct().count());

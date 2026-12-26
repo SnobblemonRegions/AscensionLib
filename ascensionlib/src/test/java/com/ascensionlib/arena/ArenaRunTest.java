@@ -2,6 +2,10 @@ package com.ascensionlib.arena;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.ascensionlib.signature.lua.Catalog;
+import com.ascensionlib.signature.lua.Script;
+import com.cobbleascend.domain.v1.SignatureMoves;
+import com.cobbleascend.domain.v1.SignatureNames;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -19,7 +23,9 @@ class ArenaRunTest {
     private static ArenaRun drafted(long seed) {
         var random = new Random(seed);
         var run = ArenaRun.start(3);
-        run.bring("id", "garchomp", "Chompy", "s:garchomp:0", random);
+        run.bring("id", "garchomp", "Chompy", "s:garchomp:0");
+        assertTrue(run.cards.isEmpty(), "no card before the Ace and its move are settled");
+        run.draft(random);
         while (run.stage == ArenaRun.Stage.DRAFT) {
             for (int i = 0; i < run.keeps(); i++) run.mark(run.cards.get(i));
             assertTrue(run.keep(random));
@@ -55,10 +61,52 @@ class ArenaRunTest {
         }
     }
 
+    @Test void theAceCanChangeUntilTheFirstCards() {
+        var run = ArenaRun.start(3);
+        run.bring("id", "garchomp", "Chompy", "");
+        assertEquals(ArenaRun.Stage.MOVE, run.stage);
+        assertFalse(run.settled());
+        assertEquals(ArenaRun.Stage.MOVE, ArenaRun.load(run.save()).stage);
+        run.anotherAce();
+        assertEquals(ArenaRun.Stage.ACE, run.stage);
+        run.draft(new Random(1));
+        assertEquals(ArenaRun.Stage.ACE, run.stage, "no draft without an Ace");
+        run.bring("other", "pikachu", "Pika", "");
+        run.draft(new Random(1));
+        assertTrue(run.settled());
+        run.anotherAce();
+        assertEquals(ArenaRun.Stage.DRAFT, run.stage);
+    }
+
+    /** The leaders' own moves cost what a player's would, fit their Ace, and play. */
+    @Test void theLeadersKeepThePlayersRules() {
+        var effects = new HashSet<>(Catalog.VANILLA);
+        var sounds = new HashSet<>(Catalog.VANILLA_SOUNDS);
+        for (var gym : Gym.ALL) {
+            effects.add("impact_" + gym.type());
+            sounds.add("impact." + gym.type());
+        }
+        for (var gym : Gym.ALL) {
+            var move = gym.move();
+            var ace = LentPokemon.of(gym.ace());
+            assertTrue(SignatureNames.HOUSE.contains(move.name()), move.name());
+            assertEquals(gym.type(), move.spec().type());
+            assertEquals("", SignatureMoves.problem(move.spec(), new HashSet<>(ace.types())), move.name());
+            assertTrue(SignatureMoves.total(move.spec()) > 90, move.name());
+            assertTrue(ace.moves().contains(move.instead()), move.instead());
+            for (boolean missed : new boolean[]{false, true}) {
+                var played = Script.run(gym.script(), new Catalog(effects, sounds), missed, 7);
+                assertEquals("", played.error(), gym.id() + " line " + played.line());
+                assertTrue(played.timeline().events().size() > 40 && played.timeline().impact() > 0);
+            }
+        }
+    }
+
     @Test void aMarkTooManyReplacesTheOldest() {
         var run = ArenaRun.start(3);
         assertFalse(run.keep(new Random(1)));
-        run.bring("id", "garchomp", "Chompy", "", new Random(1));
+        run.bring("id", "garchomp", "Chompy", "");
+        run.draft(new Random(1));
         var cards = List.copyOf(run.cards);
         assertFalse(run.keep(new Random(1)));
         run.mark(cards.get(0));
@@ -93,7 +141,8 @@ class ArenaRunTest {
 
     @Test void aSavedRunComesBackAsItWas() {
         var run = ArenaRun.start(3);
-        run.bring("id", "garchomp", "Chompy", "s:garchomp:0", new Random(9));
+        run.bring("id", "garchomp", "Chompy", "s:garchomp:0");
+        run.draft(new Random(9));
         run.mark(run.cards.getFirst());
         var back = ArenaRun.load(run.save());
         assertEquals(run.save(), back.save());
@@ -113,7 +162,7 @@ class ArenaRunTest {
         run.lead("mewthree");
         assertEquals(run.team.get(2), run.order().getFirst());
         // another Ace in the middle of a run leaves the team alone
-        run.bring("other", "pikachu", "Pika", "", new Random(1));
+        run.bring("other", "pikachu", "Pika", "");
         assertEquals(ArenaRun.Stage.GYMS, run.stage);
         assertEquals(5, run.team.size());
     }

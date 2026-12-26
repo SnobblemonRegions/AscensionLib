@@ -10,7 +10,7 @@ Status: a small version can be played (three gyms, three hearts), closed to play
 - The small version comes first, with three kinds of leader and three hearts, so the owner can judge the leaders before the rest is built.
 
 ## The small version
-**For players.** `/arena` (or the gate on the island) opens the menu. Pick one Pokemon of your own as your Ace, then keep 2, 2 and 1 lent Pokemon from three packs of five cards. Beat the three
+**For players.** `/arena` (or the gate on the island) opens the menu. Pick one Pokemon of your own as your Ace, give it a move of its own if you like, then keep 2, 2 and 1 lent Pokemon from three packs of five cards. Beat the three
 gyms in any order. A lost fight costs a heart, and so does leaving in the middle of one. No hearts left ends the run. `/arena leave` or "Back to survival" puts you back exactly where you were.
 
 | Gym | Leader | How they play |
@@ -19,14 +19,29 @@ gyms in any order. A lost fight costs a heart, and so does leaving in the middle
 | Glacier, 2 stars | Otto, ice | Our gym brain: works out who wins the race and swaps out of bad match-ups |
 | Volcano, 3 stars | Hild, fire | The same brain, and it knows the challenger's whole team |
 
+**Ace Moves** (owner, 2026-12-26). Before the first cards, a player can build a signature move for their Ace, whatever its level, in the same builder and with the same 100 points as outside.
+- It only works in The Arena: it is put on the copy that fights, and the Pokemon itself learns nothing. It is free, is not one of the player's signature moves, and cannot be on a TM or in the library.
+- When that Pokemon reaches level 100, `/ascend signature` opens with the Ace Move filled in, and one press on **Teach!** makes it the real one, by the usual rules (first one free, then a Master Disc).
+- An Ace that knows a signature move already brings that one.
+- It is settled once the cards are out, and so is a signature move of the Ace outside: its power and effects cannot change until the run ends. A TM can still give the Ace another move in the middle of a run.
+- A player keeps six, each for another Pokemon. A seventh asks before the oldest goes. Names are unique together with all signature moves. `/ascend signature off <name>` takes an Ace Move down too.
+
+**The leaders' own moves** are on their Aces and keep the same 100 points. The gym screen shows them before the fight. They are in `gyms.json`, and `ascensionlib/arena/<gym>.lua` is how they look.
+
+| Leader | Move | What it does |
+|---|---|---|
+| Clover | Jungle Encore | 75 power, heals by half the damage |
+| Otto | Whiteout Stampede | 110 power, 10% freeze, but it lowers Mamoswine's own defenses and Speed |
+| Hild | Caldera Comet | 100 power, critical more often, 10% burn, recoil |
+
 **Safe by design.** Only copies fight, all at level 50, so no health, item or experience of an own Pokemon changes. Lent Pokemon cannot be kept, touched or caught. No bag items, no modifiers or uniques. The Ace
-keeps its own moves, a signature move included. There are no rewards: badges only count within a run. Another mod that pays for won battles could still pay for these; check that before opening.
+keeps its own moves. There are no rewards: badges only count within a run. Another mod that pays for won battles could still pay for these; check that before opening.
 
 **For staff.** Closed to players at first; operators can always enter. Open it with `"arena": {"open": true, "hearts": 3}` in `config/ascensionlib.json` (hearts 1 to 5, for new runs), then reload.
 `/arena rebuild` mends the island. The world is `ascensionlib:arena`; the island builds itself in about two seconds the first time somebody enters.
 
 **Where things are.** `arena/` in the mod: `ArenaRun` (the rules), `ArenaFight`, `ArenaWorld`, `ArenaHub` and `ArenaPitch` (the buildings), `LeaderMind` and `BattleMath` (the brain, a port of `test-rig/Planner.java`
-and `Calc.java` that gave the same answer in all 144 choices compared), `ArenaWeb` (the page). Data: `ascensionlib/arena/gyms.json` and `lent.json` (CobbleTowers' 136 rental sets). The page is `ascensionlib_arena` in
+and `Calc.java` that gave the same answer in all 144 choices compared), `ArenaWeb` (the page). `signature/AceMoves` is where The Arena meets the signature moves; Ace Moves are in the table `arena_moves`. Data: `ascensionlib/arena/gyms.json` and `lent.json` (CobbleTowers' 136 rental sets). The page is `ascensionlib_arena` in
 SnobbleGUIOverhaul (`tools/gen_ui_arena.py`, art `tools/gen_arena_art.py`).
 
 **Not in it yet:** a gym of your own, the badge maker, Hall of Fame, Watch, the weekly reset, house rules.
@@ -71,3 +86,16 @@ Not tested: real players, house rules, Aces with custom moves, many fights at on
 `test-rig/` holds the code. It needs a Fabric 1.21.1 project with Cobblemon 1.8.2 and the rental sets in `../../sets` from the run folder. Start it with
 `GYM="out.csv;seed;pairs;at once;game-casual,s4-c4"` and `runGametest`, then `python3 report.py out.csv`.
 Names: `game` Cobblemon's, `fixed` with switching mended, `casual`, `c4` the new gym brain, `s4` the scouting player.
+
+## Ace Moves in the computer test (2026-12-26)
+
+2,520 fights: 42 drafted teams against each gym, each with a casual and a strong computer player, and each in ten versions: nobody has an own move, only the leader has, and the leader has while the Ace has one of eight different designs. The teams are the same in every version.
+
+| Player | Nobody has own moves | Only the leader | Both, eight designs |
+|---|---|---|---|
+| Casual | 44% | 42% | 34% to 42% |
+| Strong | 70% | 65% | 58% to 66% |
+
+- **No design makes the gyms easier.** Against "only the leader" each came out 1 to 6 points lower, with a margin of 6 to 7 points, so most of these differences are chance. The computer player also uses an own move less cleverly than a person would, so a good player may gain more than this shows.
+- The leaders' own moves cost the player about 3 points (margin 6), so chance as well.
+- Clover used their move in 50% of the fights, Hild in 41%, Otto in 16%: Otto's Ace often falls or wins before it gets to it.
