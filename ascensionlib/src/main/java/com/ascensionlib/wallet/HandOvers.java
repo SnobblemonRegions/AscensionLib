@@ -18,6 +18,7 @@ public final class HandOvers {
     private record Task(UUID player, Runnable work) {}
 
     private static final ConcurrentLinkedQueue<Task> NEW = new ConcurrentLinkedQueue<>();
+    private static final com.ascensionlib.Seldom FAILED = new com.ascensionlib.Seldom();
     private static final PacedTasks TASKS = new PacedTasks();
 
     private HandOvers() {}
@@ -29,7 +30,9 @@ public final class HandOvers {
 
     static void tick(MinecraftServer server) {
         for (Task task; (task = NEW.poll()) != null; ) TASKS.add(task.player(), task.work());
-        TASKS.run(BUDGET, System::nanoTime, failure -> LOG.error("A hand-over failed; what is owed stays recorded and is tried again", failure));
+        TASKS.run(BUDGET, System::nanoTime, failure -> {
+            if (FAILED.now(System.nanoTime())) LOG.error("A hand-over failed; what is owed stays recorded and is tried again (said once a minute)", failure);
+        });
     }
 
     static void clear() {

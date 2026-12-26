@@ -41,6 +41,16 @@ final class SeasonGifts {
     /** Something may wait for this player. */
     static void look(UUID player) { WAITING.add(player); }
 
+    /** On a player from the moment they get a gift until it is marked, so that it is saved in the same file as the items: they have either both or neither. */
+    private static final String GIVEN = "ascension_gift:";
+
+    static void joined(ServerPlayer player) {
+        var gifts = new java.util.HashSet<String>();
+        for (var tag : player.getTags()) if (tag.startsWith(GIVEN)) gifts.add(tag.substring(GIVEN.length()));
+        handing.back(player.getUUID().toString(), gifts);
+        look(player.getUUID());
+    }
+
     static void clear() { WAITING.clear(); ASKED.clear(); TOLD.clear(); SAID.clear(); handing = new Handing(); }
 
     static void tick(MinecraftServer server) {
@@ -66,13 +76,14 @@ final class SeasonGifts {
         // the board is closed now, so what was earned there comes by itself
         boolean over = !SeasonCalendar.isRunning() || SeasonCalendar.moment().phase() == SeasonDates.Phase.AFTER;
         for (var gift : store.seasonGifts(id)) {
-            if (gift.handed()) continue;
+            if (gift.handed()) { player.removeTag(GIVEN + gift.gift()); continue; }
             boolean step = gift.item().isEmpty();
             if (!gift.claimed() && !(step && over && store.claimSeasonStep(id, Integer.parseInt(gift.gift().substring("step:".length()))))) continue;
             Runnable mark = () -> store.seasonGiftHanded(id, gift.gift());
             if (step) { if (step(player, gift)) mark.run(); }       // a look or a title may be given twice
             else if (!handing.hand(id + "|" + gift.gift(), () -> room(player, gift),
-                    () -> store.seasonState("giving", id + "|" + gift.gift() + "|" + System.currentTimeMillis()), () -> item(player, gift), () -> com.ascensionlib.wallet.PlayerSave.now(player), mark)
+                    () -> store.seasonState("giving", id + "|" + gift.gift() + "|" + System.currentTimeMillis()), () -> { item(player, gift); player.addTag(GIVEN + gift.gift()); }, () -> com.ascensionlib.wallet.PlayerSave.now(player),
+                    () -> { mark.run(); player.removeTag(GIVEN + gift.gift()); })
                     && !unknown(gift.item())) all = false;
         }
         return all;

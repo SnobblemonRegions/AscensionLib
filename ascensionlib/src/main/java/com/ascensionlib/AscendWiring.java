@@ -72,6 +72,7 @@ final class AscendWiring {
             safely("overlay open", () -> com.ascensionlib.web.HudWeb.joined(handler.getPlayer()));
             enqueueSweep(handler.getPlayer());
             seedKnown(handler.getPlayer());
+            com.ascensionlib.wallet.WalletItems.joined(handler.getPlayer().getUUID());
             com.ascensionlib.wallet.WalletItems.deliverSoon(joined, handler.getPlayer().getUUID());
         }));
         ServerTickEvents.END_SERVER_TICK.register(com.ascensionlib.wallet.WalletItems::tick);
@@ -265,6 +266,9 @@ final class AscendWiring {
     private static final int GIFT_TIER = 2;
     private static final String GIFT = "external_grant";
     private static final int GIFT_GRACE_TICKS = 5;
+    /** Far more than a full server can be given at once; whatever comes on top is rated at its owner's next login. */
+    private static final int MOST_WAITING = 16_384;
+    private final Seldom writeFailed = new Seldom();
 
     /** {@code overrides}: a capture or hatch replaces a waiting gift entry for the same Pokemon; a gift never replaces anything. */
     private void queue(Pokemon pokemon, UUID owner, Origin origin, boolean rollRarity, int tier, MinecraftServer s, boolean overrides) {
@@ -276,15 +280,15 @@ final class AscendWiring {
             LOG.error("Progression is disabled; no profile created for {}", pokemon.getUuid());
             return;
         }
-        if (pending.size() >= 1024) {
+        if (pending.size() >= MOST_WAITING) {
             LOG.error("Acquisition queue full; {} gets its profile at its owner's next login", pokemon.getUuid());
             if (!DueRating.on(pokemon) || overrides) new DueRating(origin.kind(), rollRarity, tier, ticketable).write(pokemon);
             return;
         }
         var waits = pending.get(pokemon.getUuid());
         if (waits != null && !overrides) {
-            // traded while it waits: the new owner's, but still rated as what it was caught as
-            if (!waits.owner().equals(owner)) pending.replace(pokemon.getUuid(), new PendingAcquisition(pokemon, owner, waits.origin(), waits.rollRarity(),
+            // traded, or stored away and back as another object, while it waits: still rated as what it was caught as
+            if (!waits.owner().equals(owner) || waits.pokemon() != pokemon) pending.replace(pokemon.getUuid(), new PendingAcquisition(pokemon, owner, waits.origin(), waits.rollRarity(),
                     waits.tier(), s, s.getTickCount(), waits.ticketable()));
             return;
         }
@@ -308,13 +312,13 @@ final class AscendWiring {
                     group -> store.together(() -> { group.run(); return null; }),
                     item -> { var profile = acquire(s, service, item); if (profile != null) acquired.add(new Acquired(item, profile)); });
         } catch (RuntimeException failure) {
-            LOG.error("{} new Pokemon could not be written; they are tried again", acquired.size(), failure);
+            if (writeFailed.now(System.nanoTime())) LOG.error("New Pokemon could not be written; they are tried again (said once a minute)", failure);
             return;
         }
         for (var each : acquired) safely("telling of a new Pokemon", () -> tell(s, service, each.item(), each.profile()));
     }
 
-    private static Acquisitions.State stateOf(MinecraftServer s, PendingAcquisition item) {
+    private Acquisitions.State stateOf(MinecraftServer s, PendingAcquisition item) {
         int waited = s.getTickCount() - item.queuedTick();
         boolean gift = item.origin().kind().equals(GIFT);
         if (gift && waited < GIFT_GRACE_TICKS) return Acquisitions.State.WAIT;
@@ -325,6 +329,8 @@ final class AscendWiring {
         // Await explicit ownership; a timeout never treats an unsuccessful capture as owned.
         if (waited < 200) return Acquisitions.State.WAIT;
         LOG.warn("No confirmed ownership for Pokemon {}; no profile assigned", item.pokemon().getUuid());
+        var seen = known.get(item.owner());
+        if (seen != null) seen.remove(item.pokemon().getUuid());                                  // if it is with them after all, the next scan finds it
         return Acquisitions.State.DROP;
     }
 

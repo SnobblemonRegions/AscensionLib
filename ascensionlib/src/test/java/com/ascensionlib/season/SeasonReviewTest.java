@@ -66,6 +66,20 @@ class SeasonReviewTest {
         assertEquals(List.of("give", "save", "mark"), did);
     }
 
+    @Test void afterALoginOnlyWhatThePlayersFileShowsCountsAsGiven() {
+        var handing = new Handing();
+        canMark = false;
+        assertThrows(IllegalStateException.class, () -> hand(handing));
+        canMark = true;
+        handing.back("ann", java.util.Set.of());                // their file was never written: the gift is gone
+        assertTrue(hand(handing));
+        assertEquals(2, did.stream().filter("give"::equals).count());
+        var restarted = new Handing();
+        restarted.back("ann", java.util.Set.of("welcome:0"));   // saved with it, and the server stopped before the mark
+        assertTrue(hand(restarted));
+        assertEquals(2, did.stream().filter("give"::equals).count());
+    }
+
     @Test void withoutRoomTheGiftWaits() {
         var handing = new Handing();
         room = false;

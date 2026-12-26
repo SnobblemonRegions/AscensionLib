@@ -73,6 +73,7 @@ final class Acquisitions<T> {
         if (ready.isEmpty() || tick < next) return;
         long start = clock.getAsLong();
         var done = new ArrayList<UUID>();
+        boolean written = false;
         try {
             group.accept(() -> {
                 for (var id : ready) {
@@ -81,12 +82,13 @@ final class Acquisitions<T> {
                     work.accept(get(id));
                 }
             });
+            written = true;
             for (var id : done) {
                 first.remove(id);
                 later.remove(id);
             }
         } finally {
-            next = tick + (int) Math.max(1, Math.min(MOST_REST, (clock.getAsLong() - start + PER_TICK - 1) / PER_TICK));
+            next = tick + (!written ? MOST_REST : (int) Math.max(1, Math.min(MOST_REST, (clock.getAsLong() - start + PER_TICK - 1) / PER_TICK)));
         }
     }
 }

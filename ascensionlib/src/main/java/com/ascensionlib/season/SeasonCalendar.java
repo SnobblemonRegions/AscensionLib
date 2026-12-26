@@ -55,7 +55,7 @@ final class SeasonCalendar {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> guarded("the start", () -> begin(server)));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             guarded("a player's arrival", () -> meet(handler.getPlayer()));
-            SeasonGifts.look(handler.getPlayer().getUUID());
+            SeasonGifts.joined(handler.getPlayer());
         });
         com.ascensionlib.Departures.onLeave((server, player) -> {
             CHAPTERS.remove(player.getUUID());

@@ -81,6 +81,8 @@ class AcquisitionsTest {
                 work -> { work.run(); throw new IllegalStateException("disk full"); }, n -> { }));
         assertEquals(2, queue.size());
         tick(1);
+        assertEquals(List.of(), done, "a failing disk is not asked every tick");
+        tick(Acquisitions.MOST_REST);
         assertEquals(List.of("a", "b"), done);
     }
 
@@ -93,6 +95,13 @@ class AcquisitionsTest {
         assertEquals("traded", queue.get(id("x")));
         queue.removeIf("traded"::equals);
         assertEquals(0, queue.size());
+    }
+
+    @Test void aFailureIsSaidOnceAMinute() {
+        var seldom = new Seldom();
+        assertTrue(seldom.now(5));
+        assertFalse(seldom.now(4 + Seldom.MINUTE));
+        assertTrue(seldom.now(5 + Seldom.MINUTE));
     }
 
     @Test void theNoteOnAPokemonKeepsWhatItIsRatedAs() {

@@ -130,6 +130,12 @@ public final class WalletItems {
         HandOvers.tick(server);
     }
 
+    /** Whether they still carry what could not be recorded in their last visit is seen in their inventory: their file may never have been written. */
+    public static void joined(UUID id) {
+        if (UNCONFIRMED.isEmpty()) return;
+        AscensionApi.service().ifPresent(service -> service.store().undeliveredVouchers(id).forEach(voucher -> UNCONFIRMED.remove(voucher.batchId())));
+    }
+
     /** {@link #deliverPending} in one of the next ticks, when it is this player's turn. */
     public static void deliverSoon(MinecraftServer server, UUID id) {
         HandOvers.soon(id, () -> {

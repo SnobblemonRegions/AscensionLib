@@ -25,4 +25,10 @@ final class Handing {
         given.remove(key);
         return true;
     }
+
+    /** A player is back with the gifts their file shows as given: exactly those are not given again. */
+    void back(String player, Set<String> gifts) {
+        given.removeIf(key -> key.startsWith(player + "|"));
+        for (var gift : gifts) given.add(player + "|" + gift);
+    }
 }
