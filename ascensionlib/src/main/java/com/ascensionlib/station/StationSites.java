@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -25,8 +26,8 @@ import net.minecraft.world.level.saveddata.SavedData;
 public final class StationSites extends SavedData {
     static final String NAME = "ascensionlib_stations";
 
-    /** One placed station. */
-    public record Site(Station kind, ResourceKey<Level> dimension, BlockPos pos, UUID owner, String ownerName, float yaw) {
+    /** One placed station. {@code portal} is where an Atlas raises its portals and {@code portalFacing} their front, or both null to stand beside it. */
+    public record Site(Station kind, ResourceKey<Level> dimension, BlockPos pos, UUID owner, String ownerName, float yaw, BlockPos portal, Direction portalFacing) {
         public String key() { return StationSites.key(dimension, pos); }
         /** A station that is part of the world (the Wishing Shrine's Altar, the Professor's Desk): no owner, so only an operator can remove it. */
         public boolean landmark() { return LANDMARK_OWNER.equals(owner); }
@@ -62,10 +63,18 @@ public final class StationSites extends SavedData {
     }
 
     Site add(Station kind, ResourceKey<Level> dimension, BlockPos pos, UUID owner, String ownerName, float yaw) {
-        var site = new Site(kind, dimension, pos.immutable(), owner, ownerName == null ? "" : ownerName, yaw);
+        var site = new Site(kind, dimension, pos.immutable(), owner, ownerName == null ? "" : ownerName, yaw, null, null);
         sites.put(site.key(), site);
         setDirty();
         return site;
+    }
+
+    /** Sets where this Atlas raises its portals from now on; null puts them back beside it. */
+    public void setPortal(Site site, BlockPos portal, Direction facing) {
+        if (!sites.containsKey(site.key())) return;
+        sites.put(site.key(), new Site(site.kind(), site.dimension(), site.pos(), site.owner(), site.ownerName(), site.yaw(),
+                portal == null ? null : portal.immutable(), portal == null ? null : facing));
+        setDirty();
     }
 
     void remove(Site site) {
@@ -85,6 +94,10 @@ public final class StationSites extends SavedData {
             entry.putUUID("owner", site.owner());
             entry.putString("owner_name", site.ownerName());
             entry.putFloat("yaw", site.yaw());
+            if (site.portal() != null) {
+                entry.putLong("portal", site.portal().asLong());
+                entry.putInt("portal_facing", site.portalFacing().get2DDataValue());
+            }
             list.add(entry);
         }
         tag.put("stations", list);
@@ -100,7 +113,9 @@ public final class StationSites extends SavedData {
             var kind = Station.byId(entry.getString("kind"));
             if (location == null || kind == null || !entry.hasUUID("owner")) continue;           // a damaged entry: skip it rather than fail the world
             var site = new Site(kind, ResourceKey.create(Registries.DIMENSION, location), new BlockPos(entry.getInt("x"), entry.getInt("y"), entry.getInt("z")),
-                    entry.getUUID("owner"), entry.getString("owner_name"), entry.getFloat("yaw"));
+                    entry.getUUID("owner"), entry.getString("owner_name"), entry.getFloat("yaw"),
+                    entry.contains("portal") ? BlockPos.of(entry.getLong("portal")) : null,
+                    entry.contains("portal") ? Direction.from2DDataValue(entry.getInt("portal_facing")) : null);
             out.sites.put(site.key(), site);
         }
         return out;

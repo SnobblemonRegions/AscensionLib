@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ascensionlib:item/surveyors_ink_voucher"
+  }
+}

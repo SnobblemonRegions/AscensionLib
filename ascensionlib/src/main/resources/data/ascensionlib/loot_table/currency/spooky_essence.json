@@ -19,11 +19,13 @@
                 "minecraft:custom_model_data": 8113,
                 "minecraft:custom_name": "{\"text\":\"Spooky Essence\",\"color\":\"#ff9a3c\",\"italic\":false}",
                 "minecraft:lore": [
-                  "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Event\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
-                  "{\"text\":\"Halloween 2026. Spent with /ascend haunt\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"to give a Pokemon a random Haunting.\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"Earned from the World Boss; trade it\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"freely. It works after the event ends.\",\"color\":\"gray\",\"italic\":false}"
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue023\"},{\"text\":\"\\uf816\\uf815\\uf813\\uf812\\uf811\\uf810\"},{\"text\":\"Event\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue032\"},{\"text\":\"\\uf816\\uf811\\uf810\"},{\"text\":\"\\ue030\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"One Pokemon\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf814\\uf812\\uf811\\uf810\"},{\"text\":\"random Haunting\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Use it with /ascend haunt.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf815\\uf812\\uf811\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Halloween 2026. It still works\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf814\\uf812\\uf811\\uf810\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"after the event.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf816\\uf814\\uf812\\uf811\\uf810\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Tradable \\u00b7 joins your wallet\",\"color\":\"#8F8590\"},{\"text\":\"\\uf814\\uf813\\uf811\\uf810\"}]}"
                 ]
               }
             }

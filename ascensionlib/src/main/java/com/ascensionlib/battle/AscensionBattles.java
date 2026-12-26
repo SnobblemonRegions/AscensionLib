@@ -2,6 +2,7 @@ package com.ascensionlib.battle;
 
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.AscensionLib;
+import com.ascensionlib.PrestigeRank;
 import com.ascensionlib.scout.ScoutEncounters;
 import com.cobbleascend.domain.v1.BattleFx;
 import com.cobbleascend.domain.v1.BattleFxPlanner;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,7 +33,47 @@ public final class AscensionBattles {
     private static final Logger LOG = LoggerFactory.getLogger(AscensionLib.MOD_ID);
     static final String FIELD = "ascensionFx";
 
+    private static Predicate<UUID> plain = player -> false;
+
     private AscensionBattles() {}
+
+    /**
+     * Which players' Pokemon fight without anything of ours just now: no traits, Haunting, Imprints or stars, and no level above the wild's they
+     * face. Their opponents keep theirs.
+     */
+    public static void plainTeams(Predicate<UUID> players) { plain = players; }
+
+    /** Caps the level of each of a player's Pokemon at the highest of the wild ones it faces; the simulator does the rest (applyLevelCap). */
+    private static Map<String, List<BattleFx.Effect>> withLevelCap(com.cobblemon.mod.common.api.battles.model.PokemonBattle battle, Map<String, List<BattleFx.Effect>> plan) {
+        int cap = 0;
+        for (var actor : battle.getActors())
+            if (actor.getType() == ActorType.WILD) for (var member : actor.getPokemonList()) cap = Math.max(cap, member.getEffectedPokemon().getLevel());
+        if (cap == 0) return plan;
+        var out = new HashMap<>(plan);
+        for (var actor : battle.getActors()) {
+            if (actor.getType() != ActorType.PLAYER) continue;
+            for (var member : actor.getPokemonList())
+                if (member.getEffectedPokemon().getLevel() > cap) out.put(member.getUuid().toString(), List.of(new BattleFx.Effect("level_cap", cap, null)));
+        }
+        return out;
+    }
+
+    /** The rules a Charter's boss fights by, first in its list so the module's limit never cuts them. */
+    private static Map<String, List<BattleFx.Effect>> withBosses(com.cobblemon.mod.common.api.battles.model.PokemonBattle battle, Map<String, List<BattleFx.Effect>> plan) {
+        var out = plan;
+        for (var actor : battle.getActors()) {
+            if (actor.getType() != ActorType.WILD) continue;
+            for (var member : actor.getPokemonList()) {
+                var crown = BossCrown.of(member.getOriginalPokemon());
+                if (crown == null) continue;
+                if (out == plan) out = new HashMap<>(plan);
+                var effects = new ArrayList<>(crown.effects());
+                effects.addAll(out.getOrDefault(member.getUuid().toString(), List.of()));
+                out.put(member.getUuid().toString(), effects);
+            }
+        }
+        return out;
+    }
 
     public static Map<String, String> fieldsFor(UUID battleId, List<UUID> playerIds) {
         if (BattleNormalization.isSuppressed(battleId)) return BattleNormalization.fieldsFor(battleId);
@@ -79,8 +121,9 @@ public final class AscensionBattles {
             var rules = service.get().rules();
             // PvP is native for both sides until there is data to balance it (the planner returns nothing for it).
             var armed = ScoutEncounters.armedEnemies(playerIds);
+            boolean bare = playerIds.stream().anyMatch(plain);
             Map<String, List<BattleFx.Effect>> plan = BattleFxPlanner.plan(actors, battle.isPvP(), raid, profileZone, armed,
-                    pokemonId -> ownedByUuid.containsKey(pokemonId) ? service.get().snapshot(ownedByUuid.get(pokemonId)) : service.get().snapshot(pokemonId),
+                    pokemonId -> bare && ownedByUuid.containsKey(pokemonId) ? Optional.empty() : ownedByUuid.containsKey(pokemonId) ? service.get().snapshot(ownedByUuid.get(pokemonId)) : service.get().snapshot(pokemonId),
                     pokemonId -> Optional.ofNullable(wildByUuid.get(pokemonId)).map(wild -> {
                         var rating = service.get().previewOpponent(wild, tierForWild);
                         return new CombatSnapshot(CombatSnapshot.Source.ENEMY, pokemonId.toString(), rating.rarity(),
@@ -88,9 +131,21 @@ public final class AscensionBattles {
                     }));
 
             // A Haunting acts wherever the ranked effects act: never in PvP, and only in a raid, an armed encounter or a profile zone.
-            if (!battle.isPvP() && (raid || profileZone || armed != null)) {
+            if (!battle.isPvP() && !bare && (raid || profileZone || armed != null)) {
                 plan = BattleFxPlanner.withHauntings(plan, actors, pokemonId -> service.get().hauntingOf(pokemonId));
+                // Imprints follow the same rule. A player's Pokemon only; the store is read once per Pokemon, and an id this build does not know is skipped.
+                var imprintRules = service.get().imprintRules();
+                plan = BattleFxPlanner.withImprints(plan, actors, pokemonId -> service.get().imprintsOf(pokemonId).stream()
+                        .map(slot -> imprintRules.battleEffect(slot)).flatMap(java.util.Optional::stream).toList());
+                // Stars go last so they come first in a Pokemon's list. A Pokemon's rule needs both a When and a Then star; a half-built one sends nothing.
+                var starRules = service.get().starRules();
+                plan = BattleFxPlanner.withStars(plan, actors, pokemonId -> {
+                    var owned = ownedByUuid.get(pokemonId);
+                    return owned == null ? java.util.List.of() : starRules.battleEffects(PrestigeRank.of(owned), service.get().starsOf(pokemonId));
+                });
             }
+            plan = withBosses(battle, plan);
+            if (bare && !battle.isPvP()) plan = withLevelCap(battle, plan);
             String payload = BattleFx.payload(plan, rules.base());
             if (payload == null) return Map.of();
             LOG.debug("Battle {}: ascension effects for {} Pokemon", battleId, plan.size());

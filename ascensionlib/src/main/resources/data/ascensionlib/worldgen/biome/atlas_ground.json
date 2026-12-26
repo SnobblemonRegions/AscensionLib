@@ -1,0 +1,26 @@
+{
+  "has_precipitation": false,
+  "temperature": 2.0,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 7254527,
+    "fog_color": 15785135,
+    "water_color": 4171976,
+    "water_fog_color": 329011,
+    "grass_color": 12564309,
+    "foliage_color": 9742890,
+    "particle": {
+      "options": {
+        "type": "minecraft:falling_dust",
+        "block_state": {
+          "Name": "minecraft:sandstone"
+        }
+      },
+      "probability": 0.0015
+    }
+  },
+  "spawners": {},
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

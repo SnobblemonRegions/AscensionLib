@@ -29,6 +29,8 @@ final class SnobbleLink {
     private static MethodHandle hudPage;
     private static MethodHandle emitJson;
     private static MethodHandle onMessage;
+    /** Optional (the hunt panel): closes one named HUD layer for a player; null on a bridge without it. */
+    private static MethodHandle close;
     /** Optional (Snobblemon GUI 2.21+): the party's rarities for the Snobblemon Client's party marks; null on an older bridge. */
     private static MethodHandle partyRarity;
 
@@ -47,6 +49,11 @@ final class SnobbleLink {
         MethodHandle e = lookup.findStatic(api, "emitJson", MethodType.methodType(void.class, ServerPlayer.class, String.class, String.class, String.class));
         MethodHandle m = lookup.findStatic(api, "onMessage", MethodType.methodType(void.class, String.class, BiConsumer.class));
         available = a; open = o; openHud = h; isHudLayout = l; openPage = p; hudPage = u; emitJson = e; onMessage = m;
+        try {
+            close = lookup.findStatic(api, "close", MethodType.methodType(void.class, ServerPlayer.class, String.class));
+        } catch (NoSuchMethodException older) {
+            close = null;
+        }
         try {
             partyRarity = lookup.findStatic(api, "partyRarity", MethodType.methodType(void.class, ServerPlayer.class, String.class));
         } catch (NoSuchMethodException older) {
@@ -104,6 +111,35 @@ final class SnobbleLink {
             emitJson.invokeExact(player, page, event, json);
         } catch (Throwable ex) {
             // A cosmetic update that could not be delivered; the page asks again on its next "ready".
+        }
+    }
+
+    /** Opens the HUD layer {@code page} (a name such as {@code hunt.html}); false when the bridge has no such layout or the client cannot draw layers. */
+    static boolean openLayer(ServerPlayer player, String page) {
+        try {
+            String id = pageId(page);
+            return (boolean) isHudLayout.invokeExact(id) && (boolean) openHud.invokeExact(player, id);
+        } catch (Throwable ex) {
+            return false;
+        }
+    }
+
+    /** Delivers an event to one named page the player has open (a HUD layer), whatever else they have up. */
+    static void emitTo(ServerPlayer player, String page, String event, String json) {
+        try {
+            emitJson.invokeExact(player, pageId(page), event, json);
+        } catch (Throwable ex) {
+            // cosmetic: the next change sends it again
+        }
+    }
+
+    /** Takes a layer down; nothing when the bridge cannot (an emptied panel draws nothing anyway). */
+    static void closeLayer(ServerPlayer player, String page) {
+        if (close == null) return;
+        try {
+            close.invokeExact(player, pageId(page));
+        } catch (Throwable ex) {
+            // cosmetic
         }
     }
 

@@ -43,7 +43,7 @@ Owner, 2026-12-23: every place has different loot, so players seek each one out 
 - **No item, TM or card pack is in two pools.** `tools/expeditions/loot.py` holds all the pools and refuses to write them if one is shared.
 - **Vanilla items to match** (owner, 2026-12-23): ingots, gems and the like, different in each place (`vanilla` in `loot.py`).
 - **No wallet currency, Project Fusion items or Field Research** from these chests. The owner wants Route Charter materials in some of them, and rarely a
-  Charter: that needs the Charter system, so it is built (numbers approved the same day) on `feature/expedition-charters` and goes live with it.
+  Charter: that needs the Charter system, so it is built (numbers approved the same day, for the overworld places on 2026-12-25) on `feature/expedition-charters` and goes live with it.
 - The chat says what a place is known for on arrival, and again at the briefing post.
 
 | Chest | Holds |

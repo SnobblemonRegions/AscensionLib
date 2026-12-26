@@ -19,11 +19,14 @@
                 "minecraft:custom_model_data": 8111,
                 "minecraft:custom_name": "{\"text\":\"Hourglass of Undoing\",\"color\":\"#c9a2ff\",\"italic\":false}",
                 "minecraft:lore": [
-                  "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Respec\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
-                  "{\"text\":\"Resets one Pokemon's ranks to I and\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"returns its upgrade credits to spend again.\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"Materials are not refunded. Never works\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"on an Overreached Pokemon.\",\"color\":\"gray\",\"italic\":false}"
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue023\"},{\"text\":\"\\uf816\\uf815\\uf812\\uf811\\uf810\"},{\"text\":\"Respec\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue032\"},{\"text\":\"\\uf816\\uf811\\uf810\"},{\"text\":\"\\ue030\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"One Pokemon\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf815\\uf812\\uf811\"},{\"text\":\"all ranks to I\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf810\"},{\"text\":\"Its credits\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf814\\uf813\\uf812\"},{\"text\":\"spend them again\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Materials are not refunded.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf814\\uf813\\uf812\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Never works on an\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf816\\uf813\\uf810\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Overreached Pokemon.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf815\\uf814\\uf812\\uf811\\uf810\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Tradable \\u00b7 joins your wallet\",\"color\":\"#8F8590\"},{\"text\":\"\\uf814\\uf813\\uf811\\uf810\"}]}"
                 ]
               }
             }

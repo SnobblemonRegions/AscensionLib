@@ -541,6 +541,21 @@ class ExpeditionDataTest {
         }
     }
 
+    /** A place's Charters are of its card packs' types; one that is missing here would never hold a Charter. */
+    @Test
+    void everyExpeditionHasItsCharterTypes() {
+        for (var expedition : Expeditions.all()) {
+            var types = com.cobbleascend.domain.v1.CharterDrops.PLACE_TYPES.get(expedition.id());
+            assertNotNull(types, expedition.id());
+            var packs = json("loot_table/" + Expeditions.Chest.VAULT.tables(expedition).get(1) + ".json").toString();
+            assertFalse(types.isEmpty(), expedition.id());
+            assertTrue(com.cobbleascend.domain.Rules.TYPES.containsAll(types), expedition.id() + " " + types);
+            // the overworld places hold card packs of a generation, which have no type to agree with
+            if (packs.contains("booster_pack_gen")) continue;
+            for (var type : types) assertTrue(packs.contains("booster_pack_" + type), type);
+        }
+    }
+
     @Test
     void recordsSurviveASave() {
         var player = new java.util.UUID(3, 4);

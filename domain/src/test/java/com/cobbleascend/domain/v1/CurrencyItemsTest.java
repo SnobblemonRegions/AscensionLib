@@ -16,7 +16,14 @@ class CurrencyItemsTest {
             // breath was ruled out: Cobblemon brews it into an Ability Capsule, so a serum voucher could have been turned into one).
             "minecraft:popped_chorus_fruit", "minecraft:rabbit_hide", "minecraft:turtle_scute",
             // Master Disc: a pottery sherd only goes into a decorated pot; no right-click use, not fuel, not a brewing ingredient.
-            "minecraft:prize_pottery_sherd");
+            "minecraft:prize_pottery_sherd",
+            // Voidglass: a crafting ingredient only (wind charges); no right-click use, not fuel, not a brewing ingredient.
+            "minecraft:breeze_rod",
+            // Star Core: only a crafting ingredient (arrows, flint and steel); no right-click use, not fuel, not a brewing ingredient.
+            "minecraft:flint",
+            "minecraft:quartz",
+            // Charter materials: pottery sherds only go into a decorated pot; no right-click use, not fuel, not a brewing ingredient.
+            "minecraft:angler_pottery_sherd", "minecraft:explorer_pottery_sherd", "minecraft:skull_pottery_sherd", "minecraft:heart_pottery_sherd");
 
     @Test void everyItemHasARarityThatExistsAndTheTiersAreOrderedByValue() {
         for (var spec : CurrencyItems.all().values()) {

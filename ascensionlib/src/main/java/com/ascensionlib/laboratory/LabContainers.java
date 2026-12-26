@@ -128,6 +128,7 @@ public final class LabContainers {
             return;
         }
         // Field Research from the same container (a Data Drive, specimen notes): once per container and player, however often it is opened.
+        thing.ifPresent(place -> com.ascensionlib.charter.CharterMaterials.payPlaceChest(player, key, place));
         container.lab().ifPresent(lab -> com.ascensionlib.research.FieldResearchRuntime.labSearched(player, level, pos, lab));
         var opened = player.openMenu(new SimpleMenuProvider((id, inventory, viewer) -> new LabChestMenu(id, inventory, chest,
                 who -> who.level() == level && who.canInteractWithBlock(pos, 4.0) && personal(level.getBlockEntity(pos)).isPresent(),

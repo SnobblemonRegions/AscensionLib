@@ -19,10 +19,10 @@
                 "minecraft:custom_model_data": 8153,
                 "minecraft:custom_name": "{\"text\":\"Master Disc\",\"color\":\"#ffc940\",\"italic\":false}",
                 "minecraft:lore": [
-                  "[\"\",{\"text\":\"AWAKENED\",\"color\":\"#ffd437\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Rare Find\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
-                  "{\"text\":\"Lets you make one more move of your own.\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"Bring a level 100 Pokemon and use\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"/ascend signature.\",\"color\":\"gray\",\"italic\":false}"
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue024\"},{\"text\":\"\\uf816\\uf810\"},{\"text\":\"Rare Find\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue032\"},{\"text\":\"\\uf816\\uf811\\uf810\"},{\"text\":\"\\ue030\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"Level 100\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf815\\uf812\"},{\"text\":\"make a new move\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Tradable \\u00b7 joins your wallet\",\"color\":\"#8F8590\"},{\"text\":\"\\uf814\\uf813\\uf811\\uf810\"}]}"
                 ]
               }
             }

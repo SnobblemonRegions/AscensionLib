@@ -19,10 +19,12 @@
                 "minecraft:custom_model_data": 8124,
                 "minecraft:custom_name": "{\"text\":\"Epic Capture Ticket\",\"color\":\"#af69ff\",\"italic\":false}",
                 "minecraft:lore": [
-                  "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Ticket\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
-                  "{\"text\":\"Right-click to arm it. While it is armed, your next\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"wild catch rated below Epic is raised to Epic.\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"A catch already Epic or better keeps the ticket.\",\"color\":\"gray\",\"italic\":false}"
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue023\"},{\"text\":\"\\uf816\\uf815\\uf813\\uf812\\uf811\"},{\"text\":\"Ticket\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue032\"},{\"text\":\"\\uf816\\uf811\\uf810\"},{\"text\":\"\\ue030\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"Right-click\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf816\\uf814\\uf813\"},{\"text\":\"arm it\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf810\"},{\"text\":\"Next catch\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf815\\uf814\\uf811\\uf810\"},{\"text\":\"at least Epic\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Wild catches only. One that good\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf812\\uf811\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"already keeps the ticket.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf815\\uf813\\uf811\\uf810\"}]}"
                 ],
                 "minecraft:max_stack_size": 16
               }

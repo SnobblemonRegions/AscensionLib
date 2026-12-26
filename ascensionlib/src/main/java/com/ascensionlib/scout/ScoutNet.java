@@ -20,5 +20,6 @@ public final class ScoutNet {
         com.ascensionlib.box.BoxWeb.register();
         com.ascensionlib.welcome.WelcomeBack.register();
         com.ascensionlib.signature.SignatureWeb.register();
+        com.ascensionlib.constellation.ConstellationNet.register();
     }
 }

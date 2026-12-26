@@ -47,7 +47,35 @@ public enum MaterialId {
      * Lets a player make one more move of their own, after the free one (docs/SIGNATURE-MOVES.md). Found now and then in a finished Route Charter
      * ({@link CustomMoveSettings}). Tradable like the other loot currencies.
      */
-    MASTER_DISC("master_disc");
+    MASTER_DISC("master_disc"),
+    /**
+     * Rerolls a prestiged Pokemon's Imprints (docs/IMPRINTS-DESIGN.md): two per tier of the Pokemon's tier ceiling, doubled to lock one Imprint. Dropped
+     * now and then by the wild Pokemon beaten in a Charter's run ({@link CharterRules#SHARD_PERCENT}). Tradable like the other loot currencies.
+     */
+    IMPRINT_SHARD("imprint_shard"),
+    /**
+     * Corrupts one star set in a constellation socket (docs/STARS-DESIGN.md): the star is warped, inverted, ascended or destroyed. Spent one per
+     * corruption inside the corruption's own transaction. Dropped by celestial bosses once meteor events exist; until then granted by an operator.
+     * Tradable like the other loot currencies.
+     */
+    VOIDGLASS("voidglass"),
+    /**
+     * The core of a fallen star, dropped by a meteor's celestial boss ({@link MeteorRewards}); the season material that crafting a star will spend
+     * (docs/STARS-DESIGN.md). Until players can craft stars, an operator grants it. Tradable like the other loot currencies.
+     */
+    STAR_CORE("star_core"),
+    /**
+     * Route Charter crafting (docs/CHARTERS-DESIGN.md): reroll, raise the Charter tier, corrupt. Items only: they are spent from the voucher
+     * stack and cannot be deposited. Drops come with the Charter runs; until then an operator grants them.
+     */
+    SURVEYORS_INK("surveyors_ink"),
+    CARTOGRAPHERS_SEAL("cartographers_seal"),
+    BLACK_INK("black_ink"),
+    /**
+     * Gives a prestiged Pokemon a tenth of the way back to level 100 (docs/CHARTERS-DESIGN.md, "The boss"). Dropped only by the boss of a Charter
+     * run, one win in ten. An item only, like the Charter materials, and tradable; eaten from the stack.
+     */
+    COSMIC_CANDY("cosmic_candy");
 
     private final String id;
     MaterialId(String id) { this.id = id; }
