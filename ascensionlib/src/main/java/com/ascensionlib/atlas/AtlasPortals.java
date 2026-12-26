@@ -120,6 +120,7 @@ public final class AtlasPortals {
     /** Whose Charter came back because the server stopped during their run, until they are told. */
     private static final Set<UUID> GIVEN_BACK = new HashSet<>();
     private static final Set<UUID> TOLD = new HashSet<>();
+    private static final long HAND_NANOS = 10_000_000;
     /** Players whose save failed with a Charter in it, and the tick to try again. */
     private static final Map<UUID, Integer> UNSAVED = new HashMap<>();
     private static boolean recovered;
@@ -341,27 +342,7 @@ public final class AtlasPortals {
         if (!recovered) {
             // portals left standing by a stop or a crash: nobody stepped through them
             recovered = true;
-            for (var left : store.atlasOpenPortals()) {
-                if (PORTALS.containsKey(left.playerId())) continue;
-                try {
-                    store.closeAtlasPortal(UUID.randomUUID(), left.playerId(), left.charterId());
-                } catch (RuntimeException failure) {                                    // one bad row must not keep the others' Charters
-                    LOG.error("Could not close the portal of Charter {} of {}", left.charterId(), left.playerId(), failure);
-                    continue;
-                }
-                if (server.getPlayerList().getPlayer(left.playerId()) != null) WAITING.add(left.playerId());
-            }
-            // and runs it cut off before anything was taken from them
-            for (var cut : store.atlasCutOffRuns()) {
-                try {
-                    store.returnAtlasRun(UUID.randomUUID(), cut.playerId(), cut.charterId());
-                    WAITING.add(cut.playerId());
-                    GIVEN_BACK.add(cut.playerId());
-                    LOG.info("Charter {} goes back to {}: the server stopped during its run", cut.charterId(), cut.playerId());
-                } catch (RuntimeException failure) {
-                    LOG.error("Could not give back Charter {} of {}", cut.charterId(), cut.playerId(), failure);
-                }
-            }
+            store.together(() -> { recover(server, store); return null; });                 // one wait for the disk, however many there are
         }
         // whose turn it is first changes from tick to tick, so that neither kind of island waits for all of the other
         var budget = new RaiseBudget(System.nanoTime() - tickStarted, PACE);
@@ -386,9 +367,36 @@ public final class AtlasPortals {
         }
         if (ticks % 20 != 0) return;
         guard("the records", () -> SeasonRecords.tick(server));
+        long start = System.nanoTime();
         for (var id : List.copyOf(WAITING)) {
+            if (System.nanoTime() - start > HAND_NANOS) break;                                // each is saved with it; the rest a second later
             var player = server.getPlayerList().getPlayer(id);
             if (player != null) guard("handing a Charter over", () -> deliver(player, store));
+        }
+    }
+
+    /** Charters that a stop or a crash caught in a portal or on a run go back to their players. */
+    private static void recover(MinecraftServer server, ProgressionStore store) {
+        for (var left : store.atlasOpenPortals()) {
+            if (PORTALS.containsKey(left.playerId())) continue;
+            try {
+                store.closeAtlasPortal(UUID.randomUUID(), left.playerId(), left.charterId());
+            } catch (RuntimeException failure) {                                    // one bad row must not keep the others' Charters
+                LOG.error("Could not close the portal of Charter {} of {}", left.charterId(), left.playerId(), failure);
+                continue;
+            }
+            if (server.getPlayerList().getPlayer(left.playerId()) != null) WAITING.add(left.playerId());
+        }
+        // and runs it cut off before anything was taken from them
+        for (var cut : store.atlasCutOffRuns()) {
+            try {
+                store.returnAtlasRun(UUID.randomUUID(), cut.playerId(), cut.charterId());
+                WAITING.add(cut.playerId());
+                GIVEN_BACK.add(cut.playerId());
+                LOG.info("Charter {} goes back to {}: the server stopped during its run", cut.charterId(), cut.playerId());
+            } catch (RuntimeException failure) {
+                LOG.error("Could not give back Charter {} of {}", cut.charterId(), cut.playerId(), failure);
+            }
         }
     }
 

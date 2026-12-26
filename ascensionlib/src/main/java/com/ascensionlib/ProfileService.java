@@ -189,6 +189,7 @@ public final class ProfileService {
         // Reconcile first: it imports a prototype profile and rewrites a stale projection, so only a truly unprofiled Pokemon proceeds.
         if (reconcile(pokemon).isPresent() || quarantined.contains(pokemon.getUuid()))
             throw new IllegalStateException("That Pokemon already has an ascension profile");
+        if (DueRating.on(pokemon)) throw new IllegalStateException("That Pokemon gets its ascension profile by itself in a moment");
         UUID id = pokemon.getUuid();
         var types = typesOf(pokemon);
         int level = Math.max(1, pokemon.getLevel());

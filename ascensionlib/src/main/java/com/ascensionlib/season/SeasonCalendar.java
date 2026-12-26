@@ -98,7 +98,6 @@ final class SeasonCalendar {
         places(server, next);
         SeasonCounters.start(server, store);
         guarded("going on with the finale", () -> Finale.begin(store, System.currentTimeMillis()));
-        for (var player : server.getPlayerList().getPlayers()) guarded("a player's arrival", () -> meet(player));
         tick(server);
     }
 
@@ -128,7 +127,7 @@ final class SeasonCalendar {
         if (endingDue(moment, world) && !Finale.lampsWait(now.store, now.dates, System.currentTimeMillis())) close();
         if (!moment.counting()) return;
         if (places(server, now)) CHAPTERS.clear();                // so everybody online is met again, with the new goals
-        for (var player : server.getPlayerList().getPlayers()) if (!CHAPTERS.containsKey(player.getUUID())) meet(player);
+        for (var player : server.getPlayerList().getPlayers()) if (!CHAPTERS.containsKey(player.getUUID())) meetSoon(server, player.getUUID());
         if (dates().finaleDay(Instant.now()) && now.store.seasonState("finaleTold").isEmpty()) {
             now.store.seasonState("finaleTold", "day");
             AscensionSeason.tell("finale", "{\"state\":\"day\"}");
@@ -174,6 +173,14 @@ final class SeasonCalendar {
     }
 
     /** A player's first moment in the season is noted once. Someone new to the server while chapter 1 or later is open gets the welcome gift. */
+    /** In one of the next ticks, a few players a tick: as the season opens it is everybody at once, and each is written down. */
+    private static void meetSoon(MinecraftServer server, UUID id) {
+        com.ascensionlib.wallet.HandOvers.soon(id, () -> {
+            var player = server.getPlayerList().getPlayer(id);
+            if (player != null && !CHAPTERS.containsKey(id)) guarded("a player's arrival", () -> meet(player));
+        });
+    }
+
     private static void meet(ServerPlayer player) {
         var now = running;
         if (now == null || !moment().counting()) return;

@@ -385,10 +385,13 @@ public final class LegendRuns {
         if (store == null) return;
         if (!recovered) {
             recovered = true;
-            for (var cut : store.openLegendBattles()) {
-                store.voidLegendBattle(cut.id());
-                if (!cut.calling()) TRY_BACK.add(cut.playerId());
-            }
+            store.together(() -> {
+                for (var cut : store.openLegendBattles()) {
+                    store.voidLegendBattle(cut.id());
+                    if (!cut.calling()) TRY_BACK.add(cut.playerId());
+                }
+                return null;
+            });
         }
         for (var run : List.copyOf(RUNS.values())) {
             try {

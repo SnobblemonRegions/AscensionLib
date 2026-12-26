@@ -31,6 +31,8 @@ final class SeasonGifts {
     private static final Set<UUID> WAITING = ConcurrentHashMap.newKeySet();
     /** Players told that their inventory is too full, so they hear it once a visit. */
     private static final Set<UUID> TOLD = ConcurrentHashMap.newKeySet();
+    /** Whose turn is coming: a gift for everybody is handed to a few players a tick, because each is saved with it. */
+    private static final Set<UUID> ASKED = ConcurrentHashMap.newKeySet();
     private static final Set<String> SAID = ConcurrentHashMap.newKeySet();
     private static Handing handing = new Handing();
 
@@ -39,14 +41,19 @@ final class SeasonGifts {
     /** Something may wait for this player. */
     static void look(UUID player) { WAITING.add(player); }
 
-    static void clear() { WAITING.clear(); TOLD.clear(); SAID.clear(); handing = new Handing(); }
+    static void clear() { WAITING.clear(); ASKED.clear(); TOLD.clear(); SAID.clear(); handing = new Handing(); }
 
     static void tick(MinecraftServer server) {
         if (WAITING.isEmpty()) return;
         for (var id : Set.copyOf(WAITING)) {
             var player = server.getPlayerList().getPlayer(id);
             if (player == null) { WAITING.remove(id); TOLD.remove(id); }
-            else if (!player.isDeadOrDying()) SeasonCalendar.guarded("handing over a gift", () -> { if (handOver(player)) WAITING.remove(id); });
+            else if (!player.isDeadOrDying() && ASKED.add(id)) com.ascensionlib.wallet.HandOvers.soon(id, () -> {
+                ASKED.remove(id);
+                var now = server.getPlayerList().getPlayer(id);
+                if (now != null && !now.isDeadOrDying() && WAITING.contains(id))
+                    SeasonCalendar.guarded("handing over a gift", () -> { if (handOver(now)) WAITING.remove(id); });
+            });
         }
     }
 

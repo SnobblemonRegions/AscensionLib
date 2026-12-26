@@ -588,6 +588,10 @@ public final class AscensionRewards {
         var service = AscensionApi.service().orElse(null);
         var server = AscensionApi.server();
         if (service == null || server == null) return 0;
+        return together(() -> awardAttunement(service, server, key, players, points));
+    }
+
+    private static int awardAttunement(ProfileService service, net.minecraft.server.MinecraftServer server, String key, java.util.Collection<UUID> players, int points) {
         int handled = 0;
         for (var player : players) {
             var online = server.getPlayerList().getPlayer(player);
