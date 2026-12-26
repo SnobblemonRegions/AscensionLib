@@ -549,7 +549,7 @@ public final class ProfileService {
         int level = Math.max(1, pokemon.getLevel());
         try {
             var outcome = store.migrate(operationId("migrate", id + ":" + level), id, raw, level);
-            pokemon.getPersistentData().putString(LEGACY_KEY, raw);
+            PokemonData.change(pokemon, data -> data.putString(LEGACY_KEY, raw));
             project(pokemon, outcome.profile());
             LOG.info("Imported prototype profile for Pokemon {} (source preserved under {})", id, LEGACY_KEY);
             return Optional.of(outcome.profile());
@@ -847,7 +847,7 @@ public final class ProfileService {
 
     /** Writes the schema-1 projection and marks the Pokemon dirty; the store remains authoritative. */
     private void project(Pokemon pokemon, ProfileV1 profile) {
-        pokemon.getPersistentData().putString(KEY, codec.encode(profile));
+        PokemonData.change(pokemon, data -> data.putString(KEY, codec.encode(profile)));
         pokemon.onChange(null);
         store.markProjected(profile.profileId(), profile.revision());
     }

@@ -88,7 +88,7 @@ public final class ResearchSerums {
             int value = Math.min(Serums.MAX_IV, Math.max(0, target[i]));
             if (current == null || current < value) pokemon.setIV(stat, value);
         }
-        pokemon.getPersistentData().putString(SERUM_KEY, use.kind().id);
+        com.ascensionlib.PokemonData.change(pokemon, data -> data.putString(SERUM_KEY, use.kind().id));
         store.markSerumUseProjected(use.pokemonId());
     }
 

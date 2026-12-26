@@ -31,13 +31,13 @@ record DueRating(String origin, boolean rolled, int tier, boolean ticketable) {
     /** Not on one that shows a profile already: it only moved. */
     void write(Pokemon pokemon) {
         if (pokemon.getPersistentData().contains(ProfileService.KEY) || text().equals(pokemon.getPersistentData().getString(KEY))) return;
-        pokemon.getPersistentData().putString(KEY, text());
+        PokemonData.change(pokemon, data -> data.putString(KEY, text()));
         pokemon.onChange(null);
     }
 
     static void clear(Pokemon pokemon) {
         if (!on(pokemon)) return;
-        pokemon.getPersistentData().remove(KEY);
+        PokemonData.change(pokemon, data -> data.remove(KEY));
         pokemon.onChange(null);
     }
 

@@ -358,13 +358,12 @@ public final class SeasonCounters {
 
     private static void levelled(ServerPlayer player, LevelUpEvent event) {
         var pokemon = event.getPokemon();
-        var data = pokemon.getPersistentData();
-        var before = data.getCompound(GROWTH);
+        var before = pokemon.getPersistentData().getCompound(GROWTH).copy();
         var growth = new PlayRules.Growth(before.getString("owner"), before.getInt("gained"))
                 .levelled(player.getUUID().toString(), event.getOldLevel(), event.getNewLevel());
         before.putString("owner", growth.owner());
         before.putInt("gained", growth.gained());
-        data.put(GROWTH, before);
+        com.ascensionlib.PokemonData.change(pokemon, data -> data.put(GROWTH, before));
         gatherer.add(PlayRules.raised(player.getUUID(), pokemon.getUuid(), growth, event.getNewLevel()));
     }
 
