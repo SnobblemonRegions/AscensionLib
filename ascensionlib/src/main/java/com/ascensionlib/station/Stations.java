@@ -216,7 +216,7 @@ public final class Stations {
     static Component label(StationSites.Site site) {
         if (site.landmark()) return Component.literal(site.kind().title).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(site.kind().color)).withBold(true));
         return Component.literal(site.kind().title).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(site.kind().color)).withBold(true))
-                .append(Component.literal(site.kind() == Station.ATLAS ? "\nRight-click for your stars" : "\n" + site.ownerName() + "'s").withStyle(Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false)));
+                .append(Component.literal(site.kind() == Station.ATLAS ? "\nRight-click for your islands" : "\n" + site.ownerName() + "'s").withStyle(Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false)));
     }
 
     private static void refreshAll(MinecraftServer s) {

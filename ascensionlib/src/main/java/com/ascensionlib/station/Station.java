@@ -49,7 +49,7 @@ public enum Station {
             // wish tags, 1.9 blocks tall) puts at 0.8 blocks; the name floats above the gate when the model is drawn
             new StationDisplays.Spin("orb", "minecraft:gold_block", 0.98f, 0.26f), true, 1.35f, 2.1f),
     ATLAS("charting_atlas", "Charting Atlas", CurrencyItems::atlas, "ascensionlib_atlas", 0x8fb4ff,
-            "Right-click it to set a Route Charter in a star.", List.of(
+            "Right-click it to set a Route Charter on an island.", List.of(
             // a stepped stone plinth, a brass-rimmed table of night sky, and a few stars on it
             new StationDisplays.Part("step", "minecraft:polished_deepslate", -0.46f, 0f, -0.46f, 0.92f, 0.14f, 0.92f, false),
             new StationDisplays.Part("pillar", "minecraft:deepslate_tiles", -0.24f, 0.14f, -0.24f, 0.48f, 0.48f, 0.48f, false),

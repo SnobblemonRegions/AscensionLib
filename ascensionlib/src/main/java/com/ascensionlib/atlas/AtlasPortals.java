@@ -469,7 +469,7 @@ public final class AtlasPortals {
             return;
         }
         String way = AtlasIsland.DESIGNED.containsKey(standing.type) ? "The gold gate behind you leads home." : "Walk into the gold gate to go home.";
-        player.displayClientMessage(Component.literal((there.expedition() ? "" : "A new star is charted. ") + way)
+        player.displayClientMessage(Component.literal((there.expedition() ? "" : "A new island is charted. ") + way)
                 .withStyle(ChatFormatting.AQUA), true);
         LOG.info("{} stepped through to island {} (star {}, charter {})", standing.ownerName, there.slot(), standing.starId, standing.charterId);
     }

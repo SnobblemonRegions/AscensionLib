@@ -41,11 +41,11 @@ class HuntPanelTest {
         assertEquals("Read the tracks", HuntPanel.json(facts("a2", null, ROWS, Outcome.HUNTING)).get("starText").getAsString());
         var lit = HuntPanel.json(facts("a2", null, ROWS, Outcome.CAUGHT));
         assertEquals("lit", lit.get("star").getAsString());
-        assertEquals("Star charted", lit.get("starText").getAsString());
+        assertEquals("Island charted", lit.get("starText").getAsString());
         assertEquals("Contract complete", HuntPanel.json(facts(null, null, ROWS, Outcome.BEATEN)).get("starText").getAsString());
         var lost = HuntPanel.json(facts("a2", null, ROWS, Outcome.LOST));
         assertEquals("lost", lost.get("star").getAsString());
-        assertEquals("The night is over. The star stays dark.", lost.get("starText").getAsString());
+        assertEquals("The night is over. The island stays dark.", lost.get("starText").getAsString());
     }
 
     @Test void distancesAreToTheNearestFiveAndTheClockReads() {
@@ -58,7 +58,7 @@ class HuntPanelTest {
 
     @Test void theHeadNamesTheMapTheStarAndTheFloor() {
         var json = HuntPanel.json(facts("a2", null, ROWS, Outcome.HUNTING));
-        assertEquals("Star a2 \u00b7 Grass", json.get("chip").getAsString());
+        assertEquals("Island a2 \u00b7 Grass", json.get("chip").getAsString());
         assertEquals("The Canopy Crown", json.get("title").getAsString());
         assertEquals("Quarry", json.get("noun").getAsString());
         assertEquals("Rare or better", json.getAsJsonObject("q").get("floor").getAsString());

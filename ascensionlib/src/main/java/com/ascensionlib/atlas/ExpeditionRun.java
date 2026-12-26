@@ -586,10 +586,10 @@ final class ExpeditionRun {
     private void won(ServerPlayer player, How how) {
         panel(player);
         var line = "The " + quest.contract.prize + ", " + rating(quest.prize).displayName() + " " + quest.prize.name() + ", was " + (how == How.CAUGHT ? "caught" : "beaten") + ". ";
-        title(player, onCharted != null ? "Star charted" : quest.contract.label + " complete", line.trim(), 70);
+        title(player, onCharted != null ? "Island charted" : quest.contract.label + " complete", line.trim(), 70);
         sound(SoundEvents.PLAYER_LEVELUP, 1f);
         tell("island.won", null);
-        say(line + (onCharted != null ? "The star is charted." : quest.contract.label + " complete."), ChatFormatting.GOLD);
+        say(line + (onCharted != null ? "The island is charted." : quest.contract.label + " complete."), ChatFormatting.GOLD);
     }
 
     /** The star lights, once: the store makes sure a repeat changes nothing, and a failure leaves it dark rather than breaking the run. */
@@ -599,7 +599,7 @@ final class ExpeditionRun {
             onCharted.run();
         } catch (RuntimeException failure) {
             LOG.error("Could not chart the star, or pay the map's Charter, for slot {}", where.slot(), failure);
-            say("The star or the map's Charter could not be saved just now. Tell an admin: this is logged.", ChatFormatting.RED);
+            say("The island or the map's Charter could not be saved just now. Tell an admin: this is logged.", ChatFormatting.RED);
         }
     }
 
@@ -647,7 +647,7 @@ final class ExpeditionRun {
         lost = why;
         spend();
         tell("island.lost", null);
-        say(why + (onCharted != null ? " The star stays dark." : ""), ChatFormatting.RED);
+        say(why + (onCharted != null ? " The island stays dark." : ""), ChatFormatting.RED);
         var player = player();
         if (player != null) {
             title(player, quest.contract.label + " lost", why, 60);
@@ -1059,7 +1059,7 @@ final class ExpeditionRun {
                 WebUi.closeLayer(leaver, PANEL);
             }
             if (outcome == HuntPanel.Outcome.HUNTING && onCharted != null)
-                leaver.sendSystemMessage(Component.literal("The expedition is over, and the star stays dark.").withStyle(ChatFormatting.RED));
+                leaver.sendSystemMessage(Component.literal("The expedition is over, and the island stays dark.").withStyle(ChatFormatting.RED));
             if (catches.caught() + prizeCatch.caught() + knockedOut > 0)
                 leaver.sendSystemMessage(Component.literal("This run: " + (catches.caught() + prizeCatch.caught()) + " caught, " + knockedOut + " beaten, " + seen.size() + " of "
                         + layout().islands().size() + " isles, " + HuntPanel.clock(ticks / 20) + ".").withStyle(ChatFormatting.GRAY));
