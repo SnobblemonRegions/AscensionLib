@@ -512,23 +512,29 @@ public final class AtlasPortals {
         var owner = standing.owner;
         var told = new ArrayList<Runnable>();
         var failed = new RuntimeException[1];
-        store.together(() -> {
-            try {
-                boolean open = store.legends(owner).open();
-                store.chartAtlasStar(chart, owner, standing.starId, standing.type);
-                if (!open && store.legends(owner).open()) told.add(() -> LegendRuns.opened(server, owner));
-                told.add(LegendRuns.trail(server, store, standing.charterId, owner, standing.type, tier));
-            } catch (RuntimeException failure) {
-                failed[0] = failure;
-            }
-            try {
-                told.add(payMap(server, store, map, owner, tier));
-            } catch (RuntimeException failure) {
-                if (failed[0] != null) failure.addSuppressed(failed[0]);
-                failed[0] = failure;
-            }
-            return null;
-        });
+        try {
+            store.together(() -> {
+                try {
+                    boolean open = store.legends(owner).open();
+                    store.chartAtlasStar(chart, owner, standing.starId, standing.type);
+                    if (!open && store.legends(owner).open()) told.add(() -> LegendRuns.opened(server, owner));
+                    told.add(LegendRuns.trail(server, store, standing.charterId, owner, standing.type, tier));
+                } catch (RuntimeException failure) {
+                    failed[0] = failure;
+                }
+                try {
+                    told.add(payMap(server, store, map, owner, tier));
+                } catch (RuntimeException failure) {
+                    if (failed[0] != null) failure.addSuppressed(failed[0]);
+                    failed[0] = failure;
+                }
+                return null;
+            });
+        } catch (RuntimeException unsaved) {                                                    // recorded, but the disk did not take it: tried again, and handed over without a new login
+            WAITING.add(owner);
+            com.ascensionlib.SharedSave.now();
+            throw unsaved;
+        }
         for (var each : told)
             try {
                 each.run();
