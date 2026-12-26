@@ -129,6 +129,7 @@ public final class AscensionSeason {
                 if (operationId.startsWith(ONCE_ONLY)) store.seasonTaskEarly(player, found.get());
                 return false;
             }
+            com.ascensionlib.SharedSave.now();
             changed(player);
             return true;
         });

@@ -150,6 +150,7 @@ public final class AtlasPortals {
         ExpeditionWilds.register();
         LegendRuns.register();
         com.ascensionlib.battle.ShutdownGuard.register();
+        ServerLifecycleEvents.SERVER_STARTED.register(AtlasIsland::calm);
         ServerTickEvents.START_SERVER_TICK.register(server -> tickStarted = System.nanoTime());
         ServerTickEvents.END_SERVER_TICK.register(server -> guard("the whole of it", () -> tick(server)));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
@@ -451,10 +452,12 @@ public final class AtlasPortals {
         }
         var there = standing.where;
         // where the way home leads: here, turned to face away from where the portal stood. Written down only now that they really go
-        store.atlasIsland(standing.owner, level.dimension().location().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot());
         // an expedition's star lights when its Quarry is caught or beaten, not on the way in; the rest light at the door
-        if (there.expedition()) store.enterAtlasPortalForHunt(UUID.randomUUID(), standing.owner, standing.charterId);
-        else store.enterAtlasPortal(UUID.randomUUID(), standing.owner, standing.charterId);
+        store.together(() -> {
+            store.atlasIsland(standing.owner, level.dimension().location().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot());
+            return there.expedition() ? store.enterAtlasPortalForHunt(UUID.randomUUID(), standing.owner, standing.charterId)
+                    : store.enterAtlasPortal(UUID.randomUUID(), standing.owner, standing.charterId);
+        });
         PORTALS.remove(standing.owner);
         try {
             AtlasDisplays.remove(level, standing.spot, standing.id());
@@ -497,45 +500,84 @@ public final class AtlasPortals {
             var spoils = UUID.nameUUIDFromBytes(("boss|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             var map = UUID.nameUUIDFromBytes(("map|" + standing.charterId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             ExpeditionWilds.start(player, there, AtlasExpedition.take(there.slot()), store.charterRules().run(record.charter()), record.charter().tier(),
-                    () -> {
-                        try {
-                            boolean open = store.legends(standing.owner).open();
-                            store.chartAtlasStar(chart, standing.owner, standing.starId, standing.type);
-                            if (!open && store.legends(standing.owner).open()) LegendRuns.opened(server, standing.owner);
-                            LegendRuns.trail(server, store, standing.charterId, standing.owner, standing.type, record.charter().tier());
-                        } finally {
-                            payMap(server, store, map, standing.owner, record.charter().tier());
-                        }
-                    }, standing.starId,
+                    () -> mapDone(server, store, standing, record.charter().tier(), chart, map), standing.starId,
                     () -> payBoss(server, store, spoils, standing.owner, record.charter().tier()),
                     beaten -> payWild(server, store, UUID.nameUUIDFromBytes(("shard|" + standing.charterId + "|" + beaten).getBytes(java.nio.charset.StandardCharsets.UTF_8)), standing.owner),
                     () -> store.settleAtlasRun(standing.charterId));
         });
     }
 
-    /** What finishing a map pays: a Charter of its own tier, so the next trip never depends on a boss. Recorded first, then handed over. */
-    static void payMap(MinecraftServer server, ProgressionStore store, UUID operation, UUID owner, int tier) {
-        var paid = store.payMapCharter(operation, owner, tier);
-        if (paid.replayed()) return;
-        LOG.info("{} finished a Charter's map: charter {}, tier {}", owner, ProgressionStore.charterId(operation), tier);
-        finished(store, owner);
-        WAITING.add(owner);
-        var player = server.getPlayerList().getPlayer(owner);
-        if (player == null) return;
-        player.sendSystemMessage(Component.literal("Map finished! You found a tier " + "I".repeat(tier) + " Route Charter.").withStyle(ChatFormatting.LIGHT_PURPLE));
-        deliver(player, store);
+    /** All that a finished map writes down, with one wait for the disk, and only then what its owner hears. What can be recorded is, though a part fails. */
+    private static void mapDone(MinecraftServer server, ProgressionStore store, Standing standing, int tier, UUID chart, UUID map) {
+        var owner = standing.owner;
+        var told = new ArrayList<Runnable>();
+        var failed = new RuntimeException[1];
+        store.together(() -> {
+            try {
+                boolean open = store.legends(owner).open();
+                store.chartAtlasStar(chart, owner, standing.starId, standing.type);
+                if (!open && store.legends(owner).open()) told.add(() -> LegendRuns.opened(server, owner));
+                told.add(LegendRuns.trail(server, store, standing.charterId, owner, standing.type, tier));
+            } catch (RuntimeException failure) {
+                failed[0] = failure;
+            }
+            try {
+                told.add(payMap(server, store, map, owner, tier));
+            } catch (RuntimeException failure) {
+                if (failed[0] != null) failure.addSuppressed(failed[0]);
+                failed[0] = failure;
+            }
+            return null;
+        });
+        for (var each : told)
+            try {
+                each.run();
+            } catch (RuntimeException failure) {
+                LOG.error("{} could not be told of a finished map; it is saved", standing.ownerName, failure);
+            }
+        if (failed[0] != null) throw failed[0];
     }
 
-    /** One more finished map: noted for the Atlas page, and told to the guide. */
-    private static void finished(ProgressionStore store, UUID owner) {
-        try {
+    /**
+     * What finishing a map pays: a Charter of its own tier, so the next trip never depends on a boss. Recorded first; what this returns tells the
+     * owner and hands it over, and is to be run once the record is on the disk.
+     */
+    private static Runnable payMap(MinecraftServer server, ProgressionStore store, UUID operation, UUID owner, int tier) {
+        var paid = store.payMapCharter(operation, owner, tier);
+        if (paid.replayed()) return () -> {};
+        LOG.info("{} finished a Charter's map: charter {}, tier {}", owner, ProgressionStore.charterId(operation), tier);
+        try {                                                                                   // one more finished map, for the Atlas page
             var next = AtlasTabs.next(store.marks(owner));
             if (next != null) store.mark(owner, next);
+        } catch (RuntimeException failure) {
+            LOG.error("The finished map of {} could not be noted", owner, failure);
+        }
+        return () -> {
+            finished(store, owner);
+            WAITING.add(owner);
+            var player = server.getPlayerList().getPlayer(owner);
+            if (player == null) return;
+            player.sendSystemMessage(Component.literal("Map finished! You found a tier " + "I".repeat(tier) + " Route Charter.").withStyle(ChatFormatting.LIGHT_PURPLE));
+            deliverSoon(server, store, owner);
+        };
+    }
+
+    /** {@link #deliver} in one of the next ticks: it saves the player, and more than one may finish something in this one. */
+    private static void deliverSoon(MinecraftServer server, ProgressionStore store, UUID owner) {
+        com.ascensionlib.wallet.HandOvers.soon(owner, () -> {
+            var player = server.getPlayerList().getPlayer(owner);
+            if (player != null) deliver(player, store);
+        });
+    }
+
+    /** One more finished map, told to the guide. */
+    private static void finished(ProgressionStore store, UUID owner) {
+        try {
             SeasonLink.post(owner, "map.finished", SeasonLink.with("count", AtlasTabs.maps(store.marks(owner), store.atlasStars(owner).size())));
             SeasonLink.post(owner, "charter.map", null);
             SeasonRecords.changed(owner);
         } catch (RuntimeException failure) {
-            LOG.error("The finished map of {} could not be noted", owner, failure);
+            LOG.error("The finished map of {} could not be told", owner, failure);
         }
     }
 
@@ -551,8 +593,8 @@ public final class AtlasPortals {
         var player = server.getPlayerList().getPlayer(owner);
         if (player == null) return;
         player.sendSystemMessage(Component.literal("It drops a tier " + "I".repeat(CharterRules.bossDropTier(tier)) + " Route Charter" + (candy ? " and a Cosmic Candy!" : ".")).withStyle(ChatFormatting.LIGHT_PURPLE));
-        deliver(player, store);
-        if (candy) com.ascensionlib.wallet.WalletItems.deliverPending(player);
+        deliverSoon(server, store, owner);
+        if (candy) com.ascensionlib.wallet.WalletItems.deliverSoon(server, owner);
     }
 
     /** The key of the choice what type the first Charter shall be ({@link AscensionSeason#choice}). */
@@ -638,10 +680,13 @@ public final class AtlasPortals {
         var paid = store.payWildShard(operation, owner).orElse(null);
         if (paid == null || paid.replayed()) return false;
         LOG.info("{} beat a Charter's wild: an Imprint Shard", owner);
-        var player = server.getPlayerList().getPlayer(owner);
-        if (player == null) return true;
-        player.sendSystemMessage(Component.literal("It drops an Imprint Shard!").withStyle(ChatFormatting.LIGHT_PURPLE));
-        com.ascensionlib.wallet.WalletItems.deliverPending(player);
+        com.ascensionlib.SharedSave.now();
+        com.ascensionlib.wallet.HandOvers.soon(owner, () -> {                          // after that save
+            var player = server.getPlayerList().getPlayer(owner);
+            if (player == null) return;
+            player.sendSystemMessage(Component.literal("It drops an Imprint Shard!").withStyle(ChatFormatting.LIGHT_PURPLE));
+            com.ascensionlib.wallet.WalletItems.deliverPending(player);
+        });
         return true;
     }
 

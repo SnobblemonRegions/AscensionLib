@@ -256,8 +256,10 @@ public final class TornCharters {
             held = null;
             try {
                 var store = AscensionApi.store().orElseThrow();
-                store.mark(owner, kept(pokemon));
-                store.tornCaught(owner, number, CATCHES);
+                store.together(() -> {
+                    store.mark(owner, kept(pokemon));
+                    return store.tornCaught(owner, number, CATCHES);
+                });
                 // it is in their party or PC by now, but on the disk only at Cobblemon's next save: a crash before that would take the one catch there is
                 var player = com.ascensionlib.AscensionApi.server().getPlayerList().getPlayer(owner);
                 if (player != null) com.ascensionlib.auction.AuctionGuard.saveSoon(player);

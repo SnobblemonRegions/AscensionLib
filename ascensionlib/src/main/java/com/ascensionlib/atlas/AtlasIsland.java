@@ -124,11 +124,29 @@ public final class AtlasIsland {
         String homeId() { return type == null ? "home" + slot : "home" + slot + "_" + type; }
     }
 
-    static boolean isAtlas(Level level) {
-        for (var sky : Sky.values())
-            if (level.dimension().equals(sky.dimension)) return true;
-        return false;
+    static boolean isAtlas(Level level) { return WORLDS.contains(level.dimension()); }
+
+    private static final Set<ResourceKey<Level>> WORLDS = java.util.Arrays.stream(Sky.values()).map(sky -> sky.dimension).collect(java.util.stream.Collectors.toUnmodifiableSet());
+
+    /**
+     * How far from a player, in chunks, the expeditions' worlds move. A Pokemon is shown to a player up to 80 blocks off, so one beyond this stands
+     * still unseen. The ground itself is shown as far as anywhere else.
+     */
+    private static final int MOVES = 6;
+
+    /** Nothing but a run's own Pokemon lives in these worlds, and nothing in them grows, so the game need not look for either. */
+    static void calm(MinecraftServer server) {
+        for (var sky : Sky.values()) {
+            var level = server.getLevel(sky.dimension);
+            if (level == null) continue;
+            level.getChunkSource().setSpawnSettings(false, false);
+            if (sky != Sky.LEGENDS && sky != Sky.LEGENDS_DUSK)
+                level.getChunkSource().setSimulationDistance(Math.min(MOVES, server.getPlayerList().getSimulationDistance()));
+        }
     }
+
+    /** Whether grass, leaves, ice and the like change by themselves in this world. For the mixin. */
+    public static boolean grows(Level level) { return !isAtlas(level); }
 
     static void register() {
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> !isAtlas(world) || player.isCreative());

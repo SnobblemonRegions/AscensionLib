@@ -29,6 +29,7 @@ public final class HandOvers {
     static boolean waits(UUID player) { return TASKS.waits(player); }
 
     static void tick(MinecraftServer server) {
+        if (!com.ascensionlib.SharedSave.tick()) return;                       // first on the disk, then in anybody's hands
         for (Task task; (task = NEW.poll()) != null; ) TASKS.add(task.player(), task.work());
         TASKS.run(BUDGET, System::nanoTime, failure -> {
             if (FAILED.now(System.nanoTime())) LOG.error("A hand-over failed; what is owed stays recorded and is tried again (said once a minute)", failure);
@@ -37,6 +38,7 @@ public final class HandOvers {
 
     static void clear() {
         NEW.clear();
+        com.ascensionlib.SharedSave.clear();
         TASKS.clear();
     }
 }

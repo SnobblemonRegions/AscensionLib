@@ -535,7 +535,7 @@ final class ExpeditionRun {
         if (how == How.BEATEN) {
             knockedOut++;
             drop();
-            spend();                                                                  // what it taught the team stays theirs, so the run is not given back
+            spend(false);                                                             // what it taught the team stays theirs, so the run is not given back
         }
         for (var part : parts) part.gone(this, wild, how);
     }
@@ -604,12 +604,17 @@ final class ExpeditionRun {
     }
 
     /** Something was taken from the run, or it is over: from now on a server that stops does not owe the Charter back. */
-    void spend() {
+    void spend() { spend(true); }
+
+    /** As {@link #spend()}; not {@code now} is within the second, together with what the other runs did in it. */
+    private void spend(boolean now) {
         var tell = onSpent;
         if (tell == null) return;
         try {
             tell.run();
             onSpent = null;
+            if (now) com.ascensionlib.SharedSave.now();
+            else com.ascensionlib.SharedSave.soon();
         } catch (RuntimeException failure) {                                       // asked again at the next thing taken
             LOG.error("Could not mark the Charter of slot {} spent", where.slot(), failure);
         }

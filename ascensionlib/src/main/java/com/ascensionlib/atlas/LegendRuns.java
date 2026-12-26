@@ -283,21 +283,24 @@ public final class LegendRuns {
         SeasonLink.post(player, "legend.near");
     }
 
-    /** A finished map leaves marks of the tracked legendary's trail: once for each Charter. */
-    static void trail(MinecraftServer server, ProgressionStore store, UUID charterId, UUID owner, String type, int tier) {
+    /** A finished map leaves marks of the tracked legendary's trail: once for each Charter. Returns what its owner is to be told once it is saved. */
+    static Runnable trail(MinecraftServer server, ProgressionStore store, UUID charterId, UUID owner, String type, int tier) {
         var before = store.legends(owner);
         var operation = UUID.nameUUIDFromBytes(("trail|" + charterId).getBytes(StandardCharsets.UTF_8));
         var paid = store.payTrailMarks(operation, owner, type, tier).orElse(null);
-        if (paid == null || paid.replayed()) return;
-        var player = server.getPlayerList().getPlayer(owner);
+        if (paid == null || paid.replayed()) return () -> {};
         var tracked = before.tracked();
         var now = store.legends(owner).progress().get(tracked);
         String whose = called(store, owner, tracked);
         LOG.info("{} found the trail of {}: {}", owner, tracked.id(), now);
-        if (player == null) return;
-        SeasonLink.post(player, "legend.trail", SeasonLink.with("marks", now.charters() > before.progress().get(tracked).charters() ? LegendRules.MARKS_PER_CHARTER : now.marks()));
-        say(player, now.charters() > before.progress().get(tracked).charters() ? "You found the trail of " + whose + ", and it leads all the way. A Super Charter is waiting at the Atlas."
-                : "You found the trail of " + whose + ". " + now.marks() + " of " + LegendRules.MARKS_PER_CHARTER + " marks.", ChatFormatting.LIGHT_PURPLE);
+        boolean whole = now.charters() > before.progress().get(tracked).charters();
+        return () -> {
+            var player = server.getPlayerList().getPlayer(owner);
+            if (player == null) return;
+            SeasonLink.post(player, "legend.trail", SeasonLink.with("marks", whole ? LegendRules.MARKS_PER_CHARTER : now.marks()));
+            say(player, whole ? "You found the trail of " + whose + ", and it leads all the way. A Super Charter is waiting at the Atlas."
+                    : "You found the trail of " + whose + ". " + now.marks() + " of " + LegendRules.MARKS_PER_CHARTER + " marks.", ChatFormatting.LIGHT_PURPLE);
+        };
     }
 
     private static void arrive(Run run, ServerPlayer player, ServerLevel level) {

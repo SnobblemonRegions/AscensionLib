@@ -696,6 +696,7 @@ public final class ProgressionStore implements AutoCloseable {
     public byte[] wildSecret() { return wildSecret.clone(); }
 
     @Override public synchronized void close() {
+        try { saveNow(); } catch (RuntimeException left) { /* it is in the log all the same */ }
         try { db.close(); } catch (SQLException exception) {
             throw new StoreException(Code.STORE_UNAVAILABLE, "Cannot close progression store", exception);
         }
@@ -1838,7 +1839,8 @@ public final class ProgressionStore implements AutoCloseable {
     /**
      * What a wild Pokemon beaten in a Charter's run drops: {@link CharterRules#SHARD_PERCENT} times in a hundred an Imprint Shard, which waits among
      * the vouchers ({@link #undeliveredVouchers}); otherwise nothing, and empty. The caller passes one operation ID for each wild. The ID and the
-     * store's secret settle the roll, so a second call finds the same answer: a drop is not paid again, and a miss needs no record.
+     * store's secret settle the roll, so a second call finds the same answer: a drop is not paid again, and a miss needs no record. A drop does not
+     * wait for the disk: call {@link #saveNow} before anything is handed over.
      */
     public synchronized Optional<Outcome> payWildShard(UUID operationId, UUID playerId) {
         Objects.requireNonNull(playerId);
@@ -1848,7 +1850,7 @@ public final class ProgressionStore implements AutoCloseable {
             var gained = Map.of(MaterialId.IMPRINT_SHARD, 1L);
             insertVoucher(rewardBatchId(operationId, MaterialId.IMPRINT_SHARD), playerId, MaterialId.IMPRINT_SHARD, 1);
             return new Fresh(Kind.WILD_SHARD, playerId, null, null, null, gained, 0).moved(Map.of(), gained, "");
-        }));
+        }, true));
     }
 
     /** One Cosmic Candy out of the batch it came from. Only a committed result may feed anything; a copied stack is refused here. */
@@ -2049,9 +2051,12 @@ public final class ProgressionStore implements AutoCloseable {
         });
     }
 
-    /** Something was taken from the run, or it ended: its Charter is spent for good. Harmless to repeat. */
+    /**
+     * Something was taken from the run, or it ended: its Charter is spent for good. Harmless to repeat. Does not wait for the disk (many are beaten in
+     * the same moment): the caller asks for {@link #saveNow} soon after. If a power cut comes first, the Charter is given back.
+     */
     public synchronized void settleAtlasRun(UUID charterId) {
-        transaction(() -> { deleteRun(charterId); return null; });
+        withoutWaiting(() -> { deleteRun(charterId); return null; });
     }
 
     /**
@@ -2133,10 +2138,10 @@ public final class ProgressionStore implements AutoCloseable {
 
     /**
      * The Charter item is back in the player's hands. Handing it out and calling this are not one step, and need not be: a second item for the
-     * same record is worthless, since only one can ever be set.
+     * same record is worthless, since only one can ever be set. For the same reason this does not wait for the disk.
      */
     public synchronized void atlasReturned(UUID playerId, UUID charterId) {
-        transaction(() -> {
+        withoutWaiting(() -> {
             try (var delete = db.prepareStatement("DELETE FROM atlas_portals WHERE charter_id = ? AND player_id = ? AND state = 'returning'")) {
                 delete.setString(1, charterId.toString());
                 delete.setString(2, playerId.toString());
@@ -2898,7 +2903,7 @@ public final class ProgressionStore implements AutoCloseable {
             }
             if (after != null && after != before) saveWallet(request.playerId(), before, after);
             return new Fresh(request.kind(), request.playerId(), request.pokemonId(), next, after, cost, credits).moved(cost, Map.of(), "");
-        });
+        }, request.kind() == Kind.OBSERVE_LEVEL);
     }
 
     /** The fusion that made this Pokemon a Transcendent, if any. */
@@ -4672,7 +4677,7 @@ public final class ProgressionStore implements AutoCloseable {
             options.faults().at(Faults.Point.AFTER_VALIDATION);
             ledger.task(playerId, chapter, amount, options.clock().millis());
             return seasonChange(Kind.SEASON_CHAPTER, playerId, chapter.id());
-        }).replayed();
+        }, true).replayed();
     }
 
     /** Remembers that a chapter's task is done already, for something that can be done only once and may come before the chapter opens. */
@@ -4831,6 +4836,7 @@ public final class ProgressionStore implements AutoCloseable {
                     fresh.creditsSpent(), false);
         };
         var outcome = quick ? withoutWaiting(body) : transaction(body);   // listeners below may write too, and those wait for the disk again
+        if (waits && !quick && committed[0] != null) loose = false;       // it wrote and waited, which takes all before it along
         notifyCommitted(committed[0], operationId, System.nanoTime() - started);
         tellSeason();
         return outcome;
@@ -4893,6 +4899,7 @@ public final class ProgressionStore implements AutoCloseable {
             options.faults().at(Faults.Point.BEFORE_COMMIT);
             db.commit();
             unflushed = true;
+            loose |= !waits;
         } catch (RuntimeException | Error exception) {
             rollbackQuietly();
             throw exception;
@@ -4909,6 +4916,14 @@ public final class ProgressionStore implements AutoCloseable {
     /** The season events of the operations that are committed in the running group. */
     private int settled;
     private boolean unflushed;
+    /** Whether commits wait for the disk now, and whether something was committed without since the last that surely did (one that writes nothing may not). */
+    private boolean waits = true, loose;
+
+    /**
+     * What was committed without waiting for the disk is on it when this returns: one wait for all of it, and none when a later commit took it along.
+     * A crash of the game loses nothing of it either way; this is against a power cut.
+     */
+    public synchronized void saveNow() { if (loose && !together) flush(); }
 
     /**
      * Runs many operations and waits for the disk once, at the end, instead of after each. Every operation is still its own transaction with its own ID:
@@ -4941,6 +4956,7 @@ public final class ProgressionStore implements AutoCloseable {
             }
             return null;
         });
+        loose = false;
     }
 
     /** One transaction whose commit does not wait for the disk. The setting cannot change inside a transaction, so both changes stand around it. */
@@ -4962,6 +4978,7 @@ public final class ProgressionStore implements AutoCloseable {
             } finally {
                 db.setAutoCommit(false);
             }
+            waits = wait;
         } catch (SQLException exception) {
             throw new StoreException(Code.STORE_UNAVAILABLE, "Could not set how the progression store waits for the disk", exception);
         }

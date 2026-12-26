@@ -571,6 +571,7 @@ public final class ProfileService {
         var outcome = store.craft(CraftRequest.observeLevel(
                 operationId("observe", profile.pokemonId() + ":" + profile.revision() + ":" + level),
                 profile.pokemonId(), level, profile.revision()));
+        SharedSave.soon();                                                     // a team levels together; what is lost is seen again at the next look
         project(pokemon, outcome.profile());
         return outcome.profile();
     }
