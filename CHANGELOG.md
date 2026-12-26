@@ -12,6 +12,8 @@
   move's type can learn it. Your first move is free; a **Master Disc**, a rare find in Route Charters, lets you make another.
 - **The Arena, a first small version.** `/arena` takes you to a stadium island in a world of its own. Bring one Pokémon as your Ace, pick five lent ones from packs, and beat three gym leaders with three hearts.
   Give your Ace a move of its own first, at any level: it works in The Arena only, and becomes its real signature move with one press at level 100. Every leader has a move of their own too, and plays smarter than the last. Only copies fight, so your own Pokémon stay safe. Closed until staff open it (`arena.open`).
+- **Painted battle stadiums in The Arena.** With Snobblemon Client 2.28, gym fights and battles between players there take place in a pixel-art stadium: trainers with their own Minecraft skins, a cheering crowd of the
+  players online, and a big screen that calls the moves. Blossom, Glacier and Volcano each have a stadium of their own. The eye button switches to Cobblemon's battle screen and back. Other players see battles as before.
 - **Smart Box.** `/ascend box` shows every Pokémon in your party and PC in one searchable list, by modifiers, themes, rarity, IVs and more. It tells you what is worth keeping, locks what you never want to lose, and
   clears out spares in two presses. Released Pokémon can be taken back for 7 days.
 - **Welcome Back.** After some time away, a short note tells you what happened meanwhile. `/ascend welcome` shows it again; `/ascend welcome off` turns it off.

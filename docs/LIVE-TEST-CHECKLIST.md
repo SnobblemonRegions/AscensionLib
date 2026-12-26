@@ -98,6 +98,11 @@ These rely on two things never yet checked on a real server. Do them first; if e
 - [ ] Your own Pokémon have the same health, items, experience and friendship as before. Your money has not changed: another mod may pay for won battles.
 - [ ] `/arena leave` puts you back exactly where you were. Try it from the Nether too.
 - [ ] Two players fight at the same time, each on a pitch of their own.
+- [ ] With Snobblemon Client 2.28 a gym fight opens in its own stadium, with your skin and the leader's. Pick a move, switch, faint, win and lose once each; the message and the big screen name every move.
+- [ ] The eye button goes to Cobblemon's battle screen and back, and the choice is kept for the next battle. Esc hides the battle, and Cobblemon's battle key brings it back.
+- [ ] Two players battling in The Arena both see the blue stadium, each from their own side. A signature move's own particles fly across it.
+- [ ] A player without the new client fights the same gym on Cobblemon's screen.
+- [ ] Start a gym fight on a slow connection: the leader is there and the battle gets past the first message.
 
 ## 9. Both Cobblemon versions
 
