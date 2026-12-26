@@ -42,7 +42,12 @@ public enum MaterialId {
      */
     FLOOR_SERUM("floor_serum"),
     FOCUS_SERUM("focus_serum"),
-    PRIME_SERUM("prime_serum");
+    PRIME_SERUM("prime_serum"),
+    /**
+     * Lets a player make one more move of their own, after the free one (docs/SIGNATURE-MOVES.md). Found now and then in a finished Route Charter
+     * ({@link CustomMoveSettings}). Tradable like the other loot currencies.
+     */
+    MASTER_DISC("master_disc");
 
     private final String id;
     MaterialId(String id) { this.id = id; }

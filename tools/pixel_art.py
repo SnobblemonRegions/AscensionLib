@@ -622,6 +622,29 @@ def prime_serum():
     return serum(ramp('6a1650', '9c2a7b', 'd04aa8', 'ff7ad9', 'ffd6f2'), 3, star=True)
 
 
+def master_disc():
+    """A golden move disc: rainbow light on it, a crowned hub."""
+    c = Canvas()
+    c.sphere(16, 16, 13.5, GOLD, light=(-0.45, -0.7))
+    c.ring(16, 16, 12.4, 1.0, GOLD[1])
+    c.ring(16, 16, 9.4, 1.0, GOLD[1])
+    # two opposite fans of light, as on a disc held to the lamp
+    fans = [rgb('ff8f8f'), rgb('ffe066'), rgb('8ff0a4'), rgb('8fd3ff'), rgb('d3a6ff')]
+    for y in range(SIZE):
+        for x in range(SIZE):
+            dx, dy = x + 0.5 - 16, y + 0.5 - 16
+            d = math.hypot(dx, dy)
+            if not 6.4 < d < 11.4: continue
+            a = (math.degrees(math.atan2(dy, dx)) + 360) % 180
+            if 25 <= a < 65: c.set(x, y, fans[int((a - 25) / 8)])
+    c.disc(16, 16, 5.6, GOLD[0])
+    c.disc(16, 16, 4.8, rgb('fff6d8'))
+    c.poly([(13, 14), (14.6, 15.8), (16, 12.6), (17.4, 15.8), (19, 14), (18.6, 18.6), (13.4, 18.6)], rgb('e0572f'))
+    c.sparkle(25, 6, rgb('fff3b0'), arm=2, core=rgb('ffffff'))
+    c.outline()
+    return c
+
+
 PAPER = ramp('8f8668', 'c4bb9b', 'e8e1c9', 'f6f1df', 'ffffff')
 WAX = ramp('5e1018', '8a1f2b', 'b72e3d', 'd23a46', 'ff9aa0')
 
@@ -869,6 +892,7 @@ ICONS = {
     'floor_serum': floor_serum,
     'focus_serum': focus_serum,
     'prime_serum': prime_serum,
+    'master_disc': master_disc,
     'research_journal': research_journal,
     'research_bench': research_bench,
     'reclaimer': reclaimer,

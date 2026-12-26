@@ -3,10 +3,12 @@
 ## 1.23.0+fabric (unreleased)
 
 ### Added
-- **Signature Moves.** `/ascend signature` lets you design a move of your own for a fully evolved Pokémon of level 70 or higher. Spend 100 points on power, effects and speed, and win points back with weaknesses.
+- **Signature Moves.** `/ascend signature` lets you design a move of your own for a level 100 Pokémon. Spend 100 points on power, effects and speed, and win points back with weaknesses.
   Everything is pictures and sliders: tap one of eight animations, pick colours and sounds, pull the sliders, and see your move play on the page as you change it. **Surprise me** makes one up for you. If you like code,
   the Lua behind it is one button away, and a Book and Quill or chat work too. Watch it privately before you teach it. In battles
   against players the move it replaced is used instead. Staff can take a move down with `/ascend signature off <name>`.
+- **TMs of your own moves, and a library to share them.** Print your move on a Blank TM, or share it in the TM library (`/ascend signature library`), where every player can watch it play and get its TM. Any Pokémon of the
+  move's type can learn it. Your first move is free; a **Master Disc**, a rare find in Route Charters, lets you make another.
 - **Smart Box.** `/ascend box` shows every Pokémon in your party and PC in one searchable list, by modifiers, themes, rarity, IVs and more. It tells you what is worth keeping, locks what you never want to lose, and
   clears out spares in two presses. Released Pokémon can be taken back for 7 days.
 - **Welcome Back.** After some time away, a short note tells you what happened meanwhile. `/ascend welcome` shows it again; `/ascend welcome off` turns it off.

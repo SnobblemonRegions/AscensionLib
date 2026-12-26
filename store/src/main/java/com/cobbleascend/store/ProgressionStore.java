@@ -460,17 +460,23 @@ public final class ProgressionStore implements AutoCloseable {
                         body BLOB NOT NULL,
                         released_at INTEGER NOT NULL) STRICT""");
             statement.execute("CREATE INDEX IF NOT EXISTS released_by_player ON released_pokemon(player_id, released_at)");
+            // num: never changes. pokemon_id: the Pokemon it was designed on, which alone opens it for changes; empty once that one knows another move.
             statement.execute("""
-                    CREATE TABLE IF NOT EXISTS signature_moves(
-                        pokemon_id TEXT PRIMARY KEY,
+                    CREATE TABLE IF NOT EXISTS custom_moves(
+                        num INTEGER PRIMARY KEY,
                         author_id TEXT NOT NULL,
+                        pokemon_id TEXT UNIQUE,
                         name TEXT NOT NULL UNIQUE,
-                        num INTEGER NOT NULL UNIQUE,
                         spec TEXT NOT NULL,
                         script TEXT NOT NULL,
                         replaced TEXT NOT NULL,
                         disabled INTEGER NOT NULL DEFAULT 0,
-                        updated_at INTEGER NOT NULL) STRICT""");
+                        shared INTEGER NOT NULL DEFAULT 0,
+                        locked INTEGER NOT NULL DEFAULT 0,
+                        learned INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL) STRICT""");
+            statement.execute("CREATE INDEX IF NOT EXISTS custom_moves_by_author ON custom_moves(author_id)");
+            statement.execute("CREATE TABLE IF NOT EXISTS custom_move_discs(player_id TEXT PRIMARY KEY, used INTEGER NOT NULL) STRICT");
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS last_seen(
                         player_id TEXT PRIMARY KEY,
@@ -1062,68 +1068,178 @@ public final class ProgressionStore implements AutoCloseable {
     public static final long RELEASE_KEEP_MILLIS = 7L * 86_400_000L;
 
     /**
-     * A signature move (docs/SIGNATURE-MOVES.md): it belongs to one Pokemon and goes where it goes. {@code num} never changes; {@code replaced} is the move
-     * whose place it took, which stands in for it where signatures are not allowed; {@code disabled} means staff took it down.
+     * A move a player made (docs/SIGNATURE-MOVES.md). It belongs to its author; Pokemon learn it from its TMs. {@code pokemonId} is the one it was designed on,
+     * or null once that one knows another; {@code replaced} is the move whose place it took there. {@code shared}: in the TM library. {@code locked}: a TM may
+     * exist, so its name and power are settled for good. {@code learned}: Pokemon taught by TM. {@code disabled}: staff took it down.
      */
-    public record SignatureMove(UUID pokemonId, UUID authorId, String name, int num, String spec, String script, String replaced, boolean disabled) {}
+    public record CustomMove(int num, UUID authorId, UUID pokemonId, String name, String spec, String script, String replaced, boolean disabled, boolean shared, boolean locked,
+                             int learned, long createdAt) {}
 
-    public static final int FIRST_SIGNATURE_NUM = 20_001;
+    /** How many moves a player has made, and how many Master Discs they have used up on it. */
+    public record CustomMoveCount(int made, int discs) {}
 
-    public synchronized List<SignatureMove> signatureMoves() {
+    public static final int FIRST_CUSTOM_MOVE = 20_001;
+    private static final String MOVE_COLUMNS = "num, author_id, pokemon_id, name, spec, script, replaced, disabled, shared, locked, learned, created_at";
+
+    public synchronized List<CustomMove> customMoves() {
         return read(() -> {
-            var out = new ArrayList<SignatureMove>();
-            try (var statement = db.prepareStatement("SELECT pokemon_id, author_id, name, num, spec, script, replaced, disabled FROM signature_moves ORDER BY num"); var rows = statement.executeQuery()) {
-                while (rows.next()) out.add(new SignatureMove(UUID.fromString(rows.getString(1)), UUID.fromString(rows.getString(2)), rows.getString(3), rows.getInt(4), rows.getString(5), rows.getString(6),
-                        rows.getString(7), rows.getInt(8) != 0));
+            var out = new ArrayList<CustomMove>();
+            try (var statement = db.prepareStatement("SELECT " + MOVE_COLUMNS + " FROM custom_moves ORDER BY num"); var rows = statement.executeQuery()) {
+                while (rows.next()) out.add(customMove(rows));
             }
             return out;
         });
     }
 
-    /** Writes a Pokemon's signature move, new or changed, and returns it with its number; empty when another Pokemon has the name. A takedown by staff stays. */
-    public synchronized Optional<SignatureMove> saveSignature(UUID pokemonId, UUID authorId, String name, String spec, String script, String replaced) {
-        return read(() -> {
-            try (var statement = db.prepareStatement("SELECT 1 FROM signature_moves WHERE name = ? AND pokemon_id <> ?")) {
-                statement.setString(1, name);
-                statement.setString(2, pokemonId.toString());
-                try (var rows = statement.executeQuery()) { if (rows.next()) return Optional.<SignatureMove>empty(); }
-            }
-            try (var statement = db.prepareStatement("""
-                    INSERT INTO signature_moves(pokemon_id, author_id, name, num, spec, script, replaced, updated_at)
-                    VALUES(?, ?, ?, (SELECT COALESCE(MAX(num) + 1, %d) FROM signature_moves), ?, ?, ?, ?)
-                    ON CONFLICT(pokemon_id) DO UPDATE SET author_id = excluded.author_id, name = excluded.name, spec = excluded.spec, script = excluded.script,
-                        replaced = excluded.replaced, updated_at = excluded.updated_at""".formatted(FIRST_SIGNATURE_NUM))) {
-                statement.setString(1, pokemonId.toString());
-                statement.setString(2, authorId.toString());
-                statement.setString(3, name);
-                statement.setString(4, spec);
-                statement.setString(5, script);
-                statement.setString(6, replaced);
-                statement.setLong(7, options.clock().millis());
+    private static CustomMove customMove(java.sql.ResultSet r) throws SQLException {
+        return new CustomMove(r.getInt(1), UUID.fromString(r.getString(2)), r.getString(3) == null ? null : UUID.fromString(r.getString(3)), r.getString(4), r.getString(5), r.getString(6), r.getString(7),
+                r.getInt(8) != 0, r.getInt(9) != 0, r.getInt(10) != 0, r.getInt(11), r.getLong(12));
+    }
+
+    private Optional<CustomMove> customMove(int num) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT " + MOVE_COLUMNS + " FROM custom_moves WHERE num = ?")) {
+            statement.setInt(1, num);
+            try (var rows = statement.executeQuery()) { return rows.next() ? Optional.of(customMove(rows)) : Optional.empty(); }
+        }
+    }
+
+    public synchronized CustomMoveCount customMoveCount(UUID author) { return read(() -> countCustomMoves(author)); }
+
+    private CustomMoveCount countCustomMoves(UUID author) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT (SELECT COUNT(*) FROM custom_moves WHERE author_id = ?1), COALESCE((SELECT used FROM custom_move_discs WHERE player_id = ?1), 0)")) {
+            statement.setString(1, author.toString());
+            try (var rows = statement.executeQuery()) { rows.next(); return new CustomMoveCount(rows.getInt(1), rows.getInt(2)); }
+        }
+    }
+
+    private boolean customNameTaken(String name, int num) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT 1 FROM custom_moves WHERE name = ? AND num <> ?")) {
+            statement.setString(1, name);
+            statement.setInt(2, num);
+            try (var rows = statement.executeQuery()) { return rows.next(); }
+        }
+    }
+
+    /**
+     * Records a new move. Past the {@code free} ones and the discs used so far it takes a Master Disc from the wallet, in the same transaction; a
+     * {@link CraftException} when there is none, and nothing has changed. Empty when the name is taken. The Pokemon must not be another move's.
+     */
+    public synchronized Optional<CustomMove> createCustomMove(UUID operationId, UUID author, UUID pokemonId, String name, String spec, String script, String replaced, int free) {
+        var count = customMoveCount(author);
+        if (read(() -> customNameTaken(name, 0))) return Optional.empty();
+        if (count.made() < free + count.discs()) return transaction(() -> insertCustomMove(author, pokemonId, name, spec, script, replaced));
+        var disc = Map.of(MaterialId.MASTER_DISC, 1L);
+        run(operationId, "CUSTOM_MOVE|" + author + "|" + pokemonId + "|" + name, () -> {
+            var before = loadWallet(author);
+            var after = before.debit(disc);
+            options.faults().at(Faults.Point.AFTER_VALIDATION);
+            saveWallet(author, before, after);
+            try (var statement = db.prepareStatement("INSERT INTO custom_move_discs(player_id, used) VALUES(?, 1) ON CONFLICT(player_id) DO UPDATE SET used = used + 1")) {
+                statement.setString(1, author.toString());
                 statement.executeUpdate();
             }
-            return signatureMoves().stream().filter(m -> m.pokemonId().equals(pokemonId)).findFirst();
+            insertCustomMove(author, pokemonId, name, spec, script, replaced);
+            return new Fresh(Kind.SPEND, author, null, null, after, disc, 0).moved(disc, Map.of(), "custom_move");
+        });
+        return customMoves().stream().filter(m -> m.name().equals(name)).findFirst();
+    }
+
+    private Optional<CustomMove> insertCustomMove(UUID author, UUID pokemonId, String name, String spec, String script, String replaced) throws SQLException {
+        int num;
+        // numbers are never used twice, not even after the newest move was deleted: an old TM or Pokemon must not come to mean another move
+        try (var statement = db.prepareStatement("SELECT COALESCE(MAX(num) + 1, ?) FROM custom_moves")) {
+            statement.setInt(1, FIRST_CUSTOM_MOVE);
+            try (var rows = statement.executeQuery()) { rows.next(); num = rows.getInt(1); }
+        }
+        String last = meta("last_custom_move");
+        if (last != null) num = Math.max(num, Integer.parseInt(last) + 1);
+        try (var statement = db.prepareStatement("INSERT INTO meta(key, value) VALUES('last_custom_move', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")) {
+            statement.setString(1, "" + num);
+            statement.executeUpdate();
+        }
+        try (var statement = db.prepareStatement("INSERT INTO custom_moves(num, author_id, pokemon_id, name, spec, script, replaced, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)")) {
+            statement.setInt(1, num);
+            statement.setString(2, author.toString());
+            statement.setString(3, pokemonId.toString());
+            statement.setString(4, name);
+            statement.setString(5, spec);
+            statement.setString(6, script);
+            statement.setString(7, replaced);
+            statement.setLong(8, options.clock().millis());
+            statement.executeUpdate();
+        }
+        return customMove(num);
+    }
+
+    /** Changes a move; once locked only its script does. Empty when the name is taken or the move is gone. A takedown by staff stays. */
+    public synchronized Optional<CustomMove> changeCustomMove(int num, String name, String spec, String script) {
+        return transaction(() -> {
+            if (customNameTaken(name, num)) return Optional.<CustomMove>empty();
+            try (var statement = db.prepareStatement("UPDATE custom_moves SET script = ?1, name = CASE locked WHEN 0 THEN ?2 ELSE name END, spec = CASE locked WHEN 0 THEN ?3 ELSE spec END WHERE num = ?4")) {
+                statement.setString(1, script);
+                statement.setString(2, name);
+                statement.setString(3, spec);
+                statement.setInt(4, num);
+                statement.executeUpdate();
+            }
+            return customMove(num);
         });
     }
 
-    public synchronized void deleteSignature(UUID pokemonId) {
-        read(() -> {
-            try (var statement = db.prepareStatement("DELETE FROM signature_moves WHERE pokemon_id = ?")) {
-                statement.setString(1, pokemonId.toString());
-                return statement.executeUpdate();
+    /** Lets go of a move nobody can have a TM of, which frees its author's place for another. False when it is locked: it stays, off its Pokemon. */
+    public synchronized boolean dropCustomMove(int num) {
+        return transaction(() -> {
+            try (var statement = db.prepareStatement("DELETE FROM custom_moves WHERE num = ? AND locked = 0")) {
+                statement.setInt(1, num);
+                if (statement.executeUpdate() > 0) return true;
             }
+            updateCustomMove("pokemon_id = NULL", num);
+            return false;
         });
     }
 
-    /** Takes a signature move down or puts it back (staff). */
-    public synchronized void disableSignature(UUID pokemonId, boolean disabled) {
-        read(() -> {
-            try (var statement = db.prepareStatement("UPDATE signature_moves SET disabled = ? WHERE pokemon_id = ?")) {
-                statement.setInt(1, disabled ? 1 : 0);
-                statement.setString(2, pokemonId.toString());
-                return statement.executeUpdate();
-            }
-        });
+    public enum MoveChange {
+        /** Its Pokemon knows another custom move now. */ PARK("pokemon_id = NULL"),
+        /** Staff took it down. */ DISABLE("disabled = 1"), ENABLE("disabled = 0"),
+        SHARE("shared = 1, locked = 1"), UNSHARE("shared = 0"),
+        /** A TM of it was made. */ PRESS("locked = 1"),
+        /** A Pokemon learned it from a TM. */ LEARN("learned = learned + 1");
+
+        private final String set;
+        MoveChange(String set) { this.set = set; }
+    }
+
+    /** Makes one change to a move and returns it as it is now; empty when it is gone. */
+    public synchronized Optional<CustomMove> customMove(int num, MoveChange change) {
+        return transaction(() -> { updateCustomMove(change.set, num); return customMove(num); });
+    }
+
+    private void updateCustomMove(String set, int num) throws SQLException {
+        try (var statement = db.prepareStatement("UPDATE custom_moves SET " + set + " WHERE num = ?")) {
+            statement.setInt(1, num);
+            statement.executeUpdate();
+        }
+    }
+
+    /**
+     * Whether a finished Charter held a Master Disc: rolled once for each operation, with the store's secret in the dice, and paid as a voucher item. The answer
+     * is true only the first time it is paid. A roll that found nothing is not recorded: asked again it finds nothing again.
+     */
+    public synchronized boolean payMasterDisc(UUID operationId, UUID playerId, int percent) {
+        if (percent <= 0) return false;
+        try {
+            var mac = java.security.MessageDigest.getInstance("SHA-256");
+            mac.update(wildSecret);
+            mac.update(("master-disc|" + operationId + "|" + playerId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if (Integer.remainderUnsigned(java.nio.ByteBuffer.wrap(mac.digest()).getInt(), 100) >= percent) return false;
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+        var disc = Map.of(MaterialId.MASTER_DISC, 1L);
+        boolean first = !grant(operationId, playerId, disc, "charter").replayed();
+        // its own operation, so a crash between the two is mended by the next asking
+        issueRewardVouchers(UUID.nameUUIDFromBytes(("voucher|" + operationId).getBytes(java.nio.charset.StandardCharsets.UTF_8)), playerId, disc);
+        return first;
     }
 
     /** Every locked Pokemon and who locked it, for the in-memory mirror the event checks read. */

@@ -14,7 +14,9 @@ class CurrencyItemsTest {
             "minecraft:firework_star",
             // The serums (Field Research): only ever crafting ingredients; no right-click use, not furnace fuel, not a brewing ingredient (dragon's
             // breath was ruled out: Cobblemon brews it into an Ability Capsule, so a serum voucher could have been turned into one).
-            "minecraft:popped_chorus_fruit", "minecraft:rabbit_hide", "minecraft:turtle_scute");
+            "minecraft:popped_chorus_fruit", "minecraft:rabbit_hide", "minecraft:turtle_scute",
+            // Master Disc: a pottery sherd only goes into a decorated pot; no right-click use, not fuel, not a brewing ingredient.
+            "minecraft:prize_pottery_sherd");
 
     @Test void everyItemHasARarityThatExistsAndTheTiersAreOrderedByValue() {
         for (var spec : CurrencyItems.all().values()) {

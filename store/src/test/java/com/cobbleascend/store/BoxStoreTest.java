@@ -93,19 +93,54 @@ class BoxStoreTest {
         assertEquals(Map.of(), store.recordedAt(List.of()));
     }
 
-    @Test void aSignatureMoveIsOnePerPokemonAndItsNameIsUnique() {
+    private ProgressionStore.CustomMove make(UUID author, UUID on, String name) { return store.createCustomMove(UUID.randomUUID(), author, on, name, "{}", "wait(1)", "tackle", 1).orElseThrow(); }
+
+    @Test void theFirstMoveIsFreeAndTheNextTakesAMasterDisc() {
         var other = UUID.randomUUID();
-        var made = store.saveSignature(mon, player, "Ember Nova", "{}", "wait(1)", "tackle").orElseThrow();
-        assertEquals(ProgressionStore.FIRST_SIGNATURE_NUM, made.num());
-        assertTrue(store.saveSignature(other, friend, "Ember Nova", "{}", "", "").isEmpty(), "the name is taken");
-        assertEquals(ProgressionStore.FIRST_SIGNATURE_NUM + 1, store.saveSignature(other, friend, "Iron Waltz", "{}", "", "").orElseThrow().num());
-        store.disableSignature(mon, true);
-        var changed = store.saveSignature(mon, friend, "Ember Dirge", "{1}", "wait(2)", "tackle").orElseThrow();
-        assertEquals(made.num(), changed.num());
-        assertEquals("Ember Dirge", changed.name());
-        assertTrue(changed.disabled(), "a takedown stays when the move is changed");
-        assertEquals(2, store.signatureMoves().size());
-        store.deleteSignature(mon);
-        assertEquals(List.of("Iron Waltz"), store.signatureMoves().stream().map(ProgressionStore.SignatureMove::name).toList());
+        var made = make(player, mon, "Ember Nova");
+        assertEquals(ProgressionStore.FIRST_CUSTOM_MOVE, made.num());
+        assertTrue(store.createCustomMove(UUID.randomUUID(), friend, other, "Ember Nova", "{}", "", "", 1).isEmpty(), "the name is taken");
+        assertThrows(com.cobbleascend.domain.v1.CraftException.class, () -> make(player, other, "Iron Waltz"));
+        assertEquals(1, store.customMoves().size());
+        var disc = com.cobbleascend.domain.v1.MaterialId.MASTER_DISC;
+        store.grant(UUID.randomUUID(), player, Map.of(disc, 2L), "test");
+        var op = UUID.randomUUID();
+        store.createCustomMove(op, player, other, "Iron Waltz", "{}", "", "", 1).orElseThrow();
+        assertTrue(store.createCustomMove(op, player, other, "Iron Waltz", "{}", "", "", 1).isEmpty(), "a repeat pays nothing");
+        assertEquals(1, store.wallet(player).balance(disc));
+        assertEquals(new ProgressionStore.CustomMoveCount(2, 1), store.customMoveCount(player));
+        // a move let go frees its place, disc or not
+        assertTrue(store.dropCustomMove(made.num()));
+        assertEquals(ProgressionStore.FIRST_CUSTOM_MOVE + 2, make(player, mon, "Frost Nova").num());
+        assertEquals(1, store.wallet(player).balance(disc));
+    }
+
+    @Test void aMoveThatMayBeOnATmKeepsItsNameAndPowerForGood() {
+        var made = make(player, mon, "Ember Nova");
+        assertEquals("Ember Dirge", store.changeCustomMove(made.num(), "Ember Dirge", "{1}", "wait(2)").orElseThrow().name());
+        store.customMove(made.num(), ProgressionStore.MoveChange.DISABLE);
+        var shared = store.customMove(made.num(), ProgressionStore.MoveChange.SHARE).orElseThrow();
+        assertTrue(shared.shared() && shared.locked() && shared.disabled());
+        var changed = store.changeCustomMove(made.num(), "Iron Waltz", "{2}", "wait(3)").orElseThrow();
+        assertEquals(List.of("Ember Dirge", "{1}", "wait(3)"), List.of(changed.name(), changed.spec(), changed.script()));
+        assertFalse(store.dropCustomMove(made.num()));
+        var kept = store.customMoves().getFirst();
+        assertNull(kept.pokemonId());
+        assertEquals(1, store.customMoveCount(player).made(), "it still counts");
+        assertTrue(store.customMove(made.num(), ProgressionStore.MoveChange.UNSHARE).orElseThrow().locked());
+        assertEquals(1, store.customMove(made.num(), ProgressionStore.MoveChange.LEARN).orElseThrow().learned());
+    }
+
+    @Test void aCharterPaysItsMasterDiscOnce() {
+        var disc = com.cobbleascend.domain.v1.MaterialId.MASTER_DISC;
+        var op = UUID.randomUUID();
+        assertFalse(store.payMasterDisc(op, player, 0));
+        assertTrue(store.payMasterDisc(op, player, 100));
+        assertFalse(store.payMasterDisc(op, player, 100));
+        assertEquals(0, store.wallet(player).balance(disc));
+        assertEquals(List.of(1L), store.undeliveredVouchers(player).stream().filter(v -> v.material() == disc).map(Voucher::minted).toList());
+        int found = 0;
+        for (int i = 0; i < 2000; i++) if (store.payMasterDisc(UUID.nameUUIDFromBytes(("run" + i).getBytes()), friend, 5)) found++;
+        assertTrue(found > 55 && found < 155, "" + found);
     }
 }

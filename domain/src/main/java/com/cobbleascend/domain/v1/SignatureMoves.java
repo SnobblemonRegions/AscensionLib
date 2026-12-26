@@ -22,8 +22,8 @@ public final class SignatureMoves {
     public static final int BUDGET = 100, MAX_REFUND = 35, MAX_REFUND_WITH_RECHARGE = 50, MAX_REFUND_WITH_PRIORITY = 15, MAX_EXTRAS = 2, MAX_FLAWS = 2;
     public static final int MIN_POWER = 20, MAX_POWER = 150, POWER_STEP = 5, SURE_HIT_POWER = 120, MAX_PRIORITY_POWER = 60;
     public static final List<Integer> ACCURACY = List.of(100, 90, 80, 70), PP = List.of(5, 10, 15);
-    /** Fully grown and this level or higher. */
-    public static final int MIN_LEVEL = 70;
+    /** Only a Pokemon that has mastered everything can make a move (owner, 2026-12-26): what it makes can be shared with every player as a TM. */
+    public static final int MIN_LEVEL = 100;
 
     public enum Kind { PHYSICAL, SPECIAL, STATUS }
 
@@ -51,8 +51,10 @@ public final class SignatureMoves {
         /** Whether this is a choice for that kind of move. */
         public boolean fits(Kind kind) { return (kind == Kind.STATUS) != (use == Use.DAMAGE); }
 
-        /** Whether both can be on one move: aimed the same way, and not two lasting conditions. */
-        public boolean goesWith(Extra other) { return use == other.use && !(major() && other.major()); }
+        /** Whether both can be on one move: aimed the same way, not two lasting conditions, and not two raised stats (a Dragon Dance for everyone). */
+        public boolean goesWith(Extra other) { return use == other.use && !(major() && other.major()) && !(raises() && other.raises()); }
+
+        private boolean raises() { return use == Use.SELF && this != HEAL; }
 
         private boolean major() { return this == BURN || this == PARALYZE || this == TOXIC; }
     }
@@ -134,6 +136,7 @@ public final class SignatureMoves {
             if (s.priority() > 0) return "Only attacks can strike first.";
             if (s.extras().stream().map(e -> e.use).distinct().count() > 1) return "Its effects must all be for you, or all for the target.";
             if (s.extras().stream().filter(Extra::major).count() > 1) return "Only one lasting condition.";
+            if (s.extras().stream().filter(Extra::raises).count() > 1) return "A move can raise only one stat.";
         } else {
             if (s.power() < MIN_POWER || s.power() > MAX_POWER || s.power() % POWER_STEP != 0) return "Power goes from " + MIN_POWER + " to " + MAX_POWER + ".";
             if (s.power() > SURE_HIT_POWER && s.accuracy() == 100) return "Above " + SURE_HIT_POWER + " power it must be able to miss: 90 accuracy or less.";

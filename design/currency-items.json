@@ -313,6 +313,26 @@
         "wild catch of that family gets a chosen",
         "stat and one random stat set to 31."
       ]
+    },
+    "master_disc": {
+      "base": "minecraft:prize_pottery_sherd",
+      "model": 8153,
+      "name": "Master Disc",
+      "color": "#ffc940",
+      "rarity": "legendary",
+      "kind": "Rare Find",
+      "lore": [
+        "Lets you make one more move of your own.",
+        "Bring a level 100 Pokemon and use",
+        "/ascend signature."
+      ],
+      "uses": [
+        [
+          "Level 100",
+          "make a new move"
+        ]
+      ],
+      "notes": []
     }
   },
   "rarities": {

@@ -60,7 +60,7 @@ public final class PolymerPack {
         var lang = new com.google.gson.JsonObject();
         for (var name : new java.util.TreeMap<>(com.cobbleascend.domain.v1.SignatureNames.all()).entrySet()) {
             lang.addProperty("cobblemon.move." + name.getKey(), name.getValue());
-            lang.addProperty("cobblemon.move." + name.getKey() + ".desc", "A signature move, made by a Trainer for this Pokémon alone.");
+            lang.addProperty("cobblemon.move." + name.getKey() + ".desc", "A move of its own, designed by a Trainer.");
         }
         return lang.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }

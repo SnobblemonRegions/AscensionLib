@@ -46,8 +46,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SignatureWeb {
     static final int LINES = 17, MAX_LINE = 200, MAX_LINES = 400, BROWSE = 24, UNDO = 20;
-    /** How many signature moves one player may have made at a time. */
-    static final int MOST_PER_PLAYER = 12;
     private static final int PAGE_CHARS = 1000, MAX_PAGES = 50;
 
     enum Tab { WHO, LOOK, POWER, NAME, CODE }
@@ -63,6 +61,11 @@ public final class SignatureWeb {
         int played = -1;
         final ArrayDeque<String> undo = new ArrayDeque<>();
         boolean dirty, removing;
+        /** The step that settles the move for good and waits for a yes: "press", "share" or "". */
+        String asking = "";
+        /** The move on the Pokemon when it is the player's own, or 0; and whether only its look can still change. */
+        int num;
+        boolean locked;
         /** The last check of the script as it is now, or null while it runs. */
         Script.Result hit, miss;
         Note note;
@@ -84,15 +87,15 @@ public final class SignatureWeb {
         on("tab", (p, v, o) -> { var t = pick(Tab.class, WebUi.str(o, "k", 10)); if (t != null) { v.tab = t; v.browse = ""; } });
         // the move
         on("find", (p, v, o) -> { v.find = WebUi.str(o, "q", 40); suggest(v); });
-        on("name", (p, v, o) -> { String n = SignatureNames.find(WebUi.str(o, "k", 40)); if (n != null && SignatureBook.free(n, v.pokemon)) { v.name = n; v.dirty = true; } });
-        on("type", (p, v, o) -> { String t = WebUi.str(o, "k", 12); var s = v.spec; if (types(mine(p, v.pokemon)).contains(t)) { spec(v, new Spec(t, s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), s.extras(), s.flaws())); script(p, v, Templates.redress(v.script, s.type(), t, GameCatalog.get())); } });
+        on("name", (p, v, o) -> { String n = SignatureNames.find(WebUi.str(o, "k", 40)); if (settled(v)) return; if (n != null && SignatureBook.free(n, SignatureBook.numbered(v.num))) { v.name = n; v.dirty = true; } });
+        on("type", (p, v, o) -> { if (settled(v)) return; String t = WebUi.str(o, "k", 12); var s = v.spec; if (types(mine(p, v.pokemon)).contains(t)) { spec(v, new Spec(t, s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), s.extras(), s.flaws())); script(p, v, Templates.redress(v.script, s.type(), t, GameCatalog.get())); } });
         on("kind", (p, v, o) -> { var k = pick(Kind.class, WebUi.str(o, "k", 10)); if (k != null && k != v.spec.kind()) spec(v, k == Kind.STATUS || v.spec.kind() == Kind.STATUS ? SignatureMoves.start(v.spec.type(), k)
                 : new Spec(v.spec.type(), k, v.spec.power(), v.spec.accuracy(), v.spec.pp(), v.spec.priority(), v.spec.extras(), v.spec.flaws())); });
         on("slide", (p, v, o) -> slide(p, v, WebUi.str(o, "k", 10), (int) WebUi.num(o, "n"), (int) WebUi.num(o, "i")));
         on("first", (p, v, o) -> { var s = v.spec; if (s.kind() != Kind.STATUS) spec(v, new Spec(s.type(), s.kind(), s.power(), s.accuracy(), s.pp(), 1 - s.priority(), s.extras(), s.flaws())); });
         on("extra", (p, v, o) -> { var e = pick(Extra.class, WebUi.str(o, "k", 20)); var s = v.spec; if (e != null && e.fits(s.kind())) spec(v, new Spec(s.type(), s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), toggled(s.extras().stream().filter(e::goesWith).toList(), e, SignatureMoves.MAX_EXTRAS), s.flaws())); });
         on("flaw", (p, v, o) -> { var f = pick(Flaw.class, WebUi.str(o, "k", 20)); var s = v.spec; if (f != null && s.kind() != Kind.STATUS) spec(v, new Spec(s.type(), s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), s.extras(), toggled(s.flaws(), f, SignatureMoves.MAX_FLAWS))); });
-        on("slot", (p, v, o) -> { if (SignatureBook.of(v.pokemon) == null) v.slot = (int) Math.clamp(WebUi.num(o, "n"), 0, 3); });
+        on("slot", (p, v, o) -> { if (SignatureBook.known(mine(p, v.pokemon)) == null) v.slot = (int) Math.clamp(WebUi.num(o, "n"), 0, 3); });
         // the animation
         on("template", (p, v, o) -> { String t = WebUi.str(o, "k", 12); if (Templates.IDS.contains(t)) { script(p, v, Templates.carry(t, v.spec.type(), v.script, GameCatalog.get())); v.line = v.top = 0; } });
         on("paint", (p, v, o) -> { var k = knob(v, WebUi.num(o, "i")); String to = WebUi.str(o, "k", 70); if (k != null && k.kind() != Knob.Kind.NUMBER) { script(p, v, k.set(v.script, to, GameCatalog.get())); if (k.kind() == Knob.Kind.SOUND) hear(p, to); } });
@@ -115,6 +118,10 @@ public final class SignatureWeb {
         on("save", (p, v, o) -> save(p, v));
         on("remove", (p, v, o) -> remove(p, v, "1".equals(WebUi.str(o, "confirm", 1))));
         on("keep", (p, v, o) -> { });
+        on("press", (p, v, o) -> settle(p, v, "press", "1".equals(WebUi.str(o, "confirm", 1))));
+        on("share", (p, v, o) -> settle(p, v, "share", "1".equals(WebUi.str(o, "confirm", 1))));
+        on("library", (p, v, o) -> TmWeb.open(p));
+        TmWeb.register();
     }
 
     private interface Action { void run(ServerPlayer player, View view, JsonObject message); }
@@ -129,9 +136,12 @@ public final class SignatureWeb {
             boolean removing = view.removing;
             view.note = null;
             view.removing = false;
+            String asking = view.asking;
+            view.asking = "";
             if (name.equals("remove")) view.removing = removing;
+            if (name.equals(asking)) view.asking = asking;
             action.run(player, view, o);
-            send(player, view);
+            if (!name.equals("library")) send(player, view);
         };
         HANDLERS.put("ascension_signature_" + name, handler);
         WebUi.listen("ascension_signature_" + name, handler);
@@ -195,28 +205,28 @@ public final class SignatureWeb {
         return out;
     }
 
-    /** Why this Pokemon cannot have a signature move, or "". One that has one can always change it. */
-    static String refusal(Pokemon p) {
-        if (SignatureBook.of(p.getUuid()) != null) return "";
+    /** Why this player cannot make or change a move on this Pokemon, or "". */
+    static String refusal(ServerPlayer player, Pokemon p) {
+        if (SignatureBook.own(player.getUUID(), p) != null) return "";
         if (p.getLevel() < SignatureMoves.MIN_LEVEL) return "Needs level " + SignatureMoves.MIN_LEVEL;
-        if (p.getEvolutions().iterator().hasNext()) return "Not fully evolved";
         if (p.getMoveSet().getMoves().isEmpty()) return "Knows no moves";
         return "";
     }
 
     private static void first(ServerPlayer player, View view) {
         view.pokemon = null;
-        for (var p : Cobblemon.INSTANCE.getStorage().getParty(player)) if (p != null && refusal(p).isEmpty()) { load(player, view, p); return; }
+        for (var p : Cobblemon.INSTANCE.getStorage().getParty(player)) if (p != null && refusal(player, p).isEmpty()) { load(player, view, p); return; }
     }
 
     private static void load(ServerPlayer player, View v, Pokemon p) {
-        if (!refusal(p).isEmpty()) { v.note = new Note(false, p.getDisplayName(false).getString() + " cannot have a signature move yet: " + refusal(p).toLowerCase(Locale.ROOT) + "."); return; }
+        if (!refusal(player, p).isEmpty()) { v.note = new Note(false, p.getDisplayName(false).getString() + " cannot make a move yet: " + refusal(player, p).toLowerCase(Locale.ROOT) + "."); return; }
         v.pokemon = p.getUuid();
         v.undo.clear();
         v.browse = v.find = "";
         v.line = v.top = 0;
         v.dirty = false;
-        var saved = SignatureBook.of(p.getUuid());
+        var saved = SignatureBook.own(player.getUUID(), p);
+        settle(v, saved);
         if (saved != null) {
             v.name = saved.row.name();
             v.spec = saved.spec;
@@ -227,15 +237,24 @@ public final class SignatureWeb {
             v.name = "";
             v.spec = SignatureMoves.start(type, p.getAttack() > p.getSpecialAttack() ? Kind.PHYSICAL : Kind.SPECIAL);
             v.script = Templates.of("beam", type);
-            v.slot = 3;
+            var other = SignatureBook.known(p);
+            v.slot = other == null ? 3 : Math.max(0, SignatureBook.slotOf(p.getMoveSet(), other.id()));
         }
         suggest(v);
         check(player, v);
     }
 
-    private static void suggest(View v) { v.names = SignatureNames.suggest(v.find, 6, n -> !n.equals(v.name) && SignatureBook.free(n, v.pokemon), RANDOM); }
+    private static void suggest(View v) { v.names = SignatureNames.suggest(v.find, 6, n -> !n.equals(v.name) && SignatureBook.free(n, SignatureBook.numbered(v.num)), RANDOM); }
 
-    private static void spec(View v, Spec s) { v.spec = s; v.dirty = true; }
+    private static void spec(View v, Spec s) { if (!settled(v)) { v.spec = s; v.dirty = true; } }
+
+    private static void settle(View v, SignatureBook.Entry own) { v.num = own == null ? 0 : own.row.num(); v.locked = own != null && own.row.locked(); }
+
+    /** Whether the name and power are settled, and says so. */
+    private static boolean settled(View v) {
+        if (v.locked) v.note = new Note(false, "This move is on TMs, so only its look can change.");
+        return v.locked;
+    }
 
     // ---- the script ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -426,11 +445,21 @@ public final class SignatureWeb {
         String why = problem(player, v);
         if (!why.isEmpty()) { v.note = new Note(false, why); return; }
         var mon = mine(player, v.pokemon);
-        if (!SignatureBook.save(player.getServer(), player.getUUID(), mon, v.name, v.spec, v.script, v.slot)) { v.note = new Note(false, "Someone else just took that name."); suggest(v); return; }
-        v.slot = Math.max(0, SignatureBook.slotOf(mon.getMoveSet(), SignatureNames.id(v.name)));
+        boolean disc = v.num == 0 && SignatureBook.needsDisc(player.getUUID());
+        boolean done;
+        try {
+            done = (!disc || CustomTms.discReady(player)) && SignatureBook.save(player.getServer(), player.getUUID(), mon, v.name, v.spec, v.script, v.slot);
+        } catch (com.cobbleascend.domain.v1.CraftException none) {
+            v.note = new Note(false, "Making another move takes a Master Disc.");
+            return;
+        }
+        if (!done) { v.note = new Note(false, "Someone else just took that name."); suggest(v); return; }
+        var own = SignatureBook.own(player.getUUID(), mon);
+        settle(v, own);
+        v.slot = Math.max(0, SignatureBook.slotOf(mon.getMoveSet(), own.id()));
         v.dirty = false;
-        var taken = SignatureBook.of(v.pokemon).row.disabled();
-        v.note = new Note(!taken, taken ? "Saved, but staff took this move down, so it is not used in battles." : mon.getDisplayName(false).getString() + " now knows " + v.name + ".");
+        boolean taken = own.row.disabled();
+        v.note = new Note(!taken, taken ? "Saved, but staff took this move down, so it is not used in battles." : mon.getDisplayName(false).getString() + " now knows " + v.name + "." + (disc ? " You used a Master Disc." : ""));
     }
 
     /** What keeps the draft from being saved, or "". */
@@ -440,27 +469,44 @@ public final class SignatureWeb {
         if (mon == null) return "That Pokemon is no longer in your party.";
         if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) return "Not during a battle.";
         if (com.ascensionlib.CraftLocks.locked(mon) || !mon.getUuid().equals(v.pokemon)) return "That Pokemon is on loan.";
-        if (!refusal(mon).isEmpty()) return refusal(mon) + ".";
+        if (!refusal(player, mon).isEmpty()) return refusal(player, mon) + ".";
+        var own = SignatureBook.own(player.getUUID(), mon);
+        if ((own == null ? 0 : own.row.num()) != v.num) return "Pick your Pokemon again: its move has changed.";
         if (v.name.isEmpty()) return "Pick a name.";
-        if (!SignatureNames.valid(v.name) || !SignatureBook.free(v.name, v.pokemon)) return "That name is taken.";
-        String why = SignatureMoves.problem(v.spec, types(mon));
+        if (!SignatureNames.valid(v.name) || !SignatureBook.free(v.name, own)) return "That name is taken.";
+        String why = v.locked ? "" : SignatureMoves.problem(v.spec, types(mon));
         if (!why.isEmpty()) return why;
         if (v.hit == null || v.miss == null) return "The script is still being checked.";
         if (bad(v) != null) return "The animation has a mistake.";
-        long made = SignatureBook.all().stream().filter(e -> e.row.authorId().equals(player.getUUID()) && !e.row.pokemonId().equals(v.pokemon)).count();
-        return made >= MOST_PER_PLAYER ? "You already have " + MOST_PER_PLAYER + " signature moves. Remove one first." : "";
+        return own == null && SignatureBook.needsDisc(player.getUUID()) && CustomTms.discs(player) < 1 ? "You made your free move. Find a Master Disc in Charters to make another." : "";
     }
 
     private static void remove(ServerPlayer player, View v, boolean sure) {
-        if (SignatureBook.of(v.pokemon) == null) return;
+        var mon = mine(player, v.pokemon);
+        var known = SignatureBook.known(mon);
+        if (known == null) return;
         if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) { v.removing = false; v.note = new Note(false, "Not during a battle."); return; }
         if (!sure || !v.removing) { v.removing = true; return; }
         v.removing = false;
-        var mon = mine(player, v.pokemon);
-        String name = SignatureBook.of(v.pokemon).row.name();
-        SignatureBook.remove(mon);
+        boolean gone = SignatureBook.remove(player.getUUID(), mon);
+        settle(v, null);
         v.dirty = true;
-        v.note = new Note(true, mon.getDisplayName(false).getString() + " forgot " + name + ". The design stays here until you leave it.");
+        v.note = new Note(true, mon.getDisplayName(false).getString() + " forgot " + known.row.name() + "." + (gone ? " You can make a new one." : known.row.authorId().equals(player.getUUID()) ? " It is still in your TMs." : ""));
+    }
+
+    /** Makes a TM of the player's own move, or puts it in the library or takes it out. The first time either settles its name and power, so that is asked first. */
+    private static void settle(ServerPlayer player, View v, String what, boolean sure) {
+        boolean asked = !v.asking.isEmpty();
+        v.asking = "";
+        var own = SignatureBook.own(player.getUUID(), mine(player, v.pokemon));
+        if (own == null) return;
+        if (v.dirty) { v.note = new Note(false, "Teach your changes first."); return; }
+        if (!own.row.locked() && !(sure && asked)) { v.asking = what; return; }
+        if (what.equals("press")) {
+            String why = CustomTms.print(player, own);
+            v.note = why.isEmpty() ? new Note(true, "Here is your TM of " + own.row.name() + "!") : new Note(false, why);
+        } else v.note = TmWeb.share(own);
+        settle(v, SignatureBook.numbered(own.row.num()));
     }
 
     // ---- what the page shows ------------------------------------------------------------------------------------------------------------------------
@@ -477,7 +523,7 @@ public final class SignatureWeb {
     record Item(String k, String color) {}
     record Page(List<Mon> party, boolean ready, String pokemon, String sprite, String tab, String name, List<String> names, List<Choice> types, List<Choice> kinds, boolean attack, Slide power, Slide accuracy,
                 boolean canMiss, Slide pp, boolean first, List<Choice> extras, List<Choice> flaws, List<Number> slots, boolean slotOpen, String replaced, int cost, int refund, int total, boolean over, String problem, boolean strong, String template, String typeColor, boolean canSave,
-                boolean saved, boolean dirty, boolean removing, boolean disabled, List<Line> lines, int lineNo, String lineText, int lineCount, boolean up, boolean down, List<Turn> knobs, boolean undo, String error, int errorLine, boolean fine, String stats,
+                boolean saved, boolean dirty, boolean removing, boolean disabled, boolean locked, boolean shared, String asking, String knows, boolean disc, long discs, int blanks, List<Line> lines, int lineNo, String lineText, int lineCount, boolean up, boolean down, List<Turn> knobs, boolean undo, String error, int errorLine, boolean fine, String stats,
                 List<String> printed, String browse, List<Item> items, int pageNo, int pages, Note note) {}
 
     /** The page, and its little stage when the animation or its aim changed since the last time. */
@@ -498,6 +544,12 @@ public final class SignatureWeb {
             Map.entry(Extra.BURN, "Burn"), Map.entry(Extra.PARALYZE, "Stun"), Map.entry(Extra.TOXIC, "Poison"), Map.entry(Extra.DROP_ATK, "Attack"), Map.entry(Extra.DROP_SPA, "Sp. Atk"), Map.entry(Extra.DROP_SPE, "Speed"));
     private static final Map<Flaw, String> FLAW_WORDS = Map.of(Flaw.RECOIL, "Recoil", Flaw.TIRES, "Tired", Flaw.GUARD_DOWN, "No guard", Flaw.SLOWS, "Slower", Flaw.RECHARGE, "Rest");
 
+    static String word(Extra e) { return EXTRA_WORDS.get(e); }
+    static String word(Flaw f) { return FLAW_WORDS.get(f); }
+    static String word(Kind k) { return KIND_WORDS.get(k.ordinal()); }
+    static String kindIcon(Kind k) { return "kind_" + k.name().toLowerCase(Locale.ROOT); }
+    static String icon(Enum<?> e) { return e.name().toLowerCase(Locale.ROOT).replaceAll("_\\d+$", ""); }
+
     private static Choice choice(Spec s, Extra e) {
         boolean on = s.extras().contains(e);
         var with = new Spec(s.type(), s.kind(), s.power(), s.accuracy(), s.pp(), s.priority(), toggled(s.extras().stream().filter(e::goesWith).toList(), e, SignatureMoves.MAX_EXTRAS), s.flaws());
@@ -515,15 +567,16 @@ public final class SignatureWeb {
     static Page page(ServerPlayer player, View v) {
         var party = new ArrayList<Mon>();
         for (var p : Cobblemon.INSTANCE.getStorage().getParty(player)) if (p != null) {
-            var e = SignatureBook.of(p.getUuid());
-            String why = refusal(p);
-            party.add(new Mon(p.getUuid().toString(), p.getDisplayName(false).getString(), BoxWeb.sprite(p), e != null ? e.row.name() : why.isEmpty() ? "No signature yet" : why, p.getUuid().equals(v.pokemon), why.isEmpty()));
+            var e = SignatureBook.known(p);
+            String why = refusal(player, p);
+            party.add(new Mon(p.getUuid().toString(), p.getDisplayName(false).getString(), BoxWeb.sprite(p), e != null ? e.row.name() : why.isEmpty() ? "Ready!" : why, p.getUuid().equals(v.pokemon), why.isEmpty()));
         }
         var mon = mine(player, v.pokemon);
         if (mon == null) return new Page(party, false, "", "", "WHO", "", List.of(), List.of(), List.of(), true, null, null, true, null, false, List.of(), List.of(), List.of(), false, "", 0, 0, 0, false, "", false, "", "#cfc8bd", false, false,
-                false, false, false, List.of(), 0, "", 0, false, false, List.of(), false, "", 0, false, "", List.of(), "", List.of(), 0, 0, v.note);
+                false, false, false, false, false, "", "", false, 0, 0, List.of(), 0, "", 0, false, false, List.of(), false, "", 0, false, "", List.of(), "", List.of(), 0, 0, v.note);
         var s = v.spec;
-        var saved = SignatureBook.of(v.pokemon);
+        var saved = SignatureBook.own(player.getUUID(), mon);
+        var known = SignatureBook.known(mon);
         var lines = lines(v);
         v.line = Math.clamp(v.line, 0, lines.size() - 1);
         v.top = Math.clamp(v.top, 0, Math.max(0, lines.size() - 1));
@@ -552,15 +605,16 @@ public final class SignatureWeb {
                 new Slide(s.accuracy(), share(s.accuracy(), SignatureMoves.ACCURACY.getLast(), SignatureMoves.ACCURACY.getFirst()), 100), !SignatureMoves.targetsSelf(s), new Slide(s.pp(), share(s.pp(), SignatureMoves.PP.getFirst(), SignatureMoves.PP.getLast()), 100), s.priority() > 0,
                 Arrays.stream(Extra.values()).filter(e -> e.fits(s.kind())).map(e -> choice(s, e)).toList(),
                 s.kind() == Kind.STATUS ? List.of() : Arrays.stream(Flaw.values()).map(f -> new Choice(f.name(), f.label, "" + f.refund, s.flaws().contains(f), f.name().toLowerCase(Locale.ROOT), FLAW_WORDS.get(f), true)).toList(),
-                slots, saved == null, saved == null ? "" : standInName(saved), SignatureMoves.cost(s), SignatureMoves.refund(s), total, total > SignatureMoves.BUDGET, why, SignatureMoves.problem(s, types(mon)).isEmpty(), Templates.which(v.script), String.format("#%06x", Math.max(0, Catalog.color(Templates.color(s.type())))), why.isEmpty() && (v.dirty || saved == null),
-                saved != null, v.dirty, v.removing, saved != null && saved.row.disabled(), shown, v.line + 1, lines.get(v.line), lines.size(), v.top > 0, v.top + LINES < lines.size(), knobs, !v.undo.isEmpty(),
+                slots, known == null, known == null ? "" : standInName(mon, known), SignatureMoves.cost(s), SignatureMoves.refund(s), total, total > SignatureMoves.BUDGET, why, v.locked || SignatureMoves.problem(s, types(mon)).isEmpty(), Templates.which(v.script), String.format("#%06x", Math.max(0, Catalog.color(Templates.color(s.type())))), why.isEmpty() && (v.dirty || saved == null),
+                saved != null, v.dirty, v.removing, saved != null && saved.row.disabled(), v.locked, saved != null && saved.row.shared(), v.asking, known == null ? "" : known.row.name(),
+                saved == null && AscensionApi.store().isPresent() && SignatureBook.needsDisc(player.getUUID()), CustomTms.discs(player), CustomTms.blanks(player), shown, v.line + 1, lines.get(v.line), lines.size(), v.top > 0, v.top + LINES < lines.size(), knobs, !v.undo.isEmpty(),
                 bad == null ? "" : (bad.line() > 0 ? "Line " + bad.line() + ": " : "") + bad.error(), bad == null ? 0 : bad.line(), v.hit != null && v.miss != null && bad == null,
                 t == null ? "" : String.format(Locale.ROOT, "%.1f seconds, hit lands at %.1f, %d of %d particles", t.length() / 20.0, t.impact() / 20.0, t.events().size(), Script.MAX_EVENTS), t == null ? List.of() : t.printed().stream().limit(4).toList(),
                 v.browse, items, v.page + 1, pages, v.note);
     }
 
-    private static String standInName(SignatureBook.Entry e) {
-        var m = com.cobblemon.mod.common.api.moves.Moves.getByName(e.row.replaced());
+    private static String standInName(Pokemon mon, SignatureBook.Entry e) {
+        var m = com.cobblemon.mod.common.api.moves.Moves.getByName(SignatureBook.replacedOn(mon, e));
         return m == null ? "Tackle" : m.getDisplayName().getString();
     }
 }

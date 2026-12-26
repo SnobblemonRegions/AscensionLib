@@ -5,7 +5,9 @@ import com.ascensionlib.signature.lua.Script;
 import com.ascensionlib.signature.lua.Timeline;
 import com.cobbleascend.domain.v1.SignatureMoves;
 import com.cobbleascend.domain.v1.SignatureNames;
-import com.cobbleascend.store.ProgressionStore.SignatureMove;
+import com.cobbleascend.store.ProgressionStore.CustomMove;
+import com.cobbleascend.store.ProgressionStore.MoveChange;
+import com.cobbleascend.domain.v1.Tunables;
 import com.bedrockk.molang.runtime.MoParams;
 import com.bedrockk.molang.runtime.value.MoValue;
 import com.cobblemon.mod.common.api.Priority;
@@ -47,9 +49,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Every signature move on the server (docs/SIGNATURE-MOVES.md): puts them into Cobblemon's move list, the battle simulator and the action effects as if they
- * came with the game, and keeps each one to the Pokemon it was made for.
+ * came with the game, and puts them on Pokemon: the one a move was designed on, and any that learns it from its TM ({@link CustomTms}).
  *
- * <p>In battles between players, for a Pokemon it does not belong to, and when staff took it down, a signature move is swapped for the move it replaced. The
+ * <p>In battles between players, and when staff took it down, a signature move is swapped for the move it replaced. The
  * swap lasts only while the battle packs its teams, which is one call on the server thread; the Pokemon itself always keeps its move.
  */
 public final class SignatureBook {
@@ -57,12 +59,12 @@ public final class SignatureBook {
 
     /** One registered move. The scripts are worked out when first needed, away from the server thread, and kept. */
     static final class Entry {
-        final SignatureMove row;
+        final CustomMove row;
         final SignatureMoves.Spec spec;
         final MoveTemplate template;
         private CompletableFuture<Script.Result> hit, miss;
 
-        Entry(SignatureMove row, SignatureMoves.Spec spec) { this.row = row; this.spec = spec; this.template = template(row, spec); }
+        Entry(CustomMove row, SignatureMoves.Spec spec) { this.row = row; this.spec = spec; this.template = template(row, spec); }
 
         String id() { return SignatureNames.id(row.name()); }
 
@@ -72,7 +74,9 @@ public final class SignatureBook {
         }
     }
 
-    private static final Map<UUID, Entry> BY_POKEMON = new HashMap<>();
+    /** By the Pokemon each was designed on, as long as that one still knows it. */
+    private static final Map<UUID, Entry> BY_ORIGIN = new HashMap<>();
+    private static final Map<Integer, Entry> BY_NUM = new java.util.TreeMap<>();
     private static final Map<String, Entry> BY_MOVE = new HashMap<>();
     private static ExecutorService worker;
     /** Moves put aside while a battle starts, to give back. */
@@ -88,17 +92,19 @@ public final class SignatureBook {
         ServerTickEvents.END_SERVER_TICK.register(server -> { giveBack(); SignatureStage.tick(server); });
         // last, so another mod's refusal of the battle comes first
         CobblemonEvents.BATTLE_STARTED_PRE.subscribe(Priority.LOWEST, event -> { if (!event.isCanceled()) putAside(event.getBattle()); });
+        CustomTms.register();
         CobblemonEvents.BATTLE_STARTED_POST.subscribe(Priority.HIGHEST, event -> { giveBack(); });
     }
 
     private static void open(MinecraftServer server) {
-        BY_POKEMON.clear();
+        BY_ORIGIN.clear();
+        BY_NUM.clear();
         BY_MOVE.clear();
         run(GameCatalog::load);
         AscensionApi.store().ifPresent(store -> {
-            for (var row : store.signatureMoves()) {
+            for (var row : store.customMoves()) {
                 var spec = SignatureMoves.Spec.decode(row.spec());
-                if (spec == null || !SignatureNames.valid(row.name())) LOG.error("The signature move {} of {} could not be read and is left out", row.name(), row.pokemonId());
+                if (spec == null || !SignatureNames.valid(row.name())) LOG.error("The signature move {} of {} could not be read and is left out", row.name(), row.authorId());
                 else index(row, spec);
             }
         });
@@ -106,7 +112,8 @@ public final class SignatureBook {
     }
 
     private static void close() {
-        BY_POKEMON.clear();
+        BY_ORIGIN.clear();
+        BY_NUM.clear();
         BY_MOVE.clear();
         GIVE_BACK.clear();
         SignatureStage.clear();
@@ -144,15 +151,24 @@ public final class SignatureBook {
 
     // ---- the registries -------------------------------------------------------------------------------------------------------------------------
 
-    private static Entry index(SignatureMove row, SignatureMoves.Spec spec) {
+    /** Puts a move, new or changed, into the lists in place of what they had under its number. */
+    private static Entry index(CustomMove row, SignatureMoves.Spec spec) {
         var entry = new Entry(row, spec);
-        var old = BY_POKEMON.put(row.pokemonId(), entry);
-        if (old != null && !old.id().equals(entry.id())) BY_MOVE.remove(old.id());
+        forget(row.num());
+        BY_NUM.put(row.num(), entry);
         BY_MOVE.put(entry.id(), entry);
+        if (row.pokemonId() != null) BY_ORIGIN.put(row.pokemonId(), entry);
         return entry;
     }
 
-    static MoveTemplate template(SignatureMove row, SignatureMoves.Spec s) {
+    private static void forget(int num) {
+        var old = BY_NUM.remove(num);
+        if (old == null) return;
+        BY_MOVE.remove(old.id());
+        if (old.row.pokemonId() != null) BY_ORIGIN.remove(old.row.pokemonId(), old);
+    }
+
+    static MoveTemplate template(CustomMove row, SignatureMoves.Spec s) {
         boolean self = SignatureMoves.targetsSelf(s);
         var category = switch (s.kind()) {
             case PHYSICAL -> DamageCategories.INSTANCE.getPHYSICAL();
@@ -214,68 +230,146 @@ public final class SignatureBook {
 
     // ---- on Pokemon -----------------------------------------------------------------------------------------------------------------------------
 
-    static Entry of(UUID pokemon) { return BY_POKEMON.get(pokemon); }
     static Entry named(String name) { return BY_MOVE.get(SignatureNames.id(name)); }
-    static List<Entry> all() { return List.copyOf(BY_POKEMON.values()); }
+    static Entry numbered(int num) { return BY_NUM.get(num); }
+    static List<Entry> all() { return List.copyOf(BY_NUM.values()); }
 
-    /** Whether another Pokemon has not taken the name. Official moves are never in the lists of names, but a data pack may add one. */
-    static boolean free(String name, UUID pokemon) {
+    /** The custom move this Pokemon knows, in a slot or not; null for none. It never knows two. */
+    static Entry known(Pokemon pokemon) {
+        for (var move : pokemon.getMoveSet()) { var e = move == null ? null : BY_MOVE.get(move.getName()); if (e != null) return e; }
+        for (var move : pokemon.getBenchedMoves()) { var e = BY_MOVE.get(move.getMoveTemplate().getName()); if (e != null) return e; }
+        return null;
+    }
+
+    /** The move this player designed on this Pokemon and may change there; null for none. */
+    static Entry own(UUID author, Pokemon pokemon) {
+        var entry = BY_ORIGIN.get(pokemon.getUuid());
+        return entry != null && entry.row.authorId().equals(author) && entry == known(pokemon) ? entry : null;
+    }
+
+    /** Whether no other move has the name. Official moves are never in the lists of names, but a data pack may add one. */
+    static boolean free(String name, Entry except) {
         var entry = named(name);
-        return entry == null ? Moves.getByName(SignatureNames.id(name)) == null || of(pokemon) != null && of(pokemon).row.name().equals(name) : entry.row.pokemonId().equals(pokemon);
+        return entry == null ? Moves.getByName(SignatureNames.id(name)) == null : entry == except;
+    }
+
+    static boolean needsDisc(UUID author) {
+        var count = AscensionApi.store().orElseThrow().customMoveCount(author);
+        return count.made() >= Tunables.current().customMoves().freeMoves() + count.discs();
     }
 
     /**
-     * Saves a checked design and puts it on the Pokemon, in the slot given; the move it replaces goes to the Pokemon's other known moves. Changing a
-     * signature keeps its slot and the share of PP left, so editing is no way to refill it. False when the name was taken meanwhile.
+     * Records a checked design and puts it on the Pokemon. A new one goes in the slot given (or where another custom move was) and the move there goes to the
+     * Pokemon's other known moves; a changed one keeps its slot and its share of PP, so editing is no way to refill it. False when the name was taken
+     * meanwhile. A {@link com.cobbleascend.domain.v1.CraftException} when it takes a Master Disc and there is none.
      */
     static boolean save(MinecraftServer server, UUID author, Pokemon pokemon, String name, SignatureMoves.Spec spec, String script, int slot) {
         var store = AscensionApi.store().orElseThrow();
-        var old = of(pokemon.getUuid());
-        var set = pokemon.getMoveSet();
-        int at = old == null ? -1 : slotOf(set, old.id());
-        boolean benched = old != null && at < 0;
-        if (at < 0 && !benched) at = Math.clamp(slot, 0, 3);
-        var before = at < 0 ? null : set.get(at);
-        String replaced = old != null ? old.row.replaced() : before == null ? "" : before.getName();
-        var row = store.saveSignature(pokemon.getUuid(), author, name, spec.encode(), script, replaced).orElse(null);
+        var own = own(author, pokemon);
+        if (own != null) {
+            var row = store.changeCustomMove(own.row.num(), name, spec.encode(), script).orElse(null);
+            if (row == null) return false;
+            var entry = index(row, SignatureMoves.Spec.decode(row.spec()));
+            register(server, List.of(entry));
+            swap(pokemon, own, entry);
+            return true;
+        }
+        var other = known(pokemon);
+        var stale = BY_ORIGIN.get(pokemon.getUuid());                  // designed here once, by another owner or before a TM took its place
+        if (stale != null) changed(stale, MoveChange.PARK);
+        int at = other == null ? Math.clamp(slot, 0, 3) : slotOf(pokemon.getMoveSet(), other.id());
+        var before = at < 0 ? null : pokemon.getMoveSet().get(at);
+        String replaced = other != null ? substitute(pokemon) : before == null ? "" : before.getName();
+        var row = store.createCustomMove(UUID.randomUUID(), author, pokemon.getUuid(), name, spec.encode(), script, replaced, Tunables.current().customMoves().freeMoves()).orElse(null);
         if (row == null) return false;
         var entry = index(row, spec);
         register(server, List.of(entry));
-        if (benched) {
-            pokemon.getBenchedMoves().remove(old.template);
-            pokemon.getBenchedMoves().add(new BenchedMove(entry.template, 0));
-        } else {
-            double left = before == null || before.getMaxPp() == 0 ? 1 : (double) before.getCurrentPp() / before.getMaxPp();
-            if (old == null && before != null) pokemon.getBenchedMoves().add(new BenchedMove(before.getTemplate(), before.getRaisedPpStages()));
-            set.setMove(at, entry.template.create((int) Math.floor(entry.template.getPp() * Math.min(1, left)), 0));
-        }
+        put(pokemon, entry, other, at);
         return true;
     }
 
-    /** Takes the signature off the Pokemon for good; the move it replaced comes back. */
-    static void remove(Pokemon pokemon) {
-        var entry = BY_POKEMON.remove(pokemon.getUuid());
-        if (entry == null) return;
-        AscensionApi.store().orElseThrow().deleteSignature(pokemon.getUuid());
-        BY_MOVE.remove(entry.id());
-        pokemon.getBenchedMoves().remove(entry.template);
-        int at = slotOf(pokemon.getMoveSet(), entry.id());
-        if (at < 0) return;
-        var now = pokemon.getMoveSet().get(at);
-        double left = now.getMaxPp() == 0 ? 0 : Math.min(1, (double) now.getCurrentPp() / now.getMaxPp());
-        var back = Moves.getByName(entry.row.replaced());
-        if (back != null) pokemon.getBenchedMoves().remove(back);
-        // known already in another slot: leave this one empty rather than have it twice
-        boolean twice = back != null && slotOf(pokemon.getMoveSet(), back.getName()) >= 0;
-        pokemon.getMoveSet().setMove(at, back == null || twice ? null : back.create((int) (back.getPp() * left), 0));
+    /** Teaches a move from its TM. The other custom move, if any, is gone from the Pokemon; it stays its author's. */
+    static void teach(Pokemon pokemon, Entry entry) {
+        var other = known(pokemon);
+        var stale = BY_ORIGIN.get(pokemon.getUuid());
+        if (stale != null && stale != entry) changed(stale, MoveChange.PARK);
+        var set = pokemon.getMoveSet();
+        int at = -1;
+        if (other != null) at = slotOf(set, other.id());
+        else for (int i = 0; i < 4 && at < 0; i++) if (set.get(i) == null) at = i;
+        put(pokemon, entry, other, at);
+        changed(entry, MoveChange.LEARN);
     }
 
-    static void disable(UUID pokemon, boolean off) {
-        var entry = BY_POKEMON.get(pokemon);
-        if (entry == null) return;
-        AscensionApi.store().orElseThrow().disableSignature(pokemon, off);
-        var r = entry.row;
-        index(new SignatureMove(r.pokemonId(), r.authorId(), r.name(), r.num(), r.spec(), r.script(), r.replaced(), off), entry.spec);
+    /** Into slot {@code at}, or among the other known moves when that is -1, in place of the custom move the Pokemon had or beside the move that was there. */
+    private static void put(Pokemon pokemon, Entry entry, Entry other, int at) {
+        if (other != null && swap(pokemon, other, entry)) return;
+        if (at < 0) { pokemon.getBenchedMoves().add(new BenchedMove(entry.template, 0)); return; }
+        var set = pokemon.getMoveSet();
+        var before = set.get(at);
+        if (before != null) pokemon.getBenchedMoves().add(new BenchedMove(before.getTemplate(), before.getRaisedPpStages()));
+        set.setMove(at, entry.template.create((int) Math.floor(entry.template.getPp() * left(before)), 0));
+    }
+
+    /** One custom move for another where it stands, with its share of PP left. */
+    private static boolean swap(Pokemon pokemon, Entry from, Entry to) {
+        int at = slotOf(pokemon.getMoveSet(), from.id());
+        if (at < 0) {
+            pokemon.getBenchedMoves().remove(from.template);
+            pokemon.getBenchedMoves().add(new BenchedMove(to.template, 0));
+        } else pokemon.getMoveSet().setMove(at, to.template.create((int) Math.floor(to.template.getPp() * left(pokemon.getMoveSet().get(at))), 0));
+        return true;
+    }
+
+    private static double left(Move move) { return move == null || move.getMaxPp() == 0 ? 1 : Math.min(1, (double) move.getCurrentPp() / move.getMaxPp()); }
+
+    /** Takes the custom move off the Pokemon; the move it replaced comes back. When its author does this and nobody can have a TM of it, the move is gone; true when so. */
+    static boolean remove(UUID who, Pokemon pokemon) {
+        var entry = known(pokemon);
+        if (entry == null) return false;
+        boolean gone = false;
+        String back = replacedOn(pokemon, entry);
+        if (pokemon.getUuid().equals(entry.row.pokemonId())) {
+            entry = changed(entry, MoveChange.PARK);
+            gone = entry.row.authorId().equals(who) && drop(entry);
+        }
+        pokemon.getBenchedMoves().remove(entry.template);
+        int at = slotOf(pokemon.getMoveSet(), entry.id());
+        if (at < 0) return gone;
+        double left = left(pokemon.getMoveSet().get(at));
+        var move = Moves.getByName(back);
+        if (move != null) pokemon.getBenchedMoves().remove(move);
+        // known already in another slot: leave this one empty rather than have it twice
+        boolean twice = move != null && slotOf(pokemon.getMoveSet(), move.getName()) >= 0;
+        pokemon.getMoveSet().setMove(at, move == null || twice ? null : move.create((int) (move.getPp() * left), 0));
+        return gone;
+    }
+
+    /** Deletes a move that is on no Pokemon and on no TM, which frees its author's place for another. False when it must stay. */
+    static boolean drop(Entry entry) {
+        if (entry.row.pokemonId() != null || !AscensionApi.store().orElseThrow().dropCustomMove(entry.row.num())) return false;
+        forget(entry.row.num());
+        return true;
+    }
+
+    /** Makes one change to a move in the store and here. */
+    static Entry changed(Entry entry, MoveChange change) {
+        return AscensionApi.store().orElseThrow().customMove(entry.row.num(), change).map(row -> index(row, entry.spec)).orElse(entry);
+    }
+
+    /** What stands in for the custom move on this Pokemon: the move it replaced there, or one of its other known moves when a TM taught it. */
+    static String replacedOn(Pokemon pokemon, Entry entry) {
+        return pokemon.getUuid().equals(entry.row.pokemonId()) && !entry.row.replaced().isEmpty() ? entry.row.replaced() : substitute(pokemon);
+    }
+
+    /** The strongest move the Pokemon knows and does not have ready; Tackle when there is none. */
+    private static String substitute(Pokemon pokemon) {
+        MoveTemplate best = null;
+        for (var benched : pokemon.getBenchedMoves()) {
+            var t = benched.getMoveTemplate();
+            if (!BY_MOVE.containsKey(t.getName()) && slotOf(pokemon.getMoveSet(), t.getName()) < 0 && (best == null || t.getPower() > best.getPower())) best = t;
+        }
+        return best == null ? "tackle" : best.getName();
     }
 
     static int slotOf(MoveSet set, String move) {
@@ -297,8 +391,8 @@ public final class SignatureBook {
             for (int i = 0; i < 4; i++) {
                 Move move = set.get(i);
                 var entry = move == null ? null : BY_MOVE.get(move.getName());
-                if (entry == null || !pvp && !entry.row.disabled() && entry.row.pokemonId().equals(mon.getOriginalPokemon().getUuid())) continue;
-                Move stand = standIn(set, entry, move);
+                if (entry == null || !pvp && !entry.row.disabled()) continue;
+                Move stand = standIn(set, replacedOn(mon.getEffectedPokemon(), entry), move);
                 int slot = i;
                 quietly(set, () -> set.setMove(slot, stand));
                 GIVE_BACK.add(() -> quietly(set, () -> { if (set.get(slot) == stand) set.setMove(slot, move); }));
@@ -307,8 +401,8 @@ public final class SignatureBook {
     }
 
     /** The replaced move with the same share of PP left; Tackle when that is gone or known already, so a team is never left without a move. */
-    private static Move standIn(MoveSet set, Entry entry, Move move) {
-        var back = Moves.getByName(entry.row.replaced());
+    private static Move standIn(MoveSet set, String replaced, Move move) {
+        var back = Moves.getByName(replaced);
         if (back == null || slotOf(set, back.getName()) >= 0 || BY_MOVE.containsKey(back.getName())) back = Moves.getByNameOrDummy("tackle");
         return back.create((int) Math.ceil(back.getPp() * Math.min(1.0, move.getMaxPp() == 0 ? 0 : (double) move.getCurrentPp() / move.getMaxPp())), 0);
     }

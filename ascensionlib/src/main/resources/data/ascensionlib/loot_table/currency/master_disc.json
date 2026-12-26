@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:generic",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:prize_pottery_sherd",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_data": {
+                  "ascensionlib": {
+                    "material": "master_disc"
+                  }
+                },
+                "minecraft:custom_model_data": 8153,
+                "minecraft:custom_name": "{\"text\":\"Master Disc\",\"color\":\"#ffc940\",\"italic\":false}",
+                "minecraft:lore": [
+                  "[\"\",{\"text\":\"AWAKENED\",\"color\":\"#ffd437\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Rare Find\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
+                  "{\"text\":\"Lets you make one more move of your own.\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"Bring a level 100 Pokemon and use\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"text\":\"/ascend signature.\",\"color\":\"gray\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

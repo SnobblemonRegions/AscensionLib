@@ -10,7 +10,7 @@ import java.util.List;
  * the mod reads; the defaults are the owner-approved numbers.
  */
 public record Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int respecMarksPrice, int attunementPerVictory,
-                       TowerCompletionBands towerCompletion, MiniChest miniChest, ZoneSettings zones, ThreatSettings threat) {
+                       TowerCompletionBands towerCompletion, MiniChest miniChest, ZoneSettings zones, ThreatSettings threat, CustomMoveSettings customMoves) {
     public static final int DEFAULT_FEE_PERCENT = 3;
     public static final int DEFAULT_RESPEC_MARKS_PRICE = 90;
     public static final int DEFAULT_ATTUNEMENT_PER_VICTORY = 3;
@@ -35,6 +35,12 @@ public record Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int r
     public Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int respecMarksPrice, int attunementPerVictory,
                     TowerCompletionBands towerCompletion, MiniChest miniChest, ZoneSettings zones) {
         this(budget, withdrawalFeePercent, respecMarksPrice, attunementPerVictory, towerCompletion, miniChest, zones, ThreatSettings.DEFAULTS);
+    }
+
+    /** Every setting before the players' own moves, with those at their defaults. */
+    public Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int respecMarksPrice, int attunementPerVictory,
+                    TowerCompletionBands towerCompletion, MiniChest miniChest, ZoneSettings zones, ThreatSettings threat) {
+        this(budget, withdrawalFeePercent, respecMarksPrice, attunementPerVictory, towerCompletion, miniChest, zones, threat, CustomMoveSettings.DEFAULTS);
     }
 
     public static Tunables defaults() {
@@ -73,6 +79,7 @@ public record Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int r
         root.add("towerMiniChest", mini);
         root.add("zones", zones.toJson());
         root.add("threat", threat.toJson());
+        root.add("customMoves", customMoves.toJson());
         return root;
     }
 
@@ -132,11 +139,20 @@ public record Tunables(DailyRewardBudget budget, int withdrawalFeePercent, int r
                 problems.add("threat: " + bad.getMessage() + " (using the default)");
             }
         }
+        var custom = base.customMoves;
+        var cm = obj(root, "customMoves");
+        if (cm != null) {
+            try {
+                custom = CustomMoveSettings.fromJson(cm, base.customMoves);
+            } catch (RuntimeException bad) {
+                problems.add("customMoves: " + bad.getMessage() + " (using the default)");
+            }
+        }
         for (var key : root.keySet()) {
-            if (!List.of("dailyBudget", "withdrawalFeePercent", "hourglassMarksPrice", "attunementPerVictory", "towerCompletion", "towerMiniChest", "zones", "threat").contains(key) && !key.startsWith("_"))
+            if (!List.of("dailyBudget", "withdrawalFeePercent", "hourglassMarksPrice", "attunementPerVictory", "towerCompletion", "towerMiniChest", "zones", "threat", "customMoves").contains(key) && !key.startsWith("_"))
                 problems.add("unknown setting \"" + key + "\" (ignored)");
         }
-        return new Tunables(budget, fee, price, attunement, towers, mini, zoneSettings, threatSettings);
+        return new Tunables(budget, fee, price, attunement, towers, mini, zoneSettings, threatSettings, custom);
     }
 
     static JsonObject obj(JsonObject parent, String key) {

@@ -38,7 +38,9 @@ class SignatureMovesTest {
         var status = new Spec("fire", Kind.STATUS, 0, 100, 5, 0, List.of(Extra.RAISE_ATK, Extra.BURN), List.of());
         assertNotEquals("", SignatureMoves.problem(status, FIRE), "one for you and one for the target");
         assertNotEquals("", SignatureMoves.problem(new Spec("fire", Kind.STATUS, 0, 100, 5, 0, List.of(Extra.RAISE_ATK), List.of(Flaw.RECOIL)), FIRE));
-        assertEquals("", SignatureMoves.problem(new Spec("fire", Kind.STATUS, 0, 70, 5, 0, List.of(Extra.RAISE_ATK, Extra.RAISE_SPE), List.of()), FIRE));
+        assertEquals("A move can raise only one stat.", SignatureMoves.problem(new Spec("fire", Kind.STATUS, 0, 100, 5, 0, List.of(Extra.RAISE_ATK, Extra.RAISE_SPE), List.of()), FIRE));
+        assertFalse(Extra.RAISE_ATK.goesWith(Extra.RAISE_SPE));
+        assertTrue(Extra.DROP_ATK.goesWith(Extra.BURN));
         assertEquals(0, SignatureMoves.refund(new Spec("fire", Kind.STATUS, 0, 70, 5, 0, List.of(Extra.HEAL), List.of())), "a self move cannot miss");
     }
 

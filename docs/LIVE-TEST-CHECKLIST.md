@@ -73,6 +73,10 @@ These rely on two things never yet checked on a real server. Do them first; if e
 - [ ] Use it on a wild Pokémon with a second player near: both see and hear it, the damage follows the hit, and the battle goes on normally. Use a 70% accurate one until it misses.
 - [ ] Battle another player: the old move is there instead, and the signature is back afterwards.
 - [ ] Write the script to a book, edit it there, read it back.
+- [ ] A level 99 Pokémon cannot make a move, a level 100 one can. A second move asks for a Master Disc (`/ascend admin` can give one), from the wallet or from your pockets.
+- [ ] **Make a TM** asks once, uses a Blank TM, and the TM shows the move's name. Right-click your own Pokémon of its type: it learns the move. The wrong type, another player's Pokémon and a second custom move are refused.
+- [ ] **Share** it. Another player finds it in `/ascend signature library`, watches it, gets the TM, and uses the move in a battle.
+- [ ] Finish Route Charters until a Master Disc drops (set `masterDiscPercentTier1` to 100 to test), and hold it: it has its own golden picture.
 
 ## 8. Both Cobblemon versions
 

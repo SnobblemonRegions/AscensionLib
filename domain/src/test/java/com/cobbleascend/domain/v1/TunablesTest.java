@@ -122,6 +122,13 @@ class TunablesTest {
     @Test void threatIsOffByDefaultAndReadsBack() {
         assertFalse(Tunables.defaults().threat().enabled(), "Threat ships dark");
         var problems = new ArrayList<String>();
+        var moves = Tunables.parse(json("{\"customMoves\": {\"freeMoves\": 2, \"masterDiscPercentTier3\": 20}}"), problems).customMoves();
+        assertEquals(2, moves.freeMoves());
+        assertEquals(List.of(3, 5, 20), moves.discPercent());
+        assertEquals(20, moves.percent(9));
+        var wrong = new java.util.ArrayList<String>();
+        assertEquals(CustomMoveSettings.DEFAULTS, Tunables.parse(json("{\"customMoves\": {\"masterDiscPercentTier1\": 101}}"), wrong).customMoves());
+        assertEquals(1, wrong.size());
         var t = Tunables.parse(json("{\"threat\": {\"enabled\": true, \"fullCoreRollsPerDay\": 5}}"), problems);
         assertTrue(problems.isEmpty(), problems.toString());
         assertTrue(t.threat().enabled());

@@ -10,7 +10,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 
-/** {@code /ascend signature}: the page; {@code line} writes one line of the script from chat; {@code off} and {@code on} are for staff. */
+/** {@code /ascend signature}: the page; {@code library} is every shared move; {@code line} writes one line of the script from chat; {@code off} and {@code on} are for staff. */
 public final class SignatureCommands {
     private SignatureCommands() {}
 
@@ -19,6 +19,7 @@ public final class SignatureCommands {
                 .then(Commands.literal("line").then(Commands.argument("number", IntegerArgumentType.integer(1, SignatureWeb.MAX_LINES))
                         .executes(ctx -> line(ctx, ""))
                         .then(Commands.argument("code", StringArgumentType.greedyString()).executes(ctx -> line(ctx, StringArgumentType.getString(ctx, "code"))))))
+                .then(Commands.literal("library").executes(ctx -> TmWeb.open(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                 .then(staff("off", true)).then(staff("on", false));
     }
 
@@ -35,7 +36,7 @@ public final class SignatureCommands {
                 .executes(ctx -> {
                     var entry = SignatureBook.named(StringArgumentType.getString(ctx, "move"));
                     if (entry == null) { ctx.getSource().sendFailure(Component.literal("There is no signature move with that name.")); return 0; }
-                    SignatureBook.disable(entry.row.pokemonId(), off);
+                    SignatureBook.changed(entry, off ? com.cobbleascend.store.ProgressionStore.MoveChange.DISABLE : com.cobbleascend.store.ProgressionStore.MoveChange.ENABLE);
                     String who = ctx.getSource().getServer().getProfileCache() == null ? "" : ctx.getSource().getServer().getProfileCache().get(entry.row.authorId()).map(p -> p.getName()).orElse(entry.row.authorId().toString());
                     ctx.getSource().sendSuccess(() -> Component.literal(entry.row.name() + " by " + who + (off ? " is taken down. The move it replaced is used instead from the next battle." : " may be used again.")), true);
                     return 1;
