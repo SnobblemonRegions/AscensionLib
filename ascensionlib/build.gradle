@@ -38,7 +38,9 @@ repositories {
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.1'
     mappings loom.officialMojangMappings()
-    modImplementation 'net.fabricmc:fabric-loader:0.19.5'
+    // The loader the live server runs. From 0.19.5 on, Mixin stores @Redirect's `at` as a list, and the MixinExtras inside Loader 0.19.3 stops the
+    // server on that list ("ArrayList cannot be cast to AnnotationNode" while patching PokemonEntity). Compiled here, the jar runs on 0.19.3 and newer.
+    modImplementation 'net.fabricmc:fabric-loader:0.19.3'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.6+1.21.1'
     modImplementation 'maven.modrinth:MdwFAVRL:GJ2a1b8O'
     // Polymer (github.com/Patbox/polymer, LGPL) hosts the server resource pack. Optional at runtime: when it is installed the mod adds its item
