@@ -50,6 +50,9 @@ public final class CharterCommands {
                     return done(ctx.getSource(), "Gave a Charting Atlas.");
                 }).then(Commands.literal("portal").executes(ctx -> portal(ctx.getSource(), true))
                         .then(Commands.literal("reset").executes(ctx -> portal(ctx.getSource(), false)))))
+                .then(Commands.literal("leave").executes(ctx -> leave(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                                .executes(ctx -> leave(ctx.getSource(), net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player")))))
                 .then(Commands.literal("visit")
                         .then(Commands.argument("type", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(Rules.TYPES, builder))
@@ -73,6 +76,14 @@ public final class CharterCommands {
 
     private static ProfileService service() {
         return AscensionApi.service().orElseThrow(() -> new IllegalStateException("Progression is unavailable"));
+    }
+
+    /** Out of a charter as its exit gate takes you: the run ends, and home to where they stepped through (or spawn). */
+    private static int leave(CommandSourceStack source, net.minecraft.server.level.ServerPlayer who) {
+        String name = who.getGameProfile().getName();
+        if (!com.ascensionlib.atlas.AtlasIsland.isAtlas(who.level())) return fail(source, name + " is not on a charter.");
+        com.ascensionlib.atlas.AtlasIsland.home(who);
+        return done(source, name + " left the charter.");
     }
 
     /** How far from its Atlas a portal may stand: players should see it open. */

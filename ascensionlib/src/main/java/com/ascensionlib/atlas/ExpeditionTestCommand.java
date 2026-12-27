@@ -153,12 +153,6 @@ public final class ExpeditionTestCommand {
                             hunter.hurry(run);
                             return say(ctx.getSource(), run.state());
                         }))
-                        .then(Commands.literal("leave").executes(ctx -> {                                   // out of a charter as its exit gate takes you: the run ends, home to where you stepped through
-                            var who = EntityArgument.getPlayer(ctx, "player");
-                            if (!AtlasIsland.isAtlas(who.level())) return say(ctx.getSource(), who.getGameProfile().getName() + " is not on a charter");
-                            AtlasIsland.home(who);
-                            return say(ctx.getSource(), who.getGameProfile().getName() + " left the charter");
-                        }))
                         .then(Commands.literal("state").executes(ctx ->
                                 say(ctx.getSource(), ExpeditionWilds.state(EntityArgument.getPlayer(ctx, "player").getUUID())))));
     }

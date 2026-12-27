@@ -122,7 +122,7 @@ public final class AtlasIsland {
         String homeId() { return type == null ? "home" + slot : "home" + slot + "_" + type; }
     }
 
-    static boolean isAtlas(Level level) {
+    public static boolean isAtlas(Level level) {
         for (var sky : Sky.values())
             if (level.dimension().equals(sky.dimension)) return true;
         return false;
@@ -259,7 +259,7 @@ public final class AtlasIsland {
     }
 
     /** Back to where the player stepped through, or to the world's spawn when that world is gone. */
-    static void home(ServerPlayer player) {
+    public static void home(ServerPlayer player) {
         var server = player.getServer();
         ExpeditionWilds.end(server, player.getUUID());
         var island = AscensionApi.store().flatMap(store -> store.atlasIsland(player.getUUID()));
