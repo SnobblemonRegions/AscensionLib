@@ -38,13 +38,24 @@ gyms in any order. A lost fight costs a heart, and so does leaving in the middle
 keeps its own moves. There are no rewards: badges only count within a run. Another mod that pays for won battles could still pay for these; check that before opening.
 
 **For staff.** Closed to players at first; operators can always enter. Open it with `"arena": {"open": true, "hearts": 3}` in `config/ascensionlib.json` (hearts 1 to 5, for new runs), then reload.
+
+## My Gym
+Players build a gym of their own on The Arena's page, under **My Gym**: a style (Classic, Blossom, Glacier, Volcano), one of six layouts, colors for floor, boxes, edge and seats, a badge, and one of 31 decorations on every spot.
+**Save** keeps it; the name is kept at once. **Try it** shows it full size, with its owner and a crowd. When two players fight in The Arena, they fight in the gym of the one who was challenged; if that player has none,
+in the challenger's; if neither has one, in the classic stadium. It changes nothing in a fight, and only players with Snobblemon Client 2.28 or newer see it.
+
+- `arena/OwnGym` is the gym and what is allowed in it, `arena/GymEditor` one player's open editor. The gyms are in the store, table `arena_gyms`.
+- `/arena unname <player>` (permission level 2) gives a gym its usual name back. Names are up to 18 letters, digits, spaces and `' ! . -`; there is no list of bad words.
+- The pictures and the page are the Snobblemon Server's. A new decoration is drawn there (`tools/battle_stage/decor.py`, then `gym_art.py` as its first lines say) and named here in `OwnGym.CATALOGUE` and `GymEditor.TITLES`.
+  A page holds nine cards, with the empty one.
+
 `/arena rebuild` mends the island. The world is `ascensionlib:arena`; the island builds itself in about two seconds the first time somebody enters.
 
 **Where things are.** `arena/` in the mod: `ArenaRun` (the rules), `ArenaFight`, `ArenaWorld`, `ArenaHub` and `ArenaPitch` (the buildings), `LeaderMind` and `BattleMath` (the brain, a port of `test-rig/Planner.java`
 and `Calc.java` that gave the same answer in all 144 choices compared), `ArenaWeb` (the page). `signature/AceMoves` is where The Arena meets the signature moves; Ace Moves are in the table `arena_moves`. Data: `ascensionlib/arena/gyms.json` and `lent.json` (CobbleTowers' 136 rental sets). The page is `ascensionlib_arena` in
 SnobbleGUIOverhaul (`tools/gen_ui_arena.py`, art `tools/gen_arena_art.py`).
 
-**Not in it yet:** a gym of your own, the badge maker, Hall of Fame, Watch, the weekly reset, house rules.
+**Not in it yet:** the badge maker, Hall of Fame, Watch, the weekly reset, house rules.
 
 **Tested on a real server** with stand-in players: three fights at once, a full run, leaving mid-fight, a restart, own Pokemon unchanged, nothing left behind. Found on the way: Minecraft never finishes stopping while
 new ground is half made, so The Arena finishes its own first (`ArenaWorld.finishGround`).

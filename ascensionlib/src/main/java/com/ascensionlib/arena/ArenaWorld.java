@@ -56,7 +56,7 @@ final class ArenaWorld {
     /** Below this a player has fallen off. */
     private static final int LOST = 30;
     /** Columns of the island raised in a tick, and which drawing of it stands there (hidden in the light level of a block inside it; raise it when the island changes). */
-    private static final int COLUMNS = 700, DRAWING = 1;
+    private static final int COLUMNS = 700, DRAWING = 2;
     private static final BlockPos MARK = HUB.offset(0, -10, 0);
     private static final String SIGN = "ascensionlib_arena_sign";
     /** Worlds a player may not step out of: something there is waiting for them to finish. */
@@ -241,11 +241,11 @@ final class ArenaWorld {
         return Math.abs(x) < 6 && z > .5 && z < 4.5 && y > 1 && y < 6;
     }
 
-    /** Names float over the four places. Only the Gym League can be used yet. */
+    /** Names float over the four places. */
     private static void signs(ServerLevel level) {
         for (var entity : level.getEntities(EntityType.TEXT_DISPLAY, display -> display.getTags().contains(SIGN))) entity.discard();
         sign(level, ArenaHub.GATE_X, 21, ArenaHub.GATE_Z + 1, "Gym League", "Step up to begin", ChatFormatting.GOLD);
-        sign(level, ArenaHub.SHOP_X, 21, ArenaHub.SHOP_Z + 8, "My Gym", "Opens later", ChatFormatting.GRAY);
+        sign(level, ArenaHub.SHOP_X, 21, ArenaHub.SHOP_Z + 8, "My Gym", "Type /arena to build yours", ChatFormatting.AQUA);
         sign(level, ArenaHub.HALL_X, 23, ArenaHub.HALL_Z, "Hall of Fame", "Opens later", ChatFormatting.GRAY);
         sign(level, ArenaHub.TOWER_X, 28, ArenaHub.TOWER_Z, "Watch", "Opens later", ChatFormatting.GRAY);
     }

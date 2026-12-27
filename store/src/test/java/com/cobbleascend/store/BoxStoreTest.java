@@ -180,5 +180,13 @@ class BoxStoreTest {
         store.arenaEntered(player, "minecraft:the_nether", 8, 40, 9, 0f);
         assertEquals(new ProgressionStore.ArenaPlayer("minecraft:the_nether", 8, 40, 9, 0f, "{\"hearts\":2}"), store.arenaPlayer(player).orElseThrow());
         assertTrue(store.arenaPlayer(friend).isEmpty());
+        assertTrue(store.arenaGym(player).isEmpty());
+        store.arenaGymName(player, "Bolt House", 5);
+        assertEquals(new ProgressionStore.ArenaGym("Bolt House", ""), store.arenaGym(player).orElseThrow());
+        store.arenaGym(player, "{\"layout\":2}", 6);
+        assertEquals(new ProgressionStore.ArenaGym("Bolt House", "{\"layout\":2}"), store.arenaGym(player).orElseThrow());
+        store.arenaGymName(player, "", 7);
+        assertEquals("", store.arenaGym(player).orElseThrow().name());
+        assertTrue(store.arenaGym(friend).isEmpty());
     }
 }

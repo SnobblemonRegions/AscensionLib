@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Battles in The Arena are fought on a painted stage by players with the Snobblemon Client (2.28+): the gyms in their own stadium, players against each other in the
- * classic one. Everybody else sees Cobblemon's battle as always. The stages are pictures in the Snobblemon Server's pack, textures/battle/&lt;name&gt;.
+ * gym one of them built ({@link OwnGym}), or else the classic one. Everybody else sees Cobblemon's battle as always. The stages are pictures in the Snobblemon Server's pack, textures/battle/&lt;name&gt;.
  */
 final class BattleStages {
     static final String CLASSIC = "classic";
@@ -43,16 +43,30 @@ final class BattleStages {
         for (var side : battle.getSides()) if (side.getActors().length != 1 || !(side.getActors()[0] instanceof PlayerBattleActor)) return;
         var actors = new PlayerBattleActor[] {(PlayerBattleActor) battle.getSide1().getActors()[0], (PlayerBattleActor) battle.getSide2().getActors()[0]};
         for (var actor : actors) if (actor.getEntity() == null || !ArenaWorld.here(actor.getEntity().level())) return;
-        for (int i = 0; i < 2; i++) show(actors[i].getEntity(), battle, CLASSIC, actors[1 - i].getPokemonList().size(), null);
+        // at home with the one who was challenged; without a gym of their own, with the challenger
+        var home = GymEditor.of(actors[1].getUuid(), actors[1].getName().getString());
+        if (home == null) home = GymEditor.of(actors[0].getUuid(), actors[0].getName().getString());
+        for (int i = 0; i < 2; i++) show(actors[i].getEntity(), battle, CLASSIC, home, actors[1 - i].getPokemonList().size(), null);
     }
 
     /** @param skin the other side's skin as a png, null for a player's own */
-    static void show(ServerPlayer player, PokemonBattle battle, String stage, int foes, byte[] skin) {
+    static void show(ServerPlayer player, PokemonBattle battle, String stage, int foes, byte[] skin) { show(player, battle, stage, null, foes, skin); }
+
+    /** @param gym a player's own gym, which takes the place of the stadium; null for none */
+    private static void show(ServerPlayer player, PokemonBattle battle, String stage, JsonObject gym, int foes, byte[] skin) {
         var o = new JsonObject();
         o.addProperty("stage", stage);
+        if (gym != null) o.add("gym", gym);
         o.addProperty("team", foes);
         if (skin != null) o.addProperty("skin", Base64.getEncoder().encodeToString(skin));
         if (WebUi.battleStage(player, o.toString())) SHOWN.put(player.getUUID(), battle);
+    }
+
+    /** Shows a gym as a fight there looks, without a fight. */
+    static boolean look(ServerPlayer player, JsonObject gym) {
+        var o = new JsonObject();
+        o.add("look", gym);
+        return WebUi.battleStage(player, o.toString());
     }
 
     static String of(ArenaPitch.Place place) { return place.name().toLowerCase(Locale.ROOT); }

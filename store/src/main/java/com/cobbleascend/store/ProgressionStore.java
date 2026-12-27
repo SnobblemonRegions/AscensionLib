@@ -653,6 +653,13 @@ public final class ProgressionStore implements AutoCloseable {
                         return_z REAL NOT NULL,
                         return_yaw REAL NOT NULL,
                         run TEXT NOT NULL DEFAULT '') STRICT""");
+            // how a player's own gym looks, and its name; "" for the usual one of either
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS arena_gyms(
+                        player_id TEXT PRIMARY KEY,
+                        name TEXT NOT NULL DEFAULT '',
+                        gym TEXT NOT NULL DEFAULT '',
+                        changed_at INTEGER NOT NULL) STRICT""");
             // moves that only work in The Arena, one for each Pokemon; they share numbers and names with custom_moves and cost nothing
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS arena_moves(
@@ -2176,6 +2183,37 @@ public final class ProgressionStore implements AutoCloseable {
                 update.setString(2, playerId.toString());
                 return update.executeUpdate() == 1;
             }
+        });
+    }
+
+    /** A player's own gym as the mod wrote it, and its name. Either is "" while the player has not changed it. */
+    public record ArenaGym(String name, String gym) {}
+
+    public synchronized Optional<ArenaGym> arenaGym(UUID playerId) {
+        return read(() -> {
+            try (var statement = db.prepareStatement("SELECT name, gym FROM arena_gyms WHERE player_id = ?")) {
+                statement.setString(1, playerId.toString());
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() ? Optional.of(new ArenaGym(rows.getString(1), rows.getString(2))) : Optional.<ArenaGym>empty();
+                }
+            }
+        });
+    }
+
+    public synchronized void arenaGym(UUID playerId, String gym, long now) { arenaGym(playerId, "gym", gym, now); }
+
+    public synchronized void arenaGymName(UUID playerId, String name, long now) { arenaGym(playerId, "name", name, now); }
+
+    private void arenaGym(UUID playerId, String column, String value, long now) {
+        transaction(() -> {
+            try (var upsert = db.prepareStatement("INSERT INTO arena_gyms(player_id, " + column + ", changed_at) VALUES(?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET "
+                    + column + " = excluded." + column + ", changed_at = excluded.changed_at")) {
+                upsert.setString(1, playerId.toString());
+                upsert.setString(2, value);
+                upsert.setLong(3, now);
+                upsert.executeUpdate();
+            }
+            return null;
         });
     }
 
