@@ -26,6 +26,7 @@ class TelemetryFieldsTest {
         assertTrue(TelemetryFields.validType("raid_end"));
         assertTrue(TelemetryFields.validType("tower_run_end"));
         assertTrue(TelemetryFields.validType("world_boss_end"));
+        assertTrue(TelemetryFields.validType("guide_step"));
         assertFalse(TelemetryFields.validType("ledger"));
         assertFalse(TelemetryFields.validType("settlement"));
         assertFalse(TelemetryFields.validType("raid_"));

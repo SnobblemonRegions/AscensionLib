@@ -155,4 +155,26 @@ public final class Features {
     public static void setResearch(Research answers) { research = answers; }
 
     public static Research research() { return research; }
+
+    // ---- season -----------------------------------------------------------------------------------------------------------------------------
+
+    /** What the Charting Atlas knows of a player's season (season/SeasonParts); these are the answers of a server without it. */
+    public interface SeasonAtlas {
+        /** A JSON list of the Torn Charters it knows: n, owned, used, finished. */
+        default String torn(UUID player) { return "[]"; }
+
+        /** A small JSON object: owed, paid, type. */
+        default String firstCharter(UUID player) { return "{\"owed\":false,\"paid\":false,\"type\":\"\"}"; }
+
+        default List<String> keepersMet(UUID player) { return List.of(); }
+
+        /** Gives a Torn Charter back unused, for a season begun anew. */
+        default void resetTorn(UUID player, int number) {}
+    }
+
+    private static SeasonAtlas seasonAtlas = new SeasonAtlas() {};
+
+    public static void setSeasonAtlas(SeasonAtlas answers) { seasonAtlas = answers; }
+
+    public static SeasonAtlas seasonAtlas() { return seasonAtlas; }
 }

@@ -374,8 +374,8 @@ class CharterStoreTest {
         int fell = 0, bosses = 2000;
         for (int i = 0; i < bosses; i++) {
             var op = run("celestial|" + i);
-            var paid = store.payCelestialCharter(op, PLAYER);
-            var again = store.payCelestialCharter(op, PLAYER);
+            var paid = store.payCelestialCharter(op, PLAYER, CharterRules.CELESTIAL_CHARTER_PERCENT);
+            var again = store.payCelestialCharter(op, PLAYER, CharterRules.CELESTIAL_CHARTER_PERCENT);
             assertEquals(paid.isPresent(), again.isPresent(), "a retry has the same answer");
             if (paid.isEmpty()) { assertTrue(store.charter(ProgressionStore.charterId(op)).isEmpty()); continue; }
             fell++;
@@ -392,12 +392,12 @@ class CharterStoreTest {
         UUID op = null;
         for (int i = 0; op == null; i++) {
             var next = run("celestial|crash|" + i);
-            try { crashing.payCelestialCharter(next, PLAYER); } catch (RuntimeException crash) { op = next; }
+            try { crashing.payCelestialCharter(next, PLAYER, CharterRules.CELESTIAL_CHARTER_PERCENT); } catch (RuntimeException crash) { op = next; }
         }
         crashing.close();
         var store = open(Faults.NONE);
         assertTrue(store.atlasReturning(PLAYER).isEmpty());
-        assertFalse(store.payCelestialCharter(op, PLAYER).orElseThrow().replayed());
+        assertFalse(store.payCelestialCharter(op, PLAYER, CharterRules.CELESTIAL_CHARTER_PERCENT).orElseThrow().replayed());
         assertEquals(1, store.atlasReturning(PLAYER).size());
     }
 

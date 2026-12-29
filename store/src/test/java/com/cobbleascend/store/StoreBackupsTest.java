@@ -88,4 +88,17 @@ class StoreBackupsTest {
             assertEquals("progression-20261021-100000.db", kept.get(kept.size() - 1).getFileName().toString());
         }
     }
+
+    @Test void theFirstLookClearsAwayWhatAKilledServerLeftHalfMade() throws Exception {
+        try (var store = ProgressionStore.open(file(), rules, AUTH); var keeper = new StoreKeeper(store, problem -> fail(problem))) {
+            var copies = Files.createDirectories(dir.resolve("copies"));
+            var half = Files.writeString(copies.resolve("progression-20260101-000000.db.part"), "half");
+            var journal = Files.writeString(copies.resolve("progression-20260101-000000.db.part-journal"), "half");
+            var whole = Files.writeString(copies.resolve("progression-20260101-000000.db"), "whole");
+            var other = Files.writeString(copies.resolve("notes.part"), "not ours");
+            keeper.backupIfDue(copies, Clock.systemUTC()).get();
+            assertFalse(Files.exists(half) || Files.exists(journal));
+            assertTrue(Files.exists(whole) && Files.exists(other));
+        }
+    }
 }

@@ -75,6 +75,14 @@ class CharterTooltipTest {
     void aFreeCharterSaysWhoItWorksFor() { assertTrue(check(CharterTooltip.bound()).contains("only for its owner")); }
 
     @Test
+    void aCharterSaysWhatItsHolderCanDoWithIt() {
+        assertEquals("Opens after the Elite Four.", String.join(" ", CharterTooltip.hint(84, true).stream().map(CharterTooltipTest::check).toList()).replace("|", ""));
+        assertEquals("Goes on the Charting Atlas in the Observatory.",
+                String.join(" ", CharterTooltip.hint(85, false).stream().map(CharterTooltipTest::check).toList()).replace("|", ""));
+        assertTrue(CharterTooltip.hint(85, true).isEmpty());
+    }
+
+    @Test
     void theRowsSayWhatIsFacedAndWhatIsGot() {
         var lines = read(Charter.clean("ghost", 1, List.of(new CharterModifier("skittish", 2), new CharterModifier("short_night", 3))));
         assertEquals(5, lines.size());                        // chips, stats, the two headings, one row each

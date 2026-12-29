@@ -34,7 +34,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -91,7 +90,7 @@ public final class BoxWeb {
 
     public static void register() {
         BoxLocks.register();
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> VIEWS.remove(handler.getPlayer().getUUID()));
+        com.ascensionlib.Departures.onLeave((server, player) -> VIEWS.remove(player.getUUID()));
         ServerTickEvents.END_SERVER_TICK.register(BoxWeb::tick);
         on("ascension_box_ready", (player, o) -> {
             if (!RateLimit.allow(player.getUUID(), "box.load", 4, 1)) return;

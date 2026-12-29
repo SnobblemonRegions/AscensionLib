@@ -31,6 +31,7 @@ public final class PartyRarityFeed {
         var service = AscensionApi.service().orElse(null);
         if (service == null) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (com.ascensionlib.Departures.gone(player)) continue;
             Map<UUID, String> party = new LinkedHashMap<>();
             for (Pokemon pokemon : Cobblemon.INSTANCE.getStorage().getParty(player)) {
                 if (pokemon == null) continue;

@@ -69,10 +69,10 @@ public final class WelcomeBack {
 
     public static void register() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> joined(handler.getPlayer())));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            var id = handler.getPlayer().getUUID();
+        com.ascensionlib.Departures.onLeave((server, player) -> {
+            var id = player.getUUID();
             // gone before the card came: keep the old note, so the next login still tells them
-            if (DUE.remove(id) == null) note(handler.getPlayer());
+            if (DUE.remove(id) == null) note(player);
             SHOWN.remove(id);
             PAGES.remove(id);
         });

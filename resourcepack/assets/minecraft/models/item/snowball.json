@@ -1,0 +1,44 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/snowball"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 8341
+      },
+      "model": "cobblemon:item/poke_ball"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8342
+      },
+      "model": "cobblemon:item/great_ball"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8343
+      },
+      "model": "cobblemon:item/ultra_ball"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8344
+      },
+      "model": "cobblemon:item/premier_ball"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8345
+      },
+      "model": "cobblemon:item/dusk_ball"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8346
+      },
+      "model": "cobblemon:item/luxury_ball"
+    }
+  ]
+}
