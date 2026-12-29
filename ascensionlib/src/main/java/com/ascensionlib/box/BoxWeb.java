@@ -471,7 +471,7 @@ public final class BoxWeb {
         var detail = detail(player, view, released);
         var on = new LinkedHashMap<String, Boolean>();
         for (var id : view.filters) on.put(id, true);
-        return new Page(loading, view.mons.size(), view.total, view.tab.name().toLowerCase(Locale.ROOT), view.sort.name().toLowerCase(Locale.ROOT), view.query,
+        return new Page(loading, view.mons.size(), loading ? view.total : view.mons.size(), view.tab.name().toLowerCase(Locale.ROOT), view.sort.name().toLowerCase(Locale.ROOT), view.query,
                 BoxRules.parse(view.query).terms(), matches, view.page, view.page + 1, Math.max(0, view.page - 1), view.page + 1, Math.max(1, (matches + PER_PAGE - 1) / PER_PAGE), tiles, empty, detail, detail == null, spareCount, ticked,
                 "Release " + ticked + "...", ticked > 0 && !bulkArmed, bulkArmed,
                 bulkArmed ? "Release these " + n + " Pokémon? You can take them back for 7 days." : "", released.size(), loading ? 0 : view.keep.size(), on, !on.isEmpty(), sortName(view.sort), note);
