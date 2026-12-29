@@ -16,6 +16,11 @@ import org.junit.jupiter.api.Test;
 
 /** The loot tables are generated from design/currency-items.json by tools/build_resourcepack.py; this keeps them from drifting from what the Java builds. */
 class CurrencyLootTablesTest {
+    @org.junit.jupiter.api.BeforeAll static void bootstrap() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
     @Test void everyMaterialHasALootTableMatchingItsItemSpec() throws Exception {
         for (var material : MaterialId.values()) {
             var spec = CurrencyItems.spec(material);

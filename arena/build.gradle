@@ -1,0 +1,43 @@
+plugins {
+    id 'fabric-loom'
+    // Enables Loom's Kotlin metadata remapper for Cobblemon's reflective serializers.
+    id 'org.jetbrains.kotlin.jvm'
+}
+base { archivesName = 'AscensionArena' }
+loom {
+    mixin { useLegacyMixinAp = true }                 // the refmap, see ascensionlib/build.gradle
+    mods { register('ascensionarena') { sourceSet sourceSets.main } }
+}
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+dependencies {
+    minecraft 'com.mojang:minecraft:1.21.1'
+    mappings loom.officialMojangMappings()
+    // The loader the live server runs; see ascensionlib/build.gradle for why it is not newer.
+    modImplementation 'net.fabricmc:fabric-loader:0.19.3'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.6+1.21.1'
+    modImplementation 'maven.modrinth:MdwFAVRL:GJ2a1b8O'
+    compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.2.20'
+    // AscensionLib and the two libraries nested in its jar. Never another feature mod: they talk through com.ascensionlib.feature.
+    implementation project(path: ':ascensionlib', configuration: 'namedElements')
+    implementation project(':domain')
+    implementation project(':store')
+    // Signature Moves: players' animation scripts (docs/SIGNATURE-MOVES.md). Pure Java, MIT; only our sandbox (signature/lua) touches it.
+    implementation 'org.luaj:luaj-jse:3.0.1'
+    include 'org.luaj:luaj-jse:3.0.1'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) }; withSourcesJar() }
+processResources {
+    def modVersion = project.version
+    inputs.property 'version', modVersion
+    filesMatching('fabric.mod.json') { expand version: modVersion }
+}

@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.ascensionlib.chartersmixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "StarCraftingGridMixin",
+    "StarCraftingClickMixin",
+    "StarPreviewSlotMixin",
+    "AIBattleActorAccessor",
+    "PlayerListSaver"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

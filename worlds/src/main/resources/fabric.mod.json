@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "ascensionworlds",
+  "version": "${version}",
+  "name": "AscensionWorlds",
+  "description": "Expeditions, Laboratories and their structures for AscensionLib. Server-side only.",
+  "authors": [
+    "cmormods"
+  ],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "ascensionlib": [
+      "com.ascensionlib.laboratory.WorldsFeature"
+    ]
+  },
+  "mixins": [
+    "ascensionworlds.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.17.2",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "cobblemon": ">=1.8.1 <1.9.0",
+    "ascensionlib": ">=${version}"
+  }
+}

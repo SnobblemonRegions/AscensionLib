@@ -50,9 +50,9 @@ jobs:
           curl -fsSL -o ascensionlib/libs/project-fusion-fabric-2.1.0.jar "https://mediafilez.forgecdn.net/files/9587/558/Cobblemon-Project-Fusion-fabric-2.1.0.jar"
           echo "7ed038a3e5ee6d380319f6d1e167ee0ef3cbb5694f3b99ad0d11480129937b82  ascensionlib/libs/project-fusion-fabric-2.1.0.jar" | sha256sum -c -
 
-      # domain and store are plain Java; ascensionlib is the Fabric mod, built against Cobblemon from the Modrinth Maven.
+      # domain and store are plain Java; ascensionlib, worlds, arena and charters are the Fabric mods, built against Cobblemon from the Modrinth Maven.
       - name: Compile and test
-        run: ./gradlew --no-daemon :domain:test :store:test :ascensionlib:build --stacktrace --warning-mode all
+        run: ./gradlew --no-daemon :domain:test :store:test :ascensionlib:build :worlds:build :arena:build :charters:build --stacktrace --warning-mode all
 
       # 90 simulated days of the Threat economy with synthetic players (balance-sim, dev-only, never shipped): fails on a broken
       # ledger or a lost invariant; the spec's pacing targets are enforced once simStrict is switched on here.
@@ -88,7 +88,11 @@ jobs:
       - name: Upload the jar
         uses: actions/upload-artifact@v7
         with:
-          name: AscensionLib-jar
-          path: ascensionlib/build/libs/AscensionLib-*.jar
+          name: AscensionLib-jars
+          path: |
+            ascensionlib/build/libs/AscensionLib-*.jar
+            worlds/build/libs/AscensionWorlds-*.jar
+            arena/build/libs/AscensionArena-*.jar
+            charters/build/libs/AscensionCharters-*.jar
           if-no-files-found: error
           retention-days: 14

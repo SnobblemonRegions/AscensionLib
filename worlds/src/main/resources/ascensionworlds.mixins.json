@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.ascensionlib.worldsmixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BossChallengeMixin",
+    "TrainerBattleShelterMixin",
+    "OwnBossMixin",
+    "UnseenBossKeeperMixin",
+    "CobblemonHabitatMixin",
+    "SpillingPieceMixin",
+    "RuinousFeatureMixin",
+    "OpenGroundMixin",
+    "UnderpinMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

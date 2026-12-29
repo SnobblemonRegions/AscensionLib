@@ -28,10 +28,22 @@ with zipfile.ZipFile(jar) as z:
     assert mod['id'] == 'ascensionlib' and 'cobbleraids' not in mod['depends']
     for cls in ['AscensionLib', 'AscensionApi', 'ProfileService', 'AscensionRuntime', 'AscendWiring']:
         assert f'com/ascensionlib/{cls}.class' in z.namelist(), cls
+# The feature mods: each depends on the library only, plugs in through its entrypoint, and no file is in two of the four jars.
+seen = {n: 'ascensionlib' for n in zipfile.ZipFile(jar).namelist() if not n.endswith('/')}
+for module, prefix in (('worlds', 'AscensionWorlds'), ('arena', 'AscensionArena'), ('charters', 'AscensionCharters')):
+    with zipfile.ZipFile(only_jar(module, prefix)) as z:
+        about = json.loads(z.read('fabric.mod.json'))
+        assert about['id'] == prefix.lower() and 'ascensionlib' in about['depends'], about['id']
+        assert not {'ascensionworlds', 'ascensionarena', 'ascensioncharters'} & set(about['depends']), about['depends']
+        assert about['entrypoints']['ascensionlib'][0].replace('.', '/') + '.class' in z.namelist()
+        for n in z.namelist():
+            if n.endswith('/') or n.startswith('META-INF/') or n == 'fabric.mod.json': continue
+            assert n not in seen, (n, 'is in', seen.get(n), 'and', module)
+            seen[n] = module
 def totals(module):
     tests = [ET.parse(p).getroot().attrib for p in (root/module/'build/test-results/test').glob('TEST-*.xml')]
     return {k: sum(int(t[k]) for t in tests) for k in ['tests', 'failures', 'errors', 'skipped']}
-summary = {m: totals(m) for m in ('domain', 'store')}
+summary = {m: totals(m) for m in ('domain', 'store', 'ascensionlib', 'worlds', 'arena', 'charters')}
 for m, s in summary.items():
     assert s['tests'] > 0 and s['failures'] == s['errors'] == 0, (m, s)
 def live(n):

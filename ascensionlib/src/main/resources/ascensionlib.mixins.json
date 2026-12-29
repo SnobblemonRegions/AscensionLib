@@ -4,27 +4,13 @@
   "package": "com.ascensionlib.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "AIBattleActorAccessor",
     "ProjectFusionServiceMixin",
     "ProjectFusionBondMixin",
     "ProjectFusionRefundMixin",
     "ProjectFusionCollectMixin",
     "ProjectFusionPlacedMixin",
-    "StarCraftingGridMixin",
-    "StarCraftingClickMixin",
-    "StarPreviewSlotMixin",
-    "TrainerBattleShelterMixin",
-    "CobblemonHabitatMixin",
-    "SpillingPieceMixin",
-    "RuinousFeatureMixin",
-    "OpenGroundMixin",
-    "UnderpinMixin",
     "PokemonOutOfSightMixin",
-    "EngineGuardMixin",
-    "OwnBossMixin",
-    "UnseenBossKeeperMixin",
-    "BossChallengeMixin",
-    "PlayerListSaver"
+    "EngineGuardMixin"
   ],
   "injectors": {
     "defaultRequire": 1
