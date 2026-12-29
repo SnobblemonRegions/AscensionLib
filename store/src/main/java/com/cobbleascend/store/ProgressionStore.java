@@ -672,6 +672,52 @@ public final class ProgressionStore implements AutoCloseable {
                         replaced TEXT NOT NULL,
                         disabled INTEGER NOT NULL DEFAULT 0,
                         created_at INTEGER NOT NULL) STRICT""");
+            // a player's standing in each ranked mode of The Arena, every ranked fight that was settled, and how seasons ended
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS arena_standings(
+                        mode TEXT NOT NULL,
+                        player_id TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        total INTEGER NOT NULL CHECK(total >= 0),
+                        crown INTEGER NOT NULL,
+                        shield INTEGER NOT NULL,
+                        best INTEGER NOT NULL,
+                        strength REAL NOT NULL,
+                        fights INTEGER NOT NULL,
+                        wins INTEGER NOT NULL,
+                        last_fight INTEGER NOT NULL,
+                        reached INTEGER NOT NULL,
+                        placed INTEGER NOT NULL CHECK(placed IN (0, 1)),
+                        PRIMARY KEY(mode, player_id)) STRICT""");
+            statement.execute("CREATE INDEX IF NOT EXISTS arena_standings_best ON arena_standings(mode, total DESC, reached)");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS arena_duels(
+                        fight_id TEXT PRIMARY KEY,
+                        mode TEXT NOT NULL,
+                        season INTEGER NOT NULL,
+                        day INTEGER NOT NULL,
+                        winner_id TEXT NOT NULL,
+                        loser_id TEXT NOT NULL,
+                        counted INTEGER NOT NULL CHECK(counted IN (0, 1)),
+                        winner_change INTEGER NOT NULL,
+                        loser_change INTEGER NOT NULL,
+                        winner_team TEXT NOT NULL,
+                        loser_team TEXT NOT NULL,
+                        fought_at INTEGER NOT NULL) STRICT""");
+            statement.execute("CREATE INDEX IF NOT EXISTS arena_duels_day ON arena_duels(day, mode)");
+            statement.execute("CREATE INDEX IF NOT EXISTS arena_duels_season ON arena_duels(mode, season)");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS arena_seasons(
+                        season INTEGER NOT NULL,
+                        mode TEXT NOT NULL,
+                        player_id TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        place INTEGER NOT NULL,
+                        total INTEGER NOT NULL,
+                        crown INTEGER NOT NULL,
+                        fights INTEGER NOT NULL,
+                        wins INTEGER NOT NULL,
+                        PRIMARY KEY(season, mode, player_id)) STRICT""");
             statement.execute("CREATE TABLE IF NOT EXISTS custom_move_discs(player_id TEXT PRIMARY KEY, used INTEGER NOT NULL) STRICT");
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS last_seen(
@@ -749,6 +795,15 @@ public final class ProgressionStore implements AutoCloseable {
 
     private void putMeta(String key, String value) throws SQLException {
         try (var statement = db.prepareStatement("INSERT INTO meta(key, value) VALUES(?, ?)")) {
+            statement.setString(1, key);
+            statement.setString(2, value);
+            statement.executeUpdate();
+        }
+    }
+
+    /** {@link #putMeta} for a note that changes. */
+    private void setMeta(String key, String value) throws SQLException {
+        try (var statement = db.prepareStatement("INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")) {
             statement.setString(1, key);
             statement.setString(2, value);
             statement.executeUpdate();
@@ -2214,6 +2269,206 @@ public final class ProgressionStore implements AutoCloseable {
                 upsert.executeUpdate();
             }
             return null;
+        });
+    }
+
+    // --- the ranks of The Arena: the rules are the mod's (Ladder), the store only keeps them ----------------
+
+    /**
+     * Where a player stands in one ranked mode. {@code total}: 100 for every step. {@code crown}: 1 Grandmaster, 2 Challenger. {@code shield}: losses that cannot drop them out of their rank.
+     * {@code best}: the highest total of this season. {@code reached}: when they got their total, which decides between equals. {@code placed}: whether they have a rank yet.
+     */
+    public record ArenaStanding(int total, int crown, int shield, int best, double strength, int fights, int wins, long lastFight, long reached, boolean placed) {}
+
+    /** {@code place}: 1 for the best; 0 for somebody who is not on the board yet. */
+    public record Ranked(UUID playerId, String name, int place, ArenaStanding standing) {}
+
+    /** A settled ranked fight, before and after for both. */
+    public record Duel(boolean counted, ArenaStanding winnerBefore, ArenaStanding winnerAfter, ArenaStanding loserBefore, ArenaStanding loserAfter) {}
+
+    /** Somebody in a ranked fight: {@code team} is what they brought, a word for each Pokemon. */
+    public record Fighter(UUID playerId, String name, List<String> team) {}
+
+    /** What one fight does to a player who stood at {@code mine} against one who stood at {@code other}. */
+    @FunctionalInterface public interface DuelRule { ArenaStanding after(ArenaStanding mine, ArenaStanding other, boolean won); }
+
+    private static final String STANDING_COLUMNS = "total, crown, shield, best, strength, fights, wins, last_fight, reached, placed";
+
+    private static ArenaStanding standing(ResultSet rows, int from) throws SQLException {
+        return new ArenaStanding(rows.getInt(from), rows.getInt(from + 1), rows.getInt(from + 2), rows.getInt(from + 3), rows.getDouble(from + 4), rows.getInt(from + 5), rows.getInt(from + 6),
+                rows.getLong(from + 7), rows.getLong(from + 8), rows.getInt(from + 9) == 1);
+    }
+
+    private Optional<ArenaStanding> standing(String mode, UUID playerId) throws SQLException {
+        try (var statement = db.prepareStatement("SELECT " + STANDING_COLUMNS + " FROM arena_standings WHERE mode = ? AND player_id = ?")) {
+            statement.setString(1, mode);
+            statement.setString(2, playerId.toString());
+            try (var rows = statement.executeQuery()) { return rows.next() ? Optional.of(standing(rows, 1)) : Optional.empty(); }
+        }
+    }
+
+    private void putStanding(String mode, UUID playerId, String name, ArenaStanding s) throws SQLException {
+        try (var upsert = db.prepareStatement("INSERT OR REPLACE INTO arena_standings(mode, player_id, name, " + STANDING_COLUMNS + ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            upsert.setString(1, mode);
+            upsert.setString(2, playerId.toString());
+            upsert.setString(3, name);
+            upsert.setInt(4, s.total());
+            upsert.setInt(5, s.crown());
+            upsert.setInt(6, s.shield());
+            upsert.setInt(7, s.best());
+            upsert.setDouble(8, s.strength());
+            upsert.setInt(9, s.fights());
+            upsert.setInt(10, s.wins());
+            upsert.setLong(11, s.lastFight());
+            upsert.setLong(12, s.reached());
+            upsert.setInt(13, s.placed() ? 1 : 0);
+            upsert.executeUpdate();
+        }
+    }
+
+    public synchronized Optional<ArenaStanding> arenaStanding(String mode, UUID playerId) { return read(() -> standing(mode, playerId)); }
+
+    private int metaNumber(String key, int usual) throws SQLException {
+        String value = meta(key);
+        return value == null ? usual : Integer.parseInt(value);
+    }
+
+    public synchronized int arenaSeason() { return read(() -> metaNumber("arena_season", 1)); }
+
+    /** How many fights of this mode that counted these two had against each other on this day. */
+    public synchronized int arenaDuels(String mode, UUID one, UUID other, int day) { return read(() -> duels(mode, one, other, day)); }
+
+    private int duels(String mode, UUID one, UUID other, int day) throws SQLException {
+        try (var statement = db.prepareStatement("""
+                SELECT COUNT(*) FROM arena_duels WHERE day = ?1 AND mode = ?2 AND counted = 1
+                    AND (winner_id = ?3 AND loser_id = ?4 OR winner_id = ?4 AND loser_id = ?3)""")) {
+            statement.setInt(1, day);
+            statement.setString(2, mode);
+            statement.setString(3, one.toString());
+            statement.setString(4, other.toString());
+            try (var rows = statement.executeQuery()) {
+                rows.next();
+                return rows.getInt(1);
+            }
+        }
+    }
+
+    /**
+     * Settles a ranked fight for both players at once. A fight is settled once: empty when {@code fightId} already was. Past {@code sameOpponent} fights of these two on one day it is only written down.
+     */
+    public synchronized Optional<Duel> arenaDuel(UUID fightId, String mode, int day, Fighter winning, Fighter losing, ArenaStanding fresh, int sameOpponent, long now, DuelRule rule) {
+        UUID winner = winning.playerId(), loser = losing.playerId();
+        if (winner.equals(loser)) throw new IllegalArgumentException("nobody fights themselves");
+        return transaction(() -> {
+            try (var statement = db.prepareStatement("SELECT 1 FROM arena_duels WHERE fight_id = ?")) {
+                statement.setString(1, fightId.toString());
+                try (var rows = statement.executeQuery()) { if (rows.next()) return Optional.<Duel>empty(); }
+            }
+            var won = standing(mode, winner).orElse(fresh);
+            var lost = standing(mode, loser).orElse(fresh);
+            boolean counted = duels(mode, winner, loser, day) < sameOpponent;
+            var duel = counted ? new Duel(true, won, rule.after(won, lost, true), lost, rule.after(lost, won, false)) : new Duel(false, won, won, lost, lost);
+            if (counted) {
+                putStanding(mode, winner, winning.name(), duel.winnerAfter());
+                putStanding(mode, loser, losing.name(), duel.loserAfter());
+            }
+            try (var insert = db.prepareStatement("""
+                    INSERT INTO arena_duels(fight_id, mode, season, day, winner_id, loser_id, counted, winner_change, loser_change, fought_at, winner_team, loser_team)
+                        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
+                insert.setString(1, fightId.toString());
+                insert.setString(2, mode);
+                insert.setInt(3, metaNumber("arena_season", 1));
+                insert.setInt(4, day);
+                insert.setString(5, winner.toString());
+                insert.setString(6, loser.toString());
+                insert.setInt(7, counted ? 1 : 0);
+                insert.setInt(8, duel.winnerAfter().total() - won.total());
+                insert.setInt(9, duel.loserAfter().total() - lost.total());
+                insert.setLong(10, now);
+                insert.setString(11, String.join(",", winning.team()));
+                insert.setString(12, String.join(",", losing.team()));
+                insert.executeUpdate();
+            }
+            return Optional.of(duel);
+        });
+    }
+
+    private List<Ranked> board(String mode, boolean everybody) throws SQLException {
+        var out = new ArrayList<Ranked>();
+        try (var statement = db.prepareStatement("SELECT player_id, name, " + STANDING_COLUMNS + " FROM arena_standings WHERE mode = ? AND placed >= ? ORDER BY total DESC, reached, player_id")) {
+            statement.setString(1, mode);
+            statement.setInt(2, everybody ? 0 : 1);
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) out.add(new Ranked(UUID.fromString(rows.getString(1)), rows.getString(2), out.size() + 1, standing(rows, 3)));
+            }
+        }
+        return out;
+    }
+
+    /** Everybody who has a rank, best first. */
+    public synchronized List<Ranked> arenaBoard(String mode) { return read(() -> board(mode, false)); }
+
+    /** What everybody brought to their ranked fights of this season, the most used first. */
+    public synchronized Map<UUID, List<String>> arenaUsed(String mode) {
+        return read(() -> {
+            var counts = new HashMap<UUID, Map<String, Integer>>();
+            try (var statement = db.prepareStatement("SELECT winner_id, winner_team, loser_id, loser_team FROM arena_duels WHERE mode = ? AND season = ?")) {
+                statement.setString(1, mode);
+                statement.setInt(2, metaNumber("arena_season", 1));
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) for (int side : new int[] {1, 3}) {
+                        var mine = counts.computeIfAbsent(UUID.fromString(rows.getString(side)), k -> new TreeMap<>());
+                        for (String one : rows.getString(side + 1).split(",")) if (!one.isEmpty()) mine.merge(one, 1, Integer::sum);
+                    }
+                }
+            }
+            var out = new HashMap<UUID, List<String>>();
+            counts.forEach((player, used) -> out.put(player, used.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).map(Map.Entry::getKey).toList()));
+            return out;
+        });
+    }
+
+    /**
+     * Settles the nights up to {@code day}, each once; the first call only remembers the day. {@code rule} gets everybody of a mode, best first, and the day, and answers in the same order.
+     * Returns how many nights were settled.
+     */
+    public synchronized int arenaNights(List<String> modes, int day, java.util.function.BiFunction<List<ArenaStanding>, Integer, List<ArenaStanding>> rule) {
+        return transaction(() -> {
+            int last = metaNumber("arena_night", day);
+            for (int night = last + 1; night <= day; night++) for (String mode : modes) {
+                var before = board(mode, false);
+                var after = rule.apply(before.stream().map(Ranked::standing).toList(), night);
+                for (int i = 0; i < before.size(); i++)
+                    if (!after.get(i).equals(before.get(i).standing())) putStanding(mode, before.get(i).playerId(), before.get(i).name(), after.get(i));
+            }
+            if (last <= day) setMeta("arena_night", Integer.toString(day));
+            return Math.max(0, day - last);
+        });
+    }
+
+    /** Ends the season: writes down how it ended and lets {@code rule} say where everybody begins the next one. Returns the new season's number. */
+    public synchronized int arenaNextSeason(List<String> modes, java.util.function.UnaryOperator<ArenaStanding> rule) {
+        return transaction(() -> {
+            int season = metaNumber("arena_season", 1);
+            for (String mode : modes) {
+                try (var insert = db.prepareStatement("INSERT INTO arena_seasons(season, mode, player_id, name, place, total, crown, fights, wins) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    for (var one : board(mode, false)) {
+                        insert.setInt(1, season);
+                        insert.setString(2, mode);
+                        insert.setString(3, one.playerId().toString());
+                        insert.setString(4, one.name());
+                        insert.setInt(5, one.place());
+                        insert.setInt(6, one.standing().total());
+                        insert.setInt(7, one.standing().crown());
+                        insert.setInt(8, one.standing().fights());
+                        insert.setInt(9, one.standing().wins());
+                        insert.executeUpdate();
+                    }
+                }
+                for (var one : board(mode, true)) putStanding(mode, one.playerId(), one.name(), rule.apply(one.standing()));
+            }
+            setMeta("arena_season", Integer.toString(season + 1));
+            return season + 1;
         });
     }
 

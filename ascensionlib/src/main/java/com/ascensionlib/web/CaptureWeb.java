@@ -49,7 +49,7 @@ public final class CaptureWeb {
         WebUi.listen("ascension_capture_dismiss", (player, o) -> {
             var queue = QUEUES.get(player.getUUID());
             if (queue == null || !queue.dismiss(WebUi.id(o, "revealId"))) return;
-            if (queue.hasWaiting() && enabled(player)) send(player, queue.advance());
+            if (queue.hasWaiting() && enabled(player) && !fighting(player)) send(player, queue.advance());
             else WebUi.emit(player, "captureClosed", true);
         });
         WebUi.listen("ascension_capture_closed", (player, o) -> {
@@ -81,8 +81,11 @@ public final class CaptureWeb {
         return true;
     }
 
+    /** A card on top of a battle would cost the player their turn: it waits until the battle is over. */
+    private static boolean fighting(ServerPlayer player) { return com.cobblemon.mod.common.battles.BattleRegistry.getBattleByParticipatingPlayer(player) != null; }
+
     private static void openNext(ServerPlayer player, CaptureRevealQueue queue) {
-        if (queue.active() != null || !queue.hasWaiting() || GuiPresence.isOpen(player.getUUID())) return;
+        if (queue.active() != null || !queue.hasWaiting() || GuiPresence.isOpen(player.getUUID()) || fighting(player)) return;
         if (WebUi.open(player, "capture.html")) queue.advance();
     }
 
