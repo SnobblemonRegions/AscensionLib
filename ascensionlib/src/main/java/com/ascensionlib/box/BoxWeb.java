@@ -53,7 +53,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class BoxWeb {
     private static final Logger LOG = LoggerFactory.getLogger("AscensionLib/Box");
-    static final int PER_PAGE = 36;
+    static final int PER_PAGE = 30;
     /** Pokemon read per tick while a collection loads: a profile is a database read and a JSON parse. */
     static final int LOAD_PER_TICK = 120;
     static final int BOX_SLOTS = 30;
@@ -65,6 +65,8 @@ public final class BoxWeb {
     /** One player's open page. */
     static final class View {
         String query = "";
+        /** The filters pressed in the list (ids of {@link BoxRules#FILTERS}); they and the search must both match. */
+        List<String> filters = List.of();
         BoxRules.Sort sort = BoxRules.Sort.BOX;
         Tab tab = Tab.ALL;
         int page;
@@ -99,6 +101,11 @@ public final class BoxWeb {
             if (!step(player, LOAD_PER_TICK)) send(player, null);
         });
         on("ascension_box_find", (player, o) -> change(player, v -> { v.query = WebUi.str(o, "q", BoxRules.MAX_QUERY); v.page = 0; }));
+        on("ascension_box_filter", (player, o) -> change(player, v -> {
+            String id = WebUi.str(o, "k", 12);
+            v.filters = id.equals("none") ? List.of() : BoxRules.toggle(v.filters, id);
+            v.page = 0;
+        }));
         on("ascension_box_sort", (player, o) -> change(player, v -> { v.sort = BoxRules.sort(WebUi.str(o, "k", 12)); v.page = 0; }));
         on("ascension_box_tab", (player, o) -> change(player, v -> { v.tab = tab(WebUi.str(o, "k", 12)); v.page = 0; v.chosen = null; }));
         on("ascension_box_page", (player, o) -> change(player, v -> v.page = (int) Math.max(0, Math.min(1000, WebUi.num(o, "n")))));
@@ -278,7 +285,7 @@ public final class BoxWeb {
     private static Note lock(ServerPlayer player, View view, UUID id) {
         view.armed = null;
         var live = id == null ? null : find(player, id);
-        if (live == null) return new Note(false, "That Pokemon is no longer yours.");
+        if (live == null) return new Note(false, "That Pokémon is no longer yours.");
         if (AscensionApi.store().isEmpty()) return new Note(false, "Ascension progression is not running.");
         boolean on = !BoxLocks.locked(player.getUUID(), id);
         BoxLocks.set(player.getUUID(), id, on);
@@ -305,7 +312,7 @@ public final class BoxWeb {
             if (ids.isEmpty()) return new Note(false, "There is nothing to release.");
             if (one != null) {
                 var m = view.mons.get(one);
-                if (m == null) return new Note(false, "That Pokemon is no longer yours.");
+                if (m == null) return new Note(false, "That Pokémon is no longer yours.");
                 String why = BoxRules.refuseRelease(m);
                 if (!why.isEmpty()) return new Note(false, m.name() + " cannot be released: " + why + ".");
             }
@@ -370,10 +377,10 @@ public final class BoxWeb {
     private static Note restore(ServerPlayer player, View view, UUID id) {
         var store = AscensionApi.store().orElse(null);
         var record = store == null || id == null ? null : store.releasedPokemon(player.getUUID(), id).orElse(null);
-        if (record == null) return new Note(false, "That Pokemon can no longer be taken back.");
+        if (record == null) return new Note(false, "That Pokémon can no longer be taken back.");
         if (find(player, id) != null) {
             store.forgetReleased(id);
-            return new Note(false, "That Pokemon is already with you.");
+            return new Note(false, "That Pokémon is already with you.");
         }
         var pc = Cobblemon.INSTANCE.getStorage().getPC(player);
         if (pc.getFirstAvailablePosition() == null) return new Note(false, "Your PC is full. Make room first.");
@@ -397,8 +404,8 @@ public final class BoxWeb {
 
     // ---- the page -----------------------------------------------------------------------------------------------------------------------------
 
-    /** One Pokemon on the page. {@code tag} is the short reason under it, {@code on} whether it is ticked (spares) or chosen. */
-    public record Tile(String id, String sprite, String name, int level, boolean shiny, String color, boolean locked, boolean on, String tag, String theme) {}
+    /** One Pokemon on the page. {@code ped} is its rarity's id, or none; {@code tag} is the short reason under it, {@code on} whether it is ticked (spares) or chosen. */
+    public record Tile(String id, String sprite, String name, int level, boolean shiny, String color, String ped, boolean locked, boolean on, String tag, String theme) {}
 
     public record TraitView(String name, String text, String theme) {}
 
@@ -407,15 +414,17 @@ public final class BoxWeb {
                          List<TraitView> traits, List<String> why, String noRelease, boolean canRelease, boolean armed) {}
 
     public record Page(boolean loading, int read, int total, String tab, String sort, String query, List<String> terms, int matches, int page, int pageNo, int prev, int next, int pages, List<Tile> tiles,
-                       String empty, Detail chosen, boolean noChosen, int spares, int ticked, String goLabel, boolean canGo, boolean armed, String armedText, int released, Note note) {}
+                       String empty, Detail chosen, boolean noChosen, int spares, int ticked, String goLabel, boolean canGo, boolean armed, String armedText, int released, int keepers,
+                       Map<String, Boolean> f, boolean filtered, String sortName, Note note) {}
 
     /** What a tab lists, searched and sorted. */
     static List<Mon> shown(View view, Tab tab) {
         var q = BoxRules.parse(view.query);
+        var filter = BoxRules.filter(view.filters);
         var out = new ArrayList<Mon>();
         for (var m : view.mons.values()) {
             boolean keep = view.keep.containsKey(m.id()), spare = BoxRules.notSpare(m, view.keep).isEmpty();
-            if (tab == Tab.KEEP && !keep || tab == Tab.SPARE && !spare || !q.test().test(m)) continue;
+            if (tab == Tab.KEEP && !keep || tab == Tab.SPARE && !spare || !q.test().test(m) || !filter.test(m)) continue;
             if (q.marks().contains("keep") && !keep || q.marks().contains("-keep") && keep || q.marks().contains("spare") && !spare || q.marks().contains("-spare") && spare) continue;
             out.add(m);
         }
@@ -438,7 +447,7 @@ public final class BoxWeb {
             matches = released.size();
             view.page = Math.max(0, Math.min(view.page, (matches - 1) / PER_PAGE));
             for (var r : released.subList(Math.min(matches, view.page * PER_PAGE), Math.min(matches, (view.page + 1) * PER_PAGE)))
-                tiles.add(new Tile(r.pokemonId().toString(), r.sprite(), clip(r.label().replaceFirst(", level \\d+$", ""), 18), 0, r.sprite().endsWith(":1"), "#8FA0BC", false,
+                tiles.add(new Tile(r.pokemonId().toString(), r.sprite(), clip(r.label().replaceFirst(", level \\d+$", ""), 18), 0, r.sprite().endsWith(":1"), "#8FA0BC", "none", false,
                         r.pokemonId().equals(view.chosen), left(r.releasedAt()), ""));
         } else {
             var list = loading ? List.<Mon>of() : shown(view, view.tab);
@@ -447,23 +456,25 @@ public final class BoxWeb {
             for (var m : list.subList(Math.min(matches, view.page * PER_PAGE), Math.min(matches, (view.page + 1) * PER_PAGE))) {
                 var why = view.keep.get(m.id());
                 boolean on = view.tab == Tab.SPARE ? !view.spared.contains(m.id()) : m.id().equals(view.chosen);
-                tiles.add(new Tile(m.id().toString(), sprite(player, m), clip(m.name(), 18), m.level(), m.shiny(), color(m.rarity()), m.locked(), on,
+                tiles.add(new Tile(m.id().toString(), sprite(player, m), clip(m.name(), 18), m.level(), m.shiny(), color(m.rarity()), ped(m.rarity()), m.locked(), on,
                         view.tab == Tab.SPARE ? "Box " + ((m.order() - 100) / BOX_SLOTS + 1) : why == null ? "" : why.get(0), theme(m)));
             }
         }
-        int spareCount = loading ? 0 : shown(view, Tab.SPARE).size(), ticked = loading ? 0 : Math.min(MAX_RELEASE, spares(view).size());
+        int spareCount = loading ? 0 : (int) view.mons.values().stream().filter(m -> BoxRules.notSpare(m, view.keep).isEmpty()).count(), ticked = loading ? 0 : Math.min(MAX_RELEASE, spares(view).size());
         boolean bulkArmed = view.armed != null && view.tab == Tab.SPARE;
         int n = view.armed == null ? 0 : view.armed.size();
         String empty = !tiles.isEmpty() ? "" : loading ? "Reading your boxes..." : switch (view.tab) {
             case RELEASED -> "Nothing released in the last 7 days.";
-            case SPARE -> view.query.isBlank() ? "No spares. Everything you have is worth something." : "No spares match this search.";
-            default -> view.mons.isEmpty() ? "You have no Pokemon yet." : "Nothing matches this search.";
+            case SPARE -> view.query.isBlank() && view.filters.isEmpty() ? "No spares. Everything you have is worth something." : "No spares match.";
+            default -> view.mons.isEmpty() ? "You have no Pokémon yet." : "No Pokémon match.";
         };
         var detail = detail(player, view, released);
-        return new Page(loading, view.mons.size(), view.total, view.tab.name().toLowerCase(Locale.ROOT), view.sort.name().toLowerCase(Locale.ROOT), view.query,
+        var on = new LinkedHashMap<String, Boolean>();
+        for (var id : view.filters) on.put(id, true);
+        return new Page(loading, view.mons.size(), loading ? view.total : view.mons.size(), view.tab.name().toLowerCase(Locale.ROOT), view.sort.name().toLowerCase(Locale.ROOT), view.query,
                 BoxRules.parse(view.query).terms(), matches, view.page, view.page + 1, Math.max(0, view.page - 1), view.page + 1, Math.max(1, (matches + PER_PAGE - 1) / PER_PAGE), tiles, empty, detail, detail == null, spareCount, ticked,
                 "Release " + ticked + "...", ticked > 0 && !bulkArmed, bulkArmed,
-                bulkArmed ? "Release these " + n + " Pokemon? You can take them back for 7 days." : "", released.size(), note);
+                bulkArmed ? "Release these " + n + " Pokémon? You can take them back for 7 days." : "", released.size(), loading ? 0 : view.keep.size(), on, !on.isEmpty(), sortName(view.sort), note);
     }
 
     private static Detail detail(ServerPlayer player, View view, List<ProgressionStore.Released> released) {
@@ -486,13 +497,28 @@ public final class BoxWeb {
         });
         String why = BoxRules.refuseRelease(m);
         String where = m.party() ? "In your party" : "Box " + ((m.order() - 100) / BOX_SLOTS + 1) + ", slot " + ((m.order() - 100) % BOX_SLOTS + 1);
-        return new Detail(m.id().toString(), sprite(live), m.rarity() == null ? "none" : m.rarity().name().toLowerCase(Locale.ROOT), m.name(), m.species(), "Level " + m.level() + " · " + capitals(String.join(" / ", m.types())),
+        return new Detail(m.id().toString(), sprite(live), ped(m.rarity()), m.name(), m.species(), "Level " + m.level() + " · " + capitals(String.join(" / ", m.types())),
                 m.rarity() == null ? "No rarity" : m.rarity().displayName(), color(m.rarity()), where, m.caughtAt() == 0 ? "" : "Yours since " + java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(m.caughtAt()), java.time.ZoneOffset.UTC),
                 m.ivPercent() + "% IVs, " + m.perfectIvs() + " perfect", m.locked(), traits, view.keep.getOrDefault(m.id(), List.of()),
                 why.isEmpty() ? "" : "Cannot be released: " + why + ".", why.isEmpty(), view.armed != null && view.armed.equals(List.of(m.id())));
     }
 
     static String roman(int rank) { return switch (rank) { case 1 -> "I"; case 2 -> "II"; case 3 -> "III"; case 4 -> "IV"; default -> "V"; }; }
+
+    /** The rarity's id as the pictures are named, or none. */
+    private static String ped(Rarity rarity) { return rarity == null ? "none" : rarity.name().toLowerCase(Locale.ROOT); }
+
+    static String sortName(BoxRules.Sort sort) {
+        return switch (sort) {
+            case BOX -> "By box";
+            case RARITY -> "Rarest first";
+            case THEME -> "By theme";
+            case LEVEL -> "Highest level";
+            case NEWEST -> "Newest first";
+            case NAME -> "A to Z";
+            case IVS -> "Best IVs";
+        };
+    }
 
     /** The rarity colours of the Snobblemon pages (AscViews.RARITY there). */
     public static String color(Rarity rarity) {

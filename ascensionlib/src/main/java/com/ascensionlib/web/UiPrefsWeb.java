@@ -11,8 +11,8 @@ import net.minecraft.world.level.storage.LevelResource;
  * its header control ({@code ascension_ui_set}); both are answered with {@code uiScale}. The server clamps and stores; the page only draws.
  */
 public final class UiPrefsWeb {
-    /** seen: the ids of the first-open tutorials this player has dismissed (see {@link TutorialPrefs}); back: whether the page has one to return to ({@link PageNav}). */
-    public record Scale(int percent, int min, int max, boolean calm, boolean halloween, java.util.List<String> seen, boolean back) {}
+    /** light: the player chose light pages over dark ones (pages that have both, such as the Smart Box); seen: the ids of the first-open tutorials this player has dismissed (see {@link TutorialPrefs}); back: whether the page has one to return to ({@link PageNav}). */
+    public record Scale(int percent, int min, int max, boolean calm, boolean halloween, java.util.List<String> seen, boolean back, boolean light) {}
 
     private static UiPrefs prefs;
     private static Path prefsFile;
@@ -29,6 +29,7 @@ public final class UiPrefsWeb {
             boolean changed = false;
             if (value >= 0) { of(player.getServer()).set(player.getUUID(), value); changed = true; }
             if (o.has("calm")) { calmOf(player.getServer()).set(player.getUUID(), WebUi.bool(o, "calm")); changed = true; }
+            if (o.has("light")) { lightOf(player.getServer()).set(player.getUUID(), WebUi.bool(o, "light")); changed = true; }
             String seen = WebUi.str(o, "seen", 48);
             if (!seen.isEmpty() && tutorialsOf(player.getServer()).mark(player.getUUID(), seen)) changed = true;
             if (changed) send(player);
@@ -60,6 +61,19 @@ public final class UiPrefsWeb {
 
     public static boolean calmOf(ServerPlayer player) { return calmOf(player.getServer()).get(player.getUUID()); }
 
+    private static CalmPrefs light;
+    private static Path lightFile;
+
+    /** Who chose light pages over dark ones: the same yes-or-no list as the calm effects ({@link CalmPrefs}), in a file of its own. Dark is the default. */
+    public static synchronized CalmPrefs lightOf(MinecraftServer server) {
+        Path file = server == null ? null : server.getWorldPath(LevelResource.ROOT).resolve("ascensionlib-light.json");
+        if (light == null || (file != null && !file.equals(lightFile))) {
+            light = new CalmPrefs(file);
+            lightFile = file;
+        }
+        return light;
+    }
+
     private static TutorialPrefs tutorials;
     private static Path tutorialsFile;
 
@@ -77,6 +91,7 @@ public final class UiPrefsWeb {
 
     public static void send(ServerPlayer player) {
         WebUi.emit(player, "uiScale", new Scale(percentOf(player), UiPrefs.MIN_PERCENT, UiPrefs.MAX_PERCENT, calmOf(player),
-                com.ascensionlib.event.HalloweenEvent.isOpen(), tutorialsOf(player.getServer()).get(player.getUUID()), PageNav.canGoBack(player.getUUID())));
+                com.ascensionlib.event.HalloweenEvent.isOpen(), tutorialsOf(player.getServer()).get(player.getUUID()), PageNav.canGoBack(player.getUUID()),
+                lightOf(player.getServer()).get(player.getUUID())));
     }
 }

@@ -116,4 +116,30 @@ class BoxRulesTest {
         for (String flag : List.of("locked", "party", "reserved", "fused", "item")) assertNotEquals("", BoxRules.refuseRelease(with(plain, flag)), flag);
         assertEquals("", BoxRules.refuseRelease(with(plain, "shiny")), "a shiny can still be let go by hand, one at a time");
     }
+
+    @Test void pressedFiltersMustAllMatch() {
+        var on = BoxRules.toggle(BoxRules.toggle(List.of(), "shiny"), "fire");
+        assertEquals(List.of("shiny", "fire"), on);
+        var plain = mon("Vulpix", "fire", 5, Rarity.RARE, Map.of());
+        assertFalse(BoxRules.filter(on).test(plain));
+        assertTrue(BoxRules.filter(on).test(with(plain, "shiny")));
+        assertEquals(List.of("fire"), BoxRules.toggle(on, "shiny"), "a second press switches it off");
+        assertTrue(BoxRules.filter(List.of()).test(plain), "no filter shows everything");
+    }
+
+    @Test void filtersThatCannotGoTogetherReplaceEachOther() {
+        assertEquals(List.of("epic"), BoxRules.toggle(List.of("rare"), "epic"));
+        assertEquals(List.of("rare"), BoxRules.toggle(List.of("epic"), "rare"));
+        assertEquals(List.of("water", "ice"), BoxRules.toggle(List.of("fire", "water"), "ice"), "no Pokemon has three types");
+        for (String id : List.of("", "none", "keep", "Fire", "fire,shiny", "x".repeat(500))) assertEquals(List.of("shiny"), BoxRules.toggle(List.of("shiny"), id), id);
+    }
+
+    @Test void everyFilterIsUnderstoodAsItsOwnTermNotAsAName() {
+        BoxRules.FILTERS.forEach((id, search) -> {
+            var q = BoxRules.parse(search);
+            assertEquals(1, q.terms().size(), id);
+            assertFalse(q.terms().get(0).startsWith("\""), id + " must not be looked for in names");
+        });
+        assertEquals(26, BoxRules.FILTERS.size());
+    }
 }

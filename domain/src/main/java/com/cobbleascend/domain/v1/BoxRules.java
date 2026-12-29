@@ -143,6 +143,52 @@ public final class BoxRules {
         return new Query(List.copyOf(terms), all, Set.copyOf(marks));
     }
 
+    // ---- the filter list ----------------------------------------------------------------------------------------------------------------------
+
+    /** The filters a press may switch on, by id, and the search each one stands for. Anything else the page sends is ignored. */
+    public static final Map<String, String> FILTERS = filters();
+    /** A Pokemon has at most two types, so a third would always find nothing. */
+    static final int MAX_TYPES = 2;
+
+    private static Map<String, String> filters() {
+        var out = new LinkedHashMap<String, String>();
+        out.put("shiny", "shiny");
+        out.put("rare", "rare+");
+        out.put("epic", "epic+");
+        out.put("iv", GOOD_IVS + "iv");
+        out.put("hidden", "hidden");
+        out.put("unique", "unique");
+        out.put("special", "special");
+        out.put("locked", "locked");
+        TYPES.stream().sorted().forEach(t -> out.put(t, t));
+        return java.util.Collections.unmodifiableMap(out);
+    }
+
+    /**
+     * The filters after {@code id} is pressed: switched off when it was on, otherwise added, and every one of them must match. "Rare or better" and "Epic or
+     * better" replace each other, and a third type replaces the older of the two. An unknown id changes nothing.
+     */
+    public static List<String> toggle(List<String> on, String id) {
+        if (!FILTERS.containsKey(id)) return List.copyOf(on);
+        var out = new ArrayList<>(on);
+        if (out.remove(id)) return List.copyOf(out);
+        if (id.equals("rare")) out.remove("epic");
+        if (id.equals("epic")) out.remove("rare");
+        if (TYPES.contains(id)) {
+            var types = out.stream().filter(TYPES::contains).toList();
+            if (types.size() >= MAX_TYPES) out.remove(types.get(0));
+        }
+        out.add(id);
+        return List.copyOf(out);
+    }
+
+    /** Whether a Pokemon passes every filter that is on. */
+    public static Predicate<Mon> filter(List<String> on) {
+        Predicate<Mon> all = m -> true;
+        for (var id : on) if (FILTERS.containsKey(id)) all = all.and(parse(FILTERS.get(id)).test());
+        return all;
+    }
+
     private static boolean has(String text, String needle) { return text.toLowerCase(Locale.ROOT).contains(needle); }
 
     private static Rarity rarity(String word) {
