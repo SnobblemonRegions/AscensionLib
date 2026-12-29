@@ -7,3 +7,4 @@ __pycache__/
 work/preview-browsers/
 work/node_modules/
 ascensionlib/libs/*.jar
+**/logs/
