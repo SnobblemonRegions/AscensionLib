@@ -31,7 +31,7 @@ with zipfile.ZipFile(jar) as z:
 def totals(module):
     tests = [ET.parse(p).getroot().attrib for p in (root/module/'build/test-results/test').glob('TEST-*.xml')]
     return {k: sum(int(t[k]) for t in tests) for k in ['tests', 'failures', 'errors', 'skipped']}
-summary = {m: totals(m) for m in ('domain', 'store')}
+summary = {m: totals(m) for m in ('domain', 'store', 'ascensionlib')}
 for m, s in summary.items():
     assert s['tests'] > 0 and s['failures'] == s['errors'] == 0, (m, s)
 def live(n):

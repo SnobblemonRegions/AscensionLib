@@ -1,6 +1,6 @@
 package com.ascensionlib;
 
-import com.ascensionlib.research.FieldResearchRuntime;
+import com.ascensionlib.feature.Features;
 import java.util.UUID;
 
 /**
@@ -25,7 +25,7 @@ public final class AscensionResearch {
      * @return the chance to use, 0 to 1; NaN or a negative base gives 0
      */
     public static double raidCatchChance(UUID player, String speciesId, double base) {
-        return FieldResearchRuntime.raidCatchChance(player, speciesId, base);
+        return Features.research().raidCatchChance(player, speciesId, base);
     }
 
     /**
@@ -35,7 +35,7 @@ public final class AscensionResearch {
      * @param speciesId such as {@code cobblemon:garchomp} (a bare {@code garchomp} also works); any stage of the family gives the same answer
      */
     public static int familyLevel(UUID player, String speciesId) {
-        return FieldResearchRuntime.familyLevel(player, speciesId);
+        return Features.research().familyLevel(player, speciesId);
     }
 
     /**
@@ -43,6 +43,6 @@ public final class AscensionResearch {
      * needs). False when the library is not running or the species is unknown; never throws.
      */
     public static boolean fullyResearched(UUID player, String speciesId) {
-        return FieldResearchRuntime.fullyResearched(player, speciesId);
+        return Features.research().fullyResearched(player, speciesId);
     }
 }

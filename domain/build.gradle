@@ -13,7 +13,9 @@ test {
 }
 processResources {
     from(rootProject.file('design')) {
-        include 'balance.json', 'affixes.json', 'ranked-catalog.json', 'enemy-tiers.json', 'transcendents.json', 'currency-items.json', 'lore/*.json'
+        include 'balance.json', 'affixes.json', 'ranked-catalog.json', 'imprint-catalog.json', 'star-catalog.json', 'charter-catalog.json', 'enemy-tiers.json', 'transcendents.json', 'currency-items.json', 'lore/*.json'
         into 'cobbleascend'
     }
 }
+apply plugin: 'maven-publish'
+publishing { publications { create('library', MavenPublication) { from components.java } } }

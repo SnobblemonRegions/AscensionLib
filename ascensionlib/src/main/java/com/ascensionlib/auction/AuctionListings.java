@@ -46,6 +46,26 @@ public final class AuctionListings {
         return out;
     }
 
+    /** Every listing of one seller, items too, for Welcome Back. The label and price fields are read by the likely names; without them the label is plain. */
+    public static List<com.ascensionlib.welcome.WelcomeNote.Listing> of(String json, UUID seller) {
+        var out = new ArrayList<com.ascensionlib.welcome.WelcomeNote.Listing>();
+        JsonElement root;
+        try { root = JsonParser.parseString(json); } catch (RuntimeException exception) { return out; }
+        if (root == null || !root.isJsonArray()) return out;
+        for (JsonElement element : root.getAsJsonArray()) {
+            if (!element.isJsonObject()) continue;
+            JsonObject listing = element.getAsJsonObject();
+            String id = text(listing, "id"), state = text(listing, "state");
+            if (id == null || state == null || !seller.equals(uuid(text(listing, "seller")))) continue;
+            String label = null;
+            for (String key : List.of("displayName", "name", "pokemonName", "itemName", "species")) if (label == null || label.isBlank()) label = text(listing, key);
+            long price = 0;
+            try { if (text(listing, "price") != null) price = Math.max(0, (long) Double.parseDouble(text(listing, "price"))); } catch (NumberFormatException unknown) { price = 0; }
+            out.add(new com.ascensionlib.welcome.WelcomeNote.Listing(id, state, label == null || label.isBlank() ? "Your listing" : label.length() > 40 ? label.substring(0, 40) : label, price));
+        }
+        return out;
+    }
+
     private static String text(JsonObject object, String key) {
         JsonElement value = object.get(key);
         return value == null || value.isJsonNull() || !value.isJsonPrimitive() ? null : value.getAsString();

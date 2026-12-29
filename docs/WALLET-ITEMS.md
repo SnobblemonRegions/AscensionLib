@@ -25,6 +25,17 @@ Each is a vanilla item plus `minecraft:custom_data {ascensionlib:{material, batc
 Base items are inert (no use action), stack to 64 and have a plain generated model a pack can override, so only tagged items look different. (A clock or compass would break:
 their vanilla models carry animation overrides.) A tag on the wrong base item, an unknown material or a malformed batch id is not currency.
 
+## Tooltips
+
+Every AscensionLib item has the Route Charter's tooltip: a badge and what kind of item it is, a table of what it is used for and what that gives, then
+notes, how to use it, and whether it trades. The words are `uses` and `notes` in `design/currency-items.json`; `ItemTooltip` lays them out for items
+given by the server, and `tools/tooltip_art.py` writes the same lines into the loot tables and recipes (`ItemTooltipTest` compares the two). The pictures are
+glyphs of the pack's `ascensionlib:tooltip` font.
+
+Other mods call `com.ascensionlib.AscensionTooltips.item(badge, kind, uses, notes, hint, held)` by reflection and keep their plain lore without the
+library. Words are wrapped to the box. The badges beyond rarities and types are `BADGES` in `tools/tooltip_art.py`. `AscensionTooltips.material(id)`
+returns the lore of a wallet material.
+
 ## The resource pack
 
 `python -I tools/build_resourcepack.py` regenerates, from the design file and the art tables in the script: `resourcepack/` (pack format 34 for 1.21.1: textures, item models, the

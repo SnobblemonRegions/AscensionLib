@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": 1,
+  "status": "First pass from the Season Design Bible, where names and values are marked proposed. Rarity is counted in half tiers. Level IV values and level weights are placeholders.",
+  "rules": {
+    "base": { "rarity": 2, "wilds": 20, "catches": 5 },
+    "ceilings": { "rarity": 6, "wilds": 40, "catches": 10 },
+    "ascendedValues": { "rarity": 8, "wilds": 50, "catches": 12 },
+    "boss": { "base": 5, "perRarityHalf": 5, "perModifierLevel": 3, "max": 50 },
+    "levelWeights": [1, 1, 1],
+    "warpedLevelWeights": [1, 1, 1, 1],
+    "scoutCosts": [2, 1, 1, 1],
+    "corruptionWeights": { "warped": 40, "evened": 25, "ascended": 10, "destroyed": 25 },
+    "costs": {
+      "reroll": { "item": "surveyors_ink", "count": 1 },
+      "lockedReroll": { "item": "surveyors_ink", "count": 2 },
+      "upgrade": { "item": "cartographers_seal", "count": 1 },
+      "corrupt": { "item": "black_ink", "count": 1 },
+      "survey": { "item": "surveyors_ink", "count": 1 }
+    }
+  },
+  "modifiers": [
+    { "id": "blind", "name": "Blind", "reward": "rarity", "values": [-1, 5, 0, 0], "rewards": [1, 2, 3, 4] },
+    { "id": "thin_herd", "name": "Thin Herd", "reward": "rarity", "values": [4, 8, 12, 16], "rewards": [1, 2, 3, 4] },
+    { "id": "spooked", "name": "Spooked", "reward": "wilds", "values": [1, 2, 3, 4], "rewards": [5, 10, 15, 20] },
+    { "id": "skittish", "name": "Skittish", "reward": "wilds", "values": [5, 4, 3, 2], "rewards": [5, 10, 15, 20] },
+    { "id": "few_balls", "name": "Few Balls", "reward": "catches", "values": [15, 12, 10, 8], "rewards": [1, 2, 3, 4] },
+    { "id": "short_night", "name": "Short Night", "reward": "catches", "values": [15, 12, 10, 8], "rewards": [1, 2, 3, 4] }
+  ]
+}

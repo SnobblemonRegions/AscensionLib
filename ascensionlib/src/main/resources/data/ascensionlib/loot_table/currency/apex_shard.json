@@ -19,9 +19,11 @@
                 "minecraft:custom_model_data": 8114,
                 "minecraft:custom_name": "{\"text\":\"Apex Shard\",\"color\":\"#3cc2b2\",\"italic\":false}",
                 "minecraft:lore": [
-                  "[\"\",{\"text\":\"EPIC\",\"color\":\"#af69ff\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Currency\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
-                  "{\"text\":\"A crown of crystal won from raid bosses.\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"Needed for the highest promotions.\",\"color\":\"gray\",\"italic\":false}"
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue023\"},{\"text\":\"\\uf816\\uf814\\uf813\\uf811\\uf810\"},{\"text\":\"Currency\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue032\"},{\"text\":\"\\uf816\\uf811\\uf810\"},{\"text\":\"\\ue030\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"Promote\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf815\\uf814\\uf811\"},{\"text\":\"the top rarities\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Won from raid bosses.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf815\\uf814\\uf813\\uf810\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Tradable \\u00b7 joins your wallet\",\"color\":\"#8F8590\"},{\"text\":\"\\uf814\\uf813\\uf811\\uf810\"}]}"
                 ]
               }
             }

@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/heart_pottery_sherd"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 8152
+      },
+      "model": "ascensionlib:item/cosmic_candy"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 9152
+      },
+      "model": "ascensionlib:item/cosmic_candy_voucher"
+    }
+  ]
+}

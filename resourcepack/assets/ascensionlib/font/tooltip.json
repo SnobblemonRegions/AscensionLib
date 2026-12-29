@@ -1,0 +1,512 @@
+{
+ "providers": [
+  {
+   "type": "space",
+   "advances": {
+    "\uf800": -1,
+    "\uf810": 1,
+    "\uf801": -2,
+    "\uf811": 2,
+    "\uf802": -4,
+    "\uf812": 4,
+    "\uf803": -8,
+    "\uf813": 8,
+    "\uf804": -16,
+    "\uf814": 16,
+    "\uf805": -32,
+    "\uf815": 32,
+    "\uf806": -64,
+    "\uf816": 64,
+    "\uf807": -128,
+    "\uf817": 128,
+    "\uf808": -256,
+    "\uf818": 256
+   }
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/icon_wild.png",
+   "ascent": 7,
+   "height": 7,
+   "chars": [
+    "\ue000"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/icon_catches.png",
+   "ascent": 7,
+   "height": 7,
+   "chars": [
+    "\ue001"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/icon_rarity.png",
+   "ascent": 7,
+   "height": 7,
+   "chars": [
+    "\ue002"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/icon_boss.png",
+   "ascent": 7,
+   "height": 7,
+   "chars": [
+    "\ue003"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/icon_spark.png",
+   "ascent": 7,
+   "height": 7,
+   "chars": [
+    "\ue004"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/pip_full.png",
+   "ascent": 7,
+   "height": 7,
+   "chars": [
+    "\ue005"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/pip_empty.png",
+   "ascent": 7,
+   "height": 7,
+   "chars": [
+    "\ue006"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/level_1.png",
+   "ascent": 6,
+   "height": 6,
+   "chars": [
+    "\ue007"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/level_2.png",
+   "ascent": 6,
+   "height": 6,
+   "chars": [
+    "\ue008"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/level_3.png",
+   "ascent": 6,
+   "height": 6,
+   "chars": [
+    "\ue009"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/level_4.png",
+   "ascent": 6,
+   "height": 6,
+   "chars": [
+    "\ue00a"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_normal.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue00b"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_fire.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue00c"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_water.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue00d"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_electric.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue00e"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_grass.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue00f"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_ice.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue010"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_fighting.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue011"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_poison.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue012"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_ground.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue013"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_flying.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue014"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_psychic.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue015"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_bug.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue016"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_rock.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue017"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_ghost.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue018"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_dragon.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue019"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_dark.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue01a"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_steel.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue01b"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_fairy.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue01c"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_ascended.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue01d"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_warped.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue01e"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_evened.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue01f"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_common.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue020"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_uncommon.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue021"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_rare.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue022"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_epic.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue023"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_legendary.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue024"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_mythical.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue025"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_raid_starter.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue026"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_raid_powerhouse.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue027"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_raid_legendary.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue028"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_raid_mythical.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue029"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_held.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue02a"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_tool.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue02b"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_choice.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue02c"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_random.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue02d"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_mystery.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue02e"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_face.png",
+   "ascent": 7,
+   "height": 9,
+   "chars": [
+    "\ue02f"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_get.png",
+   "ascent": 7,
+   "height": 9,
+   "chars": [
+    "\ue030"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_spend.png",
+   "ascent": 7,
+   "height": 9,
+   "chars": [
+    "\ue031"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/chip_use.png",
+   "ascent": 7,
+   "height": 9,
+   "chars": [
+    "\ue032"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/stripe_row.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue033"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "ascensionlib:font/tooltip/stripe_gold.png",
+   "ascent": 8,
+   "height": 10,
+   "chars": [
+    "\ue034"
+   ]
+  },
+  {
+   "type": "reference",
+   "id": "minecraft:include/space"
+  },
+  {
+   "type": "reference",
+   "id": "minecraft:include/default"
+  }
+ ]
+}

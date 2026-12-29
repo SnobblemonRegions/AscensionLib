@@ -50,12 +50,27 @@ public final class RankedProgression {
 
     /** As above with the zone settings given, for a test or a preview of a table. */
     public WildRating rateWild(byte[] secret, UUID pokemonId, List<String> types, int level, int tier, ZoneSettings zones) {
+        return rateWildWithFloor(secret, pokemonId, types, level, tier, zones, null);
+    }
+
+    /** As {@link #rateWild(byte[], UUID, List, int, int)} for a Pokemon marked with a rarity floor (null for none). */
+    public WildRating rateWildWithFloor(byte[] secret, UUID pokemonId, List<String> types, int level, int tier, Rarity floor) {
+        return rateWildWithFloor(secret, pokemonId, types, level, tier, Tunables.current().zones(), floor);
+    }
+
+    /**
+     * The rating with a floor: the same draw as without one, then a rarity below the floor is raised to it and the slots are rolled for the rarity it
+     * becomes. The floor clamps, it does not redraw, so the chance of every rarity above the floor stays exactly what the tier gives (redrawing among
+     * the rarities at or above it would make the rarest ones many times likelier). Still fixed by the ID, the tier, the floor and the secret.
+     */
+    public WildRating rateWildWithFloor(byte[] secret, UUID pokemonId, List<String> types, int level, int tier, ZoneSettings zones, Rarity floor) {
         if (types.isEmpty() || !com.cobbleascend.domain.Rules.TYPES.containsAll(types))
             throw new IllegalArgumentException("Species types must be one or more standard types");
         if (tier < 1) throw new IllegalArgumentException("Zone tier must be at least 1");
         int upgrades = Milestones.reachedThrough(level).size();
         var random = WildSeed.random(secret, rules.catalogVersion(), pokemonId, tier);
-        Rarity rarity = ZoneRarity.roll(random, ZoneRarity.weights(tier, ordinaryWeights(), zones));
+        Rarity drawn = ZoneRarity.roll(random, ZoneRarity.weights(tier, ordinaryWeights(), zones));
+        Rarity rarity = floor != null && drawn.ordinal() < floor.ordinal() ? floor : drawn;
         var slots = rollInitialSlots(rarity, types, random);
         return new WildRating(rarity, slots, upgrades);
     }
@@ -76,7 +91,13 @@ public final class RankedProgression {
     /** Captures a wild Pokemon in a zone of this tier using exactly the rating {@link #rateWild(byte[], UUID, List, int, int)} previews. */
     public ProfileV1 createWild(byte[] secret, UUID pokemonId, UUID authorityId, Origin origin, int level,
                                 List<String> types, int tier) {
-        var rating = rateWild(secret, pokemonId, types, level, tier);
+        return createWildWithFloor(secret, pokemonId, authorityId, origin, level, types, tier, null);
+    }
+
+    /** As above for a Pokemon marked with a rarity floor, using exactly the rating {@link #rateWildWithFloor(byte[], UUID, List, int, int, Rarity)} previews. */
+    public ProfileV1 createWildWithFloor(byte[] secret, UUID pokemonId, UUID authorityId, Origin origin, int level,
+                                         List<String> types, int tier, Rarity floor) {
+        var rating = rateWildWithFloor(secret, pokemonId, types, level, tier, floor);
         return build(pokemonId, authorityId, rating.rarity(), origin, level, rating.slots());
     }
 

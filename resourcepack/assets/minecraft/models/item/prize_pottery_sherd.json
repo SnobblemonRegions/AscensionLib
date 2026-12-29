@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/prize_pottery_sherd"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 8153
+      },
+      "model": "ascensionlib:item/master_disc"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 9153
+      },
+      "model": "ascensionlib:item/master_disc_voucher"
+    }
+  ]
+}

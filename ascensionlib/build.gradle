@@ -38,7 +38,9 @@ repositories {
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.1'
     mappings loom.officialMojangMappings()
-    modImplementation 'net.fabricmc:fabric-loader:0.19.5'
+    // The loader the live server runs. From 0.19.5 on, Mixin stores @Redirect's `at` as a list, and the MixinExtras inside Loader 0.19.3 stops the
+    // server on that list ("ArrayList cannot be cast to AnnotationNode" while patching PokemonEntity). Compiled here, the jar runs on 0.19.3 and newer.
+    modImplementation 'net.fabricmc:fabric-loader:0.19.3'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.6+1.21.1'
     modImplementation 'maven.modrinth:MdwFAVRL:GJ2a1b8O'
     // Polymer (github.com/Patbox/polymer, LGPL) hosts the server resource pack. Optional at runtime: when it is installed the mod adds its item
@@ -79,12 +81,23 @@ processResources {
     // The item art (models and textures) rides in the jar so Polymer can add it to the server pack. It sits under its own folder, not
     // under assets/, so it is not also loaded as the mod's own client resources; stray archives in the folder are left out.
     from(rootProject.file('resourcepack/assets/ascensionlib')) {
-        include 'models/**', 'textures/**', 'sounds.json', 'sounds/**'
+        include 'models/**', 'textures/**', 'font/**', 'sounds.json', 'sounds/**'
         into 'ascensionlib-pack/assets/ascensionlib'
     }
     // The World Boss bar's sprites replace vanilla's, so they live in the minecraft namespace (see tools/bossbar_art.py).
     from(rootProject.file('resourcepack/assets/minecraft/textures')) {
         include 'gui/sprites/boss_bar/**'
         into 'ascensionlib-pack/assets/minecraft/textures'
+    }
+}
+// The feature mods compile against the finished jar. No dependency list: they name Minecraft, Fabric and Cobblemon themselves.
+apply plugin: 'maven-publish'
+publishing {
+    publications {
+        create('library', MavenPublication) {
+            artifactId = 'ascensionlib'
+            artifact(tasks.named('remapJar'))
+            artifact(tasks.named('remapSourcesJar')) { classifier = 'sources' }
+        }
     }
 }

@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/explorer_pottery_sherd"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 8130
+      },
+      "model": "ascensionlib:item/cartographers_seal"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 9130
+      },
+      "model": "ascensionlib:item/cartographers_seal_voucher"
+    }
+  ]
+}

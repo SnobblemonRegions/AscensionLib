@@ -57,6 +57,33 @@
         ],
         "createdAt": "2026-11-18T22:29:12.478Z",
         "reason": "Claude: the only loop is .boot-bar, the CONNECTING indicator ui.js shows while a page waits for its first server data and removes when data arrives; it carries no content, and Calm stops it"
+      },
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          "docs/concepts/hunt-tracker-concepts.html"
+        ],
+        "createdAt": "2026-12-20T21:22:33.124Z",
+        "reason": "Claude: the HUD cards are drawn at the game's 640x360 layout and scaled 1.5x by CSS transform, so the checker reads pre-scale sizes; the sizes and padding copy the shipped tower tracker. Not confirmed by the user."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/concepts/hunt-tracker-concepts.html"
+        ],
+        "createdAt": "2026-12-20T21:22:33.308Z",
+        "reason": "Claude: the HUD cards are drawn at the game's 640x360 layout and scaled 1.5x by CSS transform, so the checker reads pre-scale sizes; the sizes and padding copy the shipped tower tracker. Not confirmed by the user."
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "docs/concepts/hunt-tracker-concepts.html"
+        ],
+        "createdAt": "2026-12-20T21:22:33.477Z",
+        "reason": "Claude: the HUD cards are drawn at the game's 640x360 layout and scaled 1.5x by CSS transform, so the checker reads pre-scale sizes; the sizes and padding copy the shipped tower tracker. Not confirmed by the user."
       }
     ]
   }

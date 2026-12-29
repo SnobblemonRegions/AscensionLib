@@ -61,6 +61,49 @@ These rely on two things never yet checked on a real server. Do them first; if e
 - [ ] A dungeon (when ascensionDungeons is wired) opens its dimension at its tier and the captures and wild fights there are rated at it.
 - [ ] Battle speed: a trainer battle and a wild battle start without a noticeable pause.
 
-## 7. Both Cobblemon versions
+## 7. Smart Box, Welcome Back and Signature Moves (not yet run live)
+
+- [ ] `/ascend box`: search `rare or better`, lock a Pokémon, try to release it at the PC (refused), bulk clear spares, take one back from Released.
+- [ ] Come back after 4 hours or more: the card opens after about 8 seconds and its lines are true. Check an auction line for the right name and price.
+- [ ] `/ascend signature`: build a move, press **Watch** for each of the eight templates. They read well at your size of Pokémon, and only you see them.
+- [ ] On the Look step every slider moves where you press it, the arena shows the change within a moment, and the page stays smooth while it plays (it draws up to 280 particles). With the new client the knobs can be dragged.
+- [ ] Signature Move, Smart Box and Welcome Back sit in the red AscensionDex case with no gaps at its corners. **Calm** stops the arena, and **-** and **+** resize the page and are remembered next time.
+- [ ] All symbols show, also in the Smart Box and on the Welcome Back card (they come from the server resource pack).
+- [ ] Teach it. The move's **name and description** show properly in the battle menu and the summary (they come from the server resource pack), and still do after `/reload` and after relogging.
+- [ ] Use it on a wild Pokémon with a second player near: both see and hear it, the damage follows the hit, and the battle goes on normally. Use a 70% accurate one until it misses.
+- [ ] Battle another player: the old move is there instead, and the signature is back afterwards.
+- [ ] Write the script to a book, edit it there, read it back.
+- [ ] A level 99 Pokémon cannot make a move, a level 100 one can. A second move asks for a Master Disc (`/ascend admin` can give one), from the wallet or from your pockets.
+- [ ] Level a Pokémon from 99 to 100 with a Rare Candy, and another by winning a battle: the card opens a moment later, never during the battle. **Make a move** opens the page on that Pokémon; **Later** leaves the chat line.
+- [ ] Join with a level 100 Pokémon in the party and no move made: the card comes once, after the Welcome Back card is closed, and not on the next join.
+- [ ] **Make a TM** asks once, uses a Blank TM, and the TM shows the move's name. Right-click your own Pokémon of its type: it learns the move. The wrong type, another player's Pokémon and a second custom move are refused.
+- [ ] **Share** it. Another player finds it in `/ascend signature library`, watches it, gets the TM, and uses the move in a battle.
+- [ ] Finish Route Charters until a Master Disc drops (set `masterDiscPercentTier1` to 100 to test), and hold it: it has its own golden picture.
+
+## 8. The Arena (not yet run live)
+
+- [ ] As an operator, `/arena` builds the island and takes you there. The page opens on its own once; a player without permission is told that it is not open yet.
+- [ ] The island looks like the picture, the four signs can be read, and stepping onto the white step in front of the purple gate opens the page.
+- [ ] Nothing can be broken, placed, hurt or caught there. Jumping off puts you back. No wild Pokémon appear.
+- [ ] Pick an Ace and a team. Every picture, type and move symbol shows, and hovering a move symbol names it. Esc goes back a page.
+- [ ] After the Ace, **Make your Ace Move** opens the builder on it, whatever its level. **Watch** shows the move on the island and the builder comes back. **Save!** leads back to The Arena, which shows the move.
+- [ ] The drawn particles (fire, leaves, hearts and so on) show in the world, not only on the maker's stage, with **Watch** and in a battle. Look at their size next to a small and a large Pokémon, and at the frame rate with a Storm or Bolts at full sliders.
+- [ ] A player without the resource pack still sees the move's dust and hears it.
+- [ ] In a fight the Ace Move has its name and description, plays its animation for you and your opponent, and is gone from the Pokémon outside.
+- [ ] Each leader uses their own move sooner or later: Jungle Encore, Whiteout Stampede, Caldera Comet. The animation looks good on that pitch and the hit lands in time.
+- [ ] Raise a Pokémon with an Ace Move to level 100: the card opens the builder with that move ready, and **Teach!** makes it the real one.
+- [ ] Fight each of the three leaders. The leader wears their skin, the lent Pokémon's move menus work, potions are refused, and the Ace's signature move plays.
+- [ ] **Judge the leaders:** is Easy easy, is Hard hard but fair, and does the leader's swapping feel clever or annoying?
+- [ ] Win: the badge screen. Lose: one heart less. Give up in the battle menu: one heart less. Log out in the middle of a fight: one heart less, and you stand on the island when you join again.
+- [ ] Your own Pokémon have the same health, items, experience and friendship as before. Your money has not changed: another mod may pay for won battles.
+- [ ] `/arena leave` puts you back exactly where you were. Try it from the Nether too.
+- [ ] Two players fight at the same time, each on a pitch of their own.
+- [ ] With Snobblemon Client 2.28 a gym fight opens in its own stadium, with your skin and the leader's. Pick a move, switch, faint, win and lose once each; the message and the big screen name every move.
+- [ ] The eye button goes to Cobblemon's battle screen and back, and the choice is kept for the next battle. Esc hides the battle, and Cobblemon's battle key brings it back.
+- [ ] Two players battling in The Arena both see the blue stadium, each from their own side. A signature move's own particles fly across it.
+- [ ] A player without the new client fights the same gym on Cobblemon's screen.
+- [ ] Start a gym fight on a slow connection: the leader is there and the battle gets past the first message.
+
+## 9. Both Cobblemon versions
 
 Repeat sections 1 to 4 and 6 on **1.8.1** and on **1.8.2**. Record the result, the date and the versions in `docs/BUILD-STATUS.md`.

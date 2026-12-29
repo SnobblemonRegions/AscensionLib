@@ -79,5 +79,24 @@ public final class ProfileZones {
         return Math.max(base, Math.min(marked, MAX_TIER));
     }
 
+    /**
+     * The persistent-data key of a rarity floor: the rarity's position in {@link com.cobbleascend.domain.Rarity} plus one, so that 0 is no floor. Set
+     * on a Charter's Quarry. Never rename: a captured Pokemon carries it, and a rating made again later must come out the same.
+     */
+    public static final String POKEMON_FLOOR_KEY = "ascensionlib_rarity_floor";
+
+    /** The rarity this Pokemon's rating is never below, or null for none. */
+    public static com.cobbleascend.domain.Rarity floorOf(com.cobblemon.mod.common.pokemon.Pokemon pokemon) {
+        if (pokemon == null) return null;
+        int marked = pokemon.getPersistentData().getInt(POKEMON_FLOOR_KEY);
+        var all = com.cobbleascend.domain.Rarity.values();
+        return marked >= 1 && marked <= all.length ? all[marked - 1] : null;
+    }
+
+    /** Marks the Pokemon so that its rating is never below {@code floor}. */
+    public static void markFloor(com.cobblemon.mod.common.pokemon.Pokemon pokemon, com.cobbleascend.domain.Rarity floor) {
+        pokemon.getPersistentData().putInt(POKEMON_FLOOR_KEY, floor.ordinal() + 1);
+    }
+
     public static Map<ResourceLocation, Integer> zones() { return Collections.unmodifiableMap(ZONES); }
 }

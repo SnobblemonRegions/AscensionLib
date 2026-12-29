@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:generic",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:knowledge_book",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_data": {
+                  "ascensionlib": {
+                    "charting_atlas": true
+                  }
+                },
+                "minecraft:custom_model_data": 8151,
+                "minecraft:custom_name": "{\"text\":\"Charting Atlas\",\"color\":\"#8fb4ff\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue023\"},{\"text\":\"\\uf816\\uf815\\uf814\\uf812\\uf811\"},{\"text\":\"Tool\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue032\"},{\"text\":\"\\uf816\\uf811\\uf810\"},{\"text\":\"\\ue030\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"Right-click\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf814\\uf813\\uf812\"},{\"text\":\"chart your stars\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Place it on a block first.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf815\\uf813\\uf812\\uf811\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Sneak and right-click with an\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf814\\uf812\\uf811\\uf810\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"empty hand to pick it up.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf815\\uf813\\uf812\\uf811\\uf810\"}]}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

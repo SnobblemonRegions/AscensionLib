@@ -190,7 +190,7 @@ public final class AscensionRewards {
             players.forEach(player -> off.put(player, "THREAT_OFF"));
             return off;
         }
-        if ("VICTORY".equals(outcome)) com.ascensionlib.research.FieldResearchRuntime.raidWon(encounterId, players);
+        if ("VICTORY".equals(outcome)) com.ascensionlib.feature.FeatureEvents.RAID_WON.invoker().won(encounterId, players);
         BalanceLog.encounter("raid_threat", encounterId, Map.of("outcome", String.valueOf(outcome), "tier", tier.name().toLowerCase(java.util.Locale.ROOT),
                 "players", players.size()), players);
         int n = players.size();
@@ -218,6 +218,49 @@ public final class AscensionRewards {
             });
         }
         result.putAll(skipped);
+        return result;
+    }
+
+    /**
+     * Pays a defeated meteor boss (CobbleRaids' METEOR World Boss): Star Cores for everyone who took a real part, and now and then Voidglass, by the
+     * meteor's size and each player's share of the damage ({@link com.cobbleascend.domain.v1.MeteorRewards}). A player under a quarter of an even
+     * split is paid nothing ({@code TOO_SMALL}). Each player is paid once per meteor; a retry replays. Not tied to the Threat system and not
+     * budgeted: the meteors are rare and the cores are what the season is for. The first meteor a player is paid for also leaves them their first Route
+     * Charter ({@link com.cobbleascend.store.ProgressionStore#payFirstCharter}), and any meteor may drop them one
+     * ({@link com.cobbleascend.store.ProgressionStore#payCelestialCharter}). Every meteor drops them Charter materials by its size
+     * ({@link com.cobbleascend.domain.v1.CharterDrops}).
+     *
+     * @param encounterId the meteor boss's own id (any string without {@code |})
+     * @param size        {@code small}, {@code medium} or {@code large}
+     * @param shares      every participant with their share of the boss's damage, 0 to 1 (an absent or invalid share counts as an even split)
+     * @return per player: {@code GRANTED}, {@code ALREADY_GRANTED}, {@code TOO_SMALL}, {@code CONFLICT}, {@code REFUSED} or {@code DISABLED}
+     */
+    public static Map<UUID, String> settleMeteor(String encounterId, String size, Map<UUID, Double> shares) {
+        if (encounterId == null || encounterId.isBlank() || encounterId.contains("|")) throw new IllegalArgumentException("Invalid encounter ID");
+        var meteor = com.cobbleascend.domain.v1.MeteorRewards.Size.fromId(size);
+        int n = shares.size();
+        var payouts = new LinkedHashMap<UUID, Map<String, Long>>();
+        var result = new LinkedHashMap<UUID, String>();
+        for (var entry : shares.entrySet()) {
+            double share = entry.getValue() == null ? -1 : entry.getValue();
+            var pay = com.cobbleascend.domain.v1.MeteorRewards.pay(encounterId, entry.getKey(), meteor, share, n);
+            if (pay.tooSmall()) { result.put(entry.getKey(), "TOO_SMALL"); continue; }
+            var amounts = new LinkedHashMap<String, Long>();
+            pay.materials().forEach((material, amount) -> amounts.put(material.id(), amount));
+            payouts.put(entry.getKey(), amounts);
+        }
+        if (!payouts.isEmpty()) {
+            result.putAll(settle(UUID.nameUUIDFromBytes(("ascensionlib:meteor|" + encounterId).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                    "VICTORY", "meteor_" + meteor.id(), payouts));
+            var server = AscensionApi.server();
+            if (server != null) for (var player : paidPlayers(result)) {
+                try {
+                    AscensionApi.store().ifPresent(store -> com.ascensionlib.feature.FeatureEvents.METEOR_PAID.invoker().paid(server, store, encounterId, meteor, player));
+                } catch (RuntimeException failure) {                           // the cores are paid either way
+                    LOG.error("What else meteor {} holds for {} could not be paid", encounterId, player, failure);
+                }
+            }
+        }
         return result;
     }
 
@@ -398,7 +441,7 @@ public final class AscensionRewards {
         if (!validId) throw new IllegalArgumentException("Invalid encounter ID");
         int awarded = awardAttunement("raid:" + encounterId, players);
         // Field Research: research and a Boss Sample for the boss's species (one per boss and player; never throws).
-        com.ascensionlib.research.FieldResearchRuntime.raidWon(encounterId, players);
+        com.ascensionlib.feature.FeatureEvents.RAID_WON.invoker().won(encounterId, players);
         return awarded;
     }
 

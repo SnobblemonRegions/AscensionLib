@@ -19,9 +19,12 @@
                 "minecraft:custom_model_data": 8108,
                 "minecraft:custom_name": "{\"text\":\"Tower Mark\",\"color\":\"#e8e1c9\",\"italic\":false}",
                 "minecraft:lore": [
-                  "[\"\",{\"text\":\"RARE\",\"color\":\"#38ccef\",\"bold\":true,\"italic\":false},{\"text\":\" \\u00b7 Currency\",\"color\":\"dark_gray\",\"bold\":false,\"italic\":false}]",
-                  "{\"text\":\"Proof of a Tower clear.\",\"color\":\"gray\",\"italic\":false}",
-                  "{\"text\":\"Bound to you; it cannot be traded.\",\"color\":\"gray\",\"italic\":false}"
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue022\"},{\"text\":\"\\uf816\\uf814\\uf813\\uf810\"},{\"text\":\"Currency\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\ue032\"},{\"text\":\"\\uf816\\uf811\\uf810\"},{\"text\":\"\\ue030\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf800\"},{\"text\":\"\\ue033\"},{\"text\":\"\\uf807\\uf805\\uf803\\uf800\"},{\"text\":\"Install\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf815\\uf814\\uf813\\uf812\"},{\"text\":\"a Unique power\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"\\uf810\"},{\"text\":\"Overreach\",\"color\":\"#FFFFFF\"},{\"text\":\"\\uf815\\uf814\\uf811\\uf810\"},{\"text\":\"beat the limit\",\"color\":\"#7EE08A\"},{\"text\":\"\\uf800\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Proof of a Tower clear.\",\"color\":\"#C4A5A5\"},{\"text\":\"\\uf815\\uf813\\uf812\\uf811\\uf810\"}]}",
+                  "{\"text\":\"\",\"color\":\"#FFFFFF\",\"italic\":false,\"font\":\"ascensionlib:tooltip\",\"extra\":[{\"text\":\"Bound to you \\u00b7 joins your wallet\",\"color\":\"#8F8590\"},{\"text\":\"\\uf812\\uf811\"}]}"
                 ]
               }
             }

@@ -1,8 +1,31 @@
 # Changelog
 
+## 1.24.0+fabric (unreleased)
+
+### Changed
+- **AscensionLib is four mods now.** AscensionLib keeps the profiles, the wallet, the stars, the database and everything the other mods build on. The world structures moved to **AscensionWorlds**, the Arena
+  and Signature Moves to **AscensionArena**, and Route Charters and Field Research to **AscensionCharters**. For players nothing changes. **Server owners: install all four jars together, in one restart, and take
+  the old AscensionLib jar out.** Existing worlds, items and the database carry on as they are; AscensionLib logs a warning when one of the three is missing.
+
 ## 1.23.0+fabric (unreleased)
 
 ### Added
+- **Signature Moves.** `/ascend signature` lets you design a move of your own for a level 100 Pokémon. Spend 100 points on power, effects and speed, and win points back with weaknesses. Pick what it is made of too: fire, leaves, hearts, skulls and ten more drawn particles, in any colour.
+  Everything is pictures and sliders: tap one of eight animations, pick colours and sounds, pull the sliders, and see your move play on the page as you change it. **Surprise me** makes one up for you. If you like code,
+  the Lua behind it is one button away, and a Book and Quill or chat work too. Watch it privately before you teach it. In battles
+  against players the move it replaced is used instead. Staff can take a move down with `/ascend signature off <name>`.
+- **A card at level 100.** When your Pokémon reaches level 100, a card tells you that it can have a move of your own and takes you straight there. If you have one already, you see it once when you join.
+- **TMs of your own moves, and a library to share them.** Print your move on a Blank TM, or share it in the TM library (`/ascend signature library`), where every player can watch it play and get its TM. Any Pokémon of the
+  move's type can learn it. Your first move is free; a **Master Disc**, a rare find in Route Charters, lets you make another.
+- **The Arena, a first small version.** `/arena` takes you to a stadium island in a world of its own. Bring one Pokémon as your Ace, pick five lent ones from packs, and beat three gym leaders with three hearts.
+  Give your Ace a move of its own first, at any level: it works in The Arena only, and becomes its real signature move with one press at level 100. Every leader has a move of their own too, and plays smarter than the last. Only copies fight, so your own Pokémon stay safe. Closed until staff open it (`arena.open`).
+- **Painted battle stadiums in The Arena.** With Snobblemon Client 2.28, gym fights and battles between players there take place in a pixel-art stadium: trainers with their own Minecraft skins, a cheering crowd of the
+  players online, and a big screen that calls the moves. Blossom, Glacier and Volcano each have a stadium of their own. The eye button switches to Cobblemon's battle screen and back. Other players see battles as before.
+- **My Gym.** Build a gym of your own in The Arena: pick a style, one of six layouts, the colors, a badge, and what stands on every spot from 31 decorations. **Surprise me** makes one up, **Try it** shows it full size.
+  When two players fight in The Arena, they do it in the gym of the player who was challenged. It is only for show, and needs Snobblemon Client 2.28 to be seen.
+- **Smart Box.** `/ascend box` shows every Pokémon in your party and PC in one searchable list, by modifiers, themes, rarity, IVs and more. It tells you what is worth keeping, locks what you never want to lose, and
+  clears out spares in two presses. Released Pokémon can be taken back for 7 days.
+- **Welcome Back.** After some time away, a short note tells you what happened meanwhile. `/ascend welcome` shows it again; `/ascend welcome off` turns it off.
 - **The Meridian Gate, the first Nether expedition.** A burst ring gate between worlds stands in a cavern on the lava sea, held by its guards. A title tells you the goal as you arrive, and a
   tracker at the top of the screen always shows the next step: restart the two generators, find the gate's four symbols, set the gate, defeat Director Voss and open the vault. Whatever you can use has a glowing sign and
   sparkles while you need it, a briefing post at the entrance repeats the goal, and a hint comes if you are stuck. Progress, the symbol code and every chest are your own. Three chests are hidden. The Gate has loot of its own:

@@ -17,6 +17,12 @@ A checklist so a release is the same every time. The version lives in one place,
 5. **Publish:** attach `ascensionlib/build/libs/AscensionLib-<version>.jar` and `build/AscensionLib-resourcepack.zip` (with its sha1 in the notes) to the release page, with the changelog section. Link `docs/INSTALL.md` and `docs/WIKI-HANDOFF.md`.
 6. **After:** re-host the resource pack at the new hash on your own servers, and tell the companion mods (CobbleRaids, CobbleTowers, ascensionDungeons) the contract version if it changed (`ContractSignaturesTest` pins every method they reach).
 
+## The four mods
+
+AscensionLib, AscensionWorlds, AscensionArena and AscensionCharters are released together when a change reaches across them: run `gradlew publishLibrary` here, set `ascensionlib_version` in the other
+three (`gradle.properties`), build them, and put all four jars on the server in the same restart. A change inside one mod can be released alone. Never run an AscensionLib older than 1.24.0 beside the other
+three: it still has their code inside.
+
 ## Compatibility notes to refresh each time
 
 - Cobblemon versions the mod declares (`fabric.mod.json`, `README.md`, `INSTALL.md`, `tools/verify_artifact.py`).

@@ -16,6 +16,9 @@ public final class BattleFxInstall {
         var host = RaidsShowdownHost.find();
         if (host.isEmpty()) return;
         host.get().registerModule(MODULE_ID, BattleFxInstall::module);
+        // ascension-fx require()s this one by name, as ext-ascensionlib-stars.js beside itself
+        host.get().registerModule("ascensionlib-stars", () -> BattleFxInstall.class.getResourceAsStream(
+                "/assets/ascensionlib/showdown/ext-ascensionlib-stars.js"));
         host.get().registerModule("ascensionlib-normalization", () -> BattleFxInstall.class.getResourceAsStream(
                 "/assets/ascensionlib/showdown/normalization.js"));
         host.get().registerModule("ascensionlib-continuation", () -> BattleFxInstall.class.getResourceAsStream(

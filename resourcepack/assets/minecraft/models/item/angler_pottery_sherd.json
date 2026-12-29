@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/angler_pottery_sherd"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 8129
+      },
+      "model": "ascensionlib:item/surveyors_ink"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 9129
+      },
+      "model": "ascensionlib:item/surveyors_ink_voucher"
+    }
+  ]
+}

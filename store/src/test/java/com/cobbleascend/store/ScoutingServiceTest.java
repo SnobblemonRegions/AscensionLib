@@ -134,4 +134,16 @@ class ScoutingServiceTest {
         assertThrows(IllegalArgumentException.class, () -> scouting.use(player, "a|b", enemy("x", 0)));
         assertThrows(IllegalArgumentException.class, () -> scouting.use(player, " ", enemy("x", 0)));
     }
+
+    @Test void aDearerRevealSpendsItsWholePriceOrNothing() {
+        scouting.grantScouters(UUID.randomUUID(), player, 3, "reward");
+        var first = enemy("wild-1", 0);
+        var second = enemy("wild-1", 1);
+        assertEquals(ScoutingService.Status.REVEALED, scouting.use(player, "wild-1", first, ScoutingService.Scope.PERSONAL, 2).status());
+        assertEquals(1, scouters());
+        assertEquals(ScoutingService.Status.NO_SCOUTER, scouting.use(player, "wild-1", second, ScoutingService.Scope.PERSONAL, 2).status());
+        assertEquals(1, scouters(), "nothing is taken from a player who cannot pay");
+        assertFalse(scouting.isRevealed(player, "wild-1", second.subjectId()));
+        assertThrows(IllegalArgumentException.class, () -> scouting.use(player, "wild-1", second, ScoutingService.Scope.PERSONAL, 0));
+    }
 }

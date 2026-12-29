@@ -5,8 +5,21 @@ plugins {
 }
 allprojects {
     group = 'com.cobbleascend'
-    version = '1.23.0+fabric'
+    version = '1.24.0+fabric'
 }
 subprojects {
     repositories { mavenCentral() }
+}
+// What AscensionWorlds, AscensionArena and AscensionCharters compile against: `gradlew publishLibrary` writes AscensionLib, domain and store to a
+// Maven folder beside this checkout (or to -PascensionMaven=<folder>).
+def library = file(providers.gradleProperty('ascensionMaven').getOrElse('../maven'))
+configure([project(':domain'), project(':store'), project(':ascensionlib')]) {
+    apply plugin: 'maven-publish'
+    publishing { repositories { maven { name = 'library'; url = library } } }
+}
+// Snobble Stats is nested in AscensionLib's jar; a development server needs it by name.
+tasks.register('librarySnobbleStats', Copy) { from 'ascensionlib/libs/maven'; into library }
+tasks.register('publishLibrary') {
+    description = 'Publishes the library the feature mods compile against to a local Maven folder.'
+    dependsOn 'librarySnobbleStats', ':domain:publishAllPublicationsToLibraryRepository', ':store:publishAllPublicationsToLibraryRepository', ':ascensionlib:publishAllPublicationsToLibraryRepository'
 }

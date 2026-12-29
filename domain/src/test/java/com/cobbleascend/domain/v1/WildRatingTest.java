@@ -145,4 +145,58 @@ class WildRatingTest {
             assertEquals(preview.slots(), profile.ordinarySlots());
         }
     }
+
+    @Test void aFloorRaisesALowDrawAndLeavesTheRestAlone() {
+        var random = new Random(21);
+        int raised = 0, same = 0;
+        for (int n = 0; n < 2000; n++) {
+            var id = new UUID(random.nextLong(), random.nextLong());
+            var plain = progression.rateWild(secret, id, types, 80, 3);
+            var floored = progression.rateWildWithFloor(secret, id, types, 80, 3, Rarity.EPIC);
+            assertTrue(floored.rarity().ordinal() >= Rarity.EPIC.ordinal(), "never below the floor");
+            if (plain.rarity().ordinal() >= Rarity.EPIC.ordinal()) {
+                assertEquals(plain, floored, "a draw at or above the floor is the ordinary rating, slots and all");
+                same++;
+            } else {
+                assertEquals(Rarity.EPIC, floored.rarity(), "a lower draw becomes the floor itself, never something higher");
+                raised++;
+            }
+        }
+        assertTrue(raised > 1000 && same > 100, "both cases were exercised: " + raised + " raised, " + same + " kept");
+    }
+
+    @Test void aFloorKeepsTheRarestOddsWhereTheTierPutsThem() {
+        var random = new Random(5);
+        int plainRadiant = 0, flooredRadiant = 0, plainTop = 0, flooredTop = 0;
+        for (int n = 0; n < 20000; n++) {
+            var id = new UUID(random.nextLong(), random.nextLong());
+            var plain = progression.rateWild(secret, id, types, 80, 3).rarity();
+            var floored = progression.rateWildWithFloor(secret, id, types, 80, 3, Rarity.EPIC).rarity();
+            if (plain == Rarity.MYTHICAL) plainRadiant++;
+            if (floored == Rarity.MYTHICAL) flooredRadiant++;
+            if (plain.ordinal() >= Rarity.LEGENDARY.ordinal()) plainTop++;
+            if (floored.ordinal() >= Rarity.LEGENDARY.ordinal()) flooredTop++;
+        }
+        assertEquals(plainRadiant, flooredRadiant, "the same Pokemon are Radiant with or without a floor");
+        assertEquals(plainTop, flooredTop, "and the same ones are Awakened or better");
+    }
+
+    @Test void aFlooredScouterPreviewEqualsTheCapture() {
+        var random = new Random(77);
+        for (int n = 0; n < 300; n++) {
+            var id = new UUID(random.nextLong(), random.nextLong());
+            var preview = progression.rateWildWithFloor(secret, id, types, 90, 2, Rarity.RARE);
+            var captured = progression.createWildWithFloor(secret, id, authority, Origin.of("wild_capture"), 90, types, 2, Rarity.RARE);
+            assertEquals(preview.rarity(), captured.rarity());
+            assertEquals(preview.slots(), captured.ordinarySlots());
+            rules.validate(captured);
+        }
+    }
+
+    @Test void noFloorIsTheOrdinaryRating() {
+        var id = UUID.randomUUID();
+        assertEquals(progression.rateWild(secret, id, types, 50, 2), progression.rateWildWithFloor(secret, id, types, 50, 2, null));
+        assertEquals(progression.createWild(secret, id, authority, Origin.of("wild_capture"), 50, types, 2).rarity(),
+                progression.createWildWithFloor(secret, id, authority, Origin.of("wild_capture"), 50, types, 2, null).rarity());
+    }
 }

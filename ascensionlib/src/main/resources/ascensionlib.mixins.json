@@ -8,18 +8,9 @@
     "ProjectFusionBondMixin",
     "ProjectFusionRefundMixin",
     "ProjectFusionCollectMixin",
-    "TrainerBattleShelterMixin",
-    "CobblemonHabitatMixin",
-    "SpillingPieceMixin",
-    "RuinousFeatureMixin",
-    "OpenGroundMixin",
-    "UnderpinMixin",
+    "ProjectFusionPlacedMixin",
     "PokemonOutOfSightMixin",
-    "EngineGuardMixin",
-    "OwnBossMixin",
-    "UnseenBossKeeperMixin",
-    "BossChallengeMixin",
-    "PlayerListSaver"
+    "EngineGuardMixin"
   ],
   "injectors": {
     "defaultRequire": 1
