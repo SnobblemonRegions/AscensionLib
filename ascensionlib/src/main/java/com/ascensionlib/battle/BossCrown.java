@@ -17,7 +17,7 @@ import net.minecraft.nbt.Tag;
 public record BossCrown(int stars, List<String> guards, boolean winded) {
     public static final int STARS = 3;
     /** The most of a boss's health one move may take, in percent. */
-    static final int HIDE = 12;
+    public static final int HIDE = 12;
     private static final String KEY = "ascensionlib_boss";
     /** What the module says when a star goes out, with the move type the boss learned from it if a move put it out. */
     private static final Pattern STAR_OUT = Pattern.compile("^\\|-message\\|(.+)'s crown loses a star!(?: It guards against (.+) moves from now on\\.)?$");

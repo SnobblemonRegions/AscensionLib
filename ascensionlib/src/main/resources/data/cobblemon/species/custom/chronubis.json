@@ -1,0 +1,128 @@
+{
+  "implemented": true,
+  "name": "Chronubis",
+  "nationalPokedexNumber": 9006,
+  "primaryType": "ground",
+  "secondaryType": "ghost",
+  "abilities": [
+    "sandstream",
+    "h:cursedbody"
+  ],
+  "baseStats": {
+    "hp": 110,
+    "attack": 140,
+    "defence": 120,
+    "special_attack": 110,
+    "special_defence": 100,
+    "speed": 90
+  },
+  "evYield": {
+    "hp": 0,
+    "attack": 3,
+    "defence": 0,
+    "special_attack": 0,
+    "special_defence": 0,
+    "speed": 0
+  },
+  "catchRate": 3,
+  "maleRatio": -1,
+  "baseExperienceYield": 335,
+  "experienceGroup": "slow",
+  "eggCycles": 120,
+  "eggGroups": [
+    "undiscovered"
+  ],
+  "baseFriendship": 0,
+  "height": 95,
+  "weight": 9800,
+  "baseScale": 0.6,
+  "hitbox": {
+    "width": 4.6,
+    "height": 8.8,
+    "fixed": false
+  },
+  "labels": [
+    "legendary",
+    "restricted",
+    "custom",
+    "fakemon"
+  ],
+  "aspects": [],
+  "dynamaxBlocked": true,
+  "behaviour": {
+    "moving": {
+      "fly": {
+        "canFly": true
+      },
+      "walk": {
+        "canWalk": true,
+        "walkSpeed": 0.25
+      },
+      "swim": {
+        "avoidsWater": true
+      }
+    },
+    "resting": {
+      "canSleep": true,
+      "times": [
+        "any"
+      ],
+      "drowsyChance": 0.0014,
+      "rouseChance": 0.0042
+    },
+    "combat": {
+      "willDefendSelf": true,
+      "willDefendOwner": true,
+      "willFlee": false
+    }
+  },
+  "lightingData": {
+    "lightLevel": 8,
+    "liquidGlowMode": "LAND"
+  },
+  "pokedex": [
+    "cobblemon.species.chronubis.desc"
+  ],
+  "evolutions": [],
+  "moves": [
+    "1:sandattack",
+    "1:astonish",
+    "8:bite",
+    "16:sandtomb",
+    "24:shadowclaw",
+    "32:ancientpower",
+    "40:shoreup",
+    "48:crunch",
+    "56:earthpower",
+    "64:shadowball",
+    "72:earthquake",
+    "80:phantomforce",
+    "88:destinybond",
+    "96:turntheglass",
+    "tm:earthquake",
+    "tm:bulldoze",
+    "tm:dig",
+    "tm:sandstorm",
+    "tm:sandtomb",
+    "tm:earthpower",
+    "tm:shadowball",
+    "tm:shadowclaw",
+    "tm:phantomforce",
+    "tm:poltergeist",
+    "tm:hex",
+    "tm:crunch",
+    "tm:trickroom",
+    "tm:stealthrock",
+    "tm:rockslide",
+    "tm:stoneedge",
+    "tm:protect",
+    "tm:substitute",
+    "tm:rest",
+    "tm:sleeptalk",
+    "tm:hyperbeam",
+    "tm:gigaimpact",
+    "tm:terablast",
+    "tutor:scorchingsands",
+    "tutor:spite"
+  ]
+}

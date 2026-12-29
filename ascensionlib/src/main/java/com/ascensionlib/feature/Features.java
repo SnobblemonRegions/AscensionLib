@@ -1,6 +1,7 @@
 package com.ascensionlib.feature;
 
 import com.ascensionlib.ProfileService;
+import com.cobbleascend.domain.v1.BattleFx;
 import com.cobbleascend.domain.v1.Origin;
 import com.cobbleascend.domain.v1.ProfileV1;
 import com.cobbleascend.domain.v1.StarDefinition;
@@ -34,6 +35,7 @@ public final class Features {
 
     private static final List<Supplier<LiteralArgumentBuilder<CommandSourceStack>>> PLAYER = new ArrayList<>(), ADMIN = new ArrayList<>(), TEST = new ArrayList<>();
     private static final List<Function<Pokemon, Optional<String>>> BUSY = new ArrayList<>();
+    private static final List<Function<Pokemon, List<BattleFx.Effect>>> BOSS_RULES = new ArrayList<>();
     private static final List<ToIntFunction<Entity>> TIERS = new ArrayList<>();
     private static final List<Supplier<Map<String, byte[]>>> PACK_FILES = new ArrayList<>();
     private static WildCatch wildCatch = (service, player, pokemon, origin, tier) -> null;
@@ -103,6 +105,17 @@ public final class Features {
         int most = 0;
         for (var tier : TIERS) most = Math.max(most, tier.applyAsInt(entity));
         return most;
+    }
+
+    /** The rules a boss of the mod's own fights by; none for any other Pokemon. */
+    public static void addBossRules(Function<Pokemon, List<BattleFx.Effect>> rules) { BOSS_RULES.add(rules); }
+
+    public static List<BattleFx.Effect> bossRules(Pokemon pokemon) {
+        for (var one : BOSS_RULES) {
+            var rules = one.apply(pokemon);
+            if (!rules.isEmpty()) return rules;
+        }
+        return List.of();
     }
 
     /** Makes the profile of a fresh wild catch in a way of its own, or gives null to leave it to the library. */

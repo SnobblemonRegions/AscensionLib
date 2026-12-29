@@ -56,7 +56,17 @@ public final class CraftException extends IllegalArgumentException {
         /** Charters: the Charter changed since it was shown. */
         CHARTER_CHANGED,
         /** Every rumor on the Charter is already read. */
-        CHARTER_SURVEYED
+        CHARTER_SURVEYED,
+        /** Charters: a free Charter works only for the player it was given to. */
+        CHARTER_NOT_YOURS,
+        /** Legends: no tier III star is lit yet, or there is no such legendary. */
+        LEGEND_CLOSED,
+        /** Legends: the player has none of what this costs. */
+        LEGEND_NOT_ENOUGH,
+        /** Legends: a try is already under way, or there is none to end. */
+        LEGEND_BUSY,
+        /** Free Charters: the next one is not ready. */
+        FREE_CHARTER_WAIT
     }
 
     private final Reason reason;

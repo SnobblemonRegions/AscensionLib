@@ -1,0 +1,96 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "cobblemon:chronubis_storm",
+      "basic_render_parameters": {
+        "material": "particles_blend",
+        "texture": "textures/particles/chronubis/grain"
+      }
+    },
+    "components": {
+      "cobblemon:emitter_space": {
+        "scaling": "entity"
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 2.8
+      },
+      "minecraft:emitter_rate_steady": {
+        "spawn_rate": 110,
+        "max_particles": 260
+      },
+      "minecraft:emitter_shape_disc": {
+        "radius": "3.2+v.particle_random_1*2.4",
+        "direction": [
+          "-math.sin(v.particle_random_2*360)",
+          "0.55",
+          "math.cos(v.particle_random_2*360)"
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "surface_only": true,
+        "plane_normal": [
+          0,
+          1,
+          0
+        ]
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "0.08+math.random(0,0.14)",
+          "0.08+math.random(0,0.14)"
+        ],
+        "facing_camera_mode": "rotate_xyz",
+        "uv": {
+          "texture_width": 32,
+          "texture_height": 8,
+          "flipbook": {
+            "base_UV": [
+              0,
+              0
+            ],
+            "size_UV": [
+              8,
+              8
+            ],
+            "step_UV": [
+              8,
+              0
+            ],
+            "max_frame": 4,
+            "stretch_to_lifetime": true
+          }
+        }
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": {
+          "gradient": {
+            "0.0": "#00FFE0A0",
+            "0.1": "#FFFFE8B8",
+            "0.7": "#FFE8B460",
+            "1.0": "#00B87A38"
+          },
+          "interpolant": "v.particle_age / v.particle_lifetime"
+        }
+      },
+      "minecraft:particle_initial_speed": "math.random(5,9)",
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.random(1,1.8)"
+      },
+      "minecraft:particle_motion_dynamic": {
+        "linear_acceleration": [
+          0,
+          1.5,
+          0
+        ],
+        "linear_drag_coefficient": 0.7
+      },
+      "minecraft:particle_initial_spin": {
+        "rotation_rate": 240
+      }
+    }
+  }
+}

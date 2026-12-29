@@ -1,0 +1,88 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "cobblemon:anvilox_blast",
+      "basic_render_parameters": {
+        "material": "particles_alpha",
+        "texture": "textures/particles/pokemon/anvilox/smoke"
+      }
+    },
+    "components": {
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.35
+      },
+      "minecraft:emitter_rate_steady": {
+        "spawn_rate": 40,
+        "max_particles": 400
+      },
+      "minecraft:emitter_shape_sphere": {
+        "radius": 0.15,
+        "direction": [
+          "(v.particle_random_1-0.5)*0.5",
+          1,
+          "(v.particle_random_2-0.5)*0.5"
+        ]
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "0.5*v.s",
+          "0.5*v.s"
+        ],
+        "facing_camera_mode": "rotate_xyz",
+        "uv": {
+          "texture_width": 96,
+          "texture_height": 16,
+          "flipbook": {
+            "base_UV": [
+              0,
+              0
+            ],
+            "size_UV": [
+              16,
+              16
+            ],
+            "step_UV": [
+              16,
+              0
+            ],
+            "max_frame": 6,
+            "frames_per_second": 10,
+            "stretch_to_lifetime": true
+          }
+        }
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.random(0.8,1.6)"
+      },
+      "minecraft:particle_initial_speed": "math.random(3,6)",
+      "minecraft:particle_motion_dynamic": {
+        "linear_acceleration": [
+          0,
+          0.6,
+          0
+        ],
+        "linear_drag_coefficient": 2.2
+      },
+      "minecraft:particle_initial_spin": {
+        "rotation": "math.random_integer(0,3)*90"
+      },
+      "cobblemon:emitter_space": {
+        "scaling": "entity"
+      }
+    },
+    "curves": {
+      "variable.s": {
+        "type": "linear",
+        "input": "v.particle_age",
+        "horizontal_range": "v.particle_lifetime",
+        "nodes": [
+          0.5,
+          1,
+          1.4,
+          1.7
+        ]
+      }
+    }
+  }
+}

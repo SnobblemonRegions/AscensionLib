@@ -37,5 +37,10 @@ public enum Kind {
     /** Charter materials: what a celestial boss drops, and a prestige's reward box. */
     CELESTIAL_MATERIALS, PRESTIGE_BOX, PLACE_CHEST,
     /** Regigigas gives a Pokemon its Unique (docs/EXPEDITIONS-DESIGN.md). */
-    BESTOW_UNIQUE
+    BESTOW_UNIQUE,
+    /**
+     * The legends track (docs/LEGENDS-TRACK.md): a legendary tracked, the marks a finished map leaves, a try begun and ended, a Calling Star made,
+     * a legendary caught, and a free Charter taken.
+     */
+    LEGEND_TRACK, LEGEND_MARKS, LEGEND_TRY, LEGEND_END, LEGEND_STAR, LEGEND_CATCH, FREE_CHARTER
 }

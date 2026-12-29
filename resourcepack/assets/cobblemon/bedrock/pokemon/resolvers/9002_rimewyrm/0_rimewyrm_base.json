@@ -1,0 +1,73 @@
+{
+ "order": 0,
+ "species": "cobblemon:rimewyrm",
+ "variations": [
+  {
+   "aspects": [],
+   "poser": "cobblemon:rimewyrm",
+   "model": "cobblemon:rimewyrm.geo",
+   "texture": "cobblemon:textures/pokemon/9002_rimewyrm/rimewyrm.png",
+   "layers": [
+    {
+     "emissive": true,
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9002_rimewyrm/rimewyrm_emissive.png",
+     "translucent": true
+    },
+    {
+     "name": "transparency",
+     "texture": "cobblemon:textures/pokemon/9002_rimewyrm/rimewyrm_transparency.png",
+     "translucent": true,
+     "translucent_cull": true
+    }
+   ]
+  },
+  {
+   "aspects": [
+    "shiny"
+   ],
+   "texture": "cobblemon:textures/pokemon/9002_rimewyrm/rimewyrm_shiny.png",
+   "layers": [
+    {
+     "emissive": true,
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9002_rimewyrm/rimewyrm_shiny_emissive.png",
+     "translucent": true
+    },
+    {
+     "name": "transparency",
+     "texture": "cobblemon:textures/pokemon/9002_rimewyrm/rimewyrm_shiny_transparency.png",
+     "translucent": true,
+     "translucent_cull": true
+    }
+   ]
+  },
+  {
+   "aspects": [
+    "unbound"
+   ],
+   "poser": "cobblemon:rimewyrm_unbound"
+  },
+  {
+   "aspects": [
+    "last_stand"
+   ],
+   "poser": "cobblemon:rimewyrm_unbound",
+   "texture": "cobblemon:textures/pokemon/9002_rimewyrm/rimewyrm_laststand.png",
+   "layers": [
+    {
+     "emissive": true,
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9002_rimewyrm/rimewyrm_laststand_emissive.png",
+     "translucent": true
+    },
+    {
+     "name": "transparency",
+     "texture": "cobblemon:textures/pokemon/9002_rimewyrm/rimewyrm_transparency.png",
+     "translucent": true,
+     "translucent_cull": true
+    }
+   ]
+  }
+ ]
+}

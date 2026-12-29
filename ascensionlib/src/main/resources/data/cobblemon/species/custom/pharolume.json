@@ -1,0 +1,135 @@
+{
+  "implemented": true,
+  "name": "Pharolume",
+  "nationalPokedexNumber": 9004,
+  "primaryType": "water",
+  "secondaryType": "ghost",
+  "abilities": [
+    "illuminate",
+    "h:waterabsorb"
+  ],
+  "baseStats": {
+    "hp": 150,
+    "attack": 88,
+    "defence": 112,
+    "special_attack": 130,
+    "special_defence": 120,
+    "speed": 60
+  },
+  "evYield": {
+    "hp": 3,
+    "attack": 0,
+    "defence": 0,
+    "special_attack": 0,
+    "special_defence": 0,
+    "speed": 0
+  },
+  "catchRate": 3,
+  "baseFriendship": 0,
+  "baseExperienceYield": 340,
+  "experienceGroup": "slow",
+  "maleRatio": -1,
+  "eggGroups": [
+    "undiscovered"
+  ],
+  "eggCycles": 120,
+  "labels": [
+    "legendary",
+    "restricted",
+    "custom",
+    "fakemon"
+  ],
+  "height": 95,
+  "weight": 9800,
+  "baseScale": 0.65,
+  "hitbox": {
+    "width": 8,
+    "height": 9,
+    "fixed": false
+  },
+  "lightingData": {
+    "lightLevel": 15,
+    "liquidGlowMode": "BOTH"
+  },
+  "behaviour": {
+    "moving": {
+      "fly": {
+        "canFly": true
+      },
+      "walk": {
+        "canWalk": true
+      },
+      "swim": {
+        "avoidsWater": false,
+        "canSwimInWater": true,
+        "canBreatheUnderwater": true
+      }
+    },
+    "resting": {
+      "canSleep": true,
+      "times": [
+        "any"
+      ]
+    },
+    "combat": {
+      "willDefendSelf": true,
+      "willFlee": false
+    }
+  },
+  "dynamaxBlocked": true,
+  "moves": [
+    "1:watergun",
+    "1:confuseray",
+    "1:mist",
+    "8:nightshade",
+    "16:waterpulse",
+    "24:hex",
+    "32:whirlpool",
+    "40:shadowball",
+    "48:lifedew",
+    "56:surf",
+    "64:spiritshackle",
+    "72:recover",
+    "80:hydropump",
+    "88:waterspout",
+    "96:lastbeacon",
+    "tm:bodyslam",
+    "tm:calmmind",
+    "tm:chillingwater",
+    "tm:flashcannon",
+    "tm:icebeam",
+    "tm:liquidation",
+    "tm:protect",
+    "tm:raindance",
+    "tm:rest",
+    "tm:sleeptalk",
+    "tm:substitute",
+    "tm:terablast",
+    "tm:willowisp"
+  ],
+  "_invented_moves": {
+    "lastbeacon": {
+      "name": "Last Beacon",
+      "type": "ghost",
+      "category": "special",
+      "basePower": 110,
+      "accuracy": 90,
+      "pp": 5,
+      "effect": "invented: the target is lit up and cannot switch out for 4 turns",
+      "animation": "last_beacon"
+    }
+  },
+  "_aspects": {
+    "last_stand": "last phase: the lamp is out, only the souls glow"
+  },
+  "pokedex": [
+    "cobblemon.species.pharolume.desc"
+  ],
+  "_desc": "It swallowed a reef with its lighthouse still burning. Ships that follow the lamp are never found, but their lanterns drift after it.",
+  "forms": [],
+  "evolutions": [],
+  "drops": {
+    "amount": 0,
+    "entries": []
+  }
+}

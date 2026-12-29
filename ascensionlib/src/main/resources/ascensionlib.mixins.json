@@ -10,7 +10,8 @@
     "ProjectFusionCollectMixin",
     "ProjectFusionPlacedMixin",
     "PokemonOutOfSightMixin",
-    "EngineGuardMixin"
+    "EngineGuardMixin",
+    "PlayerListAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
