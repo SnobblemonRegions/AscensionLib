@@ -10,3 +10,5 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 test { useJUnitPlatform() }
+apply plugin: 'maven-publish'
+publishing { publications { create('library', MavenPublication) { from components.java } } }

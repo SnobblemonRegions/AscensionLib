@@ -17,3 +17,5 @@ processResources {
         into 'cobbleascend'
     }
 }
+apply plugin: 'maven-publish'
+publishing { publications { create('library', MavenPublication) { from components.java } } }

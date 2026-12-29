@@ -90,3 +90,14 @@ processResources {
         into 'ascensionlib-pack/assets/minecraft/textures'
     }
 }
+// The feature mods compile against the finished jar. No dependency list: they name Minecraft, Fabric and Cobblemon themselves.
+apply plugin: 'maven-publish'
+publishing {
+    publications {
+        create('library', MavenPublication) {
+            artifactId = 'ascensionlib'
+            artifact(tasks.named('remapJar'))
+            artifact(tasks.named('remapSourcesJar')) { classifier = 'sources' }
+        }
+    }
+}

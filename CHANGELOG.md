@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.24.0+fabric (unreleased)
+
+### Changed
+- **AscensionLib is four mods now.** AscensionLib keeps the profiles, the wallet, the stars, the database and everything the other mods build on. The world structures moved to **AscensionWorlds**, the Arena
+  and Signature Moves to **AscensionArena**, and Route Charters and Field Research to **AscensionCharters**. For players nothing changes. **Server owners: install all four jars together, in one restart, and take
+  the old AscensionLib jar out.** Existing worlds, items and the database carry on as they are; AscensionLib logs a warning when one of the three is missing.
+
 ## 1.23.0+fabric (unreleased)
 
 ### Added
