@@ -76,6 +76,8 @@ public final class BoxWeb {
         /** What the last press of Release named; the second press releases exactly these, checked again. Null when not armed. */
         List<UUID> armed;
         final Map<UUID, Mon> mons = new LinkedHashMap<>();
+        /** The modifiers of the Pokemon shown so far, as {@link BoxWeb#mods} gives them. */
+        final Map<UUID, List<String>> mods = new java.util.HashMap<>();
         final ArrayDeque<Seat> loading = new ArrayDeque<>();
         int total;
         Map<UUID, List<String>> keep = Map.of();
@@ -175,6 +177,7 @@ public final class BoxWeb {
         var view = VIEWS.computeIfAbsent(player.getUUID(), k -> new View());
         view.armed = null;
         view.mons.clear();
+        view.mods.clear();
         view.loading.clear();
         var storage = Cobblemon.INSTANCE.getStorage();
         int i = 0;
@@ -275,6 +278,7 @@ public final class BoxWeb {
     private static void refresh(ServerPlayer player, View view, UUID id) {
         var old = view.mons.get(id);
         var live = find(player, id);
+        view.mods.remove(id);
         if (live == null) view.mons.remove(id);
         else if (old != null) view.mons.put(id, facts(player, live, old.party(), old.order(), old.caughtAt()));
         view.keep = BoxRules.worthKeeping(List.copyOf(view.mons.values()));
@@ -404,8 +408,9 @@ public final class BoxWeb {
 
     // ---- the page -----------------------------------------------------------------------------------------------------------------------------
 
-    /** One Pokemon on the page. {@code ped} is its rarity's id, or none; {@code tag} is the short reason under it, {@code on} whether it is ticked (spares) or chosen. */
-    public record Tile(String id, String sprite, String name, int level, boolean shiny, String color, String ped, boolean locked, boolean on, String tag, String theme) {}
+    /** One Pokemon on the page. {@code ped} is its rarity's id, or none; {@code tag} is the short reason under it, {@code on} whether it is ticked (spares) or chosen.
+     *  {@code line} is its rarity and level in words, {@code mods} its modifiers for the hover card. */
+    public record Tile(String id, String sprite, String name, int level, boolean shiny, String color, String ped, boolean locked, boolean on, String tag, String theme, String line, List<String> mods) {}
 
     public record TraitView(String name, String text, String theme) {}
 
@@ -448,7 +453,7 @@ public final class BoxWeb {
             view.page = Math.max(0, Math.min(view.page, (matches - 1) / PER_PAGE));
             for (var r : released.subList(Math.min(matches, view.page * PER_PAGE), Math.min(matches, (view.page + 1) * PER_PAGE)))
                 tiles.add(new Tile(r.pokemonId().toString(), r.sprite(), clip(r.label().replaceFirst(", level \\d+$", ""), 18), 0, r.sprite().endsWith(":1"), "#8FA0BC", "none", false,
-                        r.pokemonId().equals(view.chosen), left(r.releasedAt()), ""));
+                        r.pokemonId().equals(view.chosen), left(r.releasedAt()), "", "Released", List.of()));
         } else {
             var list = loading ? List.<Mon>of() : shown(view, view.tab);
             matches = list.size();
@@ -457,7 +462,8 @@ public final class BoxWeb {
                 var why = view.keep.get(m.id());
                 boolean on = view.tab == Tab.SPARE ? !view.spared.contains(m.id()) : m.id().equals(view.chosen);
                 tiles.add(new Tile(m.id().toString(), sprite(player, m), clip(m.name(), 18), m.level(), m.shiny(), color(m.rarity()), ped(m.rarity()), m.locked(), on,
-                        view.tab == Tab.SPARE ? "Box " + ((m.order() - 100) / BOX_SLOTS + 1) : why == null ? "" : why.get(0), theme(m)));
+                        view.tab == Tab.SPARE ? "Box " + ((m.order() - 100) / BOX_SLOTS + 1) : why == null ? "" : why.get(0), theme(m),
+                        (m.rarity() == null ? "No rarity" : m.rarity().displayName()) + ", level " + m.level(), view.mods.computeIfAbsent(m.id(), BoxWeb::mods)));
             }
         }
         int spareCount = loading ? 0 : (int) view.mons.values().stream().filter(m -> BoxRules.notSpare(m, view.keep).isEmpty()).count(), ticked = loading ? 0 : Math.min(MAX_RELEASE, spares(view).size());
@@ -501,6 +507,15 @@ public final class BoxWeb {
                 m.rarity() == null ? "No rarity" : m.rarity().displayName(), color(m.rarity()), where, m.caughtAt() == 0 ? "" : "Yours since " + java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(m.caughtAt()), java.time.ZoneOffset.UTC),
                 m.ivPercent() + "% IVs, " + m.perfectIvs() + " perfect", m.locked(), traits, view.keep.getOrDefault(m.id(), List.of()),
                 why.isEmpty() ? "" : "Cannot be released: " + why + ".", why.isEmpty(), view.armed != null && view.armed.equals(List.of(m.id())));
+    }
+
+    /** Its modifiers as "mod_id|Name II", and "|Fire" for a modifier of one type: the page's glossary has what each one does, so thirty trays stay a small message. */
+    private static List<String> mods(UUID id) {
+        var service = AscensionApi.service().orElse(null);
+        if (service == null) return List.of();
+        return AscensionApi.store().flatMap(s -> s.profile(id)).map(profile -> profile.ordinarySlots().stream()
+                .map(slot -> "mod_" + slot.affixId() + "|" + com.ascensionlib.scout.CaptureRevealNet.slotOf(service, slot).name() + " " + roman(slot.rank())
+                        + (slot.type() == null ? "" : "|" + capitals(slot.type()))).toList()).orElse(List.of());
     }
 
     static String roman(int rank) { return switch (rank) { case 1 -> "I"; case 2 -> "II"; case 3 -> "III"; case 4 -> "IV"; default -> "V"; }; }
