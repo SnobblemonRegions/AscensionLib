@@ -1,0 +1,86 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "cobblemon:mycelune_sting",
+      "basic_render_parameters": {
+        "material": "particles_alpha",
+        "texture": "textures/particles/pokemon/mycelune/puff"
+      }
+    },
+    "components": {
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.1
+      },
+      "minecraft:emitter_rate_instant": {
+        "num_particles": 12
+      },
+      "minecraft:emitter_shape_sphere": {
+        "radius": 0.2,
+        "direction": [
+          0,
+          -0.2,
+          -1
+        ]
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "0.28*v.s",
+          "0.28*v.s"
+        ],
+        "facing_camera_mode": "rotate_xyz",
+        "uv": {
+          "texture_width": 96,
+          "texture_height": 16,
+          "flipbook": {
+            "base_UV": [
+              0,
+              0
+            ],
+            "size_UV": [
+              16,
+              16
+            ],
+            "step_UV": [
+              16,
+              0
+            ],
+            "max_frame": 6,
+            "frames_per_second": 10,
+            "stretch_to_lifetime": true
+          }
+        }
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.random(0.25,0.5)"
+      },
+      "minecraft:particle_initial_speed": "math.random(2,5)",
+      "minecraft:particle_motion_dynamic": {
+        "linear_acceleration": [
+          0,
+          0,
+          0
+        ],
+        "linear_drag_coefficient": 3
+      },
+      "minecraft:particle_initial_spin": {
+        "rotation": "math.random_integer(0,3)*90"
+      },
+      "cobblemon:emitter_space": {
+        "scaling": "entity"
+      }
+    },
+    "curves": {
+      "variable.s": {
+        "type": "linear",
+        "input": "v.particle_age",
+        "horizontal_range": "v.particle_lifetime",
+        "nodes": [
+          0.6,
+          1.1,
+          1.2
+        ]
+      }
+    }
+  }
+}

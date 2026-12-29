@@ -1,0 +1,104 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "cobblemon:anvilox_furnace",
+      "basic_render_parameters": {
+        "material": "particles_alpha",
+        "texture": "textures/particles/pokemon/anvilox/fire"
+      }
+    },
+    "components": {
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 2.6
+      },
+      "minecraft:emitter_rate_steady": {
+        "spawn_rate": 26,
+        "max_particles": 400
+      },
+      "minecraft:emitter_shape_box": {
+        "half_dimensions": [
+          0.75,
+          0.35,
+          0.05
+        ],
+        "direction": [
+          0,
+          0.8,
+          -1
+        ]
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "0.42*v.s",
+          "0.42*v.s"
+        ],
+        "facing_camera_mode": "rotate_xyz",
+        "uv": {
+          "texture_width": 128,
+          "texture_height": 16,
+          "flipbook": {
+            "base_UV": [
+              0,
+              0
+            ],
+            "size_UV": [
+              16,
+              16
+            ],
+            "step_UV": [
+              16,
+              0
+            ],
+            "max_frame": 8,
+            "frames_per_second": 10,
+            "stretch_to_lifetime": true
+          }
+        }
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.random(0.45,0.8)"
+      },
+      "minecraft:particle_initial_speed": "math.random(0.6,1.4)",
+      "minecraft:particle_motion_dynamic": {
+        "linear_acceleration": [
+          0,
+          2.2,
+          0
+        ],
+        "linear_drag_coefficient": 1.2
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": {
+          "gradient": {
+            "0.0": "#FFFFFFFF",
+            "0.45": "#FFFFC27A",
+            "0.8": "#FFE4602A",
+            "1.0": "#FF7A2410"
+          },
+          "interpolant": "v.particle_age / v.particle_lifetime"
+        }
+      },
+      "minecraft:particle_initial_spin": {
+        "rotation": "math.random_integer(0,3)*90"
+      },
+      "cobblemon:emitter_space": {
+        "scaling": "entity"
+      }
+    },
+    "curves": {
+      "variable.s": {
+        "type": "linear",
+        "input": "v.particle_age",
+        "horizontal_range": "v.particle_lifetime",
+        "nodes": [
+          0.6,
+          1,
+          1,
+          0.8,
+          0.3
+        ]
+      }
+    }
+  }
+}

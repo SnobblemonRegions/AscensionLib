@@ -1,0 +1,67 @@
+{
+ "order": 0,
+ "species": "cobblemon:pharolume",
+ "variations": [
+  {
+   "aspects": [],
+   "poser": "cobblemon:pharolume",
+   "model": "cobblemon:pharolume.geo",
+   "texture": "cobblemon:textures/pokemon/9004_pharolume/pharolume.png",
+   "layers": [
+    {
+     "emissive": true,
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9004_pharolume/pharolume_emissive.png",
+     "translucent": true
+    },
+    {
+     "name": "transparency",
+     "texture": "cobblemon:textures/pokemon/9004_pharolume/pharolume_transparency.png",
+     "translucent": true,
+     "translucent_cull": true
+    }
+   ]
+  },
+  {
+   "aspects": [
+    "shiny"
+   ],
+   "texture": "cobblemon:textures/pokemon/9004_pharolume/pharolume_shiny.png",
+   "layers": [
+    {
+     "emissive": true,
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9004_pharolume/pharolume_shiny_emissive.png",
+     "translucent": true
+    },
+    {
+     "name": "transparency",
+     "texture": "cobblemon:textures/pokemon/9004_pharolume/pharolume_shiny_transparency.png",
+     "translucent": true,
+     "translucent_cull": true
+    }
+   ]
+  },
+  {
+   "aspects": [
+    "last_stand"
+   ],
+   "poser": "cobblemon:pharolume_dark",
+   "texture": "cobblemon:textures/pokemon/9004_pharolume/pharolume_laststand.png",
+   "layers": [
+    {
+     "emissive": true,
+     "name": "emissive",
+     "texture": "cobblemon:textures/pokemon/9004_pharolume/pharolume_laststand_emissive.png",
+     "translucent": true
+    },
+    {
+     "name": "transparency",
+     "texture": "cobblemon:textures/pokemon/9004_pharolume/pharolume_transparency.png",
+     "translucent": true,
+     "translucent_cull": true
+    }
+   ]
+  }
+ ]
+}

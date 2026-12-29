@@ -33,6 +33,7 @@ public final class AscensionLib implements ModInitializer {
         }
         com.ascensionlib.scout.ScoutNet.register();
         com.ascensionlib.battle.BattleNotes.install();   // battle notes read as text, not "|-message|..."
+        com.ascensionlib.battle.ShutdownGuard.register();
         // Worlds, Arena and Charters: each is a mod of its own that plugs in here.
         com.ascensionlib.feature.Features.registerAll();
         // Optional: with Polymer installed, the item art joins its server resource pack (the class is not loaded otherwise).

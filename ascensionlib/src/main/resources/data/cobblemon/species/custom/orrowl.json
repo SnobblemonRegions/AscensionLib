@@ -1,0 +1,125 @@
+{
+  "implemented": true,
+  "name": "Orrowl",
+  "nationalPokedexNumber": 9001,
+  "primaryType": "psychic",
+  "secondaryType": "steel",
+  "abilities": [
+    "levitate",
+    "h:magicbounce"
+  ],
+  "baseStats": {
+    "hp": 100,
+    "attack": 80,
+    "defence": 110,
+    "special_attack": 150,
+    "special_defence": 120,
+    "speed": 110
+  },
+  "evYield": {
+    "hp": 0,
+    "attack": 0,
+    "defence": 0,
+    "special_attack": 3,
+    "special_defence": 0,
+    "speed": 0
+  },
+  "catchRate": 3,
+  "maleRatio": -1,
+  "baseExperienceYield": 335,
+  "experienceGroup": "slow",
+  "eggCycles": 120,
+  "eggGroups": [
+    "undiscovered"
+  ],
+  "baseFriendship": 0,
+  "height": 93,
+  "weight": 4200,
+  "baseScale": 0.6,
+  "hitbox": {
+    "width": 3.6,
+    "height": 8.6,
+    "fixed": false
+  },
+  "labels": [
+    "legendary",
+    "restricted",
+    "custom",
+    "fakemon"
+  ],
+  "aspects": [],
+  "dynamaxBlocked": true,
+  "behaviour": {
+    "moving": {
+      "fly": {
+        "canFly": true
+      },
+      "walk": {
+        "canWalk": true,
+        "walkSpeed": 0.3
+      },
+      "swim": {
+        "avoidsWater": true
+      }
+    },
+    "resting": {
+      "canSleep": true,
+      "times": [
+        "day"
+      ],
+      "drowsyChance": 0.0014,
+      "rouseChance": 0.0042
+    },
+    "combat": {
+      "willDefendSelf": true,
+      "willDefendOwner": true,
+      "willFlee": false
+    }
+  },
+  "lightingData": {
+    "lightLevel": 9,
+    "liquidGlowMode": "BOTH"
+  },
+  "pokedex": [
+    "cobblemon.species.orrowl.desc"
+  ],
+  "evolutions": [],
+  "moves": [
+    "1:confusion",
+    "1:airslash",
+    "8:metalclaw",
+    "16:cosmicpower",
+    "24:psyshock",
+    "32:steelwing",
+    "40:reflect",
+    "40:lightscreen",
+    "48:flashcannon",
+    "56:psychic",
+    "64:roost",
+    "72:gravity",
+    "80:futuresight",
+    "88:meteorbeam",
+    "96:grandalignment",
+    "tm:calmmind",
+    "tm:psychic",
+    "tm:psyshock",
+    "tm:flashcannon",
+    "tm:storedpower",
+    "tm:shadowball",
+    "tm:airslash",
+    "tm:trickroom",
+    "tm:reflect",
+    "tm:lightscreen",
+    "tm:protect",
+    "tm:substitute",
+    "tm:rest",
+    "tm:sleeptalk",
+    "tm:gravity",
+    "tm:hyperbeam",
+    "tm:gigaimpact",
+    "tm:terablast",
+    "tm:fly",
+    "tutor:expandingforce",
+    "tutor:skillswap"
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "implemented": true,
+  "name": "Rimewyrm",
+  "nationalPokedexNumber": 9002,
+  "primaryType": "dragon",
+  "secondaryType": "ice",
+  "abilities": [
+    "icebody",
+    "h:snowwarning"
+  ],
+  "baseStats": {
+    "hp": 118,
+    "attack": 92,
+    "defence": 108,
+    "special_attack": 142,
+    "special_defence": 112,
+    "speed": 88
+  },
+  "evYield": {
+    "hp": 0,
+    "attack": 0,
+    "defence": 0,
+    "special_attack": 3,
+    "special_defence": 0,
+    "speed": 0
+  },
+  "catchRate": 3,
+  "baseFriendship": 0,
+  "baseExperienceYield": 340,
+  "experienceGroup": "slow",
+  "maleRatio": -1,
+  "eggGroups": [
+    "undiscovered"
+  ],
+  "eggCycles": 120,
+  "labels": [
+    "legendary",
+    "restricted",
+    "custom",
+    "fakemon"
+  ],
+  "height": 92,
+  "weight": 6400,
+  "baseScale": 0.7,
+  "hitbox": {
+    "width": 8,
+    "height": 11,
+    "fixed": false
+  },
+  "lightingData": {
+    "lightLevel": 10,
+    "liquidGlowMode": "BOTH"
+  },
+  "behaviour": {
+    "moving": {
+      "fly": {
+        "canFly": true
+      },
+      "walk": {
+        "canWalk": true
+      },
+      "swim": {
+        "avoidsWater": false,
+        "canSwimInWater": true
+      }
+    },
+    "resting": {
+      "canSleep": true,
+      "times": [
+        "any"
+      ]
+    },
+    "combat": {
+      "willDefendSelf": true,
+      "willFlee": false
+    }
+  },
+  "dynamaxBlocked": true,
+  "moves": [
+    "1:icywind",
+    "1:twister",
+    "1:haze",
+    "8:dragonbreath",
+    "16:mist",
+    "24:aurorabeam",
+    "32:dragondance",
+    "40:auroraveil",
+    "48:icebeam",
+    "56:dragonpulse",
+    "64:snowscape",
+    "72:recover",
+    "80:blizzard",
+    "88:dracometeor",
+    "96:auroracollapse",
+    "tm:avalanche",
+    "tm:bodyslam",
+    "tm:breakingswipe",
+    "tm:crunch",
+    "tm:dragontail",
+    "tm:earthquake",
+    "tm:icespinner",
+    "tm:outrage",
+    "tm:protect",
+    "tm:rest",
+    "tm:sleeptalk",
+    "tm:substitute",
+    "tm:terablast"
+  ],
+  "_invented_moves": {
+    "auroracollapse": {
+      "name": "Aurora Collapse",
+      "type": "dragon",
+      "category": "special",
+      "basePower": 120,
+      "accuracy": 90,
+      "pp": 5,
+      "effect": "invented: hits all foes, then sets snow for 5 turns",
+      "animation": "aurora_collapse"
+    }
+  },
+  "_aspects": {
+    "unbound": "second phase, no ice perch",
+    "last_stand": "third phase, red lights"
+  },
+  "pokedex": [
+    "cobblemon.species.rimewyrm.desc"
+  ],
+  "_desc": "A glacier that learned to move. Its antlers are clear ice, and the northern lights grow along its back like a mane.",
+  "forms": [],
+  "evolutions": [],
+  "drops": {
+    "amount": 0,
+    "entries": []
+  }
+}

@@ -72,6 +72,9 @@ class CharterTooltipTest {
     }
 
     @Test
+    void aFreeCharterSaysWhoItWorksFor() { assertTrue(check(CharterTooltip.bound()).contains("only for its owner")); }
+
+    @Test
     void theRowsSayWhatIsFacedAndWhatIsGot() {
         var lines = read(Charter.clean("ghost", 1, List.of(new CharterModifier("skittish", 2), new CharterModifier("short_night", 3))));
         assertEquals(5, lines.size());                        // chips, stats, the two headings, one row each

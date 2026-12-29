@@ -1,0 +1,62 @@
+{
+  "pokemon.orrowl.cry": {
+    "sounds": [
+      {
+        "name": "cobblemon:pokemon/orrowl/orrowl_cry",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "cobblemon.subtitle.orrowl.cry"
+  },
+  "pokemon.rimewyrm.cry": {
+    "sounds": [
+      {
+        "name": "cobblemon:pokemon/rimewyrm/rimewyrm_cry",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "cobblemon.subtitle.rimewyrm.cry"
+  },
+  "pokemon.anvilox.cry": {
+    "sounds": [
+      {
+        "name": "cobblemon:pokemon/anvilox/anvilox_cry",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "cobblemon.subtitle.anvilox.cry"
+  },
+  "pokemon.pharolume.cry": {
+    "sounds": [
+      {
+        "name": "cobblemon:pokemon/pharolume/pharolume_cry",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "cobblemon.subtitle.pharolume.cry"
+  },
+  "pokemon.mycelune.cry": {
+    "sounds": [
+      {
+        "name": "cobblemon:pokemon/mycelune/mycelune_cry",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "cobblemon.subtitle.mycelune.cry"
+  },
+  "pokemon.chronubis.cry": {
+    "sounds": [
+      {
+        "name": "cobblemon:pokemon/chronubis/chronubis_cry",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "cobblemon.subtitle.chronubis.cry"
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "cobblemon:pharolume_ambient",
+      "basic_render_parameters": {
+        "material": "particles_alpha",
+        "texture": "textures/particles/pharolume/bubble"
+      }
+    },
+    "components": {
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 8
+      },
+      "minecraft:emitter_rate_steady": {
+        "spawn_rate": 5,
+        "max_particles": 200
+      },
+      "minecraft:emitter_shape_box": {
+        "half_dimensions": [
+          4,
+          2.5,
+          5
+        ],
+        "offset": [
+          0,
+          3,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.random(2.5, 4.5)"
+      },
+      "minecraft:particle_initial_speed": "math.random(0.2, 0.5)",
+      "minecraft:particle_motion_dynamic": {
+        "linear_acceleration": [
+          0,
+          0.25,
+          0
+        ],
+        "linear_drag_coefficient": 0.3
+      },
+      "minecraft:particle_appearance_billboard": {
+        "facing_camera_mode": "rotate_xyz",
+        "size": [
+          "0.13*v.scale",
+          "0.13*v.scale"
+        ],
+        "uv": {
+          "texture_width": 9,
+          "texture_height": 9,
+          "uv": [
+            0,
+            0
+          ],
+          "uv_size": [
+            9,
+            9
+          ]
+        }
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": {
+          "gradient": {
+            "0.0": "#00FFFFFF",
+            "0.2": "#D0FFFFFF",
+            "0.9": "#C0C8FFF2",
+            "1.0": "#00C8FFF2"
+          },
+          "interpolant": "v.particle_age / v.particle_lifetime"
+        }
+      },
+      "cobblemon:emitter_space": {
+        "scaling": "entity"
+      }
+    },
+    "curves": {
+      "variable.scale": {
+        "type": "linear",
+        "input": "v.particle_age",
+        "horizontal_range": "v.particle_lifetime",
+        "nodes": [
+          0.4,
+          1,
+          1.2
+        ]
+      }
+    }
+  }
+}

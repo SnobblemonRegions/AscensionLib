@@ -1,0 +1,49 @@
+{
+  "timeline": [
+    {
+      "type": "add_holds",
+      "holds": [
+        "effects"
+      ]
+    },
+    {
+      "type": "animation",
+      "animation": [
+        "midnight_bloom",
+        "special"
+      ],
+      "delay": 2.65
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:mycelune_bloom",
+      "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false",
+      "locators": [
+        "middle",
+        "root"
+      ]
+    },
+    {
+      "type": "entity_particles",
+      "effect": "cobblemon:mycelune_groundring",
+      "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false",
+      "locators": [
+        "root"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 0.8
+    },
+    {
+      "type": "remove_holds",
+      "holds": [
+        "effects"
+      ]
+    },
+    {
+      "type": "pause",
+      "pause": 1.2
+    }
+  ]
+}
