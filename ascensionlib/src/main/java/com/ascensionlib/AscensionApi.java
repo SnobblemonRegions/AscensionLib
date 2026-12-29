@@ -25,6 +25,12 @@ public final class AscensionApi {
 
     private static volatile net.minecraft.server.MinecraftServer server;
 
+    /** The store's background work, for {@link BackupJob}. */
+    static Optional<com.cobbleascend.store.StoreKeeper> keeper() {
+        var current = state;
+        return current == null ? Optional.empty() : Optional.ofNullable(current.runtime().keeper());
+    }
+
     static void attach(AscensionRuntime runtime, ProfileService service, net.minecraft.server.MinecraftServer running) {
         server = running;
         state = service == null ? new State(runtime, null, null, null)

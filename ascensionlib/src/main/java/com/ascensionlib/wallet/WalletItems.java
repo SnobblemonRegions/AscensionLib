@@ -11,9 +11,11 @@ import com.cobbleascend.store.StoreException;
 import com.cobbleascend.domain.v1.CraftException;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -103,23 +105,49 @@ public final class WalletItems {
     /** Physical rewards are handed over this often, in ticks: a reward reaches the player within a few seconds of its payout. */
     private static final int DELIVERY_INTERVAL = 60;
 
+    /** Batches whose items were given while the store could not record it: never given a second time while this server runs. */
+    private static final Set<UUID> UNCONFIRMED = new HashSet<>();
+
     /**
      * Called every server tick; once a second it absorbs loot-form currency from each online player's inventory, and every few seconds it hands
-     * over voucher batches still waiting for them (physical rewards, and any interrupted withdrawal).
+     * over voucher batches still waiting for them (physical rewards, and any interrupted withdrawal). Each player has their own tick for it, so
+     * a full server never does it for everybody at once.
      */
     public static void tick(MinecraftServer server) {
-        if (server.getTickCount() % SCAN_INTERVAL != 0) return;
         var service = AscensionApi.service().orElse(null);
         if (service == null) return;
-        boolean deliver = server.getTickCount() % DELIVERY_INTERVAL == 0;
         for (var player : server.getPlayerList().getPlayers()) {
+            var id = player.getUUID();
+            int turn = Math.floorMod(id.hashCode() + server.getTickCount(), DELIVERY_INTERVAL);
+            if (turn % SCAN_INTERVAL != 0) continue;
             try {
                 absorb(player, service.store());
-                if (deliver) deliverPending(player);
             } catch (RuntimeException exception) {
-                LOG.error("Absorbing or delivering currency failed for {}", player.getGameProfile().getName(), exception);
+                LOG.error("Absorbing currency failed for {}", player.getGameProfile().getName(), exception);
             }
+            if (turn == 0 && !HandOvers.waits(id)) deliverSoon(server, id);
         }
+        HandOvers.tick(server);
+    }
+
+    /** Whether they still carry what could not be recorded in their last visit is seen in their inventory: their file may never have been written. */
+    public static void joined(UUID id) {
+        if (UNCONFIRMED.isEmpty()) return;
+        AscensionApi.service().ifPresent(service -> service.store().undeliveredVouchers(id).forEach(voucher -> UNCONFIRMED.remove(voucher.batchId())));
+    }
+
+    /** {@link #deliverPending} in one of the next ticks, when it is this player's turn. */
+    public static void deliverSoon(MinecraftServer server, UUID id) {
+        HandOvers.soon(id, () -> {
+            var player = server.getPlayerList().getPlayer(id);
+            if (player != null) deliverPending(player);
+        });
+    }
+
+    /** The server stops: what is owed waits in the store. */
+    public static void clear() {
+        HandOvers.clear();
+        UNCONFIRMED.clear();
     }
 
     /**
@@ -211,8 +239,16 @@ public final class WalletItems {
             return new Result(false, "The wallet could not be changed right now. Nothing was taken.");
         }
         var batch = ProgressionStore.voucherBatchId(op);
+        // items, then the player's file, then the record: after a hard stop between them deliverPending finds the items and gives none twice
+        UNCONFIRMED.add(batch);
         give(player, material, amount, batch);
-        service.store().markVoucherDelivered(batch);
+        try {
+            PlayerSave.now(player);
+            service.store().markVoucherDelivered(batch);
+            UNCONFIRMED.remove(batch);
+        } catch (RuntimeException failure) {                                    // they have the items; the next delivery saves and records them
+            LOG.warn("Voucher batch {} of {} is not on record yet and is tried again: {}", batch, player.getGameProfile().getName(), failure.toString());
+        }
         LOG.info("{} withdrew {} {} as voucher batch {}", player.getGameProfile().getName(), amount, material.id(), batch);
         return new Result(true, "Withdrew " + amount + " " + CurrencyItems.spec(material).name() + " as voucher items (fee " + CurrencyItems.withdrawalFee(amount) + ").");
     }
@@ -230,51 +266,41 @@ public final class WalletItems {
      * Hands over voucher batches still waiting for this player (encounter rewards, and a withdrawal a crash interrupted). The player keeps at most
      * one stack of each material as items, and none when the main inventory has no free slot: different batches never stack together, so a run of payouts would otherwise take a slot each and fill
      * the inventory. The rest of a batch, and every batch of a material the player already carries, is deposited into the wallet, and one chat line
-     * says how much went there. Order per batch: deposit, then items, then mark delivered; a crash in between repeats only what is still outstanding.
+     * says how much went there. {@link Delivery} keeps the order that makes it exactly once; the player is told when all of it is on the disk.
      */
     public static void deliverPending(ServerPlayer player) {
         var service = AscensionApi.service().orElse(null);
-        if (service == null) return;
-        var store = service.store();
+        if (service == null || !player.isAlive()) return;                      // the inventory of a dead player is about to be dropped
+        var name = player.getGameProfile().getName();
+        var done = Delivery.run(service.store(), player.getUUID(), new Delivery.Bag() {
+            @Override public int freeSlots() { return WalletItems.freeSlots(player); }
+            @Override public boolean carries(MaterialId material) { return carriesVoucher(player, material); }
+            @Override public long carried(UUID batch) { return WalletItems.carried(player, batch); }
+            @Override public long room(MaterialId material, UUID batch) { return WalletItems.room(player, material, batch); }
+            @Override public void give(MaterialId material, int units, UUID batch) { WalletItems.give(player, material, units, batch); }
+            @Override public void save() { PlayerSave.now(player); }
+        }, UNCONFIRMED);
+        done.problems().forEach(problem -> LOG.warn("{}: {}", name, problem));
         var deposited = new EnumMap<MaterialId, Long>(MaterialId.class);
-        for (var voucher : store.undeliveredVouchers(player.getUUID())) {
-            var material = voucher.material();
-            long outstanding = voucher.outstanding();
-            // No free slot means the stack would drop at the player's feet (lost in a tower), so all of it goes to the wallet.
-            long items = carriesVoucher(player, material) || freeSlots(player) == 0 ? 0 : Math.min(outstanding, CurrencyItems.STACK);
-            if (CharterRules.ITEMS_ONLY.contains(material)) {
-                // Items only: nothing may go to the wallet, so the batch waits until all of it fits. It joins the player's earlier batch, to stack.
-                if (outstanding > room(player, material, store.stackingBatch(voucher.batchId()))) continue;
-                var into = store.stackVoucher(voucher.batchId()).orElse(null);
-                if (into == null) continue;
-                give(player, material, (int) outstanding, into);
-                player.sendSystemMessage(itemsLine(material, outstanding));
-                LOG.info("Delivered voucher batch {} to {}: {} {} as items of batch {}", voucher.batchId(), player.getGameProfile().getName(), outstanding,
-                        material.id(), into);
-                continue;
-            }
-            long rest = outstanding - items;
-            if (rest > 0) {
-                try {
-                    var op = UUID.nameUUIDFromBytes(("voucher_overflow|" + voucher.batchId()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                    long got = store.redeemVoucher(op, player.getUUID(), voucher.batchId(), rest).cost().getOrDefault(material, 0L);
-                    if (got > 0) deposited.merge(material, got, Long::sum);
-                } catch (StoreException | CraftException exception) {
-                    LOG.warn("Could not deposit the overflow of voucher batch {} for {}; it waits for the next delivery: {}", voucher.batchId(),
-                            player.getGameProfile().getName(), exception.getMessage());
-                    continue;
-                }
-            }
-            if (items > 0) {
-                for (long left = items; left > 0; left -= CurrencyItems.STACK)
-                    give(player, material, (int) Math.min(left, CurrencyItems.STACK), voucher.batchId());
-                player.sendSystemMessage(itemsLine(material, items));
-            }
-            store.markVoucherDelivered(voucher.batchId());
-            LOG.info("Delivered voucher batch {} to {}: {} {} as items, {} into the wallet", voucher.batchId(), player.getGameProfile().getName(), items,
-                    material.id(), rest);
+        for (var each : done.given()) {
+            var material = each.voucher().material();
+            if (each.items() > 0) player.sendSystemMessage(itemsLine(material, each.items()));
+            if (each.deposited() > 0) deposited.merge(material, each.deposited(), Long::sum);
+            LOG.info("Delivered voucher batch {} to {}: {} {} as items of batch {}, {} into the wallet", each.voucher().batchId(), name, each.items(),
+                    material.id(), each.into(), each.deposited());
         }
         if (!deposited.isEmpty()) player.sendSystemMessage(overflowLine(deposited));
+    }
+
+    /** How many units of this batch the player carries, in any slot. */
+    private static long carried(ServerPlayer player, UUID batch) {
+        long units = 0;
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            var stack = inventory.getItem(slot);
+            if (parse(stack).map(parsed -> batch.equals(parsed.batch())).orElse(false)) units += stack.getCount();
+        }
+        return units;
     }
 
     private static Component itemsLine(MaterialId material, long count) {

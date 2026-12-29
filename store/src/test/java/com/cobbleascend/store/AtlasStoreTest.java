@@ -124,6 +124,50 @@ class AtlasStoreTest {
         assertEquals("used", store.charter(id).orElseThrow().state());
     }
 
+    @Test void whatManyRunsTakeInOneMomentWaitsForTheDiskOnceAndOutlivesACrash() throws Exception {
+        try (var store = open(Faults.NONE)) {
+            var ids = new java.util.ArrayList<UUID>();
+            for (int i = 0; i < 5; i++) {
+                var player = new UUID(3, i);
+                ids.add(mint(store, "grass", 1));
+                store.openAtlasPortal(UUID.randomUUID(), player, ids.get(i), 1, "a3");
+                store.enterAtlasPortalForHunt(UUID.randomUUID(), player, ids.get(i));
+            }
+            store.saveNow();
+            int before = flushes(store);
+            for (var id : ids) store.settleAtlasRun(id);
+            var shard = UUID.randomUUID();
+            while (store.payWildShard(shard, PLAYER).isEmpty()) shard = UUID.randomUUID();
+            assertEquals(before, flushes(store), "nothing waited yet");
+            store.saveNow();
+            store.saveNow();
+            assertEquals(before + 1, flushes(store), "all of it once");
+            assertTrue(store.payWildShard(shard, PLAYER).orElseThrow().replayed(), "and paid once");
+            assertEquals(1, store.undeliveredVouchers(PLAYER).size());
+            store.settleAtlasRun(ids.get(0));
+            store.together(() -> { store.settleAtlasRun(ids.get(1)); return null; });
+            assertEquals(before + 2, flushes(store));
+            store.saveNow();
+            assertEquals(before + 2, flushes(store), "a group takes along what was written before it");
+            store.settleAtlasRun(ids.get(0));
+            mint(store, "grass", 1);
+            store.saveNow();
+            assertEquals(before + 2, flushes(store), "and so does a payment");
+        }
+        try (var again = open(Faults.NONE)) { assertTrue(again.atlasCutOffRuns().isEmpty()); }
+    }
+
+    private static int flushes(ProgressionStore store) throws Exception {
+        var field = ProgressionStore.class.getDeclaredField("db");
+        field.setAccessible(true);
+        var db = (java.sql.Connection) field.get(store);
+        try (var statement = db.createStatement(); var rows = statement.executeQuery("SELECT value FROM meta WHERE key = 'flushed'")) {
+            return rows.next() ? Integer.parseInt(rows.getString(1)) : 0;
+        } finally {
+            db.commit();
+        }
+    }
+
     @Test void aPortalNobodyEntersGivesTheCharterBack() {
         var store = open(Faults.NONE);
         var id = mint(store, "grass", 1);

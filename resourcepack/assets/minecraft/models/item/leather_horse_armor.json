@@ -111,6 +111,24 @@
         "custom_model_data": 8322
       },
       "model": "ascensionlib:item/crown_star_out"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8331
+      },
+      "model": "ascensionlib:item/sky_shape_body"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8332
+      },
+      "model": "ascensionlib:item/sky_shape_left"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8333
+      },
+      "model": "ascensionlib:item/sky_shape_right"
     }
   ]
 }

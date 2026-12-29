@@ -26,6 +26,15 @@ public final class CharterRules {
     public static final int CANDY_PERCENT = 33;
     /** How often a celestial boss leaves each player it pays a tier 1 Route Charter, in percent: the way back in for someone who has none left. */
     public static final int CELESTIAL_CHARTER_PERCENT = 25;
+
+    /** The same while a season runs: a bigger meteor leaves one more often. */
+    public static int celestialCharterPercent(MeteorRewards.Size size) {
+        return switch (size) {
+            case SMALL -> 15;
+            case MEDIUM -> 30;
+            case LARGE -> 60;
+        };
+    }
     /** How often a wild Pokemon beaten in a Charter's run drops an Imprint Shard, in percent. */
     public static final int SHARD_PERCENT = 15;
 
