@@ -332,10 +332,14 @@ def main():
         entries.sort(key=lambda e: e['predicate']['custom_model_data'])
         model = {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'minecraft:item/{base}'}, 'overrides': entries}
         write(PACK / f'assets/minecraft/models/item/{base}.json', json.dumps(model, indent=2) + '\n')
-    # Cobblemon has no words for Slow Start in a battle and shows the bare key; language files of several packs are put together, so these are added
-    write(PACK / 'assets/cobblemon/lang/en_us.json', json.dumps({
+    # Cobblemon has no words for Slow Start in a battle and shows the bare key; language files of several packs are put together, so these are added.
+    # tools/import_legends.py keeps the legendaries' names in the same file: what is there stays
+    lang = PACK / 'assets/cobblemon/lang/en_us.json'
+    words = json.loads(lang.read_text(encoding='utf-8')) if lang.exists() else {}
+    words.update({
         'cobblemon.battle.start.slowstart': "%1$s can't get it going!",
-        'cobblemon.battle.end.slowstart': '%1$s finally got its act together!'}, indent=2) + '\n')
+        'cobblemon.battle.end.slowstart': '%1$s finally got its act together!'})
+    write(lang, json.dumps(words, indent=2, ensure_ascii=False) + '\n')
     # a deterministic zip
     out = ROOT / 'build' / 'AscensionLib-resourcepack.zip'
     out.parent.mkdir(parents=True, exist_ok=True)
