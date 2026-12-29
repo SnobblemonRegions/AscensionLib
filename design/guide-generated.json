@@ -598,6 +598,12 @@
        "Awakened",
        "Gives a prestiged Pokemon a tenth of the way back to level 100.",
        "Tradable"
+      ],
+      [
+       "Master Disc",
+       "Awakened",
+       "Lets you make one more move of your own. Bring a level 100 Pokemon and use /ascend signature.",
+       "Tradable"
       ]
      ]
     },

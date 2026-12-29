@@ -166,6 +166,7 @@ Materials live in your wallet, which is saved with the world. Loot that drops as
 | Cartographer's Seal | Epic | Raises a Route Charter by one tier, adding a modifier. | Tradable |
 | Black Ink | Epic | One last gamble on a Route Charter. It may warp, even out, ascend or be destroyed. | Tradable |
 | Cosmic Candy | Awakened | Gives a prestiged Pokemon a tenth of the way back to level 100. | Tradable |
+| Master Disc | Awakened | Lets you make one more move of your own. Bring a level 100 Pokemon and use /ascend signature. | Tradable |
 
 Take currency out as items to trade it, then redeem the items with Deposit. A 3% fee, rounded up, is paid on top of a withdrawal. Tower Marks are bound to you and can never be taken out.
 
