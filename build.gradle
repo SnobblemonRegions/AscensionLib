@@ -17,7 +17,9 @@ configure([project(':domain'), project(':store'), project(':ascensionlib')]) {
     apply plugin: 'maven-publish'
     publishing { repositories { maven { name = 'library'; url = library } } }
 }
+// Snobble Stats is nested in AscensionLib's jar; a development server needs it by name.
+tasks.register('librarySnobbleStats', Copy) { from 'ascensionlib/libs/maven'; into library }
 tasks.register('publishLibrary') {
     description = 'Publishes the library the feature mods compile against to a local Maven folder.'
-    dependsOn ':domain:publishAllPublicationsToLibraryRepository', ':store:publishAllPublicationsToLibraryRepository', ':ascensionlib:publishAllPublicationsToLibraryRepository'
+    dependsOn 'librarySnobbleStats', ':domain:publishAllPublicationsToLibraryRepository', ':store:publishAllPublicationsToLibraryRepository', ':ascensionlib:publishAllPublicationsToLibraryRepository'
 }

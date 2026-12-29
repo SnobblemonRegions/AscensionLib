@@ -51,6 +51,19 @@ The jar is `ascensionlib/build/libs/AscensionLib-<version>.jar`. The build needs
 
 ## More
 
+### The other three mods
+
+AscensionLib is the library of a set of four server mods. The other three plug into it, live in repositories of their own and run beside it on the same server:
+
+| Mod | What it adds |
+|---|---|
+| AscensionWorlds | Abandoned Laboratories, expeditions and their world generation |
+| AscensionArena | The Arena, players' own gyms and Signature Moves |
+| AscensionCharters | Route Charters, the Charting Atlas, landmarks and Field Research |
+
+They plug in through `com.ascensionlib.feature` and the `ascensionlib` entrypoint; the library never names a class of theirs, and they never name each other's. They compile against what
+`gradlew publishLibrary` writes to a `maven` folder beside this checkout, so run it after you change the library. Rules, the store and the item art stay here.
+
 Design notes and decisions are in [`docs/`](docs/), starting with [`DESIGN.md`](docs/DESIGN.md) and [`BUILD-STATUS.md`](docs/BUILD-STATUS.md). The changelog is [`CHANGELOG.md`](CHANGELOG.md). Third-party material is listed in [`THIRD-PARTY.md`](THIRD-PARTY.md).
 
 ## Licence

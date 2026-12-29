@@ -98,3 +98,11 @@ Arena goes in only after the uncommitted Arena changes in the main checkout (`Ar
 ## Needs the owner
 
 - Creating GitHub repos, pushing, and deploying to the live server.
+
+## As built (2026-12-28)
+
+- Feature mods register through the `ascensionlib` entrypoint (`AscensionFeature`), called by `Features.registerAll()`.
+- `BossFight` moved to Worlds (its only user); the tooltip classes are in `com.ascensionlib.tooltip`, `TrainerLooks` in `com.ascensionlib.npc`. Mixins are in `worldsmixin` and `chartersmixin`.
+- Version 1.24.0 everywhere, and the three ask for it: 1.23.0 still has their code inside and must not run beside them.
+- The three were modules of this repository for one commit, then moved to repositories of their own with their history. They compile against `gradlew publishLibrary`.
+- Generators and design docs went with their mod. The item art, `domain` and `store` stay here whole.

@@ -1,9 +1,0 @@
-{
-  "values": [
-    "#c:is_plains",
-    "#minecraft:is_savanna",
-    "minecraft:forest",
-    "minecraft:flower_forest",
-    "minecraft:birch_forest"
-  ]
-}
