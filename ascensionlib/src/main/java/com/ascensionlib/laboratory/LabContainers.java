@@ -128,8 +128,8 @@ public final class LabContainers {
             return;
         }
         // Field Research from the same container (a Data Drive, specimen notes): once per container and player, however often it is opened.
-        thing.ifPresent(place -> com.ascensionlib.charter.CharterMaterials.payPlaceChest(player, key, place));
-        container.lab().ifPresent(lab -> com.ascensionlib.research.FieldResearchRuntime.labSearched(player, level, pos, lab));
+        thing.ifPresent(place -> placeChest(player, key, place));
+        container.lab().ifPresent(lab -> com.ascensionlib.feature.FeatureEvents.LAB_SEARCHED.invoker().searched(player, key, lab));
         var opened = player.openMenu(new SimpleMenuProvider((id, inventory, viewer) -> new LabChestMenu(id, inventory, chest,
                 who -> who.level() == level && who.canInteractWithBlock(pos, 4.0) && personal(level.getBlockEntity(pos)).isPresent(),
                 () -> container.lab().isPresent() && collect(player, container.lab().get(), key, chest),
@@ -140,6 +140,16 @@ public final class LabContainers {
         if (opened.isEmpty()) return;
         lid(player, level, pos, true);
         tellLootr(level.getBlockEntity(pos), player);
+    }
+
+    /** Tells the Charters what kind of chest of an expedition's place this player opens; a crate is none. */
+    private static void placeChest(ServerPlayer player, String key, Expeditions.Thing thing) {
+        var chest = switch (thing.chest().orElseThrow()) {
+            case VAULT -> com.cobbleascend.domain.v1.CharterDrops.PlaceChest.VAULT;
+            case HIDDEN -> com.cobbleascend.domain.v1.CharterDrops.PlaceChest.HIDDEN;
+            case CRATE -> null;
+        };
+        if (chest != null) com.ascensionlib.feature.FeatureEvents.PLACE_CHEST_OPENED.invoker().opened(player, key, chest, thing.expedition().id());
     }
 
     /** What the container holds for this player: a laboratory's currency, filler and Project Fusion items, or an expedition's own pool. */

@@ -1,6 +1,6 @@
 package com.ascensionlib.mixin;
 
-import com.ascensionlib.battle.BossFight;
+import com.ascensionlib.laboratory.BossFight;
 import com.cobblemon.mod.common.entity.npc.NPCEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;

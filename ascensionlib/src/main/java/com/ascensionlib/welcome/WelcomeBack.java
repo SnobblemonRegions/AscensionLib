@@ -189,7 +189,7 @@ public final class WelcomeBack {
                     WelcomeNote.names(expired.stream().map(WelcomeNote.Listing::label).toList()) + ". Collect it at the auction house."));
         });
         safely("study", () -> store.researchStudy(id).filter(s -> s.finished(System.currentTimeMillis())).ifPresent(s ->
-                out.add(line("study", "#5fe0b7", "Your study is finished", com.ascensionlib.research.FieldResearchRuntime.display(s.species()) + " is ready to collect at your Research Bench."))));
+                out.add(line("study", "#5fe0b7", "Your study is finished", com.ascensionlib.SpeciesNames.display(s.species()) + " is ready to collect at your Research Bench."))));
         safely("rewards", () -> {
             int waiting = store.undeliveredVouchers(id).size() + store.undeliveredAltarPrizes(id).size() + store.undeliveredProfessorRewards(id).size() + store.owedTrophies(id).size();
             if (waiting > 0) out.add(line("gift", "#5fe0b7", waiting + (waiting == 1 ? " reward waiting" : " rewards waiting"), "Make room in your inventory and they arrive by themselves the next time you join."));

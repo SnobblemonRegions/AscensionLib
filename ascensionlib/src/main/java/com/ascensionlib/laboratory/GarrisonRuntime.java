@@ -1,6 +1,7 @@
 package com.ascensionlib.laboratory;
 
-import com.ascensionlib.battle.BossFight;
+import com.ascensionlib.npc.TrainerLooks;
+
 import com.ascensionlib.expedition.ExpeditionRecords;
 import com.ascensionlib.expedition.ExpeditionRuntime;
 import com.ascensionlib.expedition.Expeditions;

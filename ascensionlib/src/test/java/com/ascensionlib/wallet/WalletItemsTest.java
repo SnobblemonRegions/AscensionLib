@@ -2,7 +2,7 @@ package com.ascensionlib.wallet;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.ascensionlib.charter.ItemTooltip;
+import com.ascensionlib.tooltip.ItemTooltip;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.MaterialId;
 import java.util.UUID;

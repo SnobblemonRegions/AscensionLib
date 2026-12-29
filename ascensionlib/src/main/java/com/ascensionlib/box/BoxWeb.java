@@ -5,7 +5,7 @@ import com.ascensionlib.CraftLocks;
 import com.ascensionlib.ProfileService;
 import com.ascensionlib.auction.AuctionGuard;
 import com.ascensionlib.net.RateLimit;
-import com.ascensionlib.research.ResearchLocks;
+import com.ascensionlib.feature.Features;
 import com.ascensionlib.web.WebUi;
 import com.cobbleascend.domain.Rarity;
 import com.cobbleascend.domain.v1.BoxRules;
@@ -258,7 +258,7 @@ public final class BoxWeb {
         if (p.isBattleClone()) return "it is in a battle";
         if (CraftLocks.locked(p)) return "it is on loan";
         if (!p.getTradeable()) return "it cannot be given away";
-        if (ResearchLocks.locked(p)) return "it is in a Research Bench study";
+        if (Features.busy(p).isPresent()) return "it is in a Research Bench study";
         return "";
     }
 

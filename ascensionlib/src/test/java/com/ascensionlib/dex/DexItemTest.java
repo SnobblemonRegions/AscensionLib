@@ -28,7 +28,7 @@ class DexItemTest {
         assertEquals(CurrencyItems.dex().model(), dex.get(DataComponents.CUSTOM_MODEL_DATA).value());
         assertEquals(1, dex.get(DataComponents.MAX_STACK_SIZE));
         assertFalse(dex.get(DataComponents.LORE).lines().isEmpty());
-        assertEquals(com.ascensionlib.charter.ItemTooltip.tool(CurrencyItems.dex()), dex.get(DataComponents.LORE).lines());
+        assertEquals(com.ascensionlib.tooltip.ItemTooltip.tool(CurrencyItems.dex()), dex.get(DataComponents.LORE).lines());
     }
 
     @Test void onlyOurTagOnTheRightBaseItemCounts() {

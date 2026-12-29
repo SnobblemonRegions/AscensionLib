@@ -1,5 +1,7 @@
 package com.ascensionlib.charter;
 
+import com.ascensionlib.tooltip.CharterTooltip;
+
 import com.ascensionlib.atlas.AtlasMaps;
 import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.CurrencyItems;

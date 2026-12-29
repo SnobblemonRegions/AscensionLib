@@ -1,6 +1,6 @@
 package com.ascensionlib.laboratory;
 
-import com.ascensionlib.research.RaidResearchTestCommand;
+import com.ascensionlib.feature.TestCommands;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
@@ -22,7 +22,7 @@ public final class GarrisonTestCommand {
     private GarrisonTestCommand() {}
 
     public static LiteralArgumentBuilder<CommandSourceStack> node() {
-        if (!RaidResearchTestCommand.ENABLED) return null;
+        if (!TestCommands.ENABLED) return null;
         return Commands.literal("ascendtestgarrison").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
                 .then(Commands.literal("boss").then(Commands.argument("player", EntityArgument.player()).executes(ctx -> boss(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
@@ -48,7 +48,7 @@ public final class GarrisonTestCommand {
         npc.setNpc(com.cobblemon.mod.common.api.npc.NPCClasses.getByIdentifier(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ascensionlib", "colossus_boss")));
         npc.initialize(60);
         player.serverLevel().addFreshEntity(npc);
-        source.sendSuccess(() -> Component.literal(com.ascensionlib.battle.BossFight.possible(player) + " " + GarrisonRuntime.bossBattle(player, npc, com.ascensionlib.expedition.Expeditions.boss("sleeping_colossus"))), false);
+        source.sendSuccess(() -> Component.literal(com.ascensionlib.laboratory.BossFight.possible(player) + " " + GarrisonRuntime.bossBattle(player, npc, com.ascensionlib.expedition.Expeditions.boss("sleeping_colossus"))), false);
         return 1;
     }
 

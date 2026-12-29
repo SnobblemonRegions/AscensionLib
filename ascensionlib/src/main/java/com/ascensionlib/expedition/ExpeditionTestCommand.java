@@ -1,6 +1,6 @@
 package com.ascensionlib.expedition;
 
-import com.ascensionlib.research.RaidResearchTestCommand;
+import com.ascensionlib.feature.TestCommands;
 import com.ascensionlib.worldgen.OpenGround;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -28,7 +28,7 @@ public final class ExpeditionTestCommand {
     private ExpeditionTestCommand() {}
 
     public static LiteralArgumentBuilder<CommandSourceStack> node() {
-        if (!RaidResearchTestCommand.ENABLED) return null;
+        if (!TestCommands.ENABLED) return null;
         return Commands.literal("ascendtestplace").requires(source -> source.hasPermission(2))
                 .then(on("show", ExpeditionRuntime::describe))
                 .then(on("things", ExpeditionRuntime::things))

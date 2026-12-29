@@ -1,4 +1,4 @@
-package com.ascensionlib.charter;
+package com.ascensionlib.tooltip;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;

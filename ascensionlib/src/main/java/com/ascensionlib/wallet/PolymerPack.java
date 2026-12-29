@@ -43,7 +43,7 @@ public final class PolymerPack {
         }
         builder.addData("assets/ascensionlib_signature/lang/en_us.json", signatureNames());
         // the drawn particles of signature moves: their pictures are in the folder above, the effect files are written here
-        com.ascensionlib.signature.lua.Sprites.files().forEach(builder::addData);
+        com.ascensionlib.feature.Features.eachPackFile(builder::addData);
         // Polymer writes files in its own order, and a pack added after this point could replace a model file whole. Merge again at write
         // time into whatever the file holds then (merging is idempotent), so the order of packs no longer matters.
         builder.addWriteConverter((path, data) -> {

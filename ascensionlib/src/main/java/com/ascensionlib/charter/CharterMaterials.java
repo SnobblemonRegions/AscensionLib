@@ -66,18 +66,12 @@ public final class CharterMaterials {
      * What a chest of an expedition's place holds for this player's Charters, besides its loot. Asked at every opening and settled once for each
      * chest and player, so a crash between the loot and this payment only means the next opening pays it. Never throws: the chest opens regardless.
      */
-    public static void payPlaceChest(ServerPlayer player, String chestKey, com.ascensionlib.expedition.Expeditions.Thing thing) {
-        var chest = switch (thing.chest().orElseThrow()) {
-            case VAULT -> CharterDrops.PlaceChest.VAULT;
-            case HIDDEN -> CharterDrops.PlaceChest.HIDDEN;
-            case CRATE -> null;
-        };
-        if (chest == null) return;
+    public static void payPlaceChest(ServerPlayer player, String chestKey, CharterDrops.PlaceChest chest, String expedition) {
         try {
             var store = AscensionApi.store().orElse(null);
             if (store == null) return;
             var operation = UUID.nameUUIDFromBytes(("place-chest|" + chestKey + "|" + player.getUUID()).getBytes(StandardCharsets.UTF_8));
-            var paid = store.payPlaceChest(operation, player.getUUID(), chest, CharterDrops.PLACE_TYPES.getOrDefault(thing.expedition().id(), java.util.List.of())).orElse(null);
+            var paid = store.payPlaceChest(operation, player.getUUID(), chest, CharterDrops.PLACE_TYPES.getOrDefault(expedition, java.util.List.of())).orElse(null);
             if (paid == null || paid.replayed()) return;
             boolean charter = store.charter(ProgressionStore.charterId(operation)).isPresent();
             LOG.info("{} found {}{} in {}", player.getUUID(), list(paid.cost()), charter ? " and a Route Charter" : "", chestKey);

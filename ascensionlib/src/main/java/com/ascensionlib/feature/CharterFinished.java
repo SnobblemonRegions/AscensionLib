@@ -1,4 +1,4 @@
-package com.ascensionlib.atlas;
+package com.ascensionlib.feature;
 
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;

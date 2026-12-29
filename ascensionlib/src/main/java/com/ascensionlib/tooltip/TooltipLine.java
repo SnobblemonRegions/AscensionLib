@@ -1,4 +1,4 @@
-package com.ascensionlib.charter;
+package com.ascensionlib.tooltip;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;

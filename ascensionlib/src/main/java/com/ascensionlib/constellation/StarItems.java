@@ -51,7 +51,7 @@ public final class StarItems {
         stack.set(DataComponents.MAX_STACK_SIZE, 1);                      // each one is its own ledger row
         var plain = Style.EMPTY.withItalic(false);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(definition.name() + " Star").withStyle(plain.withColor(TextColor.fromRgb(familyColor(definition.family())))));
-        stack.set(DataComponents.LORE, new ItemLore(com.ascensionlib.charter.ItemTooltip.build(null,
+        stack.set(DataComponents.LORE, new ItemLore(com.ascensionlib.tooltip.ItemTooltip.build(null,
                 capital(definition.family()) + " star \u00b7 " + capital(definition.socket().id()) + " socket", List.of(),
                 List.of(capital(definition.socket().id()) + ": " + definition.phrase() + ".", "Set it from the Constellation page of a prestiged Pokemon."), null, "Tradable until set")));
         return stack;

@@ -1,6 +1,6 @@
-package com.ascensionlib.battle;
+package com.ascensionlib.laboratory;
 
-import com.ascensionlib.laboratory.GarrisonRuntime;
+import com.ascensionlib.battle.EngineGuard;
 import com.cobblemon.mod.common.api.battles.model.PokemonBattle;
 import com.cobblemon.mod.common.api.battles.model.actor.BattleActor;
 import com.cobblemon.mod.common.api.drop.DropTable;

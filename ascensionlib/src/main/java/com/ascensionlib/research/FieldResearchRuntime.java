@@ -1,7 +1,6 @@
 package com.ascensionlib.research;
 
 import com.ascensionlib.AscensionApi;
-import com.ascensionlib.laboratory.Laboratories;
 import com.cobbleascend.domain.v1.BenchStudies;
 import com.cobbleascend.domain.v1.FieldResearch;
 import com.cobbleascend.domain.v1.LaboratoryLoot;
@@ -173,12 +172,11 @@ public final class FieldResearchRuntime {
      * Specimen Locker research on a lab-guard species (drawn per container and player). Once per (container, player), however often it is
      * searched.
      */
-    public static void labSearched(ServerPlayer player, ServerLevel level, BlockPos pos, LaboratoryLoot.Container container) {
+    public static void labSearched(ServerPlayer player, String key, LaboratoryLoot.Container container) {
         try {
             var store = store();
             if (store.isEmpty()) return;
             var catalog = ResearchCatalog.get();
-            String key = Laboratories.containerKey(level, pos);
             boolean first = untouched(store.get(), player.getUUID());
             switch (container) {
                 case TERMINAL -> {
@@ -322,20 +320,8 @@ public final class FieldResearchRuntime {
         return false;
     }
 
-    /** A species id as players read it: {@code mr_mime} -> {@code Mr Mime}, {@code mymod:fakemon} -> {@code Fakemon}. */
-    public static String display(String species) {
-        if (species == null || species.isEmpty()) return "?";
-        String name = species.substring(species.indexOf(':') + 1);                       // an addon species reads by its name alone
-        if (name.isEmpty()) return "?";
-        var words = name.replace('_', ' ').replace('-', ' ').split(" ");
-        var out = new StringBuilder();
-        for (var word : words) {
-            if (word.isEmpty()) continue;
-            if (!out.isEmpty()) out.append(' ');
-            out.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-        }
-        return out.toString();
-    }
+    /** A species id as players read it, see {@link com.ascensionlib.SpeciesNames#display}. */
+    public static String display(String species) { return com.ascensionlib.SpeciesNames.display(species); }
 
     private static void tell(UUID player, Component message) {
         var s = server;

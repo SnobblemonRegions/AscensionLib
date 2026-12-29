@@ -53,7 +53,7 @@ public final class FusionNet {
     private static String blockFor(Pokemon host, ProfileV1 hostProfile, Pokemon donor, ProfileV1 donorProfile, MaterialWallet wallet,
                                    java.util.Set<UUID> fused) {
         var locked = com.ascensionlib.CraftLocks.reason(host).or(() -> com.ascensionlib.CraftLocks.reason(donor))
-                .or(() -> com.ascensionlib.research.ResearchLocks.reason(host)).or(() -> com.ascensionlib.research.ResearchLocks.reason(donor));
+                .or(() -> com.ascensionlib.feature.Features.busy(host)).or(() -> com.ascensionlib.feature.Features.busy(donor));
         if (locked.isPresent()) return locked.get();
         try {
             FusionRules.check(hostProfile, fused.contains(host.getUuid()), donorProfile, fused.contains(donor.getUuid()), wallet);

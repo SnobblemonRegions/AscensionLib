@@ -1,6 +1,6 @@
 package com.ascensionlib.expedition;
 
-import com.ascensionlib.battle.BossFight;
+import com.ascensionlib.laboratory.BossFight;
 import com.ascensionlib.expedition.ExpeditionRecords.Visit;
 import com.ascensionlib.expedition.Expeditions.Site;
 import com.ascensionlib.expedition.Expeditions.Thing;
@@ -570,10 +570,10 @@ final class ColossusVenue extends Venue {
         show(player, level, sight);
         long time = level.getGameTime();
         give(player, level, sight);
-        if (waits(visit) && !com.ascensionlib.battle.BossFight.fights(player) && player.distanceToSqr(sight.middle.point(HEART)) < 20 * 20 && visit.notes.add(KNELT)) {
+        if (waits(visit) && !com.ascensionlib.laboratory.BossFight.fights(player) && player.distanceToSqr(sight.middle.point(HEART)) < 20 * 20 && visit.notes.add(KNELT)) {
             ExpeditionRecords.get(player.server).setDirty();
             explain(player, site);
-            com.ascensionlib.station.Trophies.won(player);
+            com.ascensionlib.feature.FeatureEvents.COLOSSUS_BEATEN.invoker().beaten(player);
         }
         if (sight.awake) {
             var heart = sight.middle.point(HEART);

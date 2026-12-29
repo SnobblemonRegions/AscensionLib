@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Cobblemon's send-out key, pressed while looking at a Pokemon that can be battled, asks for a battle and names the party Pokemon. At one of our bosses that
- * means what a click means. {@code require = 0}: if an update moves it, {@link com.ascensionlib.battle.BossFight} still refuses the battle.
+ * means what a click means. {@code require = 0}: if an update moves it, {@link com.ascensionlib.laboratory.BossFight} still refuses the battle.
  */
 @Mixin(value = ChallengeHandler.class, remap = false)
 public abstract class BossChallengeMixin {

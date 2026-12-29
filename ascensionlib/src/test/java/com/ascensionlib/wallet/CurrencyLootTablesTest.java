@@ -2,7 +2,7 @@ package com.ascensionlib.wallet;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.ascensionlib.charter.ItemTooltip;
+import com.ascensionlib.tooltip.ItemTooltip;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import java.util.List;

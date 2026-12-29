@@ -427,7 +427,7 @@ public final class ProfileService {
 
     /**
      * Crafts one star from the Star Core voucher units taken from a crafting grid ({@code batches}: batch id to units) and returns the new item's
-     * id. Refusals change nothing. {@link com.ascensionlib.constellation.StarCrafting} consumes the grid and hands the item over.
+     * id. Refusals change nothing. {@code StarCrafting} consumes the grid and hands the item over.
      */
     public UUID craftStar(ServerPlayer player, String starId, java.util.Map<UUID, Long> batches, UUID operationId) {
         try {
@@ -665,7 +665,7 @@ public final class ProfileService {
     public void bestow(ServerPlayer player, Pokemon pokemon, String uniqueId, String place, long expectedRevision) {
         if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !inParty(player, pokemon)) throw new IllegalStateException("It is not in your party.");
         if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
-        if (com.ascensionlib.research.ResearchLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.research.ResearchLocks.REASON);
+        com.ascensionlib.feature.Features.requireFree(pokemon);
         if (com.cobblemon.mod.common.battles.BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) throw new IllegalStateException("Finish your battle first.");
         var before = store.chosenPokemon(player.getUUID()).orElse(null);
         var outcome = store.bestow(giftId(player, place), player.getUUID(), pokemon.getUuid(), uniqueId, expectedRevision);
@@ -754,7 +754,7 @@ public final class ProfileService {
             if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !owns(player, pokemon))
                 throw new IllegalArgumentException("Both Pokemon must be yours");
             if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
-            if (com.ascensionlib.research.ResearchLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.research.ResearchLocks.REASON);
+            com.ascensionlib.feature.Features.requireFree(pokemon);
             if (pokemon == donor && com.ascensionlib.box.BoxLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.box.BoxLocks.REASON);
             if (sleeps(pokemon)) throw new IllegalStateException(SLEEPS);
         }
@@ -795,7 +795,7 @@ public final class ProfileService {
             if (pokemon.isBattleClone() || !player.getUUID().equals(pokemon.getOwnerUUID()) || !inParty(player, pokemon))
                 throw new IllegalArgumentException("Both Pokemon must be in your party");
             if (CraftLocks.locked(pokemon)) throw new IllegalStateException(CraftLocks.REASON);
-            if (com.ascensionlib.research.ResearchLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.research.ResearchLocks.REASON);
+            com.ascensionlib.feature.Features.requireFree(pokemon);
             if (pokemon == donor && com.ascensionlib.box.BoxLocks.locked(pokemon)) throw new IllegalStateException(com.ascensionlib.box.BoxLocks.REASON);
             if (sleeps(pokemon)) throw new IllegalStateException(SLEEPS);
             if (com.ascensionlib.compat.FusionNbt.isFusion(pokemon)) throw new IllegalArgumentException("A fusion cannot be fused again");

@@ -78,7 +78,7 @@ public final class Expeditions {
 
     /** What is special about the expedition a site key names ({@code hollow_moon|minecraft:the_end/80,-12}); empty for a laboratory's key. */
     /** The Pokemon an expedition ends with, or null where it is a person. For tests. */
-    public static com.ascensionlib.battle.BossFight.Boss boss(String expedition) {
+    public static com.ascensionlib.laboratory.BossFight.Boss boss(String expedition) {
         return VENUES.stream().filter(venue -> venue.expedition().id().equals(expedition)).findFirst().flatMap(venue -> venue.person(Expedition.LEAD).map(venue::boss)).orElse(null);
     }
 

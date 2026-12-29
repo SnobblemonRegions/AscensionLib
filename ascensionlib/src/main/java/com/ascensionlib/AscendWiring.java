@@ -132,7 +132,9 @@ final class AscendWiring {
         ServerTickEvents.END_SERVER_TICK.register(this::finishAcquisitions);
         ServerTickEvents.END_SERVER_TICK.register(this::sweepSome);
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> {
-            dispatcher.register(buildCommand());
+            var ascend = buildCommand();
+            com.ascensionlib.feature.Features.eachCommand(ascend::then);
+            dispatcher.register(ascend);
             var tradeTest = TradeTestCommand.node();
             if (tradeTest != null) {
                 dispatcher.register(tradeTest);
@@ -141,25 +143,7 @@ final class AscendWiring {
                 dispatcher.register(TradeTestCommand.lockNode());
                 dispatcher.register(TradeTestCommand.escrowNode());
             }
-            // Test seam for Field Research's raid hook, only under -Dascensionlib.testResearch=true.
-            var raidResearchTest = com.ascensionlib.research.RaidResearchTestCommand.node();
-            if (raidResearchTest != null) dispatcher.register(raidResearchTest);
-            var serumCatchTest = com.ascensionlib.research.SerumCaptureTestCommand.node();
-            if (serumCatchTest != null) dispatcher.register(serumCatchTest);
-            var benchTest = com.ascensionlib.research.BenchTestCommand.node();
-            if (benchTest != null) dispatcher.register(benchTest);
-            var goalTest = com.ascensionlib.research.GoalTestCommand.node();
-            if (goalTest != null) dispatcher.register(goalTest);
-            var beaconTest = com.ascensionlib.research.BeaconTestCommand.node();
-            if (beaconTest != null) dispatcher.register(beaconTest);
-            var stationTest = com.ascensionlib.station.StationTestCommand.node();
-            if (stationTest != null) dispatcher.register(stationTest);
-            var garrisonTest = com.ascensionlib.laboratory.GarrisonTestCommand.node();
-            if (garrisonTest != null) dispatcher.register(garrisonTest);
-            var expeditionTest = com.ascensionlib.expedition.ExpeditionTestCommand.node();
-            if (expeditionTest != null) dispatcher.register(expeditionTest);
-            var charterRunTest = com.ascensionlib.atlas.ExpeditionTestCommand.node();
-            if (charterRunTest != null) dispatcher.register(charterRunTest);
+            com.ascensionlib.feature.Features.eachTestCommand(dispatcher::register);
         });
         LOG.info("Capture and hatch rarity, wild and trainer ratings, level milestones and ascension inspection enabled. Battle effects act only when CobbleRaids is installed (they are untested in a live battle).");
     }
@@ -289,7 +273,7 @@ final class AscendWiring {
                 var owner = s.getPlayerList().getPlayer(item.owner());
                 // an armed capture ticket raises a wild catch below its floor (docs/RECLAIMER-AND-ALTAR.md); otherwise the usual rating
                 var profile = item.ticketable() && item.rollRarity() && owner != null
-                        ? com.ascensionlib.station.CaptureTickets.acquireWithTicket(service, owner, item.pokemon(), item.origin(), item.tier()) : null;
+                        ? com.ascensionlib.feature.Features.wildCatch().acquire(service, owner, item.pokemon(), item.origin(), item.tier()) : null;
                 if (profile == null) profile = service.acquire(item.pokemon(), item.origin(), item.rollRarity(), item.tier());
                 BalanceLog.acquired(item.owner(), owner == null ? null : owner.level().dimension().location().toString(), item.tier(), item.pokemon(), profile);
                 LOG.info("acquired {} Pokemon {} ({}): {} slots {}", item.origin().kind(), item.pokemon().getUuid(),
@@ -309,6 +293,13 @@ final class AscendWiring {
     }
 
     // --- commands --------------------------------------------------------------------------------------
+
+    /** {@code /ascend admin} with what the feature mods add to it. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> featureAdmin(
+            com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> admin) {
+        com.ascensionlib.feature.Features.eachAdminCommand(admin::then);
+        return admin;
+    }
 
     private com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> buildCommand() {
         return Commands.literal("ascend")
@@ -340,12 +331,8 @@ final class AscendWiring {
                 .then(Commands.literal("welcome").executes(ctx -> com.ascensionlib.welcome.WelcomeBack.showNow(ctx.getSource().getPlayerOrException()))
                         .then(Commands.literal("on").executes(ctx -> com.ascensionlib.welcome.WelcomeBack.set(ctx.getSource().getPlayerOrException(), true)))
                         .then(Commands.literal("off").executes(ctx -> com.ascensionlib.welcome.WelcomeBack.set(ctx.getSource().getPlayerOrException(), false))))
-                // /ascend signature: design a move of your own, with its animation in Lua (docs/SIGNATURE-MOVES.md)
-                .then(com.ascensionlib.signature.SignatureCommands.node())
                 // /ascend box: the Smart Box (docs/SMART-BOX.md): search, sort, lock and clear out every Pokemon you own.
                 .then(Commands.literal("box").executes(ctx -> com.ascensionlib.box.BoxWeb.open(ctx.getSource().getPlayerOrException()) ? 1 : 0))
-                // /ascend research [family <species> | drive <species>]: the player's Field Research (docs/FIELD-RESEARCH-DESIGN.md).
-                .then(com.ascensionlib.research.ResearchCommands.player())
                 // /ascend calm [on|off]: no animation, flash or flare on the pages, for players who are sensitive to them. Also a button in every page's header.
                 .then(Commands.literal("calm")
                         .executes(ctx -> calm(ctx.getSource(), null))
@@ -361,10 +348,7 @@ final class AscendWiring {
                         .then(Commands.literal("use")
                                 .then(Commands.argument("enemy", IntegerArgumentType.integer(1, 16))
                                         .executes(ctx -> scoutUse(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "enemy"))))))
-                .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
-                        .then(com.ascensionlib.research.ResearchCommands.admin())
-                        .then(com.ascensionlib.station.LandmarkCommands.admin())
-                        .then(com.ascensionlib.charter.CharterCommands.admin())
+                .then(featureAdmin(Commands.literal("admin").requires(source -> source.hasPermission(2)))
                         // /ascend admin star give <star> | place|pry|corrupt <slot> ...: hand yourself a star item, or set, pry out or corrupt a star on a party Pokemon directly.
                         .then(Commands.literal("star")
                                 .then(Commands.literal("give")
@@ -705,8 +689,9 @@ final class AscendWiring {
         var player = source.getPlayerOrException();
         try {
             var definition = service.starRules().star(starId);
+            var maker = com.ascensionlib.feature.Features.starItem().orElseThrow(() -> new IllegalStateException("star items need the Charters mod"));
             var itemId = service.mintStarItem(starId, UUID.randomUUID());
-            var stack = com.ascensionlib.constellation.StarItems.create(itemId, definition);
+            var stack = maker.create(itemId, definition);
             if (!player.getInventory().add(stack)) player.drop(stack, false);
             LOG.info("Admin {} minted star item {} ({})", player.getUUID(), itemId, starId);
             source.sendSuccess(() -> Component.literal("[Star] You were given the " + definition.name() + " Star."), false);

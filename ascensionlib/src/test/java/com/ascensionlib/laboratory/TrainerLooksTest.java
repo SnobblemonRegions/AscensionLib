@@ -1,5 +1,7 @@
 package com.ascensionlib.laboratory;
 
+import com.ascensionlib.npc.TrainerLooks;
+
 import com.ascensionlib.expedition.Expeditions;
 import com.cobbleascend.domain.v1.Garrison;
 import com.google.gson.JsonParser;

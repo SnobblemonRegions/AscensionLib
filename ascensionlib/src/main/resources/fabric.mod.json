@@ -21,6 +21,11 @@
     ],
     "main": [
       "com.ascensionlib.AscensionLib"
+    ],
+    "ascensionlib": [
+      "com.ascensionlib.laboratory.WorldsFeature",
+      "com.ascensionlib.charter.ChartersFeature",
+      "com.ascensionlib.arena.ArenaFeature"
     ]
   },
   "mixins": [

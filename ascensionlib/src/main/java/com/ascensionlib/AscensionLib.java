@@ -33,15 +33,8 @@ public final class AscensionLib implements ModInitializer {
         }
         com.ascensionlib.scout.ScoutNet.register();
         com.ascensionlib.battle.BattleNotes.install();   // battle notes read as text, not "|-message|..."
-        // Abandoned Laboratories: per-player container searches and guard tiers (the structure itself is datapack data in the jar).
-        com.ascensionlib.laboratory.LabContainers.register();
-        com.ascensionlib.laboratory.LabGuards.register();
-        com.ascensionlib.laboratory.GarrisonRuntime.register();
-        com.ascensionlib.laboratory.EntranceTidy.register();
-        // Expeditions: the goal, the tracker and the working blocks of the Nether and End structures.
-        com.ascensionlib.expedition.ExpeditionRuntime.register();
-        // Field Research: the species catalog, raid and Laboratory research, the Bench locks.
-        com.ascensionlib.research.FieldResearchRuntime.register();
+        // Worlds, Arena and Charters: each is a mod of its own that plugs in here.
+        com.ascensionlib.feature.Features.registerAll();
         // Optional: with Polymer installed, the item art joins its server resource pack (the class is not loaded otherwise).
         if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("polymer-resource-pack")) com.ascensionlib.wallet.PolymerPack.register();
         ServerLifecycleEvents.SERVER_STARTING.register(this::start);
@@ -61,7 +54,6 @@ public final class AscensionLib implements ModInitializer {
             com.ascensionlib.scout.InspectWeb.forget(id);
             com.ascensionlib.scout.ScoutEncounters.endWild(id);
             com.ascensionlib.craft.CraftNet.forget(id);
-            com.ascensionlib.constellation.ConstellationNet.forget(id);
             com.ascensionlib.fusion.FusionWeb.forget(id);
             com.ascensionlib.fusion.TranscendReveal.forget(id);
             if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(com.ascensionlib.compat.ProjectFusionGuard.MOD_ID))
@@ -75,7 +67,7 @@ public final class AscensionLib implements ModInitializer {
     private void start(MinecraftServer server) {
         CompatReport.log(LOG);
         com.ascensionlib.compat.ProjectFusionGuard.check(LOG);
-        com.ascensionlib.worldgen.HabitatGuard.check();
+        com.ascensionlib.feature.Features.reportMissing();
         com.ascensionlib.compat.PokemonOutOfSight.check(LOG);
         var config = TunablesConfig.loadAndUse(TunablesConfig.file());
         var changed = TunablesConfig.differences(com.cobbleascend.domain.v1.Tunables.defaults(), config.tunables());

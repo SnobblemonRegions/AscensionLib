@@ -1,4 +1,4 @@
-package com.ascensionlib.charter;
+package com.ascensionlib.tooltip;
 
 import com.cobbleascend.domain.v1.Charter;
 import com.cobbleascend.domain.v1.CharterCorruption;

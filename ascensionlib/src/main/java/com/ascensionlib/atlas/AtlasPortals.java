@@ -1,5 +1,7 @@
 package com.ascensionlib.atlas;
 
+import com.ascensionlib.feature.CharterFinished;
+
 import com.ascensionlib.AscensionApi;
 import com.ascensionlib.charter.CharterItems;
 import com.cobbleascend.domain.v1.MaterialId;

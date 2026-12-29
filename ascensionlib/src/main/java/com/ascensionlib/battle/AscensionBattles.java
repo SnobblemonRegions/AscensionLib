@@ -98,7 +98,7 @@ public final class AscensionBattles {
                             ? ProfileZones.tierOf(wildEntity.getPokemon(), backed.getEntity().level().dimension().location())
                             : ProfileZones.tierOf(backed.getEntity().level().dimension().location());
                     // A laboratory's trainers carry their own tier (the Security Annex), rated at least that high wherever they stand.
-                    tier = Math.max(tier, com.ascensionlib.laboratory.GarrisonRuntime.tierOf(backed.getEntity()));
+                    tier = Math.max(tier, com.ascensionlib.feature.Features.opponentTier(backed.getEntity()));
                     if (tier >= 1) {
                         profileZone = true;
                         zoneTier = Math.max(zoneTier, tier);

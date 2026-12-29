@@ -1,7 +1,7 @@
 package com.ascensionlib.wallet;
 
 import com.ascensionlib.AscensionApi;
-import com.ascensionlib.charter.ItemTooltip;
+import com.ascensionlib.tooltip.ItemTooltip;
 import com.cobbleascend.domain.v1.CharterRules;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.MaterialId;

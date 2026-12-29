@@ -1,7 +1,7 @@
 package com.ascensionlib.arena;
 
 import com.ascensionlib.battle.BattleNormalization;
-import com.ascensionlib.laboratory.TrainerLooks;
+import com.ascensionlib.npc.TrainerLooks;
 import com.ascensionlib.signature.AceMoves;
 import com.cobblemon.mod.common.Cobblemon;
 import com.cobblemon.mod.common.api.Priority;

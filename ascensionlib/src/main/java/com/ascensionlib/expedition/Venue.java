@@ -85,7 +85,7 @@ public abstract class Venue {
 
     // ---- what the people say
     /** The Pokemon that stands at this person's post as the boss, in their stead; null for a person. */
-    public com.ascensionlib.battle.BossFight.Boss boss(Person person) { return null; }
+    public com.ascensionlib.laboratory.BossFight.Boss boss(Person person) { return null; }
 
     /** Shouted when a trainer has spotted a player; {@code pick} is 0 or 1. */
     public abstract String shout(Person person, int pick);

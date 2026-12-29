@@ -190,7 +190,7 @@ public final class AscensionRewards {
             players.forEach(player -> off.put(player, "THREAT_OFF"));
             return off;
         }
-        if ("VICTORY".equals(outcome)) com.ascensionlib.research.FieldResearchRuntime.raidWon(encounterId, players);
+        if ("VICTORY".equals(outcome)) com.ascensionlib.feature.FeatureEvents.RAID_WON.invoker().won(encounterId, players);
         BalanceLog.encounter("raid_threat", encounterId, Map.of("outcome", String.valueOf(outcome), "tier", tier.name().toLowerCase(java.util.Locale.ROOT),
                 "players", players.size()), players);
         int n = players.size();
@@ -255,19 +255,9 @@ public final class AscensionRewards {
             var server = AscensionApi.server();
             if (server != null) for (var player : paidPlayers(result)) {
                 try {
-                    AscensionApi.store().ifPresent(store -> com.ascensionlib.atlas.AtlasPortals.payFirstCharter(server, store, player));
-                } catch (RuntimeException failure) {                           // the next meteor tries again; the cores are paid either way
-                    LOG.error("The first Charter of {} could not be paid", player, failure);
-                }
-                try {
-                    AscensionApi.store().ifPresent(store -> com.ascensionlib.atlas.AtlasPortals.payCelestialCharter(server, store, encounterId, player));
-                } catch (RuntimeException failure) {
-                    LOG.error("The Charter meteor {} dropped for {} could not be paid", encounterId, player, failure);
-                }
-                try {
-                    AscensionApi.store().ifPresent(store -> com.ascensionlib.charter.CharterMaterials.payCelestial(server, store, encounterId, meteor, player));
-                } catch (RuntimeException failure) {
-                    LOG.error("The Charter materials meteor {} dropped for {} could not be paid", encounterId, player, failure);
+                    AscensionApi.store().ifPresent(store -> com.ascensionlib.feature.FeatureEvents.METEOR_PAID.invoker().paid(server, store, encounterId, meteor, player));
+                } catch (RuntimeException failure) {                           // the cores are paid either way
+                    LOG.error("What else meteor {} holds for {} could not be paid", encounterId, player, failure);
                 }
             }
         }
@@ -451,7 +441,7 @@ public final class AscensionRewards {
         if (!validId) throw new IllegalArgumentException("Invalid encounter ID");
         int awarded = awardAttunement("raid:" + encounterId, players);
         // Field Research: research and a Boss Sample for the boss's species (one per boss and player; never throws).
-        com.ascensionlib.research.FieldResearchRuntime.raidWon(encounterId, players);
+        com.ascensionlib.feature.FeatureEvents.RAID_WON.invoker().won(encounterId, players);
         return awarded;
     }
 

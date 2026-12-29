@@ -1,6 +1,6 @@
 package com.ascensionlib;
 
-import com.ascensionlib.charter.ItemTooltip;
+import com.ascensionlib.tooltip.ItemTooltip;
 import com.cobbleascend.domain.v1.CurrencyItems;
 import com.cobbleascend.domain.v1.MaterialId;
 import java.util.ArrayList;

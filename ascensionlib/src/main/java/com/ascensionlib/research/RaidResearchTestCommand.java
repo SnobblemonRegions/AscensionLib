@@ -22,7 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
  * {@code -Dascensionlib.testResearch=true}; otherwise {@link #node()} is null and nothing is registered.
  */
 public final class RaidResearchTestCommand {
-    public static final boolean ENABLED = Boolean.getBoolean("ascensionlib.testResearch");
+    public static final boolean ENABLED = com.ascensionlib.feature.TestCommands.ENABLED;
 
     private RaidResearchTestCommand() {}
 

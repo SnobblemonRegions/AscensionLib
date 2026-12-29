@@ -1,4 +1,4 @@
-package com.ascensionlib.laboratory;
+package com.ascensionlib.npc;
 
 import com.cobbleascend.domain.v1.Garrison;
 import com.cobblemon.mod.common.entity.npc.NPCEntity;
@@ -16,9 +16,9 @@ import java.util.Map;
  */
 public final class TrainerLooks {
     private static final Logger LOG = LoggerFactory.getLogger("ascensionlib/garrison");
-    static final ResourceLocation PERSON = ResourceLocation.fromNamespaceAndPath("cobblemon", "standard");
+    public static final ResourceLocation PERSON = ResourceLocation.fromNamespaceAndPath("cobblemon", "standard");
     /** How many skins there are of each kind; a kind with one has no number in its file name. */
-    static final Map<String, Integer> SKINS = Map.ofEntries(Map.entry("gate_guard", 4), Map.entry("gate_technician", 3), Map.entry("gate_director", 1),
+    public static final Map<String, Integer> SKINS = Map.ofEntries(Map.entry("gate_guard", 4), Map.entry("gate_technician", 3), Map.entry("gate_director", 1),
             Map.entry("lab_guard", 4), Map.entry("lab_lieutenant", 3), Map.entry("lab_head", 1), Map.entry("moon_raider", 3), Map.entry("moon_captain", 2), Map.entry("moon_guardian", 1),
             Map.entry("moon_baker", 1), Map.entry("moon_lamplighter", 1), Map.entry("moon_child", 1),
             Map.entry("cup_fighter", 3), Map.entry("cup_kell", 1), Map.entry("cup_amara", 1), Map.entry("cup_rusk", 1), Map.entry("cup_champion", 1), Map.entry("cup_herald", 1),
@@ -37,7 +37,7 @@ public final class TrainerLooks {
 
     private TrainerLooks() {}
 
-    static String labKind(Garrison.Rank rank) {
+    public static String labKind(Garrison.Rank rank) {
         return switch (rank) {
             case GRUNT -> "lab_guard";
             case LIEUTENANT -> "lab_lieutenant";
@@ -46,7 +46,7 @@ public final class TrainerLooks {
     }
 
     /** The file of one skin; {@code pick} may be any number, and the same number always gives the same skin. */
-    static String file(String kind, int pick) {
+    public static String file(String kind, int pick) {
         int count = SKINS.get(kind);
         return "/ascensionlib/trainer_skins/" + kind + (count == 1 ? "" : "_" + (Math.floorMod(pick, count) + 1)) + ".png";
     }
