@@ -25,6 +25,7 @@
   When two players fight in The Arena, they do it in the gym of the player who was challenged. It is only for show, and needs Snobblemon Client 2.28 to be seen.
 - **Smart Box.** `/ascend box` shows every Pokémon in your party and PC in one searchable list, by modifiers, themes, rarity, IVs and more. It tells you what is worth keeping, locks what you never want to lose, and
   clears out spares in two presses. Released Pokémon can be taken back for 7 days.
+  Filters add up, so you can ask for shiny Fire types at once, and a switch turns the page light or dark.
 - **Welcome Back.** After some time away, a short note tells you what happened meanwhile. `/ascend welcome` shows it again; `/ascend welcome off` turns it off.
 - **The Meridian Gate, the first Nether expedition.** A burst ring gate between worlds stands in a cavern on the lava sea, held by its guards. A title tells you the goal as you arrive, and a
   tracker at the top of the screen always shows the next step: restart the two generators, find the gate's four symbols, set the gate, defeat Director Voss and open the vault. Whatever you can use has a glowing sign and
